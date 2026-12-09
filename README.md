@@ -19,6 +19,8 @@ ked의 툴 셋을 한 창에서 **받고 · 갈고 · 실행**하는 런처다(.
 
 받은 툴은 런처 폴더의 `tools\`에 깔린다. 새 판을 받아도 옛 판은 남는다 — 카드에서 판을 골라 열고, 필요 없으면 「이 판 지우기」.
 
+**처음이면 [`docs/GUIDE.md`](docs/GUIDE.md)** — 툴들이 어떻게 이어지고, 무엇이 어디에 생기고, 유니티에 어떻게 들어가는가.
+
 ## 짓기
 
 ```bash
@@ -30,5 +32,6 @@ dotnet test KedLauncher.sln -c Release --no-build
 
 ## 문서
 
+- [`docs/GUIDE.md`](docs/GUIDE.md) — 처음 쓰는 사람의 안내(툴 셋과 유니티)
 - [`docs/PLAN.md`](docs/PLAN.md) — 무엇을 왜 · 정한 것 · 단계와 지금
 - [`docs/SPEC.md`](docs/SPEC.md) — 릴리스의 약속(`release.json`) · 런처의 폴더 · 동작 · 화면 · 시험
