@@ -1,6 +1,6 @@
 # ked-launcher — 계획
 
-2026-12-09 · 상태: **L0 ~ L5 끝 — 진짜 characterRig v0.1.0을 받아 실행했다(§6.4). L6(런처 v0.1.0)은 태그를 밀면 된다.** §3은 소유자가 추천대로 정했다.
+2026-12-09 · 상태: **v1 끝 — 세 툴(characterRig v0.1.0 · story-tools v0.1.0 · director v0.7.0)과 런처 v0.1.0을 `release.json`과 함께 냈다(§6.4).** §3은 소유자가 추천대로 정했다.
 자세한 명세(파일의 꼴 · 폴더 · 동작 · 화면 · 시험)는 [`SPEC.md`](SPEC.md).
 
 ## 0. 한 문장
@@ -108,7 +108,9 @@ T1이 L5보다 앞서면 된다. L0 ~ L4는 지어낸 릴리스(폴더)로 짓�
 | 리허설 | 소유자 PC에서 `dotnet publish`한 런처를 띄웠다. ① 폴더를 릴리스의 자리로 준 창 — 지은 characterRig로 세운 v0.1.0(`release.json`은 `release.yml`과 같은 방법으로 채웠다)이 "받을 판 0.1.0"으로 보였다. ② 환경 변수 없이 뜬 창 — **진짜 GitHub에 물어 세 저장소의 답과 `ETag`를 받았다**(릴리스가 아직 없어 모두 "낸 판이 없다"). 받기 · 실행의 클릭은 다른 프로그램의 창이 앞을 막아 하지 못했다 — 소유자가 본다 |
 | T1 릴리스 | **냈다** — characterRig v0.1.0(12-09 15:21). 시험 · 릴리스 작업 통과, zip(45.7MB · 안에 `Mt.App.exe` 하나)과 `release.json`이 붙었다. 받은 zip의 지문이 `release.json`의 것과 같다 |
 | L5 | **끝** — 소유자가 publish한 런처(환경 변수 없이)에서 Character Rig 카드의 받기 → 실행을 눌렀다(12-09 15:29). `tools\ked-motion-tool-characterRig\0.1.0\`에 `Mt.App.exe` · `release.json`이 깔리고 `downloads\`는 비었다. 카드는 "깔린 판 0.1.0 · 런타임 연출 코어 7847bf63", 알림 줄은 "Character Rig — 열었다", 툴이 떴다. 아직 릴리스가 없는 두 카드는 저장소 이름으로 선다(이름은 `release.json`에서 온다) |
-| L6 | 길을 냈다(`release.yml` · `release.json` · `docs/releases/v0.1.0.md`). L5가 끝나 `main`을 `dev`로 앞당기고 `v0.1.0`을 달았다 — 소유자가 민다 |
+| L6 | **냈다** — 런처 v0.1.0(12-09 15:50). zip(45.3MB · `KedLauncher.exe` · `tools.json`)과 `release.json`, 받은 zip의 지문이 같다 |
+| T2 릴리스 | **냈다** — story-tools v0.1.0(15:40). 첫 릴리스 작업의 시험이 떨어졌다 — `StCliTests.목록은_종류가_있는_줄만_거른다`가 목록 머리의 임시 폴더 이름(`st-cli-mgikdt3z.qcv`)에 든 "t3"에 걸렸다. 떨어진 작업만 다시 돌려 통과(코드는 그대로), 시험은 story-tools `024a1ff`에서 고쳤다 |
+| T3 릴리스 | **냈다** — director v0.7.0(15:49 Publish · 앱 안 브라우저에서 소유자 지시로). 시험(Windows · 맥) · 굽기 · `release.json`(zip 둘의 지문) 모두 통과. 그 앞의 `dev` 시험에서 맥의 한글 글꼴 메모리 시험이 한 번 떨어졌다 — 같은 커밋으로 다시 돌려 통과(프로세스 전체의 메모리를 재는 시험이라 흔들린다고 본다) |
 | T2 | **지었다 · 시험 통과** — story-tools `1844d7b`(첫 CI `test.yml` — 시험이 Windows에서만 돌아 온 저장소라 windows-latest · `release.yml` · `release.json` · `ReleaseManifestTests` · `docs/releases/v0.1.0.md` · `main`은 이제 릴리스한 판). 소유자 PC에서 빌드 경고 0 · 시험 1,039건 통과(건너뜀 1) |
 | T3 | **지었다** — director `v0.7.0` 가지 `cff88765`(`release.json`은 zip 둘 — windows · mac. 두 작업이 끝나면 셋째 작업이 지문 둘을 모아 붙인다 — 그래서 굽는 동안의 반쯤 붙은 릴리스는 런처에 나오지 않는다). 시험을 돌리니 12-04 커밋들의 시험 25건이 떨어져 있었다 — 모두 시험이 옛 결정(카드 폭 320 · 「[」 줄 · 고정의 처음 값)을 전제한 것이라 시험을 고쳤다(`60cfe75b`). 남은 둘 — 한글 글꼴(PC의 글꼴 이름 — 그 앞 판에서도 떨어진다 · CI는 통과) · 조건 칸의 손 닿는 자리(다른 시험과 함께 돌 때만 가끔 — 따로 다섯 번은 모두 통과). v0.7.0의 남은 일: 인스펙터 Enter는 추천대로 「아래에 새 줄」(`efb6b062`), Alt+Tab 멈춤은 원인을 모른 채 고치지 않고 느린 일 기록(`slow.log` · `7467bb2c`)을 넣었다, 릴리스 노트(`docs/release-notes/0.7.0.md` · `bb2a27cf`). 시험 Authoring 896 · App 806/807(한글 글꼴). 남은 것은 소유자의 확인뿐이다 — 멈춤의 기록 · 트랙패드 설정 · 줄 간격의 증상(의심은 재 보니 틀렸다) |
 
