@@ -148,7 +148,8 @@ public sealed partial class MainWindow
         string state = card.Status switch
         {
             CardStatus.NotInstalledAvailable => $"받을 판 {card.Available}",
-            CardStatus.NotInstalledNone => "받을 판을 모른다 — 아직 낸 판이 없거나 확인하지 못했다",
+            CardStatus.NotInstalledUnknown => "받을 판을 모른다 — 아직 확인하지 못했다",
+            CardStatus.NotReleased => "아직 낸 판이 없다",
             CardStatus.NotInstalledNoPackage => "이 PC용이 없다",
             CardStatus.UpdateAvailable => $"새 판 {card.Available}",
             _ => string.Empty,

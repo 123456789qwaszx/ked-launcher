@@ -17,7 +17,7 @@ public sealed class LauncherSessionTests
         await session.RefreshAsync(CancellationToken.None);
         ToolCard after = Assert.Single(session.Cards());
 
-        Assert.Equal(CardStatus.NotInstalledNone, before.Status);
+        Assert.Equal(CardStatus.NotInstalledUnknown, before.Status);
         Assert.Equal(A, before.Title);
         Assert.Equal(CardStatus.NotInstalledAvailable, after.Status);
         Assert.Equal("Tool A", after.Title);
@@ -157,8 +157,25 @@ public sealed class LauncherSessionTests
         IReadOnlyList<ToolCard> cards = session.Cards();
 
         Assert.Equal(CardStatus.NotInstalledAvailable, cards[0].Status);
-        Assert.Equal(CardStatus.NotInstalledNone, cards[1].Status);
+        Assert.Equal(CardStatus.NotInstalledUnknown, cards[1].Status);
         Assert.Contains("확인하지 못했다", Assert.Single(cards[1].Notices));
+    }
+
+    [Fact]
+    public async Task 확인했는데_낸_판이_없으면_모른다가_아니라_없다고_한다()
+    {
+        using Bench bench = new(A);
+        Directory.CreateDirectory(Path.Combine(bench.Source, A));
+        LauncherSession session = bench.Open();
+
+        await session.RefreshAsync(CancellationToken.None);
+        ToolCard card = Assert.Single(session.Cards());
+
+        Assert.Equal(CardStatus.NotReleased, card.Status);
+        Assert.Empty(card.Notices);
+
+        // 다시 켜면 받아 둔 목록으로 — 묻기 전에도 "없다"를 안다.
+        Assert.Equal(CardStatus.NotReleased, Assert.Single(bench.Open().Cards()).Status);
     }
 
     [Fact]

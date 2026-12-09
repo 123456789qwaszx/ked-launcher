@@ -5,8 +5,11 @@ public enum CardStatus
     /// <summary>깔리지 않았고 받을 판이 있다.</summary>
     NotInstalledAvailable,
 
-    /// <summary>깔리지 않았고 낸 판을 모른다(아직 없거나 확인하지 못했다).</summary>
-    NotInstalledNone,
+    /// <summary>깔리지 않았고 받을 판을 모른다 — 아직 확인하지 못했다(처음 켰거나 닿지 못했다).</summary>
+    NotInstalledUnknown,
+
+    /// <summary>깔리지 않았고, 확인해 보니 이 런처가 읽을 수 있는 판이 아직 없다.</summary>
+    NotReleased,
 
     /// <summary>깔리지 않았고 최신 판에 이 PC용 꾸러미가 없다.</summary>
     NotInstalledNoPackage,
@@ -57,7 +60,7 @@ public sealed record ToolCard(
 
         CardStatus status = installed.Count > 0
             ? (available is null ? CardStatus.UpToDate : CardStatus.UpdateAvailable)
-            : latest is null ? CardStatus.NotInstalledNone
+            : latest is null ? (releases.CheckedAt is null ? CardStatus.NotInstalledUnknown : CardStatus.NotReleased)
             : hasPackage ? CardStatus.NotInstalledAvailable
             : CardStatus.NotInstalledNoPackage;
 

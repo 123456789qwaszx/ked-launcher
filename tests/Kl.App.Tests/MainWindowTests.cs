@@ -13,11 +13,13 @@ public sealed class MainWindowTests
     private const string Writer = "ked-fake-writer";
     private const string Stager = "ked-fake-stager";
     private const string Rigger = "ked-fake-rigger";
+    private const string Empty = "ked-fake-empty";
 
     [Fact]
     public async Task 카드는_상태에_맞는_글과_단추를_보인다()
     {
-        using Bench bench = new(Writer, Stager, Rigger);
+        using Bench bench = new(Writer, Stager, Rigger, Empty);
+        Directory.CreateDirectory(Path.Combine(bench.Source, Empty));
         Fake.Release(bench.Source, Writer, "0.7.0", name: "Story Director", commit: "5cc9a285", part: "progression-core");
         Fake.Release(bench.Source, Stager, "0.1.0", name: "Story Tools", commit: "7847bf63");
         LauncherSession session = bench.Open();
@@ -34,7 +36,7 @@ public sealed class MainWindowTests
             try
             {
                 IReadOnlyList<CardView> cards = window.CardViews;
-                Assert.Equal(new[] { Writer, Stager, Rigger }, cards.Select(c => c.Tool).ToArray());
+                Assert.Equal(new[] { Writer, Stager, Rigger, Empty }, cards.Select(c => c.Tool).ToArray());
 
                 // 깔리지 않았고 받을 판이 있다.
                 Assert.Equal("Story Director", cards[0].Lines[0]);
@@ -47,10 +49,15 @@ public sealed class MainWindowTests
                 Assert.Contains("·  새 판 0.2.0", cards[1].Lines);
                 Assert.Equal(new[] { "실행", "새 판 받기", "이 판 지우기" }, cards[1].Buttons.ToArray());
 
-                // 아무것도 모른다 — 저장소 이름으로 보이고 단추가 없다.
+                // 확인하지 못했다 — 저장소 이름으로 보이고 단추가 없다.
                 Assert.Equal(Rigger, cards[2].Lines[0]);
                 Assert.Empty(cards[2].Buttons);
-                Assert.Contains(cards[2].Lines, line => line.Contains("확인하지 못했다"));
+                Assert.Contains("받을 판을 모른다 — 아직 확인하지 못했다", cards[2].Lines);
+                Assert.Contains(cards[2].Lines, line => line.StartsWith("새 판을 확인하지 못했다"));
+
+                // 확인했는데 낸 판이 없다 — 까닭을 늘어놓지 않는다.
+                Assert.Equal(new[] { Empty, "아직 낸 판이 없다" }, cards[3].Lines.ToArray());
+                Assert.Empty(cards[3].Buttons);
 
                 RenderShots.Save(window, "card-states");
             }
