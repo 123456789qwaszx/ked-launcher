@@ -1,0 +1,107 @@
+namespace Kl.Core;
+
+public enum CardStatus
+{
+    /// <summary>깔리지 않았고 받을 판이 있다.</summary>
+    NotInstalledAvailable,
+
+    /// <summary>깔리지 않았고 낸 판을 모른다(아직 없거나 확인하지 못했다).</summary>
+    NotInstalledNone,
+
+    /// <summary>깔리지 않았고 최신 판에 이 PC용 꾸러미가 없다.</summary>
+    NotInstalledNoPackage,
+
+    /// <summary>깔려 있고 더 새 판을 모른다.</summary>
+    UpToDate,
+
+    /// <summary>깔려 있고 더 새 판을 받을 수 있다.</summary>
+    UpdateAvailable,
+}
+
+/// <summary>
+/// 카드 하나가 보일 것(docs/SPEC.md §8.1) — 화면은 이것을 그리기만 한다. 받는 중의 진행은 화면의 상태라 여기 없다.
+/// </summary>
+/// <param name="InstalledVersions">깔린 판 — 높은 차례.</param>
+/// <param name="Picked">「실행」이 여는 판.</param>
+/// <param name="Available">받을 수 있는 판 — 깔린 어느 것보다 높은 최신 판.</param>
+/// <param name="PinLine">고른 판(없으면 받을 판)의 짝 한 줄.</param>
+/// <param name="PinWarnings">다른 툴과 어긋난 짝.</param>
+/// <param name="Notices">이 툴에 대해 알릴 것 — 확인하지 못했다 · 런처가 낡았다 · 건너뛴 릴리스.</param>
+public sealed record ToolCard(
+    string Tool,
+    string Title,
+    string? Summary,
+    CardStatus Status,
+    IReadOnlyList<ToolVersion> InstalledVersions,
+    ToolVersion? Picked,
+    ToolVersion? Available,
+    string? PinLine,
+    IReadOnlyList<string> PinWarnings,
+    string? NotesUrl,
+    IReadOnlyList<string> Notices)
+{
+    public static ToolCard Build(
+        string tool,
+        IReadOnlyList<InstalledVersion> installed,
+        ToolVersion? pickedInState,
+        ToolReleases releases,
+        IReadOnlyList<PinMismatch> mismatches)
+    {
+        InstalledVersion? picked = Pick(installed, pickedInState);
+        ReleaseManifest? latest = releases.Latest;
+        bool hasPackage = latest?.Packages.ContainsKey(ToolInstaller.Platform) == true;
+
+        ToolVersion? available = latest is not null && hasPackage && (installed.Count == 0 || latest.Version > installed[0].Version)
+            ? latest.Version
+            : null;
+
+        CardStatus status = installed.Count > 0
+            ? (available is null ? CardStatus.UpToDate : CardStatus.UpdateAvailable)
+            : latest is null ? CardStatus.NotInstalledNone
+            : hasPackage ? CardStatus.NotInstalledAvailable
+            : CardStatus.NotInstalledNoPackage;
+
+        ReleaseManifest? shown = picked?.Manifest ?? latest;
+
+        List<string> notices = [];
+
+        if (releases.Problem is { } problem)
+        {
+            string when = releases.CheckedAt is { } at ? $" (마지막으로 확인한 때 {at.ToLocalTime():MM-dd HH:mm})" : string.Empty;
+            notices.Add($"새 판을 확인하지 못했다 — {problem}{when}");
+        }
+
+        if (releases.NeedsNewerLauncher)
+        {
+            notices.Add("더 새 판이 있다 — 읽으려면 런처를 새 판으로 바꾼다");
+        }
+
+        notices.AddRange(releases.Skipped.Select(skipped => $"건너뛴 릴리스 {skipped}"));
+
+        return new ToolCard(
+            tool,
+            shown?.Name ?? tool,
+            shown?.Summary,
+            status,
+            installed.Select(i => i.Version).ToList(),
+            picked?.Version,
+            available,
+            shown is { Pins.Count: > 0 } ? string.Join(" · ", shown.Pins.Select(PinText)) : null,
+            mismatches.Select(WarningText).ToList(),
+            releases.Entry?.PageUrl is { } url && url.StartsWith("https://", StringComparison.Ordinal) ? url : null,
+            notices);
+    }
+
+    /// <summary>고른 판 — 적어 둔 판이 깔려 있으면 그것, 아니면 깔린 것 가운데 가장 높은 판.</summary>
+    public static InstalledVersion? Pick(IReadOnlyList<InstalledVersion> installed, ToolVersion? pickedInState)
+        => installed.FirstOrDefault(i => i.Version == pickedInState) ?? installed.FirstOrDefault();
+
+    private static string PinText(ReleasePin pin)
+        => $"{PinCheck.RepoLabel(pin.Repo)} {PinCheck.PartLabel(pin.Part)} {PinCheck.ShortCommit(pin.Commit)}";
+
+    private static string WarningText(PinMismatch mismatch)
+    {
+        string others = string.Join(", ", mismatch.Others.Select(o => $"{o.Name}은(는) {PinCheck.ShortCommit(o.Commit)}"));
+        return $"짝이 다르다 — {PinCheck.RepoLabel(mismatch.Repo)} {PinCheck.PartLabel(mismatch.Part)}: 이 판은 {PinCheck.ShortCommit(mismatch.Commit)}, {others}에 맞춰져 있다";
+    }
+}

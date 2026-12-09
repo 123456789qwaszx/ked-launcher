@@ -1,0 +1,13 @@
+{
+  "format": "ked-release/1",
+  "tool": "ked-launcher",
+  "name": "ked 런처",
+  "summary": "ked의 툴을 받고 · 갈고 · 실행한다",
+  "version": "0.0.0",
+  "packages": {
+    "win-x64": {
+      "asset": "ked-launcher-v{version}-win-x64.zip",
+      "run": "KedLauncher.exe"
+    }
+  }
+}

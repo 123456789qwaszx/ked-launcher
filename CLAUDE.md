@@ -1,0 +1,49 @@
+# ked-launcher
+
+ked의 툴 셋(ked-story-director · ked-story-tools · ked-motion-tool-characterRig)을 받고 · 갈고 · 실행하는 런처(.NET 10 + Avalonia 12, Windows). 빌드하지 않는다 — 툴 저장소의 릴리스에 붙은 zip과 `release.json`을 받아 쓴다.
+
+- **먼저 읽을 것**: `docs/PLAN.md`(무엇을 왜 · 정한 것 · 단계와 지금 — §6.4) → `docs/SPEC.md`(릴리스의 약속 · 폴더 · 동작 · 화면 · 시험). 단계가 끝날 때마다 계획서에 결정과 상태를 적는다. 동작을 바꾸면 명세를 같이 고친다.
+- 일은 `dev`에서 한다. `main`은 릴리스한 판이다 — 릴리스할 때 `dev`로 fast-forward하고 태그(`v*`)를 단다.
+- 릴리스의 약속(`release.json` — `ked-release/1`, `docs/SPEC.md` §1)은 **툴 저장소 셋과 함께 지키는 것**이다. 칸을 더하는 것은 괜찮다(옛 런처는 모르는 칸을 무시한다). 뜻을 바꾸려면 `format`의 수를 올리고 툴 저장소의 워크플로를 함께 고친다.
+
+## 구조
+
+`Kl.Core`(도메인 — 화면도 Avalonia도 모른다. 패키지를 쓰지 않는다) → `Kl.App`(Avalonia 화면 — 실행 파일은 `KedLauncher`).
+화면이 부르는 것은 `LauncherSession` 하나다. 바깥은 인터페이스 뒤에 있다 — 릴리스의 자리 `IReleaseSource`(`GitHubReleaseSource` · `FolderReleaseSource`), 프로세스 `IProcessStarter`.
+창은 코드로 짓는다(XAML은 `App.axaml`뿐) — `MainWindow.cs`(뼈대) · `MainWindow.Cards.cs`(카드의 모양) · `MainWindow.Actions.cs`(누른 뒤의 일).
+테스트: `tests/Kl.Core.Tests`(xunit) · `tests/Kl.App.Tests`(xunit — 화면은 `HeadlessUi.Run`).
+
+## 명령
+
+```bash
+dotnet build KedLauncher.sln -c Release
+```
+
+```bash
+dotnet test KedLauncher.sln -c Release --no-build
+```
+
+화면을 그림으로 뽑는다(헤드리스가 Skia로 실제 렌더 — 고친 화면은 눈으로 확인한다). `KL_RENDER_DIR`이 있을 때만 켜진다:
+
+```bash
+KL_RENDER_DIR=<폴더> dotnet test tests/Kl.App.Tests -c Release
+```
+
+진짜 릴리스 없이 돌려 본다 — 폴더를 릴리스의 자리로(`docs/SPEC.md` §4.3):
+
+```bash
+KED_LAUNCHER_SOURCE=<폴더> dotnet run --project src/Kl.App
+```
+
+## 관습
+
+- 코드 주석 · 문서 · 커밋 메시지는 **한국어**(문서 · 커밋은 한다체), 대화는 합니다체. 커밋은 "무엇을 왜" 한 줄 + 본문.
+- 소유자가 정하고 Claude가 분석 · 구현한다 — 제안과 결정을 구분해 적는다(`docs/PLAN.md` §2 · §3).
+- **한 번에 하나.** 단계마다 전체 테스트가 통과한 채로 커밋한다. `TreatWarningsAsErrors`.
+- **시험은 네트워크와 진짜 툴을 쓰지 않는다** — 릴리스는 지어낸 폴더(`Fake.Release`), GitHub의 답은 본뜬 JSON과 가짜 핸들러, 깔기는 임시 폴더, 프로세스는 가짜다. 시험의 툴 이름 · 판 · 짝은 지어낸 것이다.
+- **던지지 않고 결과로 답한다** — 목록 · 받기 · 깔기 · 지우기 · 실행은 상태나 까닭을 돌려주고, 화면은 그것을 알림 줄에 적는다. 한 툴의 잘못이 다른 카드를 막지 않는다. 잘못을 조용히 넘기지 않는다(`docs/SPEC.md` §9).
+- **런처가 쓰는 것은 런처 폴더 안뿐이다**(`tools\` · `cache\` · `downloads\` · `state.json`). 툴의 설정(`%APPDATA%`)을 읽거나 고치지 않는다. 깔린 것의 진실은 폴더다 — 따로 적는 목록을 두지 않는다.
+- **받은 것을 믿지 않는다** — `release.json`은 붙어 있던 자리(저장소 · 태그)와 맞아야 하고, zip의 항목과 여는 파일은 푼 폴더 밖을 가리킬 수 없다.
+- 화면의 기능에는 테스트 손잡이(`CardView` · `internal`)와 헤드리스 테스트를 붙인다. 카드가 보일 것을 정하는 일은 `Kl.Core`의 `ToolCard`에 둔다 — 화면 없이 시험한다.
+- 안 쓰는 기능은 흔적 없이 지운다 — 코드 · 주석 · 문서 · 테스트까지.
+- PR은 요청받았을 때만 만든다.

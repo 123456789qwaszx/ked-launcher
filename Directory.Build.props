@@ -1,0 +1,9 @@
+<Project>
+  <!-- 형제 툴(ked-story-tools · ked-motion-tool-characterRig)과 같다. -->
+  <PropertyGroup>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+</Project>
