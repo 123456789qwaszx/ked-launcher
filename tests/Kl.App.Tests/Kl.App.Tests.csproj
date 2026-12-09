@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Headless" />
+    <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Kl.App\Kl.App.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 지어낸 릴리스를 짓는 도우미는 Kl.Core.Tests의 것을 그대로 쓴다 — 사본을 두 벌 두지 않는다. -->
+    <Compile Include="..\Kl.Core.Tests\TestSupport.cs" Link="TestSupport.cs" />
+  </ItemGroup>
+
+</Project>

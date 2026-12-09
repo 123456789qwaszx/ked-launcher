@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- 그리기와 입력뿐이다. 읽기 · 받기 · 깔기 · 실행은 Kl.Core의 LauncherSession을 부른다. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <RootNamespace>Kl.App</RootNamespace>
+    <AssemblyName>KedLauncher</AssemblyName>
+    <!-- 판 번호 — 릴리스 워크플로가 태그에서 정한다(-p:Version). 손으로 지은 것은 0.0.0이다. -->
+    <Version>0.0.0</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.Themes.Fluent" />
+    <PackageReference Include="Avalonia.Fonts.Inter" />
+    <PackageReference Include="AvaloniaUI.DiagnosticsSupport">
+      <IncludeAssets Condition="'$(Configuration)' != 'Debug'">None</IncludeAssets>
+      <PrivateAssets Condition="'$(Configuration)' != 'Debug'">All</PrivateAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Kl.Core\Kl.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 아는 툴의 목록 — exe 곁에 파일로 둔다(exe 하나로 묶을 때도 밖에 남는다). 툴이 늘면 이 파일만 고친다. -->
+    <Content Include="tools.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Kl.App.Tests" />
+  </ItemGroup>
+
+  <!-- 배포는 exe 하나로. 패키지가 딸려 보낸 네이티브 .pdb(100MB대)는 쓰는 사람에게 소용없다. -->
+  <Target Name="StripPublishedSymbols" AfterTargets="Publish">
+    <ItemGroup>
+      <PublishedSymbol Include="$(PublishDir)**\*.pdb" />
+    </ItemGroup>
+    <Delete Files="@(PublishedSymbol)" />
+  </Target>
+</Project>
