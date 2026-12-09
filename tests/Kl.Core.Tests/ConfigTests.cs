@@ -13,6 +13,26 @@ public sealed class ConfigTests
         Assert.Equal(new[] { "b-tool", "a-tool" }, tools.Tools.ToArray());
     }
 
+    [Fact]
+    public void 안내와_툴마다의_설명서는_없어도_되고_있으면_https_주소다()
+    {
+        ToolsFile plain = ToolsFile.Parse("""
+            { "format": "ked-launcher-tools/1", "owner": "o", "tools": ["a"] }
+            """);
+
+        Assert.Null(plain.Guide);
+        Assert.Null(plain.GuideOf("a"));
+
+        ToolsFile guided = ToolsFile.Parse("""
+            { "format": "ked-launcher-tools/1", "owner": "o", "tools": ["a", "b"],
+              "guide": "https://example.com/start", "guides": { "b": "https://example.com/b" } }
+            """);
+
+        Assert.Equal("https://example.com/start", guided.Guide);
+        Assert.Null(guided.GuideOf("a"));
+        Assert.Equal("https://example.com/b", guided.GuideOf("b"));
+    }
+
     [Theory]
     [InlineData("not json")]
     [InlineData("""{ "format": "other/1", "owner": "o", "tools": [] }""")]
@@ -21,6 +41,11 @@ public sealed class ConfigTests
     [InlineData("""{ "format": "ked-launcher-tools/1", "owner": "o", "tools": ["../a"] }""")]
     [InlineData("""{ "format": "ked-launcher-tools/1", "owner": "o", "tools": ["a", "a"] }""")]
     [InlineData("""{ "format": "ked-launcher-tools/1", "owner": "o/p", "tools": ["a"] }""")]
+    [InlineData("""{ "format": "ked-launcher-tools/1", "owner": "o", "tools": ["a"], "guide": "http://example.com" }""")]
+    [InlineData("""{ "format": "ked-launcher-tools/1", "owner": "o", "tools": ["a"], "guide": "docs/GUIDE.md" }""")]
+    [InlineData("""{ "format": "ked-launcher-tools/1", "owner": "o", "tools": ["a"], "guides": ["https://example.com"] }""")]
+    [InlineData("""{ "format": "ked-launcher-tools/1", "owner": "o", "tools": ["a"], "guides": { "b": "https://example.com" } }""")]
+    [InlineData("""{ "format": "ked-launcher-tools/1", "owner": "o", "tools": ["a"], "guides": { "a": 3 } }""")]
     public void 쓸_수_없는_tools_json은_까닭과_함께_거절한다(string json)
     {
         Assert.Throws<LauncherConfigException>(() => ToolsFile.Parse(json));
@@ -34,6 +59,11 @@ public sealed class ConfigTests
         Assert.Equal(
             new[] { "ked-story-director", "ked-story-tools", "ked-motion-tool-characterRig" },
             tools.Tools.ToArray());
+
+        // 처음 쓰는 사람의 안내 · 툴마다의 설명서 — 런처 저장소의 docs/GUIDE.md와 각 저장소의 설명서(main).
+        Assert.Equal("https://github.com/123456789qwaszx/ked-launcher/blob/main/docs/GUIDE.md", tools.Guide);
+        Assert.True(File.Exists(Path.Combine(RepoRoot(), "docs", "GUIDE.md")));
+        Assert.All(tools.Tools, tool => Assert.StartsWith($"https://github.com/123456789qwaszx/{tool}/blob/main/docs/", tools.GuideOf(tool)));
     }
 
     [Fact]

@@ -2,10 +2,16 @@ using System.Text.Json;
 
 namespace Kl.Core;
 
-/// <summary>런처가 아는 툴의 목록 <c>tools.json</c>(docs/SPEC.md §2) — 카드의 차례는 이 목록의 차례다.</summary>
-public sealed record ToolsFile(string Owner, IReadOnlyList<string> Tools)
+/// <summary>
+/// 런처가 아는 툴의 목록 <c>tools.json</c>(docs/SPEC.md §2) — 카드의 차례는 이 목록의 차례다.
+/// <paramref name="Guide"/>는 처음 쓰는 사람의 안내(머리의 「처음이면 읽기」), <paramref name="Guides"/>는 툴마다의 설명서(카드의 「쓰는 법」) — 둘 다 없어도 된다.
+/// </summary>
+public sealed record ToolsFile(string Owner, IReadOnlyList<string> Tools, string? Guide = null, IReadOnlyDictionary<string, string>? Guides = null)
 {
     public const string Format = "ked-launcher-tools/1";
+
+    /// <summary>그 툴의 설명서 주소 — 없으면 <c>null</c>.</summary>
+    public string? GuideOf(string tool) => Guides is not null && Guides.TryGetValue(tool, out string? url) ? url : null;
 
     /// <summary>못 읽으면 까닭과 함께 던진다 — 이 파일 없이는 런처가 할 일이 없다.</summary>
     public static ToolsFile Read(string path)
@@ -64,13 +70,43 @@ public sealed record ToolsFile(string Owner, IReadOnlyList<string> Tools)
                 names.Add(name!);
             }
 
-            return new ToolsFile(owner.GetString()!, names);
+            string? guide = root.TryGetProperty("guide", out JsonElement guideElement) ? Https(guideElement, "guide") : null;
+            Dictionary<string, string> guides = new(StringComparer.Ordinal);
+
+            if (root.TryGetProperty("guides", out JsonElement guidesElement))
+            {
+                if (guidesElement.ValueKind != JsonValueKind.Object)
+                {
+                    throw new LauncherConfigException("tools.json의 guides가 툴 이름과 주소의 묶음이 아니다");
+                }
+
+                foreach (JsonProperty entry in guidesElement.EnumerateObject())
+                {
+                    if (!names.Contains(entry.Name))
+                    {
+                        throw new LauncherConfigException($"tools.json의 guides에 tools에 없는 툴이 있다: {entry.Name}");
+                    }
+
+                    guides[entry.Name] = Https(entry.Value, $"guides의 {entry.Name}");
+                }
+            }
+
+            return new ToolsFile(owner.GetString()!, names, guide, guides);
         }
         catch (JsonException exception)
         {
             throw new LauncherConfigException($"tools.json이 JSON이 아니다 — {exception.Message}");
         }
     }
+
+    /// <summary>브라우저로 여는 주소 — https만 받는다(다른 것은 설정의 잘못이다).</summary>
+    private static string Https(JsonElement element, string what)
+        => element.ValueKind == JsonValueKind.String
+            && element.GetString() is { } url
+            && Uri.TryCreate(url, UriKind.Absolute, out Uri? uri)
+            && uri.Scheme == Uri.UriSchemeHttps
+                ? url
+                : throw new LauncherConfigException($"tools.json의 {what}가 https 주소가 아니다");
 
     internal static bool IsName(string? name)
         => name is { Length: > 0 and <= 100 }

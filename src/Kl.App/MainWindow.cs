@@ -8,7 +8,7 @@ using Kl.Core;
 namespace Kl.App;
 
 /// <summary>
-/// 런처의 창 하나(docs/SPEC.md §8) — 머리(이름 · 새로 고침) · 툴 카드 · 알림 줄.
+/// 런처의 창 하나(docs/SPEC.md §8) — 머리(이름 · 처음이면 읽기 · 새로 고침) · 툴 카드 · 알림 줄.
 /// 화면은 <see cref="LauncherSession"/>이 말하는 카드를 그리고, 누른 것을 그대로 건넨다. 카드는 일이 있을 때마다 통째로 다시 짓는다.
 /// 카드 하나의 모양은 <c>MainWindow.Cards.cs</c>, 누른 뒤의 일은 <c>MainWindow.Actions.cs</c>.
 /// </summary>
@@ -23,6 +23,7 @@ public sealed partial class MainWindow : Window
     private readonly StackPanel _cards = new() { Spacing = 10, Margin = new Thickness(16, 4, 16, 16) };
     private readonly TextBlock _status = new() { FontSize = 11, Opacity = 0.8, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
     private readonly Button _refresh = new() { Content = "새로 고침" };
+    private readonly Button _guide = new() { Content = "처음이면 읽기 ↗", IsVisible = false, Margin = new Thickness(0, 0, 8, 0) };
     private readonly Button _selfNotice = new() { FontSize = 11, IsVisible = false };
 
     /// <summary>실제 창 — exe 곁의 <c>tools.json</c>으로 연다. 읽지 못하면 그 까닭만 보인다.</summary>
@@ -48,6 +49,12 @@ public sealed partial class MainWindow : Window
         _refresh.IsEnabled = session is not null;
         _selfNotice.Click += (_, _) => OpenSelfPage();
 
+        if (session?.Guide is { } guide)
+        {
+            _guide.IsVisible = true;
+            _guide.Click += (_, _) => OpenPage(guide);
+        }
+
         if (startProblem is not null)
         {
             SetStatus(startProblem);
@@ -67,6 +74,9 @@ public sealed partial class MainWindow : Window
 
     /// <summary>알림 줄의 글 — 시험이 본다.</summary>
     internal string StatusText => _status.Text ?? string.Empty;
+
+    /// <summary>머리의 「처음이면 읽기」 — 시험이 보고 누른다. <c>tools.json</c>에 안내가 없으면 감춰져 있다.</summary>
+    internal Button GuideButton => _guide;
 
     /// <summary>런처 자신의 새 판을 알리는 단추의 글 — 없으면 <c>null</c>.</summary>
     internal string? SelfNoticeText => _selfNotice.IsVisible ? _selfNotice.Content as string : null;
@@ -104,7 +114,9 @@ public sealed partial class MainWindow : Window
 
         DockPanel header = new() { Margin = new Thickness(16, 12, 16, 8) };
         DockPanel.SetDock(_refresh, Dock.Right);
+        DockPanel.SetDock(_guide, Dock.Right);
         header.Children.Add(_refresh);
+        header.Children.Add(_guide);
         header.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Children = { title, version } });
 
         DockPanel statusRow = new();

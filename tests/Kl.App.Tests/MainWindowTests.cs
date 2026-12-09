@@ -180,6 +180,41 @@ public sealed class MainWindowTests
     }
 
     [Fact]
+    public void 처음이면_읽기와_쓰는_법은_tools_json의_주소를_연다()
+    {
+        using Bench bench = new(Stager, Rigger);
+        ToolsFile tools = new("fake-owner", [Stager, Rigger], "https://example.com/start",
+            new Dictionary<string, string> { [Stager] = "https://example.com/stager" });
+        LauncherSession session = bench.Open(tools);
+
+        HeadlessUi.Run(() =>
+        {
+            MainWindow window = new(session, null, refreshOnOpen: false);
+            window.Show();
+
+            try
+            {
+                Assert.True(window.GuideButton.IsVisible);
+                Assert.Equal("처음이면 읽기 ↗", window.GuideButton.Content);
+                window.GuideButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+                Assert.Equal(new[] { "https://example.com/start" }, bench.Starter.Opened.ToArray());
+
+                // 설명서는 깔기 전에도 연다 — 적어 둔 툴에만 선다.
+                Assert.Equal(new[] { "쓰는 법 ↗" }, window.CardViews[0].Buttons.ToArray());
+                Assert.Empty(window.CardViews[1].Buttons);
+                window.CardViews[0].Click("쓰는 법 ↗");
+                Assert.Equal("https://example.com/stager", bench.Starter.Opened[^1]);
+
+                RenderShots.Save(window, "guides");
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [Fact]
     public void tools_json을_읽지_못하면_까닭만_보인다()
     {
         HeadlessUi.Run(() =>
@@ -191,6 +226,7 @@ public sealed class MainWindowTests
             {
                 Assert.Empty(window.CardViews);
                 Assert.Equal("tools.json을 읽지 못했다 — 없다", window.StatusText);
+                Assert.False(window.GuideButton.IsVisible);
             }
             finally
             {
@@ -217,8 +253,8 @@ public sealed class MainWindowTests
 
         public FakeStarter Starter { get; } = new();
 
-        public LauncherSession Open()
-            => new(Paths, Fake.Tools(_tools), new FolderReleaseSource(Source), Starter, new ToolVersion(0, 1, 0));
+        public LauncherSession Open(ToolsFile? tools = null)
+            => new(Paths, tools ?? Fake.Tools(_tools), new FolderReleaseSource(Source), Starter, new ToolVersion(0, 1, 0));
 
         public void Dispose() => _temp.Dispose();
     }

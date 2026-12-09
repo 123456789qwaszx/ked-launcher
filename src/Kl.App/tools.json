@@ -1,5 +1,11 @@
 {
   "format": "ked-launcher-tools/1",
   "owner": "123456789qwaszx",
-  "tools": ["ked-story-director", "ked-story-tools", "ked-motion-tool-characterRig"]
+  "tools": ["ked-story-director", "ked-story-tools", "ked-motion-tool-characterRig"],
+  "guide": "https://github.com/123456789qwaszx/ked-launcher/blob/main/docs/GUIDE.md",
+  "guides": {
+    "ked-story-director": "https://github.com/123456789qwaszx/ked-story-director/blob/main/docs/writer-guide.md",
+    "ked-story-tools": "https://github.com/123456789qwaszx/ked-story-tools/blob/main/docs/USER-GUIDE.md",
+    "ked-motion-tool-characterRig": "https://github.com/123456789qwaszx/ked-motion-tool-characterRig/blob/main/docs/guide/README.md"
+  }
 }

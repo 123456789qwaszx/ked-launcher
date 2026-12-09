@@ -84,11 +84,20 @@ KedLauncher\
 {
   "format": "ked-launcher-tools/1",
   "owner": "123456789qwaszx",
-  "tools": ["ked-story-director", "ked-story-tools", "ked-motion-tool-characterRig"]
+  "tools": ["ked-story-director", "ked-story-tools", "ked-motion-tool-characterRig"],
+  "guide": "https://github.com/123456789qwaszx/ked-launcher/blob/main/docs/GUIDE.md",
+  "guides": {
+    "ked-story-director": "https://github.com/123456789qwaszx/ked-story-director/blob/main/docs/writer-guide.md",
+    "ked-story-tools": "https://github.com/123456789qwaszx/ked-story-tools/blob/main/docs/USER-GUIDE.md",
+    "ked-motion-tool-characterRig": "https://github.com/123456789qwaszx/ked-motion-tool-characterRig/blob/main/docs/guide/README.md"
+  }
 }
 ```
 
 카드의 차례는 이 목록의 차례다(작가 → 연출가 → 애니메이터 — 일이 흐르는 차례).
+
+`guide`(처음 쓰는 사람의 안내 — 머리의 「처음이면 읽기」)와 `guides`(툴마다의 설명서 — 카드의 「쓰는 법」)는 없어도 된다. 있으면 https 주소여야
+하고, `guides`의 이름은 `tools`에 있어야 한다 — 아니면 `tools.json`을 거절한다. 설명서는 툴이 아니라 런처가 쥔다 — 릴리스를 새로 내지 않고 바꾼다.
 
 `state.json` — `{ "format": "ked-launcher-state/1", "picked": { "<tool>": "0.1.0" } }`. 없거나 깨졌으면 빈 것으로 본다.
 
@@ -195,7 +204,8 @@ tests\Kl.App.Tests    xunit — 화면은 헤드리스(HeadlessUi.Run · KL_REND
 
 ## 8. 화면
 
-창 하나. 위에서 아래로: 머리(이름 · 런처의 판 · 「새로 고침」) → 툴 카드(`tools.json`의 차례) → 알림 줄.
+창 하나. 위에서 아래로: 머리(이름 · 런처의 판 · 「처음이면 읽기 ↗」 · 「새로 고침」) → 툴 카드(`tools.json`의 차례) → 알림 줄.
+「처음이면 읽기 ↗」는 `tools.json`의 `guide`를 브라우저로 연다(없으면 서지 않는다).
 
 ### 8.1 카드
 
@@ -220,6 +230,7 @@ tests\Kl.App.Tests    xunit — 화면은 헤드리스(HeadlessUi.Run · KL_REND
 | 목록을 못 읽음 | 깔린 판 + "새 판을 확인하지 못했다" | 깔려 있으면 「실행」 |
 
 - 판을 고르는 칸(▾)은 깔린 판이 둘 이상일 때만 선다. 「이 판 지우기」는 깔려 있으면 늘 있다(작은 단추 — 고른 판을 지운다).
+- 「쓰는 법 ↗」는 `tools.json`의 `guides`에 적힌 그 툴의 설명서를 연다 — 깔기 전에도 선다(적어 둔 툴에만).
 - 「릴리스 노트 ↗」는 그 릴리스의 GitHub 쪽을 브라우저로 연다.
 - 짝이 어긋난 카드는 짝의 줄이 경고색이고 까닭이 붙는다(§7).
 - 이름 · 한 줄은 `release.json`에서 온다. 아직 아무 릴리스도 읽지 못한 툴은 저장소 이름으로 보인다.

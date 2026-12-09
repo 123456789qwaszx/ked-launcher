@@ -111,6 +111,11 @@ public sealed partial class MainWindow
             buttons.Children.Add(get);
         }
 
+        if (card.GuideUrl is { } guide)
+        {
+            buttons.Children.Add(view.AddButton("쓰는 법 ↗", () => OpenPage(guide), small: true));
+        }
+
         if (card.NotesUrl is { } notes)
         {
             buttons.Children.Add(view.AddButton("릴리스 노트 ↗", () => OpenPage(notes), small: true));

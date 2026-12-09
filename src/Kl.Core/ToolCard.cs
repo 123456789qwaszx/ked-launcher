@@ -30,6 +30,7 @@ public enum CardStatus
 /// <param name="PinLine">고른 판(없으면 받을 판)의 짝 한 줄.</param>
 /// <param name="PinWarnings">다른 툴과 어긋난 짝.</param>
 /// <param name="Notices">이 툴에 대해 알릴 것 — 확인하지 못했다 · 런처가 낡았다 · 건너뛴 릴리스.</param>
+/// <param name="GuideUrl">그 툴의 설명서(<c>tools.json</c>의 <c>guides</c>) — 깔기 전에도 연다.</param>
 public sealed record ToolCard(
     string Tool,
     string Title,
@@ -41,14 +42,16 @@ public sealed record ToolCard(
     string? PinLine,
     IReadOnlyList<string> PinWarnings,
     string? NotesUrl,
-    IReadOnlyList<string> Notices)
+    IReadOnlyList<string> Notices,
+    string? GuideUrl)
 {
     public static ToolCard Build(
         string tool,
         IReadOnlyList<InstalledVersion> installed,
         ToolVersion? pickedInState,
         ToolReleases releases,
-        IReadOnlyList<PinMismatch> mismatches)
+        IReadOnlyList<PinMismatch> mismatches,
+        string? guideUrl = null)
     {
         InstalledVersion? picked = Pick(installed, pickedInState);
         ReleaseManifest? latest = releases.Latest;
@@ -92,7 +95,8 @@ public sealed record ToolCard(
             shown is { Pins.Count: > 0 } ? string.Join(" · ", shown.Pins.Select(PinText)) : null,
             mismatches.Select(WarningText).ToList(),
             releases.Entry?.PageUrl is { } url && url.StartsWith("https://", StringComparison.Ordinal) ? url : null,
-            notices);
+            notices,
+            guideUrl);
     }
 
     /// <summary>고른 판 — 적어 둔 판이 깔려 있으면 그것, 아니면 깔린 것 가운데 가장 높은 판.</summary>

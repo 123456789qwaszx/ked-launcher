@@ -73,6 +73,9 @@ public sealed class LauncherSession
 
     public ToolVersion LauncherVersion => _launcherVersion;
 
+    /// <summary>처음 쓰는 사람의 안내(<c>tools.json</c>의 <c>guide</c>) — 없으면 <c>null</c>.</summary>
+    public string? Guide => _tools.Guide;
+
     /// <summary>런처 폴더에 쓸 수 없는 까닭 — 있으면 받기가 막힌다.</summary>
     public string? WriteProblem { get; }
 
@@ -113,7 +116,8 @@ public sealed class LauncherSession
                     installed[tool],
                     _state.Picked(tool),
                     _releases[tool],
-                    mismatches.TryGetValue(tool, out IReadOnlyList<PinMismatch>? found) ? found : []))
+                    mismatches.TryGetValue(tool, out IReadOnlyList<PinMismatch>? found) ? found : [],
+                    _tools.GuideOf(tool)))
                 .ToList();
         }
     }
@@ -198,7 +202,7 @@ public sealed class LauncherSession
             ? _runner.Run(picked)
             : new RunResult(false, "깔린 판이 없다");
 
-    /// <summary>주소를 브라우저로 연다 — 릴리스 노트 · 런처의 새 판.</summary>
+    /// <summary>주소를 브라우저로 연다 — 릴리스 노트 · 설명서 · 런처의 새 판.</summary>
     public string? OpenPage(string url) => _starter.Open(url);
 
     /// <summary>런처 자신의 릴리스 쪽.</summary>
