@@ -125,7 +125,7 @@ T1이 L5보다 앞서면 된다. L0 ~ L4는 지어낸 릴리스(폴더)로 짓�
 | G1 | 안내서 [`GUIDE.md`](GUIDE.md) — 흐름 · 툴마다 내는 것과 유니티로 가는 길 · 처음 한 번 잇기 · 매일의 흐름 · 막혔을 때 | 썼다 |
 | G2 | 런처 — 머리에 「처음이면 읽기 ↗」, 카드마다 「쓰는 법 ↗」. 주소는 런처의 `tools.json`(`guide` · `guides`)이 쥔다 — `release.json`에 칸을 더하면 세 툴이 새 판을 내야 닿고, 설명서의 자리는 판마다 바뀌지 않는다 | 지었다 — 런처의 다음 판(v0.1.1)에 든다 |
 | G3 | 명령줄로만 되는 잇기를 화면으로 — Story Tools의 짝(`st compose --out` → `compose.json`), Character Rig의 게임 파일 자리(`mt target` → `.game.json`). 런처로 받은 zip에는 `st` · `mt`가 없다 | 지었다 — Story Tools 「이야기 잇기…」(`StoryLink` — 짝을 적고 `staging`을 열어 곧바로 합친다), Character Rig 「게임 파일 자리…」(`GameTargets.Point` — `mt target`과 같은 함수, 이 툴이 쓰지 않은 파일은 한 번 더 묻고 덮는다). 두 툴의 다음 판에 든다. 안내서 3절을 화면으로 고쳤다 |
-| G4 | 유니티 쪽 받는 법 — 런타임 README에 씬 · `[VNAppBootstrap]`의 칸 | |
+| G4 | 유니티 쪽 받는 법 — 런타임 README에 씬 · `[VNAppBootstrap]`의 칸 | 썼다 — 런타임 README 「툴로 만든 것을 유니티에서 보기」(툴마다의 자리 · 칸 · 이모지 그림 · 재생 중 다시 읽기). 쓰다 본 것: 모션 · 이모지 칸을 비우면 시작할 때 한 번 읽을 뿐 재생 중에 다시 읽지 않는다 · 대본은 `Assets/Dialogue` 안에서만 찾는다 · 이모지 그림은 `Resources/Emojis/<이름>`(Sprite) — 안내서 3 · 5절에도 적었다 |
 
 ### 6.6 그 뒤 (차례 없음)
 

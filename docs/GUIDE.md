@@ -98,11 +98,16 @@ PC마다 한 번 합니다. 경로는 PC마다 다릅니다.
 **유니티(연출가 · 애니메이터)**
 
 1. `PresentationSample.unity`를 열고 하이어라키의 `[VNAppBootstrap]`을 고릅니다.
-2. **Story Folder** — 기본 `Assets/Dialogue/Story` 그대로 둡니다. 하위 폴더까지 읽으므로 이야기마다 폴더를 두면 됩니다.
-3. **Motions Json · More Motions Json · Emojis Json** — Character Rig가 쓰는 파일을 꽂습니다. 비워 두면 에디터에서만
-   `Assets/Dialogue/motions.json` · `emojis.json`을 읽습니다. 모션 파일이 여럿이면 More Motions Json에 더합니다(같은 이름이 두 파일에 있으면
-   콘솔에 오류가 뜨고 앞의 것을 씁니다).
-4. 씬을 저장합니다.
+2. **Story Folder** — 기본 `Assets/Dialogue/Story` 그대로 둡니다. 하위 폴더까지 읽으므로 이야기마다 폴더를 두면 됩니다. 바꾸더라도
+   `Assets/Dialogue` 안에 둡니다 — 대본(`.yarn`)은 거기서만 찾습니다.
+3. **Motions Json · More Motions Json · Emojis Json** — Character Rig가 쓰는 파일을 **꽂습니다**. 비워 두면 에디터에서
+   `Assets/Dialogue/motions.json` · `emojis.json`을 시작할 때 한 번 읽을 뿐, **재생 중에 고친 것을 다시 읽지 않습니다**. 모션 파일이 여럿이면
+   More Motions Json에 더합니다(같은 이름이 두 파일에 있으면 콘솔에 오류가 뜨고 앞의 것을 씁니다).
+4. 이모지를 쓰면 그 그림(PNG)을 `Resources/Emojis/` 폴더(예: `Assets/Samples/Content/Resources/Emojis/`)에 넣고 Texture Type을
+   **Sprite (2D and UI)** 로 둡니다 — 유니티는 이모지의 그림을 PNG의 이름으로 찾습니다.
+5. 씬을 저장합니다.
+
+유니티 쪽의 자세한 것은 런타임의 [README](https://github.com/123456789qwaszx/ked-presentation-runtime/blob/dev/README.md#툴로-만든-것을-유니티에서-보기)에 있습니다.
 
 ## 4. 매일의 흐름
 
@@ -113,8 +118,8 @@ PC마다 한 번 합니다. 경로는 PC마다 다릅니다.
 4. **유니티**에서 ▶ 재생 → 타이틀의 [처음부터] → 챕터 카드 → 장면.
    - 재생하는 동안 Yarn · 모션 · 이모지 파일이 바뀌면 0.5초 안에 다시 읽고 **지금 줄을 다시 틉니다**.
    - 챕터 · 장면이 새로 생겼거나 진행 JSON이 바뀌었으면 재생을 멈췄다 다시 켭니다(재생을 시작할 때 폴더를 훑습니다).
-   - 키: `Space` 다음 대사 · `R` 한 줄 되감기 · `T` 지금 줄 다시 · `좌/우 Ctrl`(누르는 동안) 빨리 넘기기 · `A` 자동 진행 · `F1` 자리 격자 ·
-     `F2` 인물 표지(F1 · F2는 에디터에서만).
+   - 키: `Space` 다음 대사 · `R` 한 줄 되감기 · `T` 지금 줄 다시 · `좌/우 Ctrl`(누르는 동안) 빨리 넘기기 · `A` 자동 진행 · `S` 빠르게 ·
+     `D` 느리게(0.5 → 0.25 — 몸짓을 볼 때) · `F1` 자리 격자 · `F2` 인물 표지(F1 · F2는 에디터에서만).
 
 ## 5. 막혔을 때
 
@@ -123,7 +128,8 @@ PC마다 한 번 합니다. 경로는 PC마다 다릅니다.
 | 유니티에서 챕터 카드가 하나도 없다 | Story Director의 진행 JSON 복제할 폴더(3절) · 검증 오류로 진행 JSON이 나가지 않았는지(Story Director의 [구성] 탭 「검증 보고」) |
 | 작가가 고친 대사가 유니티에 안 보인다 | Story Tools를 `staging` 폴더로 열었는지 · Story Tools 창으로 한 번 돌아왔는지(또는 F5) |
 | Story Tools에 "손으로 고친 게임 yarn" 띠가 선다 | 누가 유니티 폴더의 Yarn을 직접 고쳤다. 게임용 Yarn은 손대지 않는다 — 대사는 Story Director에서, 연출은 Story Tools에서. 「덮어쓰기」로 다시 합친다 |
-| 몸짓을 고쳤는데 그대로다 | Character Rig 상태 줄에 "게임에 썼다"가 떴는지(게임 파일 자리 — 3절) · 유니티의 Motions Json 칸에 그 파일이 꽂혔는지 |
+| 몸짓을 고쳤는데 그대로다 | Character Rig 상태 줄에 "게임에 썼다"가 떴는지(게임 파일 자리 — 3절) · 유니티의 Motions Json 칸에 그 파일이 꽂혔는지(비워 두면 재생 중에 다시 읽지 않는다) |
+| 이모지가 그림 없이 뜬다 | 그 PNG가 `Resources/Emojis/`에 같은 이름으로 있는지 · Texture Type이 Sprite인지(3절) |
 | 노드 이름이 겹친다는 알림 | 대사 Yarn이 유니티 폴더에도 복제되었다 — Story Director의 대사 Yarn 복제할 폴더를 비운다 |
 | 툴이 잠깐씩 멈춘다(Story Director) | 툴이 적어 둔 `%LOCALAPPDATA%\VnTool\logs\slow.log`를 개발자에게 보낸다 |
 
@@ -134,4 +140,4 @@ PC마다 한 번 합니다. 경로는 PC마다 다릅니다.
 | Story Director | zip 안의 「먼저 읽어주세요.txt」 | [작가 설명서](https://github.com/123456789qwaszx/ked-story-director/blob/main/docs/writer-guide.md) |
 | Story Tools | — | [화면의 쓰는 법](https://github.com/123456789qwaszx/ked-story-tools/blob/main/docs/USER-GUIDE.md) |
 | Character Rig | [그림 설명서](https://github.com/123456789qwaszx/ked-motion-tool-characterRig/blob/main/docs/guide/README.md) | [쓰는 법](https://github.com/123456789qwaszx/ked-motion-tool-characterRig/blob/main/docs/USER-GUIDE.md) |
-| 유니티(런타임) | [README의 사용법](https://github.com/123456789qwaszx/ked-presentation-runtime#사용법) | 대본의 꼴 · 커맨드 — 같은 README |
+| 유니티(런타임) | [README — 툴로 만든 것을 유니티에서 보기](https://github.com/123456789qwaszx/ked-presentation-runtime/blob/dev/README.md#툴로-만든-것을-유니티에서-보기) | 사용법 · 대본의 꼴 · 커맨드 — 같은 README |
