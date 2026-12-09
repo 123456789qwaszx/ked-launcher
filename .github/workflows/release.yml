@@ -1,0 +1,77 @@
+name: release
+
+# v로 시작하는 태그(v0.1.0 …)를 밀면 시험을 돌리고, Windows용 exe를 지어 zip과 release.json을 GitHub 릴리스에 붙인다.
+# 런처도 툴과 같은 약속을 지킨다(docs/SPEC.md §1 · §11) — 저장소 뿌리의 release.json은 바탕이고,
+# 판 번호 · zip의 이름과 지문은 여기서 채운다.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  # 굽기 전에 그 태그의 코드로 시험한다 — test.yml과 같은 자리(Linux)에서.
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build
+        run: dotnet build KedLauncher.sln --configuration Release
+      - name: Test
+        run: dotnet test KedLauncher.sln --no-build --configuration Release
+
+  windows:
+    needs: test
+    # exe에 매니페스트를 넣는 일은 Windows에서만 된다(NETSDK1074 — 경고가 빌드를 깬다).
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Publish
+        shell: pwsh
+        run: |
+          $version = '${{ github.ref_name }}'.TrimStart('v')
+          dotnet publish src/Kl.App/Kl.App.csproj -c Release -r win-x64 --self-contained `
+            -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:Version=$version -o publish
+          if (-not (Test-Path publish/tools.json)) { throw "tools.json이 exe 곁에 없다" }
+      - name: Zip
+        shell: pwsh
+        run: |
+          $asset = 'ked-launcher-${{ github.ref_name }}-win-x64.zip'
+          Compress-Archive -Path publish/* -DestinationPath $asset
+          "ASSET=$asset" | Out-File -FilePath $env:GITHUB_ENV -Append
+      - name: Release manifest
+        shell: pwsh
+        run: |
+          $version = '${{ github.ref_name }}'.TrimStart('v')
+          $manifest = Get-Content release.json -Raw -Encoding utf8 | ConvertFrom-Json
+          $manifest.version = $version
+          $package = $manifest.packages.'win-x64'
+          $package.asset = $package.asset.Replace('{version}', $version)
+          if ($package.asset -ne $env:ASSET) { throw "release.json의 zip 이름($($package.asset))이 지은 것($env:ASSET)과 다르다" }
+          $hash = (Get-FileHash $env:ASSET -Algorithm SHA256).Hash.ToLower()
+          $package | Add-Member -NotePropertyName sha256 -NotePropertyValue $hash
+          New-Item -ItemType Directory -Force manifest | Out-Null
+          $manifest | ConvertTo-Json -Depth 10 | Out-File -FilePath manifest/release.json -Encoding utf8NoBOM
+          Get-Content manifest/release.json
+      - name: Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = '${{ github.ref_name }}'
+          $notes = "docs/releases/$tag.md"
+          if (Test-Path $notes) {
+            gh release create $tag $env:ASSET manifest/release.json --title $tag --notes-file $notes
+          } else {
+            gh release create $tag $env:ASSET manifest/release.json --title $tag --generate-notes
+          }
