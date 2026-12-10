@@ -8,9 +8,9 @@ using Kl.Core;
 namespace Kl.App;
 
 /// <summary>
-/// 런처의 창 하나(docs/SPEC.md §8) — 머리(이름 · 처음이면 읽기 · 새로 고침) · 툴 카드 · 알림 줄.
-/// 화면은 <see cref="LauncherSession"/>이 말하는 카드를 그리고, 누른 것을 그대로 건넨다. 카드는 일이 있을 때마다 통째로 다시 짓는다.
-/// 카드 하나의 모양은 <c>MainWindow.Cards.cs</c>, 누른 뒤의 일은 <c>MainWindow.Actions.cs</c>.
+/// 런처의 창 하나(docs/SPEC.md §8) — 머리(이름 · 처음이면 읽기 · 새로 고침) · 프로젝트(이야기마다 재생 · 쓰기 · 연출) · 툴 카드 · 알림 줄.
+/// 화면은 <see cref="LauncherSession"/>이 말하는 프로젝트와 카드를 그리고, 누른 것을 그대로 건넨다. 일이 있을 때마다 통째로 다시 짓는다.
+/// 프로젝트의 모양과 일은 <c>MainWindow.Project.cs</c>, 카드 하나의 모양은 <c>MainWindow.Cards.cs</c>, 카드를 누른 뒤의 일은 <c>MainWindow.Actions.cs</c>.
 /// </summary>
 public sealed partial class MainWindow : Window
 {
@@ -20,6 +20,8 @@ public sealed partial class MainWindow : Window
 
     private readonly LauncherSession? _session;
     private readonly bool _refreshOnOpen;
+    private readonly StackPanel _project = new() { Spacing = 8, Margin = new Thickness(16, 4, 16, 12) };
+    private readonly TextBlock _toolsTitle = new() { Text = "툴 · 플레이어", FontSize = 13, FontWeight = FontWeight.SemiBold, Opacity = 0.8, Margin = new Thickness(16, 4, 16, 4) };
     private readonly StackPanel _cards = new() { Spacing = 10, Margin = new Thickness(16, 4, 16, 16) };
     private readonly TextBlock _status = new() { FontSize = 11, Opacity = 0.8, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
     private readonly Button _refresh = new() { Content = "새로 고침" };
@@ -39,7 +41,7 @@ public sealed partial class MainWindow : Window
 
         Title = "ked 런처";
         Width = 760;
-        Height = 620;
+        Height = 760;
         MinWidth = 560;
         MinHeight = 360;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
@@ -67,6 +69,15 @@ public sealed partial class MainWindow : Window
         Rebuild();
         Opened += OnOpened;
         Closed += (_, _) => CancelDownloads();
+
+        // 창으로 돌아오면 프로젝트 폴더를 다시 읽는다 — 툴에서 이야기를 더했거나 저장했을 수 있다. 달라진 것이 있을 때만 다시 짓는다.
+        Activated += (_, _) =>
+        {
+            if (_session is not null && ProjectSignature(_session.Project()) != _projectSignature)
+            {
+                RebuildProject();
+            }
+        };
     }
 
     // 코드로만 지은 창이다 — Window의 테마(바탕 · 글꼴)를 그대로 받는다.
@@ -137,7 +148,11 @@ public sealed partial class MainWindow : Window
         DockPanel.SetDock(statusBar, Dock.Bottom);
         shell.Children.Add(header);
         shell.Children.Add(statusBar);
-        shell.Children.Add(new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = _cards });
+        shell.Children.Add(new ScrollViewer
+        {
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            Content = new StackPanel { Children = { _project, _toolsTitle, _cards } },
+        });
         return shell;
     }
 

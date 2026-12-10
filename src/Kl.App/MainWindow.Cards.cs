@@ -15,9 +15,10 @@ public sealed partial class MainWindow
     /// <summary>지금 그려진 카드 — 시험이 글과 단추를 보고 누른다.</summary>
     internal IReadOnlyList<CardView> CardViews => _views;
 
-    /// <summary>카드를 통째로 다시 짓는다 — 세션이 말하는 그대로.</summary>
+    /// <summary>프로젝트와 카드를 통째로 다시 짓는다 — 세션이 말하는 그대로.</summary>
     private void Rebuild()
     {
+        RebuildProject();
         _cards.Children.Clear();
         _views.Clear();
 

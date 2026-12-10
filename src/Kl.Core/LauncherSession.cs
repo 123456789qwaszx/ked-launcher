@@ -8,12 +8,19 @@ public sealed class LauncherSession
 {
     public const string SelfTool = "ked-launcher";
 
+    /// <summary>플레이어의 묶음에 든 견본 프로젝트 — 깐 판의 폴더 바로 아래(런타임 docs/PLAN_player.md §5.4).</summary>
+    public const string SampleFolderName = "sample-project";
+
+    /// <summary>플레이어의 자리 파일 — 런처로 깔지 않은 플레이어(소스에서 지은 것)를 「재생」이 찾는 곳(docs/SPEC.md §6.1).</summary>
+    public const string PlayerLocationName = "player";
+
     private readonly LauncherPaths _paths;
     private readonly ToolsFile _tools;
     private readonly ReleaseCatalog _catalog;
     private readonly InstalledTools _installed;
     private readonly ToolInstaller _installer;
     private readonly ToolRunner _runner;
+    private readonly PlayerLink _player;
     private readonly IProcessStarter _starter;
     private readonly LauncherState _state;
     private readonly ProgramLocations? _locations;
@@ -41,6 +48,7 @@ public sealed class LauncherSession
         _installed = new InstalledTools(paths);
         _installer = new ToolInstaller(source, paths);
         _runner = new ToolRunner(starter);
+        _player = new PlayerLink(starter);
         _state = LauncherState.Load(paths.StateFile);
 
         WriteProblem = paths.WriteProblem();
@@ -296,6 +304,133 @@ public sealed class LauncherSession
         => ToolCard.Pick(_installed.List(tool), _state.Picked(tool)) is { } picked
             ? _runner.Run(picked)
             : new RunResult(false, "깔린 판이 없다");
+
+    // ── 프로젝트(docs/SPEC.md §8.4 · §8.5) ─────────────────────────────────
+
+    /// <summary>연 프로젝트 폴더 — 마지막에 연 것이 맨 앞이다(지금 보이는 프로젝트).</summary>
+    public IReadOnlyList<string> RecentProjects => _state.Projects;
+
+    /// <summary>
+    /// 지금 보이는 프로젝트를 폴더에서 다시 읽는다 — 진실은 폴더다(이야기를 더하거나 빼면 다음에 읽을 때 따라온다).
+    /// 연 프로젝트가 없으면 <c>null</c>. 폴더가 사라졌거나 읽지 못하면 까닭이 든 결과.
+    /// </summary>
+    public ProjectRead? Project() => _state.Projects.Count > 0 ? KedProject.Read(_state.Projects[0]) : null;
+
+    /// <summary>
+    /// 프로젝트를 연다 — 고른 폴더에서 위로 올라가며 <c>ked-project.json</c>을 찾는다(이야기 폴더를 골라도 그 프로젝트가 열린다).
+    /// 읽었으면 맨 앞에 기억한다. 프로젝트가 아니면 기억하지 않고 까닭을 돌려준다.
+    /// </summary>
+    public ProjectRead OpenProject(string folder)
+    {
+        if (KedProject.Find(folder) is not { } project)
+        {
+            return new ProjectRead(null, $"프로젝트가 아니다 — 이 폴더와 그 위에 {KedProject.FileName}이 없다: {folder}");
+        }
+
+        ProjectRead read = KedProject.Read(project);
+
+        if (read.Project is not null)
+        {
+            _state.TouchProject(project);
+        }
+
+        return read;
+    }
+
+    /// <summary>그 프로젝트를 목록에서 잊는다 — 폴더는 건드리지 않는다.</summary>
+    public void ForgetProject(string folder) => _state.ForgetProject(folder);
+
+    /// <summary>
+    /// 지금 프로젝트의 이야기를 플레이어에서 처음부터 튼다(<see cref="PlayerLink"/>). 플레이어는 런처가 깐 것(고른 판)이고,
+    /// 깔지 않았으면 PC의 자리 파일이 가리키는 것이다(소스에서 지은 플레이어를 한 번 켠 PC).
+    /// </summary>
+    public PlayResult Play(string story)
+    {
+        if (_state.Projects.Count == 0)
+        {
+            return new PlayResult(PlayOutcome.Failed, "연 프로젝트가 없다");
+        }
+
+        return _player.PlayStory(_state.Projects[0], story, PlayerExecutable());
+    }
+
+    private string? PlayerExecutable()
+    {
+        if (_tools.ToolOf(ToolsFile.PlayerRole) is { } tool
+            && ToolCard.Pick(_installed.List(tool), _state.Picked(tool)) is { } picked
+            && ToolRunner.Executable(picked, out _) is { } executable)
+        {
+            return executable;
+        }
+
+        return _locations?.Read(PlayerLocationName);
+    }
+
+    /// <summary>
+    /// 그 일을 맡은 툴(<c>tools.json</c>의 <c>roles</c>)을 열 것의 경로와 함께 연다 — 「쓰기」는 이야기의 프로젝트 파일, 「연출」은
+    /// 이야기 폴더, 「몸짓」은 저작본. 툴은 받은 것을 연 채 뜬다(인자를 받기 전의 판은 그냥 뜬다).
+    /// </summary>
+    public RunResult OpenWith(string role, string path)
+    {
+        if (_tools.ToolOf(role) is not { } tool)
+        {
+            return new RunResult(false, $"이 런처의 tools.json에 그 일({role})을 맡은 툴이 없다");
+        }
+
+        return ToolCard.Pick(_installed.List(tool), _state.Picked(tool)) is { } picked
+            ? _runner.Run(picked, path)
+            : new RunResult(false, "그 툴이 깔려 있지 않다 — 아래 카드에서 받는다");
+    }
+
+    /// <summary>그 일을 맡은 툴의 이름 — 깔린 판의 이름, 없으면 저장소 이름. 맡은 툴이 없으면 <c>null</c>.</summary>
+    public string? ToolTitle(string role)
+    {
+        if (_tools.ToolOf(role) is not { } tool)
+        {
+            return null;
+        }
+
+        return ToolCard.Pick(_installed.List(tool), _state.Picked(tool))?.Manifest.Name ?? tool;
+    }
+
+    /// <summary>깐 플레이어(고른 판)의 판 — 깔리지 않았으면 <c>null</c>.</summary>
+    public ToolVersion? InstalledPlayer
+        => _tools.ToolOf(ToolsFile.PlayerRole) is { } tool ? ToolCard.Pick(_installed.List(tool), _state.Picked(tool))?.Version : null;
+
+    /// <summary>
+    /// 프로젝트가 맞춘 플레이어의 판(<c>player</c> 칸)과 깐 플레이어를 견준 한 줄 — "맞음"이거나 "새 판이 필요함". 칸이 없으면 <c>null</c>.
+    /// </summary>
+    public PlayerMatch? MatchPlayer(ProjectView project)
+        => project.Player is { } wanted ? PlayerMatch.Of(wanted, InstalledPlayer) : null;
+
+    /// <summary>
+    /// 견본 프로젝트를 받는다 — 깐 플레이어 곁의 견본을 <paramref name="parent"/> 안에 <c>sample-project</c> 폴더로 복사하고 연다.
+    /// 깐 폴더 안의 견본은 손대지 않는 본보기다(판을 갈면 잃는다) — 고쳐 볼 것은 이 사본이다.
+    /// </summary>
+    public ProjectRead TakeSample(string parent)
+    {
+        if (_tools.ToolOf(ToolsFile.PlayerRole) is not { } tool
+            || ToolCard.Pick(_installed.List(tool), _state.Picked(tool)) is not { } picked)
+        {
+            return new ProjectRead(null, "견본은 플레이어의 묶음에 들어 있다 — 아래 Player 카드에서 플레이어를 먼저 받는다");
+        }
+
+        string destination = Path.Combine(parent, SampleFolderName);
+
+        return KedProject.CopySample(Path.Combine(picked.Directory, SampleFolderName), destination) is { } problem
+            ? new ProjectRead(null, $"견본을 받지 못했다 — {problem}")
+            : OpenProject(destination);
+    }
+
+    /// <summary>빈 프로젝트의 틀을 그 폴더에 세우고 연다 — 깐 플레이어가 있으면 그 판을 <c>player</c> 칸에 적는다.</summary>
+    public ProjectRead NewProject(string folder)
+    {
+        string? player = InstalledPlayer is { } version ? PlayerMatch.Short(version) : null;
+
+        return KedProject.Create(folder, player) is { } problem
+            ? new ProjectRead(null, $"프로젝트를 만들지 못했다 — {problem}")
+            : OpenProject(folder);
+    }
 
     /// <summary>주소를 브라우저로 연다 — 릴리스 노트 · 설명서 · 런처의 새 판.</summary>
     public string? OpenPage(string url) => _starter.Open(url);

@@ -1,0 +1,305 @@
+using System.Text;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace Kl.Core;
+
+/// <summary>프로젝트 안의 이야기 하나 — <c>stories/&lt;이야기&gt;</c>. 이름은 폴더 이름이다(게임 쪽 <c>game/story/&lt;이야기&gt;</c>도 같다).</summary>
+/// <param name="Manuscript">Story Director의 프로젝트 파일(<c>*.vnproject.json</c>) — 폴더에 꼭 하나 있을 때만. 없거나 여럿이면 <c>null</c>.</param>
+/// <param name="HasStaging">연출 층(<c>staging</c> 폴더)이 있다 — Story Tools로 연출을 붙인 이야기다.</param>
+/// <param name="HasGame">플레이어가 읽을 것(<c>game/story/&lt;이야기&gt;</c>의 진행 JSON)이 있다 — 틀 수 있다.</param>
+public sealed record ProjectStory(string Name, string Folder, string? Manuscript, bool HasStaging, bool HasGame);
+
+/// <summary>프로젝트 폴더를 읽은 모습(docs/SPEC.md §8.4) — 화면은 이것을 그린다.</summary>
+/// <param name="Name">프로젝트 파일의 <c>name</c> — 없으면 폴더 이름.</param>
+/// <param name="Player">프로젝트가 맞춘 플레이어의 판(<c>player</c> 칸 — "0.1") — 적지 않았으면 <c>null</c>.</param>
+/// <param name="Stories">이야기 — 이름 순.</param>
+/// <param name="MotionFiles">어휘 몸짓 · 이모지의 저작본(<c>motions/*.motion-authoring.json</c>) — 이름 순.</param>
+public sealed record ProjectView(string Folder, string Name, string? Player, IReadOnlyList<ProjectStory> Stories, IReadOnlyList<string> MotionFiles);
+
+/// <summary>읽은 결과 — 읽었으면 <paramref name="Project"/>, 못 읽었으면 <paramref name="Problem"/>에 까닭.</summary>
+public sealed record ProjectRead(ProjectView? Project, string? Problem);
+
+/// <summary>
+/// <b>프로젝트 폴더</b>(런타임 docs/PLAN_player.md §4) — 뿌리에 <c>ked-project.json</c>이 있는 폴더. 이야기는 <c>stories/&lt;이야기&gt;/</c>에,
+/// 플레이어가 읽는 것은 <c>game/</c>에 있다. 이야기의 목록은 어디에도 적지 않는다 — <c>stories/</c> 아래의 폴더가 곧 목록이다.
+/// 런처는 읽기만 한다 — 프로젝트의 틀을 새로 세울 때(<see cref="Create"/>)와 견본을 복사할 때(<see cref="CopySample"/>)만 쓴다.
+/// </summary>
+public static class KedProject
+{
+    public const string FileName = "ked-project.json";
+
+    public const string FormatPrefix = "ked-project/";
+
+    /// <summary>이 런처가 아는 프로젝트 파일의 판.</summary>
+    public const int KnownFormat = 1;
+
+    public const string StoriesFolderName = "stories";
+
+    public const string GameFolderName = "game";
+
+    public const string GameStoryFolderName = "story";
+
+    public const string MotionsFolderName = "motions";
+
+    public const string StagingFolderName = "staging";
+
+    public const string ManuscriptSuffix = ".vnproject.json";
+
+    public const string MotionAuthoringSuffix = ".motion-authoring.json";
+
+    private const string ProgressionSuffix = ".progression.json";
+
+    // 프로젝트를 복사할 때 두고 가는 것 — 플레이어와 툴이 주고받는 PC마다의 파일(런타임 docs/PLAN_player.md §5).
+    private static readonly string[] PerMachineFiles = ["player.log", "player-request.json", "player.lock"];
+    private const string TempSuffix = ".tmp";
+
+    private static readonly UTF8Encoding Utf8 = new(encoderShouldEmitUTF8Identifier: false);
+
+    /// <summary>그 폴더가 든 프로젝트 — 그 폴더에서 위로 올라가며 프로젝트 파일을 찾는다. 프로젝트 밖이면 <c>null</c>.</summary>
+    public static string? Find(string folder)
+    {
+        try
+        {
+            for (string? current = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)); current is not null; current = Path.GetDirectoryName(current))
+            {
+                if (File.Exists(Path.Combine(current, FileName)))
+                {
+                    return current;
+                }
+            }
+        }
+        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            // 경로로 읽을 수 없는 글이다 — 프로젝트가 아니다.
+        }
+
+        return null;
+    }
+
+    /// <summary>프로젝트 폴더(뿌리)를 읽는다. 던지지 않는다 — 못 읽으면 까닭을 돌려준다.</summary>
+    public static ProjectRead Read(string project)
+    {
+        string file = Path.Combine(project, FileName);
+        string name = Path.GetFileName(Path.TrimEndingDirectorySeparator(project));
+        string? player = null;
+
+        try
+        {
+            if (!File.Exists(file))
+            {
+                return new ProjectRead(null, $"프로젝트가 아니다 — {FileName}이 없다: {project}");
+            }
+
+            if (JsonNode.Parse(File.ReadAllText(file)) is not JsonObject root)
+            {
+                return new ProjectRead(null, $"{FileName}이 JSON 객체가 아니다");
+            }
+
+            if (root["format"]?.GetValueKind() != JsonValueKind.String
+                || root["format"]!.GetValue<string>() is not { } format
+                || !format.StartsWith(FormatPrefix, StringComparison.Ordinal)
+                || !int.TryParse(format.AsSpan(FormatPrefix.Length), out int number))
+            {
+                return new ProjectRead(null, $"{FileName}의 format이 {FormatPrefix}{KnownFormat}이 아니다");
+            }
+
+            if (number > KnownFormat)
+            {
+                return new ProjectRead(null, $"이 프로젝트를 읽으려면 런처를 새 판으로 바꾼다({format})");
+            }
+
+            if (root["name"]?.GetValueKind() == JsonValueKind.String && root["name"]!.GetValue<string>() is { Length: > 0 } written)
+            {
+                name = written;
+            }
+
+            if (root["player"]?.GetValueKind() == JsonValueKind.String && root["player"]!.GetValue<string>() is { Length: > 0 } wanted)
+            {
+                player = wanted;
+            }
+
+            return new ProjectRead(new ProjectView(project, name, player, ReadStories(project), ReadMotionFiles(project)), null);
+        }
+        catch (JsonException exception)
+        {
+            return new ProjectRead(null, $"{FileName}이 JSON이 아니다 — {exception.Message}");
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return new ProjectRead(null, $"프로젝트 폴더를 읽지 못했다 — {exception.Message}");
+        }
+    }
+
+    private static List<ProjectStory> ReadStories(string project)
+    {
+        string stories = Path.Combine(project, StoriesFolderName);
+        List<ProjectStory> found = [];
+
+        if (!Directory.Exists(stories))
+        {
+            return found;
+        }
+
+        foreach (string folder in Directory.GetDirectories(stories).Order(StringComparer.OrdinalIgnoreCase))
+        {
+            string name = Path.GetFileName(folder);
+
+            if (name.StartsWith('.'))
+            {
+                continue;
+            }
+
+            string[] manuscripts = Directory.GetFiles(folder, "*" + ManuscriptSuffix)
+                .Where(path => path.EndsWith(ManuscriptSuffix, StringComparison.OrdinalIgnoreCase))
+                .ToArray();
+
+            string game = Path.Combine(project, GameFolderName, GameStoryFolderName, name);
+
+            found.Add(new ProjectStory(
+                name,
+                folder,
+                manuscripts.Length == 1 ? manuscripts[0] : null,
+                Directory.Exists(Path.Combine(folder, StagingFolderName)),
+                Directory.Exists(game) && Directory.EnumerateFiles(game, "*" + ProgressionSuffix).Any()));
+        }
+
+        return found;
+    }
+
+    private static List<string> ReadMotionFiles(string project)
+    {
+        string motions = Path.Combine(project, MotionsFolderName);
+
+        return Directory.Exists(motions)
+            ? [.. Directory.GetFiles(motions, "*" + MotionAuthoringSuffix)
+                .Where(path => path.EndsWith(MotionAuthoringSuffix, StringComparison.OrdinalIgnoreCase))
+                .Order(StringComparer.OrdinalIgnoreCase)]
+            : [];
+    }
+
+    /// <summary>
+    /// 빈 프로젝트의 틀을 세운다(docs/SPEC.md §8.5) — <c>ked-project.json</c> · <c>.gitignore</c> · <c>.gitattributes</c> · <c>stories/</c> · <c>game/</c>.
+    /// 이미 프로젝트이거나 그 이름의 것이 있으면 손대지 않고 까닭을 돌려준다. 이름은 폴더 이름이다.
+    /// </summary>
+    /// <param name="player">맞출 플레이어의 판("0.1") — 모르면 <c>null</c>(칸을 적지 않는다).</param>
+    public static string? Create(string folder, string? player)
+    {
+        try
+        {
+            string project = Path.GetFullPath(folder);
+
+            if (Find(project) is { } outer)
+            {
+                return outer == Path.TrimEndingDirectorySeparator(project)
+                    ? "이미 프로젝트다 — 이 폴더에 ked-project.json이 있다"
+                    : $"프로젝트 안에는 프로젝트를 만들지 않는다 — 바깥 폴더가 프로젝트다: {outer}";
+            }
+
+            foreach (string taken in new[] { StoriesFolderName, GameFolderName, ".gitignore", ".gitattributes" })
+            {
+                if (Directory.Exists(Path.Combine(project, taken)) || File.Exists(Path.Combine(project, taken)))
+                {
+                    return $"이 폴더에 이미 {taken}이(가) 있다 — 빈 폴더를 고른다";
+                }
+            }
+
+            Directory.CreateDirectory(Path.Combine(project, StoriesFolderName));
+            Directory.CreateDirectory(Path.Combine(project, GameFolderName));
+
+            JsonObject root = new()
+            {
+                ["format"] = FormatPrefix + KnownFormat,
+                ["name"] = Path.GetFileName(Path.TrimEndingDirectorySeparator(project)),
+            };
+
+            if (player is not null)
+            {
+                root["player"] = player;
+            }
+
+            JsonSerializerOptions options = new() { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
+            File.WriteAllText(Path.Combine(project, FileName), root.ToJsonString(options).ReplaceLineEndings("\n") + "\n", Utf8);
+            File.WriteAllText(Path.Combine(project, ".gitignore"), GitIgnore, Utf8);
+            File.WriteAllText(Path.Combine(project, ".gitattributes"), GitAttributes, Utf8);
+            return null;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return exception.Message;
+        }
+    }
+
+    /// <summary>
+    /// 견본 프로젝트를 복사한다(docs/SPEC.md §8.5) — <paramref name="source"/>(깐 플레이어 곁의 견본)를 <paramref name="destination"/>에.
+    /// 받는 폴더가 이미 있으면 손대지 않는다. PC마다의 파일(기록 · 요청 · 잠금 · 임시 파일)은 두고 간다. 못 하면 까닭을 돌려준다.
+    /// </summary>
+    public static string? CopySample(string source, string destination)
+    {
+        try
+        {
+            if (!File.Exists(Path.Combine(source, FileName)))
+            {
+                return $"견본이 없다 — {source}";
+            }
+
+            if (Directory.Exists(destination) || File.Exists(destination))
+            {
+                return $"이미 있다 — {destination}";
+            }
+
+            if (Find(Path.GetDirectoryName(Path.GetFullPath(destination)) ?? destination) is { } outer)
+            {
+                return $"프로젝트 안에는 받지 않는다 — {outer}";
+            }
+
+            // 빈 폴더도 옮긴다 — 폴더가 있다는 것이 뜻인 자리가 있다(연출 층 staging · 빈 stories).
+            Directory.CreateDirectory(destination);
+
+            foreach (string folder in Directory.GetDirectories(source, "*", SearchOption.AllDirectories))
+            {
+                Directory.CreateDirectory(Path.Combine(destination, Path.GetRelativePath(source, folder)));
+            }
+
+            foreach (string file in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
+            {
+                string relative = Path.GetRelativePath(source, file);
+
+                if (relative.EndsWith(TempSuffix, StringComparison.OrdinalIgnoreCase)
+                    || PerMachineFiles.Contains(relative, StringComparer.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                string target = Path.Combine(destination, relative);
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                File.Copy(file, target);
+            }
+
+            return null;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return exception.Message;
+        }
+    }
+
+    // 견본 프로젝트(런타임 sample-project)의 것과 같다 — 툴이 쓰는 글은 LF이고, PC마다의 파일은 올리지 않는다.
+    private const string GitIgnore =
+        "# 플레이어와 툴이 주고받는 파일 — Git에 올리지 않는다.\n" +
+        "# 기록(켤 때마다 새로 쓴다)\n" +
+        "player.log\n" +
+        "# 툴이 플레이어에게 보내는 요청\n" +
+        "player-request.json\n" +
+        "# 켜져 있음의 표시 — 플레이어가 도는 동안 쥔다\n" +
+        "player.lock\n" +
+        "# 툴이 한 번에 바꿔 쓰려고 잠깐 두는 파일\n" +
+        "*.tmp\n";
+
+    private const string GitAttributes =
+        "# 툴이 쓰고 읽는 글은 줄 끝이 LF다 — 툴은 마지막으로 쓴 파일의 지문(바이트)을 적어 둔다.\n" +
+        "*.yarn text eol=lf\n" +
+        "*.json text eol=lf\n";
+}
