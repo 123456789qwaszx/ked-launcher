@@ -16,6 +16,8 @@ public sealed class LauncherSession
     private readonly ToolRunner _runner;
     private readonly IProcessStarter _starter;
     private readonly LauncherState _state;
+    private readonly ProgramLocations? _locations;
+    private readonly Dictionary<string, string> _locationProblems = new(StringComparer.Ordinal);
     private readonly ToolVersion _launcherVersion;
     private readonly Dictionary<string, ToolReleases> _releases = new(StringComparer.Ordinal);
     private readonly Lock _gate = new();
@@ -27,11 +29,13 @@ public sealed class LauncherSession
         IReleaseSource source,
         IProcessStarter starter,
         ToolVersion launcherVersion,
-        Func<DateTimeOffset>? clock = null)
+        Func<DateTimeOffset>? clock = null,
+        ProgramLocations? locations = null)
     {
         _paths = paths;
         _tools = tools;
         _starter = starter;
+        _locations = locations;
         _launcherVersion = launcherVersion;
         _catalog = new ReleaseCatalog(source, paths, clock);
         _installed = new InstalledTools(paths);
@@ -52,6 +56,9 @@ public sealed class LauncherSession
         }
 
         _self = _catalog.Cached(SelfTool);
+
+        // 자리 파일이 없거나 죽은 자리를 가리키면 메운다 — 살아 있는 자리는 덮지 않는다(마지막에 켠 것이 이긴다).
+        WriteLocations(onlyMissing: true);
     }
 
     /// <summary>
@@ -68,7 +75,9 @@ public sealed class LauncherSession
             ? new FolderReleaseSource(folder)
             : new GitHubReleaseSource(tools.Owner, launcherVersion);
 
-        return new LauncherSession(paths, tools, source, new SystemProcessStarter(), launcherVersion);
+        return new LauncherSession(
+            paths, tools, source, new SystemProcessStarter(), launcherVersion,
+            locations: new ProgramLocations(ProgramLocations.DefaultDirectory()));
     }
 
     public ToolVersion LauncherVersion => _launcherVersion;
@@ -117,7 +126,8 @@ public sealed class LauncherSession
                     _state.Picked(tool),
                     _releases[tool],
                     mismatches.TryGetValue(tool, out IReadOnlyList<PinMismatch>? found) ? found : [],
-                    _tools.GuideOf(tool)))
+                    _tools.GuideOf(tool),
+                    LocationNotices(tool, installed[tool])))
                 .ToList();
         }
     }
@@ -170,6 +180,7 @@ public sealed class LauncherSession
         if (result.Ok)
         {
             _state.Pick(tool, manifest.Version);
+            WriteLocations(tool);
         }
 
         return result;
@@ -181,6 +192,7 @@ public sealed class LauncherSession
         if (_installed.List(tool).Any(i => i.Version == version))
         {
             _state.Pick(tool, version);
+            WriteLocations(tool);
         }
     }
 
@@ -194,7 +206,90 @@ public sealed class LauncherSession
             _state.Pick(tool, null);
         }
 
+        if (result.Ok)
+        {
+            // 지운 판을 가리키던 자리는 남은 판으로 옮긴다. 남은 판이 없으면 그대로 둔다 — 읽는 쪽이 "찾지 못했다"로 본다.
+            WriteLocations(tool);
+        }
+
         return result;
+    }
+
+    /// <summary>
+    /// 고른 판의 실행 파일 자리를 PC에 적는다(docs/SPEC.md §6.1) — <c>tools.json</c>의 <c>programs</c>에 적힌 것만.
+    /// 깔거나 판을 고르거나 지울 때는 그 툴의 것을 덮어쓰고, 켤 때는 없는 것 · 죽은 자리만 메운다.
+    /// </summary>
+    private void WriteLocations(string? tool = null, bool onlyMissing = false)
+    {
+        if (_locations is null || _tools.Programs is null)
+        {
+            return;
+        }
+
+        foreach ((string name, ProgramFile program) in _tools.Programs)
+        {
+            if (tool is not null && program.Tool != tool)
+            {
+                continue;
+            }
+
+            if (onlyMissing && _locations.Read(name) is not null)
+            {
+                continue;
+            }
+
+            if (ToolCard.Pick(_installed.List(program.Tool), _state.Picked(program.Tool)) is not { } picked)
+            {
+                continue;
+            }
+
+            string executable = Path.Combine(picked.Directory, program.File);
+
+            if (!File.Exists(executable))
+            {
+                // 이 판에 그 파일이 없다 — 카드가 알린다(LocationNotices).
+                continue;
+            }
+
+            if (_locations.Write(name, executable) is { } problem)
+            {
+                _locationProblems[name] = problem;
+            }
+            else
+            {
+                _locationProblems.Remove(name);
+            }
+        }
+    }
+
+    /// <summary>그 툴의 자리에 대해 카드가 알릴 것 — 고른 판에 그 파일이 없다 · 자리를 적지 못했다.</summary>
+    private List<string> LocationNotices(string tool, IReadOnlyList<InstalledVersion> installed)
+    {
+        List<string> notices = [];
+
+        if (_locations is null || _tools.Programs is null || ToolCard.Pick(installed, _state.Picked(tool)) is not { } picked)
+        {
+            return notices;
+        }
+
+        foreach ((string name, ProgramFile program) in _tools.Programs)
+        {
+            if (program.Tool != tool)
+            {
+                continue;
+            }
+
+            if (!File.Exists(Path.Combine(picked.Directory, program.File)))
+            {
+                notices.Add($"이 판에는 {program.File} 파일이 없다 — 다른 툴이 찾지 못한다({name}.txt에 자리를 적지 않았다)");
+            }
+            else if (_locationProblems.TryGetValue(name, out string? problem))
+            {
+                notices.Add($"{program.File} 파일의 자리를 PC에 적지 못했다 — {problem}");
+            }
+        }
+
+        return notices;
     }
 
     public RunResult Run(string tool)

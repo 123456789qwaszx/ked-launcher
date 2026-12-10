@@ -1,7 +1,17 @@
 {
   "format": "ked-launcher-tools/1",
   "owner": "123456789qwaszx",
-  "tools": ["ked-story-director", "ked-story-tools", "ked-motion-tool-characterRig"],
+  "tools": ["ked-story-director", "ked-story-tools", "ked-motion-tool-characterRig", "ked-presentation-runtime"],
+  "roles": {
+    "writer": "ked-story-director",
+    "stager": "ked-story-tools",
+    "rigger": "ked-motion-tool-characterRig",
+    "player": "ked-presentation-runtime"
+  },
+  "programs": {
+    "player": { "tool": "ked-presentation-runtime", "file": "KedPlayer.exe" },
+    "st": { "tool": "ked-story-tools", "file": "st.exe" }
+  },
   "guide": "https://github.com/123456789qwaszx/ked-launcher/blob/main/docs/GUIDE.md",
   "guides": {
     "ked-story-director": "https://github.com/123456789qwaszx/ked-story-director/blob/main/docs/writer-guide.md",

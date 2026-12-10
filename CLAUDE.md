@@ -43,6 +43,7 @@ KED_LAUNCHER_SOURCE=<폴더> dotnet run --project src/Kl.App
 - **시험은 네트워크와 진짜 툴을 쓰지 않는다** — 릴리스는 지어낸 폴더(`Fake.Release`), GitHub의 답은 본뜬 JSON과 가짜 핸들러, 깔기는 임시 폴더, 프로세스는 가짜다. 시험의 툴 이름 · 판 · 짝은 지어낸 것이다.
 - **던지지 않고 결과로 답한다** — 목록 · 받기 · 깔기 · 지우기 · 실행은 상태나 까닭을 돌려주고, 화면은 그것을 알림 줄에 적는다. 한 툴의 잘못이 다른 카드를 막지 않는다. 잘못을 조용히 넘기지 않는다(`docs/SPEC.md` §9).
 - **런처가 쓰는 것은 런처 폴더 안뿐이다**(`tools\` · `cache\` · `downloads\` · `state.json`). 툴의 설정(`%APPDATA%`)을 읽거나 고치지 않는다. 깔린 것의 진실은 폴더다 — 따로 적는 목록을 두지 않는다.
+  예외는 PC의 자리 파일 둘뿐이다(`%LOCALAPPDATA%\Ked\programs\player.txt` · `st.txt` — `docs/SPEC.md` §6.1). **시험은 이 PC의 진짜 자리를 고치지 않는다** — `LauncherSession`에 `ProgramLocations`를 주지 않으면 적지 않고, 시험은 임시 폴더의 것을 준다.
 - **받은 것을 믿지 않는다** — `release.json`은 붙어 있던 자리(저장소 · 태그)와 맞아야 하고, zip의 항목과 여는 파일은 푼 폴더 밖을 가리킬 수 없다.
 - 화면의 기능에는 테스트 손잡이(`CardView` · `internal`)와 헤드리스 테스트를 붙인다. 카드가 보일 것을 정하는 일은 `Kl.Core`의 `ToolCard`에 둔다 — 화면 없이 시험한다.
 - 안 쓰는 기능은 흔적 없이 지운다 — 코드 · 주석 · 문서 · 테스트까지.

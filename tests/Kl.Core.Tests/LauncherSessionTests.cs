@@ -231,6 +231,92 @@ public sealed class LauncherSessionTests
         Assert.Equal(InstallOutcome.Failed, result.Outcome);
     }
 
+    [Fact]
+    public async Task 깔면_고른_판의_실행_파일_자리를_PC에_적고_판을_고르거나_지우면_따라_옮긴다()
+    {
+        using Bench bench = new(A, B);
+        ToolsFile tools = Programs(("cli", A, "bin/cli.exe"), ("main", B, Fake.Run));
+        Fake.Release(bench.Source, A, "0.1.0", extraEntries: new[] { "bin/cli.exe" });
+        Fake.Release(bench.Source, B, "0.1.0");
+        LauncherSession session = bench.Open(tools: tools);
+        await session.RefreshAsync(CancellationToken.None);
+
+        Assert.Null(bench.Locations.Read("cli"));
+
+        await session.InstallAsync(A, null, CancellationToken.None);
+        string first = Path.Combine(bench.Paths.VersionDirectory(A, new ToolVersion(0, 1, 0)), "bin/cli.exe");
+
+        Assert.Equal(first, bench.Locations.Read("cli"));
+        Assert.Equal(first, File.ReadAllText(bench.Locations.FileOf("cli")));
+        Assert.Null(bench.Locations.Read("main"));
+
+        Fake.Release(bench.Source, A, "0.2.0", extraEntries: new[] { "bin/cli.exe" });
+        await session.RefreshAsync(CancellationToken.None);
+        await session.InstallAsync(A, null, CancellationToken.None);
+        string second = Path.Combine(bench.Paths.VersionDirectory(A, new ToolVersion(0, 2, 0)), "bin/cli.exe");
+
+        Assert.Equal(second, bench.Locations.Read("cli"));
+
+        session.Pick(A, new ToolVersion(0, 1, 0));
+        Assert.Equal(first, bench.Locations.Read("cli"));
+
+        session.Remove(A, new ToolVersion(0, 1, 0));
+        Assert.Equal(second, bench.Locations.Read("cli"));
+
+        // 남은 판이 없으면 자리 파일은 그대로다 — 가리키는 실행 파일이 없으니 읽는 쪽은 "찾지 못했다"로 본다.
+        session.Remove(A, new ToolVersion(0, 2, 0));
+        Assert.True(File.Exists(bench.Locations.FileOf("cli")));
+        Assert.Null(bench.Locations.Read("cli"));
+        Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(bench.Locations.FileOf("cli"))!, "*.tmp"));
+    }
+
+    [Fact]
+    public async Task 고른_판에_그_실행_파일이_없으면_자리를_적지_않고_카드가_알린다()
+    {
+        using Bench bench = new(A);
+        ToolsFile tools = Programs(("cli", A, "cli.exe"));
+        Fake.Release(bench.Source, A, "0.1.0");
+        LauncherSession session = bench.Open(tools: tools);
+        await session.RefreshAsync(CancellationToken.None);
+
+        Assert.DoesNotContain(Assert.Single(session.Cards()).Notices, notice => notice.Contains("cli.exe"));
+
+        await session.InstallAsync(A, null, CancellationToken.None);
+
+        Assert.False(File.Exists(bench.Locations.FileOf("cli")));
+        Assert.Contains(Assert.Single(session.Cards()).Notices, notice => notice.StartsWith("이 판에는 cli.exe 파일이 없다"));
+    }
+
+    [Fact]
+    public async Task 켤_때는_없는_자리와_죽은_자리만_메운다_살아_있는_자리는_덮지_않는다()
+    {
+        using Bench bench = new(A, B);
+        ToolsFile tools = Programs(("a", A, Fake.Run), ("b", B, Fake.Run));
+        Fake.Release(bench.Source, A, "0.1.0");
+        Fake.Release(bench.Source, B, "0.1.0");
+        LauncherSession first = bench.Open(tools: tools);
+        await first.RefreshAsync(CancellationToken.None);
+        await first.InstallAsync(A, null, CancellationToken.None);
+        await first.InstallAsync(B, null, CancellationToken.None);
+
+        // 누가 다른 자리의 것을 켰다(a — 살아 있는 자리), 자리 파일이 죽은 자리를 가리킨다(b).
+        string elsewhere = Path.Combine(bench.Source, "built-from-source.exe");
+        File.WriteAllText(elsewhere, "x");
+        bench.Locations.Write("a", elsewhere);
+        bench.Locations.Write("b", Path.Combine(bench.Source, "gone.exe"));
+
+        bench.Open(tools: tools);
+
+        Assert.Equal(elsewhere, bench.Locations.Read("a"));
+        Assert.Equal(Path.Combine(bench.Paths.VersionDirectory(B, new ToolVersion(0, 1, 0)), Fake.Run), bench.Locations.Read("b"));
+    }
+
+    private static ToolsFile Programs(params (string Name, string Tool, string File)[] programs)
+        => new(
+            "fake-owner",
+            programs.Select(p => p.Tool).Distinct().ToList(),
+            Programs: programs.ToDictionary(p => p.Name, p => new ProgramFile(p.Tool, p.File)));
+
     private sealed class Bench : IDisposable
     {
         private readonly TempFolder _temp = new();
@@ -241,7 +327,11 @@ public sealed class LauncherSessionTests
             _tools = tools;
             Source = _temp.Sub("source");
             Paths = new LauncherPaths(_temp.Sub("launcher"));
+            Locations = new ProgramLocations(Path.Combine(_temp.Root, "programs"));
         }
+
+        /// <summary>PC의 자리 파일 — 시험은 임시 폴더에 둔다.</summary>
+        public ProgramLocations Locations { get; }
 
         public string Source { get; }
 
@@ -249,8 +339,10 @@ public sealed class LauncherSessionTests
 
         public FakeStarter Starter { get; } = new();
 
-        public LauncherSession Open(ToolVersion? launcherVersion = null)
-            => new(Paths, Fake.Tools(_tools), new FolderReleaseSource(Source), Starter, launcherVersion ?? new ToolVersion(0, 1, 0));
+        public LauncherSession Open(ToolVersion? launcherVersion = null, ToolsFile? tools = null)
+            => new(
+                Paths, tools ?? Fake.Tools(_tools), new FolderReleaseSource(Source), Starter, launcherVersion ?? new ToolVersion(0, 1, 0),
+                locations: Locations);
 
         public void Dispose() => _temp.Dispose();
     }

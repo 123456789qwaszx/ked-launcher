@@ -33,6 +33,29 @@ public sealed class ConfigTests
         Assert.Equal("https://example.com/b", guided.GuideOf("b"));
     }
 
+    [Fact]
+    public void 자리를_적을_실행_파일과_일을_맡은_툴은_없어도_되고_있으면_tools의_툴이다()
+    {
+        ToolsFile plain = ToolsFile.Parse("""
+            { "format": "ked-launcher-tools/1", "owner": "o", "tools": ["a"] }
+            """);
+
+        Assert.Empty(plain.Programs!);
+        Assert.Null(plain.ToolOf(ToolsFile.PlayerRole));
+
+        ToolsFile full = ToolsFile.Parse("""
+            { "format": "ked-launcher-tools/1", "owner": "o", "tools": ["a", "b"],
+              "roles": { "player": "b", "writer": "a", "someday": "a" },
+              "programs": { "player": { "tool": "b", "file": "Player.exe" }, "cli": { "tool": "a", "file": "bin/cli.exe" } } }
+            """);
+
+        Assert.Equal("b", full.ToolOf(ToolsFile.PlayerRole));
+        Assert.Equal("a", full.ToolOf(ToolsFile.WriterRole));
+        Assert.Null(full.ToolOf(ToolsFile.StagerRole));
+        Assert.Equal(new ProgramFile("b", "Player.exe"), full.Programs!["player"]);
+        Assert.Equal(new ProgramFile("a", "bin/cli.exe"), full.Programs["cli"]);
+    }
+
     [Theory]
     [InlineData("not json")]
     [InlineData("""{ "format": "other/1", "owner": "o", "tools": [] }""")]
@@ -46,6 +69,14 @@ public sealed class ConfigTests
     [InlineData("""{ "format": "ked-launcher-tools/1", "owner": "o", "tools": ["a"], "guides": ["https://example.com"] }""")]
     [InlineData("""{ "format": "ked-launcher-tools/1", "owner": "o", "tools": ["a"], "guides": { "b": "https://example.com" } }""")]
     [InlineData("""{ "format": "ked-launcher-tools/1", "owner": "o", "tools": ["a"], "guides": { "a": 3 } }""")]
+    [InlineData("""{ "format": "ked-launcher-tools/1", "owner": "o", "tools": ["a"], "roles": ["a"] }""")]
+    [InlineData("""{ "format": "ked-launcher-tools/1", "owner": "o", "tools": ["a"], "roles": { "player": "b" } }""")]
+    [InlineData("""{ "format": "ked-launcher-tools/1", "owner": "o", "tools": ["a"], "programs": { "p": { "tool": "b", "file": "p.exe" } } }""")]
+    [InlineData("""{ "format": "ked-launcher-tools/1", "owner": "o", "tools": ["a"], "programs": { "p": { "tool": "a" } } }""")]
+    [InlineData("""{ "format": "ked-launcher-tools/1", "owner": "o", "tools": ["a"], "programs": { "p": { "tool": "a", "file": "../p.exe" } } }""")]
+    [InlineData("""{ "format": "ked-launcher-tools/1", "owner": "o", "tools": ["a"], "programs": { "p": { "tool": "a", "file": "C:/p.exe" } } }""")]
+    [InlineData("""{ "format": "ked-launcher-tools/1", "owner": "o", "tools": ["a"], "programs": { "../p": { "tool": "a", "file": "p.exe" } } }""")]
+    [InlineData("""{ "format": "ked-launcher-tools/1", "owner": "o", "tools": ["a"], "programs": { "p.txt": { "tool": "a", "file": "p.exe" } } }""")]
     public void 쓸_수_없는_tools_json은_까닭과_함께_거절한다(string json)
     {
         Assert.Throws<LauncherConfigException>(() => ToolsFile.Parse(json));
@@ -56,14 +87,27 @@ public sealed class ConfigTests
     {
         ToolsFile tools = ToolsFile.Read(Path.Combine(RepoRoot(), "src", "Kl.App", "tools.json"));
 
-        Assert.Equal(
-            new[] { "ked-story-director", "ked-story-tools", "ked-motion-tool-characterRig" },
-            tools.Tools.ToArray());
+        string[] authoring = ["ked-story-director", "ked-story-tools", "ked-motion-tool-characterRig"];
+        const string player = "ked-presentation-runtime";
 
-        // 처음 쓰는 사람의 안내 · 툴마다의 설명서 — 런처 저장소의 docs/GUIDE.md와 각 저장소의 설명서(main).
+        Assert.Equal(authoring.Append(player).ToArray(), tools.Tools.ToArray());
+
+        // 처음 쓰는 사람의 안내 · 툴마다의 설명서 — 런처 저장소의 docs/GUIDE.md와 각 저장소의 설명서(main). 플레이어의 쓰는 법은 안내서가 맡는다.
         Assert.Equal("https://github.com/123456789qwaszx/ked-launcher/blob/main/docs/GUIDE.md", tools.Guide);
         Assert.True(File.Exists(Path.Combine(RepoRoot(), "docs", "GUIDE.md")));
-        Assert.All(tools.Tools, tool => Assert.StartsWith($"https://github.com/123456789qwaszx/{tool}/blob/main/docs/", tools.GuideOf(tool)));
+        Assert.All(authoring, tool => Assert.StartsWith($"https://github.com/123456789qwaszx/{tool}/blob/main/docs/", tools.GuideOf(tool)));
+        Assert.Null(tools.GuideOf(player));
+
+        // 프로젝트의 단추가 여는 툴 — 넷 모두 적혀 있다.
+        Assert.Equal(authoring[0], tools.ToolOf(ToolsFile.WriterRole));
+        Assert.Equal(authoring[1], tools.ToolOf(ToolsFile.StagerRole));
+        Assert.Equal(authoring[2], tools.ToolOf(ToolsFile.RiggerRole));
+        Assert.Equal(player, tools.ToolOf(ToolsFile.PlayerRole));
+
+        // 자리를 적어 주는 실행 파일 — 이름은 툴이 읽는 자리 파일의 이름이다(player.txt · st.txt — 런타임 docs/PLAN_player.md §5.5).
+        Assert.Equal(new ProgramFile(player, "KedPlayer.exe"), tools.Programs!["player"]);
+        Assert.Equal(new ProgramFile(authoring[1], "st.exe"), tools.Programs["st"]);
+        Assert.Equal(2, tools.Programs.Count);
     }
 
     [Fact]

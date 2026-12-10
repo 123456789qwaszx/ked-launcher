@@ -29,7 +29,7 @@ public enum CardStatus
 /// <param name="Available">받을 수 있는 판 — 깔린 어느 것보다 높은 최신 판.</param>
 /// <param name="PinLine">고른 판(없으면 받을 판)의 짝 한 줄.</param>
 /// <param name="PinWarnings">다른 툴과 어긋난 짝.</param>
-/// <param name="Notices">이 툴에 대해 알릴 것 — 확인하지 못했다 · 런처가 낡았다 · 건너뛴 릴리스.</param>
+/// <param name="Notices">이 툴에 대해 알릴 것 — 확인하지 못했다 · 런처가 낡았다 · 건너뛴 릴리스 · PC에 적는 자리(docs/SPEC.md §6.1).</param>
 /// <param name="GuideUrl">그 툴의 설명서(<c>tools.json</c>의 <c>guides</c>) — 깔기 전에도 연다.</param>
 public sealed record ToolCard(
     string Tool,
@@ -51,7 +51,8 @@ public sealed record ToolCard(
         ToolVersion? pickedInState,
         ToolReleases releases,
         IReadOnlyList<PinMismatch> mismatches,
-        string? guideUrl = null)
+        string? guideUrl = null,
+        IReadOnlyList<string>? locationNotices = null)
     {
         InstalledVersion? picked = Pick(installed, pickedInState);
         ReleaseManifest? latest = releases.Latest;
@@ -83,6 +84,7 @@ public sealed record ToolCard(
         }
 
         notices.AddRange(releases.Skipped.Select(skipped => $"건너뛴 릴리스 {skipped}"));
+        notices.AddRange(locationNotices ?? []);
 
         return new ToolCard(
             tool,

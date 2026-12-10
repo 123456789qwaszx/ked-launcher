@@ -66,6 +66,7 @@
 ## 2. 런처의 폴더
 
 런처는 zip을 푼 폴더 하나로 온전하다. 쓰는 것은 모두 그 안이다 — 폴더째 옮기면 깐 툴도 함께 가고, 지우면 흔적이 없다(툴 각자의 `%APPDATA%` 설정은 남는다).
+예외는 하나다 — 실행 파일의 자리를 적는 PC의 자리 파일(§6.1).
 
 ```
 KedLauncher\
@@ -84,7 +85,12 @@ KedLauncher\
 {
   "format": "ked-launcher-tools/1",
   "owner": "123456789qwaszx",
-  "tools": ["ked-story-director", "ked-story-tools", "ked-motion-tool-characterRig"],
+  "tools": ["ked-story-director", "ked-story-tools", "ked-motion-tool-characterRig", "ked-presentation-runtime"],
+  "roles": { "writer": "ked-story-director", "stager": "ked-story-tools", "rigger": "ked-motion-tool-characterRig", "player": "ked-presentation-runtime" },
+  "programs": {
+    "player": { "tool": "ked-presentation-runtime", "file": "KedPlayer.exe" },
+    "st": { "tool": "ked-story-tools", "file": "st.exe" }
+  },
   "guide": "https://github.com/123456789qwaszx/ked-launcher/blob/main/docs/GUIDE.md",
   "guides": {
     "ked-story-director": "https://github.com/123456789qwaszx/ked-story-director/blob/main/docs/writer-guide.md",
@@ -94,7 +100,12 @@ KedLauncher\
 }
 ```
 
-카드의 차례는 이 목록의 차례다(작가 → 연출가 → 애니메이터 — 일이 흐르는 차례).
+카드의 차례는 이 목록의 차례다(작가 → 연출가 → 애니메이터 → 플레이어 — 일이 흐르는 차례).
+넷째 `ked-presentation-runtime`은 툴이 아니라 **플레이어**다(런타임을 빌드한 실행 파일 `KedPlayer.exe` — 런타임 `docs/PLAN_player.md`). 릴리스의 약속이 같아 같은 카드로 받는다.
+
+`programs`(런처가 PC에 자리를 적어 주는 실행 파일 — §6.1)와 `roles`(프로젝트의 단추가 여는 툴 — §8.4)는 없어도 된다. 있으면 툴의 이름은 `tools`에 있어야
+하고, `programs`의 이름은 자리 파일의 이름이 되므로 글자 · 숫자 · `-` · `_`만, `file`은 깐 폴더 안의 상대 경로여야 한다 — 아니면 `tools.json`을 거절한다.
+모르는 `roles`의 낱말은 무시한다.
 
 `guide`(처음 쓰는 사람의 안내 — 머리의 「처음이면 읽기」)와 `guides`(툴마다의 설명서 — 카드의 「쓰는 법」)는 없어도 된다. 있으면 https 주소여야
 하고, `guides`의 이름은 `tools`에 있어야 한다 — 아니면 `tools.json`을 거절한다. 설명서는 툴이 아니라 런처가 쥔다 — 릴리스를 새로 내지 않고 바꾼다.
@@ -122,6 +133,7 @@ tests\Kl.App.Tests    xunit — 화면은 헤드리스(HeadlessUi.Run · KL_REND
 
 | 부품 | 맡은 일 |
 |---|---|
+| `ProgramLocations` | PC의 자리 파일을 읽고 적는다(§6.1) |
 | `ReleaseManifest` | `release.json`을 읽고 거절한다(§1.2) |
 | `ToolVersion` | 판 번호를 읽고 견준다 |
 | `IReleaseSource` → `GitHubReleaseSource` · `FolderReleaseSource` | 툴 하나의 릴리스 목록 · zip 받기(§4) |
@@ -188,6 +200,25 @@ tests\Kl.App.Tests    xunit — 화면은 헤드리스(HeadlessUi.Run · KL_REND
 - 「실행」은 고른 판의 `tools\<tool>\<판>\<run>`을 연다 — 작업 폴더는 그 판의 폴더, 인자는 없다.
 - 런처는 툴이 끝나기를 기다리지 않고, 툴의 창을 관리하지 않는다. 같은 툴을 두 번 열 수 있다.
 - 고른 판: 처음엔 깔린 것 가운데 가장 높은 판. 카드의 판 차림표에서 깔린 다른 판을 고르면 `state.json`에 남는다.
+
+### 6.1 자리 파일 — 런처가 대신 적는다
+
+툴은 서로를 PC의 자리 파일로 찾는다(런타임 `docs/PLAN_player.md` §5.5 · D13) — `%LOCALAPPDATA%\Ked\programs\<이름>.txt`, 내용은 실행 파일의 절대 경로 한 줄
+(UTF-8 · BOM 없음).
+
+| 파일 | 가리키는 것 | 읽는 쪽 |
+|---|---|---|
+| `player.txt` | `KedPlayer.exe` | Story Tools · Story Director의 「재생」 |
+| `st.txt` | `st.exe`(Story Tools의 명령줄 — `St.App.exe` 곁) | Story Director — 저장할 때 합치기를 부른다 |
+
+- 런처는 `tools.json`의 `programs`에 적힌 것만 적는다 — 그 툴의 **고른 판**의 폴더에서 본 `file`.
+- **적는 때**: 깔았을 때 · 판을 골랐을 때 · 판을 지웠을 때(그 툴의 것을 덮어쓴다). 그리고 켤 때 — **자리 파일이 없거나 죽은 자리를 가리키는 것만** 메운다.
+- 플레이어와 Story Tools도 켜질 때마다 제 자리를 적는다 — **마지막에 적은 쪽이 이긴다.** 그래서 런처는 켤 때 살아 있는 자리를 덮지 않는다
+  (소스에서 지은 것을 쓰는 사람의 자리를 켤 때마다 되돌리지 않는다).
+- 한 번에 바꿔 쓴다(`<이름>.txt.tmp`에 쓰고 이름 바꾸기).
+- 고른 판에 그 파일이 없으면(예: `st.exe`가 들기 전의 Story Tools) 적지 않고 카드가 알린다. 적지 못해도 카드가 알린다 — 툴의 실행은 막지 않는다.
+- 남은 판이 없으면 자리 파일은 그대로 둔다 — 가리키는 실행 파일이 없으니 읽는 쪽이 "찾지 못했다"로 본다.
+- **런처가 런처 폴더 밖에 쓰는 것은 이 폴더뿐이다.** 툴의 설정(`%APPDATA%`)은 지금처럼 읽지도 고치지도 않는다.
 
 ---
 
