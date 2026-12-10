@@ -1,6 +1,6 @@
 # ked-launcher
 
-ked의 툴 셋(ked-story-director · ked-story-tools · ked-motion-tool-characterRig)을 받고 · 갈고 · 실행하는 런처(.NET 10 + Avalonia 12, Windows). 빌드하지 않는다 — 툴 저장소의 릴리스에 붙은 zip과 `release.json`을 받아 쓴다.
+ked의 툴 셋(ked-story-director · ked-story-tools · ked-motion-tool-characterRig)과 플레이어(ked-presentation-runtime의 `KedPlayer.exe`)를 받고 · 갈고 · 실행하고, 프로젝트 폴더의 이야기를 보이고 트는 런처(.NET 10 + Avalonia 12, Windows). 빌드하지 않는다 — 저장소의 릴리스에 붙은 zip과 `release.json`을 받아 쓴다.
 
 - **먼저 읽을 것**: `docs/PLAN.md`(무엇을 왜 · 정한 것 · 단계와 지금 — §6.4) → `docs/SPEC.md`(릴리스의 약속 · 폴더 · 동작 · 화면 · 시험). 단계가 끝날 때마다 계획서에 결정과 상태를 적는다. 동작을 바꾸면 명세를 같이 고친다.
 - 일은 `dev`에서 한다. `main`은 릴리스한 판이다 — 릴리스할 때 `dev`로 fast-forward하고 태그(`v*`)를 단다.
@@ -10,7 +10,8 @@ ked의 툴 셋(ked-story-director · ked-story-tools · ked-motion-tool-characte
 
 `Kl.Core`(도메인 — 화면도 Avalonia도 모른다. 패키지를 쓰지 않는다) → `Kl.App`(Avalonia 화면 — 실행 파일은 `KedLauncher`).
 화면이 부르는 것은 `LauncherSession` 하나다. 바깥은 인터페이스 뒤에 있다 — 릴리스의 자리 `IReleaseSource`(`GitHubReleaseSource` · `FolderReleaseSource`), 프로세스 `IProcessStarter`.
-창은 코드로 짓는다(XAML은 `App.axaml`뿐) — `MainWindow.cs`(뼈대) · `MainWindow.Cards.cs`(카드의 모양) · `MainWindow.Actions.cs`(누른 뒤의 일).
+창은 코드로 짓는다(XAML은 `App.axaml`뿐) — `MainWindow.cs`(뼈대) · `MainWindow.Project.cs`(프로젝트 — 이야기와 그 단추) · `MainWindow.Cards.cs`(카드의 모양) · `MainWindow.Actions.cs`(카드를 누른 뒤의 일).
+프로젝트(`docs/SPEC.md` §8.4 · §8.5): `KedProject`(폴더 읽기 · 틀 · 견본 복사) · `PlayerLink`(「재생」의 차례 — **ked-story-tools · ked-story-director에도 같은 차례가 따로 있다. 플레이어의 약속(런타임 `docs/PLAN_player.md` §5)이 바뀌면 셋을 함께 고친다**) · `PlayerMatch`. 런처는 프로젝트를 읽기만 한다 — 이야기 · 원고의 꼴은 툴의 것이다.
 테스트: `tests/Kl.Core.Tests`(xunit) · `tests/Kl.App.Tests`(xunit — 화면은 `HeadlessUi.Run`).
 
 ## 명령
@@ -40,7 +41,7 @@ KED_LAUNCHER_SOURCE=<폴더> dotnet run --project src/Kl.App
 - 코드 주석 · 문서 · 커밋 메시지는 **한국어**(문서 · 커밋은 한다체), 대화는 합니다체. 커밋은 "무엇을 왜" 한 줄 + 본문.
 - 소유자가 정하고 Claude가 분석 · 구현한다 — 제안과 결정을 구분해 적는다(`docs/PLAN.md` §2 · §3).
 - **한 번에 하나.** 단계마다 전체 테스트가 통과한 채로 커밋한다. `TreatWarningsAsErrors`.
-- **시험은 네트워크와 진짜 툴을 쓰지 않는다** — 릴리스는 지어낸 폴더(`Fake.Release`), GitHub의 답은 본뜬 JSON과 가짜 핸들러, 깔기는 임시 폴더, 프로세스는 가짜다. 시험의 툴 이름 · 판 · 짝은 지어낸 것이다.
+ 프로젝트도 지어낸 폴더(`FakeProject`)이고, 플레이어가 켜져 있음은 시험이 잠금 파일을 쥐어 만든다.
 - **던지지 않고 결과로 답한다** — 목록 · 받기 · 깔기 · 지우기 · 실행은 상태나 까닭을 돌려주고, 화면은 그것을 알림 줄에 적는다. 한 툴의 잘못이 다른 카드를 막지 않는다. 잘못을 조용히 넘기지 않는다(`docs/SPEC.md` §9).
 - **런처가 쓰는 것은 런처 폴더 안뿐이다**(`tools\` · `cache\` · `downloads\` · `state.json`). 툴의 설정(`%APPDATA%`)을 읽거나 고치지 않는다. 깔린 것의 진실은 폴더다 — 따로 적는 목록을 두지 않는다.
   예외는 PC의 자리 파일 둘뿐이다(`%LOCALAPPDATA%\Ked\programs\player.txt` · `st.txt` — `docs/SPEC.md` §6.1). **시험은 이 PC의 진짜 자리를 고치지 않는다** — `LauncherSession`에 `ProgramLocations`를 주지 않으면 적지 않고, 시험은 임시 폴더의 것을 준다.
