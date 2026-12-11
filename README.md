@@ -2,26 +2,28 @@
 
 ked의 툴 셋과 플레이어를 한 창에서 **받고 · 갈고 · 실행**하고, **만들고 있는 프로젝트의 이야기를 보이고 트는** 런처다(.NET 10 + Avalonia 12, Windows).
 
-| 카드 | 툴 | 누가 쓰나 |
+| 툴 | 저장소 | 누가 쓰나 |
 |---|---|---|
 | Story Director | [ked-story-director](https://github.com/123456789qwaszx/ked-story-director) | 작가 — 대사 · 분기 · 진행 |
 | Story Tools | [ked-story-tools](https://github.com/123456789qwaszx/ked-story-tools) | 연출가 — 줄마다의 연출 |
 | Character Rig | [ked-motion-tool-characterRig](https://github.com/123456789qwaszx/ked-motion-tool-characterRig) | 애니메이터 — 몸짓 · 이모지 |
 | Player | [ked-presentation-runtime](https://github.com/123456789qwaszx/ked-presentation-runtime) | 모두 — 만든 것을 유니티 없이 본다(`KedPlayer.exe`) |
-| Story Assets | [ked-story-assets](https://github.com/123456789qwaszx/ked-story-assets) | 모두 — 인물 · 그림 · 소리를 보고 점검한다(프로젝트 머리의 「재료」) |
+| Story Assets | [ked-story-assets](https://github.com/123456789qwaszx/ked-story-assets) | 모두 — 인물 · 그림 · 소리를 보고 점검한다(작업대의 「재료」) |
 
 런처는 빌드하지 않는다. 툴 저장소의 CI/CD가 GitHub 릴리스에 올린 zip과 `release.json`을 받아 쓴다.
-세 툴은 런타임([ked-presentation-runtime](https://github.com/123456789qwaszx/ked-presentation-runtime)) 코어의 사본을 들고 있어서, 서로 다른 판에 맞춰진 툴이 있으면 카드에 알린다.
+세 툴은 런타임([ked-presentation-runtime](https://github.com/123456789qwaszx/ked-presentation-runtime)) 코어의 사본을 들고 있어서, 서로 다른 판에 맞춰진 툴이 있으면 「툴」 화면에 알린다.
 
 ## 쓰기
 
 1. [Releases](https://github.com/123456789qwaszx/ked-launcher/releases)에서 zip을 받아 쓸 수 있는 폴더에 푼다(`Program Files`는 아니다).
 2. `KedLauncher.exe`를 연다.
-3. 아래쪽 카드에서 Player와 자기 툴을 「받기」.
-4. 맨 위에서 「견본 열기」 → 이야기의 「▶ 재생」. 자기 프로젝트는 「폴더 열기…」나 「새 프로젝트…」. 재료는 프로젝트 이름 곁의 「재료」.
+3. 왼쪽 길잡이의 「툴」에서 Player와 자기 툴을 「받기」.
+4. 「프로젝트」에서 「견본 열기」 → 작업대의 「▶ 재생」. 자기 프로젝트는 「＋ 새 프로젝트」나 「폴더 추가」.
 
-받은 것은 런처 폴더의 `tools\`에 깔린다. 새 판을 받아도 옛 판은 남는다 — 카드에서 판을 골라 열고, 필요 없으면 「이 판 지우기」.
-프로젝트는 뿌리에 `ked-project.json`이 있는 폴더다 — 이야기마다 「▶ 재생」(플레이어) · 「쓰기」(Story Director) · 「연출」(Story Tools)이 선다.
+화면은 셋이다 — **프로젝트**(작품의 목록) · **작업대**(프로젝트 하나 — 툴 줄 쓰기 · 재료 · 연출 · 몸짓과 「▶ 재생」이 늘 그 프로젝트로 연다) ·
+**툴**(받기 · 판 고르기 · 지우기). 켜면 마지막 작업대가 뜬다.
+받은 것은 런처 폴더의 `tools\`에 깔린다. 새 판을 받아도 옛 판은 남는다 — 판 ▾에서 골라 쓰고, 필요 없으면 `⋯` → 「이 판 지우기…」.
+프로젝트는 뿌리에 `ked-project.json`이 있는 폴더다.
 
 **처음이면 [`docs/GUIDE.md`](docs/GUIDE.md)** — 런처에서 무엇을 누르고, 무엇이 어디에 생기고, 어떻게 보는가.
 
