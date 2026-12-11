@@ -201,6 +201,7 @@ T1이 L5보다 앞서면 된다. L0 ~ L4는 지어낸 릴리스(폴더)로 짓�
 지은 모습: `src/Kl.App/tools.json` · `ToolsFile.AssetsRole` · `MainWindow.Project.cs`(머리의 「재료」) · 시험 `ConfigTests` · `ProjectWindowTests`. 명세 §2 · §6.2 · §8.4, 안내서(1 · 2 · 3 · 4 · 7 · 8 · 9절 —
 8절의 "그림 · 소리는 아직 플레이어 안의 것만"은 플레이어 0.2 · 0.3에서 풀린 것을 이제야 고쳤다). 판 v0.2.3.
 카드가 받기를 보이려면 Story Assets의 릴리스(v0.1.0)가 먼저 나와 있어야 한다.
+**v0.2.3을 냈다(12-11 — 세션이 `main`, 소유자가 태그). 확인 나(소유자): Story Assets 카드에서 받기 → 견본을 연 채 「재료」 — 됐다.** 이때 「견본 받기…」가 헷갈려 §7.6을 지었다.
 
 ### 7.6 견본의 자리를 하나로 — 「견본 열기」 · 「견본 새로 받기」 (2026-12-11 · 런처 v0.2.3을 확인하다 나온 일)
 
@@ -217,7 +218,7 @@ T1이 L5보다 앞서면 된다. L0 ~ L4는 지어낸 릴리스(폴더)로 짓�
 
 정한 이: 소유자(12-11 — 세션이 낸 두 안 가운데 추천안 A). 지은 모습: `LauncherPaths.SamplesDirectory` · `SampleProject` · `SampleOriginFile` ·
 `LauncherSession.OpenSample` · `NewerSample` · `IsSample` · `RenewSample` · `ProjectRead.Kept` · `MainWindow.Project.cs`(「견본 열기」 · 머리의 견본 줄). 시험 `ProjectSessionTests`(셋) · `ProjectWindowTests`(둘).
-명세 §2 · §6.1 · §8.4 · §8.5 · §10, 안내서 3절. 판 v0.2.4(아직 내지 않았다).
+명세 §2 · §6.1 · §8.4 · §8.5 · §10, 안내서 3절. 판 v0.2.4 — 릴리스 노트까지 썼다(`docs/releases/v0.2.4.md`). **아직 내지 않았다** — 소유자가 말할 때 `main`을 올리고 태그는 소유자가 PC에서 민다.
 
 ### 7.7 그 뒤 (차례 없음)
 
