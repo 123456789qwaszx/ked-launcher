@@ -1,12 +1,13 @@
 {
   "format": "ked-launcher-tools/1",
   "owner": "123456789qwaszx",
-  "tools": ["ked-story-director", "ked-story-tools", "ked-motion-tool-characterRig", "ked-presentation-runtime"],
+  "tools": ["ked-story-director", "ked-story-tools", "ked-motion-tool-characterRig", "ked-presentation-runtime", "ked-story-assets"],
   "roles": {
     "writer": "ked-story-director",
     "stager": "ked-story-tools",
     "rigger": "ked-motion-tool-characterRig",
-    "player": "ked-presentation-runtime"
+    "player": "ked-presentation-runtime",
+    "assets": "ked-story-assets"
   },
   "programs": {
     "player": { "tool": "ked-presentation-runtime", "file": "KedPlayer.exe" },
@@ -16,6 +17,7 @@
   "guides": {
     "ked-story-director": "https://github.com/123456789qwaszx/ked-story-director/blob/main/docs/writer-guide.md",
     "ked-story-tools": "https://github.com/123456789qwaszx/ked-story-tools/blob/main/docs/USER-GUIDE.md",
-    "ked-motion-tool-characterRig": "https://github.com/123456789qwaszx/ked-motion-tool-characterRig/blob/main/docs/guide/README.md"
+    "ked-motion-tool-characterRig": "https://github.com/123456789qwaszx/ked-motion-tool-characterRig/blob/main/docs/guide/README.md",
+    "ked-story-assets": "https://github.com/123456789qwaszx/ked-story-assets/blob/main/README.md"
   }
 }

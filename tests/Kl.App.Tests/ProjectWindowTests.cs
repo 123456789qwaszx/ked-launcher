@@ -14,6 +14,7 @@ public sealed class ProjectWindowTests
     private const string Stager = "ked-fake-stager";
     private const string Rigger = "ked-fake-rigger";
     private const string Player = "ked-fake-player";
+    private const string Assets = "ked-fake-assets";
 
     [Fact]
     public void 연_프로젝트가_없으면_무엇을_할지_말한다()
@@ -61,6 +62,7 @@ public sealed class ProjectWindowTests
         await bench.InstallAsync(session, Stager, "Story Tools");
         await bench.InstallAsync(session, Rigger, "Character Rig");
         await bench.InstallAsync(session, Player, "Player");
+        await bench.InstallAsync(session, Assets, "Story Assets");
 
         HeadlessUi.Run(() =>
         {
@@ -76,6 +78,7 @@ public sealed class ProjectWindowTests
                 Assert.Contains(project, window.ProjectHead.Lines);
                 Assert.Contains("플레이어 0.1 — 맞음(깐 판 0.1.0)", window.ProjectHead.Lines);
                 Assert.Contains("목록에서 빼기", window.ProjectHead.Buttons);
+                Assert.Equal("재료", window.ProjectHead.Buttons[0]);   // 이름 곁 — 머리의 첫 단추
 
                 Assert.Equal(new[] { "dune_bazaar", "new_tale" }, window.StoryViews.Select(view => view.Tool).ToArray());
 
@@ -117,8 +120,14 @@ public sealed class ProjectWindowTests
                 Assert.Equal(new[] { motions }, bench.Starter.Arguments[4].ToArray());
                 Assert.Contains(Rigger, bench.Starter.Started[4].File);
 
+                // 「재료」 — 맡은 툴(Story Assets)에 프로젝트 폴더를 넘긴다.
+                window.ProjectHead.Click("재료");
+                Assert.Equal("Story Assets — 열었다: 견본 작품", window.StatusText);
+                Assert.Equal(new[] { project }, bench.Starter.Arguments[5].ToArray());
+                Assert.Contains(Assets, bench.Starter.Started[5].File);
+
                 // 툴 카드는 그 아래에 그대로 있다.
-                Assert.Equal(4, window.CardViews.Count);
+                Assert.Equal(5, window.CardViews.Count);
 
                 RenderShots.Save(window, "project-stories");
             }
@@ -153,6 +162,9 @@ public sealed class ProjectWindowTests
 
                 story.Click("연출");
                 Assert.Equal($"{Stager} — 그 툴이 깔려 있지 않다 — 아래 카드에서 받는다", window.StatusText);
+
+                window.ProjectHead.Click("재료");
+                Assert.Equal($"{Assets} — 그 툴이 깔려 있지 않다 — 아래 카드에서 받는다", window.StatusText);
                 Assert.Empty(bench.Starter.Started);
             }
             finally
@@ -263,13 +275,14 @@ public sealed class ProjectWindowTests
                 Paths,
                 new ToolsFile(
                     "fake-owner",
-                    [Writer, Stager, Rigger, Player],
+                    [Writer, Stager, Rigger, Player, Assets],
                     Roles: new Dictionary<string, string>
                     {
                         [ToolsFile.WriterRole] = Writer,
                         [ToolsFile.StagerRole] = Stager,
                         [ToolsFile.RiggerRole] = Rigger,
                         [ToolsFile.PlayerRole] = Player,
+                        [ToolsFile.AssetsRole] = Assets,
                     }),
                 new FolderReleaseSource(Source),
                 Starter,

@@ -89,20 +89,24 @@ public sealed class ConfigTests
 
         string[] authoring = ["ked-story-director", "ked-story-tools", "ked-motion-tool-characterRig"];
         const string player = "ked-presentation-runtime";
+        const string assets = "ked-story-assets";
 
-        Assert.Equal(authoring.Append(player).ToArray(), tools.Tools.ToArray());
+        // 일이 흐르는 차례(작가 → 연출가 → 애니메이터 → 플레이어), 그 곁에 재료(다섯째 — 프로젝트 머리의 「재료」).
+        Assert.Equal(authoring.Append(player).Append(assets).ToArray(), tools.Tools.ToArray());
 
         // 처음 쓰는 사람의 안내 · 툴마다의 설명서 — 런처 저장소의 docs/GUIDE.md와 각 저장소의 설명서(main). 플레이어의 쓰는 법은 안내서가 맡는다.
         Assert.Equal("https://github.com/123456789qwaszx/ked-launcher/blob/main/docs/GUIDE.md", tools.Guide);
         Assert.True(File.Exists(Path.Combine(RepoRoot(), "docs", "GUIDE.md")));
         Assert.All(authoring, tool => Assert.StartsWith($"https://github.com/123456789qwaszx/{tool}/blob/main/docs/", tools.GuideOf(tool)));
+        Assert.Equal($"https://github.com/123456789qwaszx/{assets}/blob/main/README.md", tools.GuideOf(assets));
         Assert.Null(tools.GuideOf(player));
 
-        // 프로젝트의 단추가 여는 툴 — 넷 모두 적혀 있다.
+        // 프로젝트의 단추가 여는 툴 — 다섯 모두 적혀 있다.
         Assert.Equal(authoring[0], tools.ToolOf(ToolsFile.WriterRole));
         Assert.Equal(authoring[1], tools.ToolOf(ToolsFile.StagerRole));
         Assert.Equal(authoring[2], tools.ToolOf(ToolsFile.RiggerRole));
         Assert.Equal(player, tools.ToolOf(ToolsFile.PlayerRole));
+        Assert.Equal(assets, tools.ToolOf(ToolsFile.AssetsRole));
 
         // 자리를 적어 주는 실행 파일 — 이름은 툴이 읽는 자리 파일의 이름이다(player.txt · st.txt — 런타임 docs/PLAN_player.md §5.5).
         Assert.Equal(new ProgramFile(player, "KedPlayer.exe"), tools.Programs!["player"]);

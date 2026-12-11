@@ -86,8 +86,9 @@ KedLauncher\
 {
   "format": "ked-launcher-tools/1",
   "owner": "123456789qwaszx",
-  "tools": ["ked-story-director", "ked-story-tools", "ked-motion-tool-characterRig", "ked-presentation-runtime"],
-  "roles": { "writer": "ked-story-director", "stager": "ked-story-tools", "rigger": "ked-motion-tool-characterRig", "player": "ked-presentation-runtime" },
+  "tools": ["ked-story-director", "ked-story-tools", "ked-motion-tool-characterRig", "ked-presentation-runtime", "ked-story-assets"],
+  "roles": { "writer": "ked-story-director", "stager": "ked-story-tools", "rigger": "ked-motion-tool-characterRig", "player": "ked-presentation-runtime",
+             "assets": "ked-story-assets" },
   "programs": {
     "player": { "tool": "ked-presentation-runtime", "file": "KedPlayer.exe" },
     "st": { "tool": "ked-story-tools", "file": "st.exe" }
@@ -96,13 +97,15 @@ KedLauncher\
   "guides": {
     "ked-story-director": "https://github.com/123456789qwaszx/ked-story-director/blob/main/docs/writer-guide.md",
     "ked-story-tools": "https://github.com/123456789qwaszx/ked-story-tools/blob/main/docs/USER-GUIDE.md",
-    "ked-motion-tool-characterRig": "https://github.com/123456789qwaszx/ked-motion-tool-characterRig/blob/main/docs/guide/README.md"
+    "ked-motion-tool-characterRig": "https://github.com/123456789qwaszx/ked-motion-tool-characterRig/blob/main/docs/guide/README.md",
+    "ked-story-assets": "https://github.com/123456789qwaszx/ked-story-assets/blob/main/README.md"
   }
 }
 ```
 
 카드의 차례는 이 목록의 차례다(작가 → 연출가 → 애니메이터 → 플레이어 — 일이 흐르는 차례).
 넷째 `ked-presentation-runtime`은 툴이 아니라 **플레이어**다(런타임을 빌드한 실행 파일 `KedPlayer.exe` — 런타임 `docs/PLAN_player.md`). 릴리스의 약속이 같아 같은 카드로 받는다.
+다섯째 `ked-story-assets`(Story Assets — 재료를 보고 점검하는 툴)는 일의 흐름 밖에서 곁에 선다 — 그래서 끝이다. 프로젝트에서는 이야기가 아니라 머리의 「재료」가 연다(§8.4).
 
 `programs`(런처가 PC에 자리를 적어 주는 실행 파일 — §6.1)와 `roles`(프로젝트의 단추가 여는 툴 — §8.4)는 없어도 된다. 있으면 툴의 이름은 `tools`에 있어야
 하고, `programs`의 이름은 자리 파일의 이름이 되므로 글자 · 숫자 · `-` · `_`만, `file`은 깐 폴더 안의 상대 경로여야 한다 — 아니면 `tools.json`을 거절한다.
@@ -237,6 +240,7 @@ tests\Kl.App.Tests    xunit — 화면은 헤드리스(HeadlessUi.Run · KL_REND
 | 「쓰기」 | `writer` — Story Director | 이야기의 프로젝트 파일(`stories\<이야기>\*.vnproject.json` — 꼭 하나일 때). 없거나 여럿이면 이야기 폴더 | 그 프로젝트를 연다. 폴더면 「열기…」처럼 찾고, 없으면 까닭을 말한다 |
 | 「연출」 | `stager` — Story Tools | 이야기 폴더(`stories\<이야기>`) | 그 안의 연출 층(`staging`)을 연다. 연출 층이 없으면 「이야기 잇기」를 그 폴더로 채워 띄운다 |
 | 「몸짓」 | `rigger` — Character Rig | 저작본(`motions\*.motion-authoring.json`) | 그 저작본을 연다 |
+| 「재료」(프로젝트의 머리) | `assets` — Story Assets | 프로젝트 폴더 | 그 프로젝트의 재료를 연다(프로젝트 안의 아무 자리를 받아도 그 프로젝트다) |
 | 「▶ 재생」 | `player` — 플레이어 | `--project <프로젝트> --story <이야기>` | §8.4 |
 
 - 인자를 받기 전의 판(Story Tools v0.2.0 · Story Director 0.8.0 · Character Rig v0.2.0까지)은 인자를 무시하고 그냥 뜬다 — 그 툴에서 손으로 연다.
@@ -308,7 +312,7 @@ tests\Kl.App.Tests    xunit — 화면은 헤드리스(HeadlessUi.Run · KL_REND
 런처는 **프로젝트 폴더**(런타임 `docs/PLAN_player.md` §4 — 뿌리에 `ked-project.json`이 있는 폴더)를 읽어 보인다. 읽기만 한다 — 고치는 것은 툴이다.
 
 ```
-견본 작품
+견본 작품                                                              [재료]
 C:\…\sample-project
 플레이어 0.1 — 맞음(깐 판 0.1.0)
 [폴더 열기…] [견본 받기…] [새 프로젝트…] [목록에서 빼기]  [최근 ▾]
@@ -333,7 +337,9 @@ C:\…\sample-project
 알리고 기억하지 않는다. 연 프로젝트는 `state.json`에 남는다 — 다음에 켜면 마지막 프로젝트가 보이고, 둘 이상이면 고르는 칸이 선다. 「목록에서 빼기」는
 기억만 지운다(폴더는 건드리지 않는다). 기억하던 폴더가 사라졌으면 그 자리에 까닭이 보인다.
 
-**단추** — 「쓰기」 · 「연출」 · 「몸짓」은 §6.2. 「▶ 재생」은 `game\story\<이야기>`에 틀 것이 있을 때만 켜진다.
+**단추** — 「쓰기」 · 「연출」 · 「몸짓」 · 「재료」는 §6.2. 「▶ 재생」은 `game\story\<이야기>`에 틀 것이 있을 때만 켜진다.
+「재료」는 프로젝트의 이름 곁에 하나 선다 — 재료는 이야기마다가 아니라 프로젝트에 하나다. **런처는 재료의 요약("인물 7 · 그림 37 · 걸린 것 2")을 짓지 않는다** —
+그러려면 런처가 점검의 규칙을 둘째 벌로 갖게 된다. 점검은 Story Assets의 일이다(그 저장소 `docs/PLAN.md` §4.1).
 
 **「▶ 재생」의 차례**(`PlayerLink` — 런타임 `docs/PLAN_player.md` §5.3 · §5.5. 툴의 「재생」과 같은 차례다)
 

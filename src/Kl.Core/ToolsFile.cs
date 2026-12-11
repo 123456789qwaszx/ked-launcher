@@ -29,6 +29,9 @@ public sealed record ToolsFile(
     /// <summary>몸짓 · 이모지를 짓는 툴 — 「몸짓」.</summary>
     public const string RiggerRole = "rigger";
 
+    /// <summary>작품의 재료(인물 · 그림 · 소리)를 보고 점검하는 툴 — 프로젝트 머리의 「재료」. 프로젝트 폴더를 넘긴다.</summary>
+    public const string AssetsRole = "assets";
+
     /// <summary>그 일을 맡은 툴 — 적지 않았으면 <c>null</c>.</summary>
     public string? ToolOf(string role) => Roles is not null && Roles.TryGetValue(role, out string? tool) ? tool : null;
 

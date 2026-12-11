@@ -10,6 +10,7 @@ namespace Kl.App;
 
 // 프로젝트(docs/SPEC.md §8.4 · §8.5) — 창의 첫 자리. 마지막에 연 프로젝트의 이야기가 보이고, 이야기마다 「▶ 재생」(플레이어) ·
 // 「쓰기」(Story Director) · 「연출」(Story Tools), 프로젝트의 몸짓 저작본마다 「몸짓」(Character Rig)이 선다.
+// 머리의 이름 곁에는 「재료」(Story Assets — 프로젝트 폴더를 넘긴다)가 선다. 재료의 점검은 그 툴의 일이다 — 런처는 요약을 짓지 않는다.
 // 런처는 프로젝트를 읽기만 한다 — 고치는 것은 툴이다. 쓰는 때는 둘뿐이다: 견본을 받을 때와 빈 프로젝트의 틀을 세울 때.
 public sealed partial class MainWindow
 {
@@ -96,8 +97,22 @@ public sealed partial class MainWindow
 
         if (project is not null)
         {
-            lines.Children.Add(view.AddLine(project.Name, 18, 1, FontWeight.SemiBold));
-            lines.Children.Add(view.AddLine(project.Folder, 11, 0.6));
+            // 이름 · 자리 줄 곁의 「재료」 — 맡은 툴(Story Assets)에 프로젝트 폴더를 넘긴다(§6.2).
+            StackPanel title = new() { Spacing = 4 };
+            title.Children.Add(view.AddLine(project.Name, 18, 1, FontWeight.SemiBold));
+            title.Children.Add(view.AddLine(project.Folder, 11, 0.6));
+
+            Button assets = view.AddButton("재료", () => OpenStoryWith(ToolsFile.AssetsRole, project.Folder, project.Name));
+            assets.HorizontalAlignment = HorizontalAlignment.Right;
+            assets.VerticalAlignment = VerticalAlignment.Top;
+            assets.Margin = new Thickness(16, 0, 0, 0);
+            ToolTip.SetTip(assets, "이 프로젝트의 재료(인물 · 그림 · 소리)를 Story Assets로 보고 점검한다");
+
+            DockPanel head = new();
+            DockPanel.SetDock(assets, Dock.Right);
+            head.Children.Add(assets);
+            head.Children.Add(title);
+            lines.Children.Add(head);
 
             if (_session.MatchPlayer(project) is { } match)
             {

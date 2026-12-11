@@ -1,6 +1,6 @@
 # ked-launcher
 
-ked의 툴 셋(ked-story-director · ked-story-tools · ked-motion-tool-characterRig)과 플레이어(ked-presentation-runtime의 `KedPlayer.exe`)를 받고 · 갈고 · 실행하고, 프로젝트 폴더의 이야기를 보이고 트는 런처(.NET 10 + Avalonia 12, Windows). 빌드하지 않는다 — 저장소의 릴리스에 붙은 zip과 `release.json`을 받아 쓴다.
+ked의 툴 셋(ked-story-director · ked-story-tools · ked-motion-tool-characterRig · ked-story-assets)과 플레이어(ked-presentation-runtime의 `KedPlayer.exe`)를 받고 · 갈고 · 실행하고, 프로젝트 폴더의 이야기를 보이고 트는 런처(.NET 10 + Avalonia 12, Windows). 빌드하지 않는다 — 저장소의 릴리스에 붙은 zip과 `release.json`을 받아 쓴다.
 
 - **먼저 읽을 것**: `docs/PLAN.md`(무엇을 왜 · 정한 것 · 단계와 지금 — §6.4) → `docs/SPEC.md`(릴리스의 약속 · 폴더 · 동작 · 화면 · 시험). 단계가 끝날 때마다 계획서에 결정과 상태를 적는다. 동작을 바꾸면 명세를 같이 고친다.
 - 일은 `dev`에서 한다. `main`은 릴리스한 판이다 — 릴리스할 때 `dev`로 fast-forward하고 태그(`v*`)를 단다.

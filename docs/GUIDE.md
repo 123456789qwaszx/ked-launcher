@@ -27,13 +27,15 @@
 | 연출가 | 「연출」 | Story Tools | 줄마다의 연출 — 카메라 · 자리와 구도 · 표정 · 몸짓 · 이모지 · 화면 |
 | 애니메이터 | 「몸짓」 | Character Rig | 캐릭터의 몸짓(모션)과 이모지 |
 | 모두 | 「▶ 재생」 | 플레이어 | 만든 것을 본다 |
+| 모두 | 「재료」(프로젝트 이름 곁) | Story Assets | 인물 · 그림 · 소리를 보고, 대본이 부르는데 빠진 것을 찾는다 |
 
-## 2. 준비 — 런처로 넷을 받는다
+## 2. 준비 — 런처로 툴을 받는다
 
 1. [ked-launcher의 Releases](https://github.com/123456789qwaszx/ked-launcher/releases)에서 `ked-launcher-v…-win-x64.zip`을 받아, 문서나 바탕 화면처럼
    쓸 수 있는 폴더에 풉니다(`Program Files`는 안 됩니다).
 2. `KedLauncher.exe`를 엽니다. 처음에 Windows가 막으면 「추가 정보」 → 「실행」.
-3. 아래쪽 「툴 · 플레이어」의 카드에서 **Player**와 자기 툴을 「받기」 합니다. 혼자 다 해 볼 것이면 넷 다 받습니다.
+3. 아래쪽 「툴 · 플레이어」의 카드에서 **Player**와 자기 툴을 「받기」 합니다. 혼자 다 해 볼 것이면 다섯 다 받습니다.
+   재료를 넣는 사람은 **Story Assets**도 받습니다 — 대본과 맞대 보려면 **Story Tools**도 함께 있어야 합니다.
    - 새 판이 나오면 카드에 뜹니다(「새 판 받기」). 옛 판은 남아 있어 골라 열 수 있습니다.
    - 받기만 하면 됩니다 — 툴끼리 서로를 찾는 자리는 런처가 적어 둡니다. 플레이어나 Story Tools를 먼저 한 번 켜 둘 필요가 없습니다.
 
@@ -43,6 +45,7 @@
 | Story Director | 0.8.0부터(저장하면 플레이어에 나간다 · 「▶ 재생」) |
 | Story Tools | v0.2.0부터(프로젝트 폴더 · 「▶ 재생」 · 합치기) |
 | Character Rig | v0.2.0부터(프로젝트의 자리를 채우는 창) |
+| Story Assets | v0.1.0부터 — 대본과 맞대려면 Story Tools v0.2.4부터 |
 
 런처의 「쓰기」 · 「연출」 · 「몸짓」이 **그 이야기를 연 채로** 툴을 띄우는 것은 그다음 판부터입니다. 그 전의 판은 툴이 그냥 뜹니다 — 툴에서
 「열기…」로 엽니다(5절의 표).
@@ -58,6 +61,9 @@
    없습니다. 다른 줄을 보려면 그 줄을 고르고 **F6**.
 5. **「몸짓」** 을 눌러 Character Rig를 엽니다. 이모지 하나의 크기를 바꾸고 저장(Ctrl+S)하면 플레이어의 그 이모지가 바뀝니다.
 
+6. 프로젝트 이름 곁의 **「재료」** 를 눌러 Story Assets를 엽니다. 인물 · 그림 · 소리가 보이고, 점검 탭에 걸린 것이 없습니다.
+   탐색기에서 `assets\backgrounds`의 그림 하나의 이름을 바꾸고 Story Assets 창으로 돌아오면 "대본이 부르는데 없다"가 뜹니다(되돌리면 사라집니다).
+
 견본은 마음껏 고쳐도 됩니다 — 받은 사본입니다. 다시 받으려면 다른 폴더를 고릅니다.
 
 ## 4. 프로젝트 폴더 — 무엇이 어디에
@@ -72,6 +78,10 @@
     exported\                 Story Director가 저장할 때마다 다시 쓴다 — 손대지 않는다
     staging\                  Story Tools의 연출 층(연출가) — 연출을 붙이기 시작하면 생긴다
   motions\                    Character Rig의 저작본 — 몸짓 · 이모지(애니메이터)
+  assets\                     재료 — 사람이 넣는다(탐색기로 넣어도 된다). 플레이어가 여기서 읽는다
+    portraits\<인물>\<옷>\<표정 번호>.png    초상(01.png …) · 인물의 값은 portraits\<인물>\character.json
+    backgrounds\ · cutin-panels\ · popups\ · emojis\   그림(PNG만) — 파일의 이름이 대본이 부르는 이름이다
+    audio\                    소리(WAV만) — 대본에는 audio/<이름>으로 적는다
   game\                       플레이어가 읽는 자리 — 툴이 쓴다. 손대지 않는다
   player.log                  플레이어의 기록(문제가 생기면 여기를 본다) — Git에 올리지 않는다
 ```
@@ -79,6 +89,7 @@
 - **자리를 정할 것이 없습니다.** 툴은 `ked-project.json`을 보고 어디에 쓸지 스스로 압니다. PC마다 맞출 설정이 없습니다.
 - `game\`은 Git에 올립니다 — 툴 하나만 받은 사람도 받자마자 「▶ 재생」을 누를 수 있습니다.
 - `game\` · `exported\`의 파일은 손으로 고치지 않습니다 — 대사는 Story Director에서, 연출은 Story Tools에서.
+- `assets\`는 손으로 넣습니다. 무엇이 빠졌는지 · 플레이어가 못 읽는 파일이 있는지는 「재료」(Story Assets)의 점검 탭이 알려 줍니다.
 
 ## 5. 내 프로젝트를 만든다
 
@@ -127,14 +138,16 @@
 | 작가가 고친 대사가 플레이어에 안 나온다 | Story Director의 [구성] 탭 「검증 보고」 맨 위 — 합치지 못한 까닭이 있다. "Story Tools를 찾지 못했다"면 런처에서 Story Tools를 받는다 |
 | Story Tools에 "손으로 고친 게임 yarn" 띠가 선다 | 누가 `game\`의 대본을 직접 고쳤다. 「덮어쓰기」로 다시 합친다 |
 | 몸짓 · 이모지를 고쳤는데 그대로다 | Character Rig 상태 줄에 "게임에 썼다"가 떴는지 — 아니면 「게임 파일 자리…」에서 「정하기」(5절) |
-| 이모지 · 인물 · 배경이 그림 없이 뜬다 | 8절 — 그림은 아직 플레이어 안의 것만 나온다 |
+| 이모지 · 인물 · 배경이 그림 없이 뜬다 · 소리가 안 난다 | 「재료」(Story Assets)의 점검 탭 — "대본이 부르는데 없다" · "플레이어가 읽지 못한다"에 그 파일과 대본의 줄이 뜬다 |
+| Story Assets에 "대본과 맞대지 못했다"가 뜬다 | 그 줄의 까닭대로 — "st의 자리가 없다"면 Story Tools를 받고, "assets를 모른다"면 Story Tools를 v0.2.4 이상으로 |
 | 카드에 "이 판에는 st.exe 파일이 없다" | Story Tools가 v0.2.0보다 옛 판이다 — 「새 판 받기」 |
 | 툴이 잠깐씩 멈춘다(Story Director) | 툴이 적어 둔 `%LOCALAPPDATA%\VnTool\logs\slow.log`를 개발자에게 보낸다 |
 
 ## 8. 아직 안 되는 것
 
-- **그림 · 소리는 아직 플레이어 안에 구운 것만 나옵니다** — 견본의 도형 인물 일곱 · 배경 다섯 · 컷인 판 · 이모지 23종. 프로젝트 폴더에 넣은 그림 · 소리를
-  읽는 것은 플레이어의 다음 판들의 일입니다. 새 인물 · 새 배경을 쓰는 작품은 아직 유니티가 있어야 봅니다(아래).
+- **그림은 플레이어 v0.2.0부터, 소리는 v0.3.0부터 프로젝트의 `assets\`에서 읽습니다** — 그 전의 플레이어는 플레이어 안에 구운 것만 나옵니다.
+  소리는 WAV만 읽습니다(ogg · mp3는 아직).
+- 인물의 크기 · 자리를 화면에서 맞추는 일 · 화자와 목소리 · 재료를 끌어다 넣는 일은 아직 Story Assets에 없습니다 — 인물의 값은 `character.json`을 손으로 고칩니다.
 - 런처에서 이야기를 새로 만들지는 못합니다 — Story Director에서 만듭니다(5절).
 - 맥 · 리눅스용은 없습니다.
 
@@ -149,4 +162,5 @@
 | Story Director | zip 안의 「먼저 읽어주세요.txt」 | [작가 설명서](https://github.com/123456789qwaszx/ked-story-director/blob/main/docs/writer-guide.md) |
 | Story Tools | — | [화면의 쓰는 법](https://github.com/123456789qwaszx/ked-story-tools/blob/main/docs/USER-GUIDE.md) |
 | Character Rig | [그림 설명서](https://github.com/123456789qwaszx/ked-motion-tool-characterRig/blob/main/docs/guide/README.md) | [쓰는 법](https://github.com/123456789qwaszx/ked-motion-tool-characterRig/blob/main/docs/USER-GUIDE.md) |
+| Story Assets | — | [쓰는 법 · 재료의 자리](https://github.com/123456789qwaszx/ked-story-assets/blob/main/README.md) |
 | 플레이어 | 이 문서 | 켜는 법 · 프로젝트 폴더의 약속 — 런타임의 [README](https://github.com/123456789qwaszx/ked-presentation-runtime/blob/dev/README.md) |

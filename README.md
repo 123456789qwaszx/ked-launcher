@@ -8,6 +8,7 @@ ked의 툴 셋과 플레이어를 한 창에서 **받고 · 갈고 · 실행**�
 | Story Tools | [ked-story-tools](https://github.com/123456789qwaszx/ked-story-tools) | 연출가 — 줄마다의 연출 |
 | Character Rig | [ked-motion-tool-characterRig](https://github.com/123456789qwaszx/ked-motion-tool-characterRig) | 애니메이터 — 몸짓 · 이모지 |
 | Player | [ked-presentation-runtime](https://github.com/123456789qwaszx/ked-presentation-runtime) | 모두 — 만든 것을 유니티 없이 본다(`KedPlayer.exe`) |
+| Story Assets | [ked-story-assets](https://github.com/123456789qwaszx/ked-story-assets) | 모두 — 인물 · 그림 · 소리를 보고 점검한다(프로젝트 머리의 「재료」) |
 
 런처는 빌드하지 않는다. 툴 저장소의 CI/CD가 GitHub 릴리스에 올린 zip과 `release.json`을 받아 쓴다.
 세 툴은 런타임([ked-presentation-runtime](https://github.com/123456789qwaszx/ked-presentation-runtime)) 코어의 사본을 들고 있어서, 서로 다른 판에 맞춰진 툴이 있으면 카드에 알린다.
@@ -17,7 +18,7 @@ ked의 툴 셋과 플레이어를 한 창에서 **받고 · 갈고 · 실행**�
 1. [Releases](https://github.com/123456789qwaszx/ked-launcher/releases)에서 zip을 받아 쓸 수 있는 폴더에 푼다(`Program Files`는 아니다).
 2. `KedLauncher.exe`를 연다.
 3. 아래쪽 카드에서 Player와 자기 툴을 「받기」.
-4. 맨 위에서 「견본 받기…」 → 이야기의 「▶ 재생」. 자기 프로젝트는 「폴더 열기…」나 「새 프로젝트…」.
+4. 맨 위에서 「견본 받기…」 → 이야기의 「▶ 재생」. 자기 프로젝트는 「폴더 열기…」나 「새 프로젝트…」. 재료는 프로젝트 이름 곁의 「재료」.
 
 받은 것은 런처 폴더의 `tools\`에 깔린다. 새 판을 받아도 옛 판은 남는다 — 카드에서 판을 골라 열고, 필요 없으면 「이 판 지우기」.
 프로젝트는 뿌리에 `ked-project.json`이 있는 폴더다 — 이야기마다 「▶ 재생」(플레이어) · 「쓰기」(Story Director) · 「연출」(Story Tools)이 선다.
