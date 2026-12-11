@@ -17,7 +17,7 @@ public sealed class ProjectWindowTests
     private const string Assets = "ked-fake-assets";
 
     [Fact]
-    public void 연_프로젝트가_없으면_목록에서_무엇을_할지_고른다()
+    public async Task 처음_켜면_빈_상태가_새로_만들기_견본_폴더_추가를_보이고_툴이_없으면_툴로_먼저_안내한다()
     {
         using Bench bench = new();
         LauncherSession session = bench.Open();
@@ -30,16 +30,109 @@ public sealed class ProjectWindowTests
             try
             {
                 Assert.Equal(Screen.Projects, window.Screen);
-                Assert.Equal(new[] { "폴더 추가", "＋ 새 프로젝트", "견본 열기" }, window.ProjectsHead.Buttons.ToArray());
+                CardView empty = window.ProjectsEmpty!;
+                Assert.Equal(new[] { "툴로 가기", "＋ 새 프로젝트", "견본 열기", "폴더 추가" }, empty.Buttons.ToArray());
+                Assert.Contains("아직 프로젝트가 없다", empty.Lines);
                 Assert.Empty(window.ProjectRows);
+
+                RenderShots.Save(window, "projects-empty");
+
+                // 견본은 플레이어에 든다 — 플레이어가 없으면 까닭을 말하고 그대로다.
+                empty.Click("견본 열기");
+                Assert.Contains("「툴」에서 Player를 먼저 받는다", window.StatusText);
+                Assert.Equal(Screen.Projects, window.Screen);
 
                 // 프로젝트가 아닌 폴더를 고르면 까닭을 말하고 그대로다.
                 window.OpenProjectFolder(bench.Work);
                 Assert.Contains("프로젝트가 아니다", window.StatusText);
-                Assert.Equal(Screen.Projects, window.Screen);
                 Assert.Empty(window.ProjectRows);
 
-                RenderShots.Save(window, "projects-none");
+                window.ProjectsEmpty!.Click("툴로 가기");
+                Assert.Equal(Screen.Tools, window.Screen);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+
+        await bench.InstallAsync(session, Player, "Player");
+
+        HeadlessUi.Run(() =>
+        {
+            MainWindow window = new(session, null, refreshOnOpen: false);
+            window.Show();
+
+            try
+            {
+                Assert.Equal(new[] { "＋ 새 프로젝트", "견본 열기", "폴더 추가" }, window.ProjectsEmpty!.Buttons.ToArray());
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [Fact]
+    public void 목록은_찾기로_거르고_사라진_폴더는_흐리게_까닭과_다시_찾기를_보인다()
+    {
+        using Bench bench = new();
+        string moon = FakeProject.Make(bench.Work, "moon", "달 시장", player: "0.1");
+        string sand = FakeProject.Make(bench.Work, "sand", "모래 시장");
+        string lost = FakeProject.Make(bench.Work, "lost", "잃은 작품");
+        string moved = Path.Combine(bench.Work, "lost-옮김");
+        LauncherSession session = bench.Open();
+        session.OpenProject(lost);
+        session.OpenProject(sand);
+        session.OpenProject(moon);
+        Directory.Move(lost, moved);
+
+        HeadlessUi.Run(() =>
+        {
+            MainWindow window = new(session, null, refreshOnOpen: false);
+            window.Show();
+
+            try
+            {
+                Assert.Equal(Screen.Workbench, window.Screen);   // 켜면 마지막 작업대
+                window.Go(Screen.Projects);
+
+                Assert.Equal(new[] { moon, sand, lost }, window.ProjectRows.Select(row => row.Tool).ToArray());
+                Assert.Contains(window.ProjectRows[0].Lines, line => line.StartsWith("오늘 "));
+                Assert.Contains("0.1 — 플레이어가 없다", window.ProjectRows[0].Lines);
+                Assert.Contains("—", window.ProjectRows[1].Lines);   // player 칸이 없다
+
+                CardView gone = window.ProjectRows[2];
+                Assert.Contains("폴더가 없다", gone.Lines);
+                Assert.Equal(new[] { "다시 찾기…", "탐색기에서 보기", "목록에서 빼기 (폴더는 그대로)" }, gone.Buttons.ToArray());
+                Assert.False(gone.IsEnabled("탐색기에서 보기"));
+                Assert.Null(gone.Primary);   // 열 수 없다
+
+                RenderShots.Save(window, "projects-list");
+
+                window.ProjectSearch.Text = "모래";
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                Assert.Equal(new[] { sand }, window.ProjectRows.Select(row => row.Tool).ToArray());
+
+                window.ProjectSearch.Text = "MOON";   // 자리로도 · 대소문자를 가리지 않고
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                Assert.Equal(new[] { moon }, window.ProjectRows.Select(row => row.Tool).ToArray());
+
+                window.ProjectSearch.Text = "없는 것";
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                Assert.Empty(window.ProjectRows);
+
+                window.ProjectSearch.Text = string.Empty;
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                Assert.Equal(3, window.ProjectRows.Count);
+
+                // 「다시 찾기…」로 옮긴 자리를 고르면 그 작업대로 가고, 옛 자리는 목록에서 빠진다.
+                window.RelocateProject(lost, moved);
+                Assert.Equal(Screen.Workbench, window.Screen);
+                Assert.Equal("잃은 작품 — 옮긴 자리를 찾았다", window.StatusText);
+                window.Go(Screen.Projects);
+                Assert.Equal(new[] { moved, moon, sand }, window.ProjectRows.Select(row => row.Tool).ToArray());
             }
             finally
             {
@@ -221,7 +314,7 @@ public sealed class ProjectWindowTests
             try
             {
                 // 고를 폴더가 없다 — 런처 폴더의 samples에 받고 그 작업대로 간다.
-                window.ProjectsHead.Click("견본 열기");
+                window.ProjectsEmpty!.Click("견본 열기");
 
                 string copy = bench.Paths.SampleProject;
                 Assert.Equal(Screen.Workbench, window.Screen);

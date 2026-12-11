@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -6,6 +7,7 @@ namespace Kl.Core;
 /// <summary>
 /// 툴마다 고른 판과 연 프로젝트 <c>state.json</c>(docs/SPEC.md §2). 없거나 깨졌으면 빈 것으로 본다 —
 /// 깔린 것의 진실은 폴더이고, 이 파일은 "어느 판을 열까"와 "어느 프로젝트를 보이고 있었나"만 기억한다.
+/// 칸을 더해도 꼴의 이름(<see cref="Format"/>)은 그대로다 — 옛 런처는 모르는 칸을 읽지 않고, 새 런처는 옛 파일의 없는 칸을 기본값으로 본다.
 /// </summary>
 public sealed class LauncherState
 {
@@ -14,9 +16,10 @@ public sealed class LauncherState
     private readonly string _path;
     private readonly Dictionary<string, ToolVersion> _picked = new(StringComparer.Ordinal);
     private readonly List<string> _projects = [];
+    private readonly Dictionary<string, DateTimeOffset> _opened = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>기억하는 프로젝트의 수 — 넘으면 오래된 것부터 잊는다.</summary>
-    public const int MaxProjects = 8;
+    /// <summary>기억하는 프로젝트의 수 — 넘으면 오래된 것부터 잊는다(v0.3.0부터 20 — 전엔 8).</summary>
+    public const int MaxProjects = 20;
 
     private LauncherState(string path)
     {
@@ -54,6 +57,20 @@ public sealed class LauncherState
                         }
                     }
                 }
+
+                // 마지막으로 연 때(v0.3.0부터) — 없으면 모르는 것이다.
+                if (root["opened"] is JsonObject opened)
+                {
+                    foreach ((string folder, JsonNode? value) in opened)
+                    {
+                        if (state.Remembers(folder)
+                            && value?.GetValueKind() == JsonValueKind.String
+                            && DateTimeOffset.TryParse(value.GetValue<string>(), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out DateTimeOffset when))
+                        {
+                            state._opened[folder] = when;
+                        }
+                    }
+                }
             }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
@@ -69,19 +86,24 @@ public sealed class LauncherState
     /// <summary>연 프로젝트 폴더 — 마지막에 연 것이 맨 앞이다. 폴더가 지금도 있는지는 보지 않는다.</summary>
     public IReadOnlyList<string> Projects => _projects;
 
-    /// <summary>그 프로젝트를 맨 앞에 둔다 — 열 때마다. 쓰지 못해도 던지지 않는다.</summary>
-    public void TouchProject(string folder)
-    {
-        if (_projects.Count > 0 && Same(_projects[0], folder))
-        {
-            return;
-        }
+    /// <summary>그 프로젝트를 마지막으로 연 때 — 모르면(옛 런처가 쓴 파일) <c>null</c>.</summary>
+    public DateTimeOffset? Opened(string folder) => _opened.TryGetValue(folder, out DateTimeOffset when) ? when : null;
 
+    /// <summary>그 프로젝트를 맨 앞에 두고 연 때를 적는다 — 열 때마다. 쓰지 못해도 던지지 않는다.</summary>
+    public void TouchProject(string folder, DateTimeOffset when)
+    {
         _projects.RemoveAll(known => Same(known, folder));
         _projects.Insert(0, folder);
+        _opened.Remove(folder);
+        _opened[folder] = when;
 
         if (_projects.Count > MaxProjects)
         {
+            foreach (string forgotten in _projects.Skip(MaxProjects))
+            {
+                _opened.Remove(forgotten);
+            }
+
             _projects.RemoveRange(MaxProjects, _projects.Count - MaxProjects);
         }
 
@@ -93,6 +115,7 @@ public sealed class LauncherState
     {
         if (_projects.RemoveAll(known => Same(known, folder)) > 0)
         {
+            _opened.Remove(folder);
             Save();
         }
     }
@@ -138,7 +161,17 @@ public sealed class LauncherState
             projects.Add(folder);
         }
 
-        JsonObject root = new() { ["format"] = Format, ["picked"] = picked, ["projects"] = projects };
+        JsonObject opened = [];
+
+        foreach (string folder in _projects)
+        {
+            if (_opened.TryGetValue(folder, out DateTimeOffset when))
+            {
+                opened[folder] = when.ToString("o", CultureInfo.InvariantCulture);
+            }
+        }
+
+        JsonObject root = new() { ["format"] = Format, ["picked"] = picked, ["projects"] = projects, ["opened"] = opened };
 
         try
         {

@@ -103,6 +103,83 @@ public sealed class ProjectSessionTests
         Assert.All(rows, row => Assert.False(row.IsSample));
     }
 
+    [Fact]
+    public void 연_때를_적고_다시_켜도_읽으며_다시_찾기는_옛_자리를_뺀다()
+    {
+        using Bench bench = new();
+        DateTimeOffset now = new(2026, 12, 11, 21, 40, 0, TimeSpan.FromHours(9));
+        string first = FakeProject.Make(bench.Work, "첫째");
+        string moved = Path.Combine(bench.Work, "옮김");
+        LauncherSession session = bench.Open(clock: () => now);
+        session.OpenProject(first);
+
+        // 다시 켜도 연 때가 남아 있다.
+        ProjectRow row = Assert.Single(bench.Open(clock: () => now.AddDays(1)).ProjectRows());
+        Assert.Equal(now, row.Opened);
+
+        // 폴더를 옮겼다 — 줄은 "폴더가 없다"가 되고, 「다시 찾기…」로 새 자리를 고르면 옛 자리는 빠진다.
+        Directory.Move(first, moved);
+        Assert.True(Assert.Single(session.ProjectRows()).IsMissing);
+
+        ProjectRead wrong = session.RelocateProject(first, bench.Work);
+        Assert.Null(wrong.Project);
+        Assert.Equal(new[] { first }, session.RecentProjects.ToArray());
+
+        ProjectRead found = session.RelocateProject(first, moved);
+        Assert.Equal(moved, found.Project!.Folder);
+        Assert.Equal(new[] { moved }, session.RecentProjects.ToArray());
+    }
+
+    [Fact]
+    public void 프로젝트는_스물까지_기억하고_넘치면_오래된_것부터_잊는다()
+    {
+        using Bench bench = new();
+        LauncherSession session = bench.Open();
+        List<string> projects = [];
+
+        for (int i = 0; i < LauncherState.MaxProjects + 2; i++)
+        {
+            string project = FakeProject.Make(bench.Work, $"작품-{i:00}");
+            projects.Add(project);
+            session.OpenProject(project);
+        }
+
+        Assert.Equal(20, LauncherState.MaxProjects);
+        Assert.Equal(20, session.RecentProjects.Count);
+        Assert.Equal(projects[^1], session.RecentProjects[0]);
+        Assert.DoesNotContain(projects[0], session.RecentProjects);
+        Assert.DoesNotContain(projects[1], session.RecentProjects);
+        Assert.Equal(20, bench.Open().RecentProjects.Count);
+    }
+
+    [Theory]
+    [InlineData("2026-12-11T21:40:00+09:00", "오늘 21:40")]
+    [InlineData("2026-12-11T00:05:00+09:00", "오늘 00:05")]
+    [InlineData("2026-12-10T23:59:00+09:00", "어제")]
+    [InlineData("2026-12-09T08:00:00+09:00", "12월 9일")]
+    [InlineData("2025-12-31T08:00:00+09:00", "2025년 12월 31일")]
+    [InlineData("2026-12-10T16:00:00+00:00", "오늘 01:00")]   // 다른 시간대에서 적은 것도 지금의 시간대로 본다
+    public void 마지막으로_연_때를_사람의_말로(string opened, string expected)
+    {
+        DateTimeOffset now = new(2026, 12, 11, 22, 0, 0, TimeSpan.FromHours(9));
+
+        Assert.Equal(expected, ProjectRow.When(DateTimeOffset.Parse(opened, System.Globalization.CultureInfo.InvariantCulture), now));
+        Assert.Equal("—", ProjectRow.When(null, now));
+    }
+
+    [Fact]
+    public void 찾기는_이름이나_자리에_든_글로_거른다()
+    {
+        ProjectRow row = new(@"C:\작업\Moon-Market", "달 시장", null, null, null, false, null);
+
+        Assert.True(row.Matches(null));
+        Assert.True(row.Matches("  "));
+        Assert.True(row.Matches("달"));
+        Assert.True(row.Matches("moon"));
+        Assert.True(row.Matches(" 작업 "));
+        Assert.False(row.Matches("모래"));
+    }
+
     [Theory]
     [InlineData(@"C:\Users\river\Documents\작품", 64, @"C:\Users\river\Documents\작품")]
     [InlineData(@"C:\Users\river\Documents\GitHub\ked-launcher\samples\sample-project", 44, @"C:\…\ked-launcher\samples\sample-project")]

@@ -149,6 +149,31 @@ public sealed class ConfigTests
     }
 
     [Fact]
+    public void 옛_런처가_쓴_state_json도_읽고_새_칸은_기본값이다_꼴의_이름은_그대로다()
+    {
+        using TempFolder temp = new();
+        string path = Path.Combine(temp.Root, "state.json");
+        string project = Path.Combine(temp.Root, "작품");
+
+        // v0.2의 파일 — opened 칸이 없다.
+        File.WriteAllText(path, $$"""
+            { "format": "ked-launcher-state/1", "picked": { "a": "0.1.0" }, "projects": [ {{System.Text.Json.JsonSerializer.Serialize(project)}} ] }
+            """);
+
+        LauncherState old = LauncherState.Load(path);
+        Assert.Equal(new[] { project }, old.Projects.ToArray());
+        Assert.Null(old.Opened(project));
+        Assert.Equal(new ToolVersion(0, 1, 0), old.Picked("a"));
+
+        DateTimeOffset when = new(2026, 12, 11, 21, 40, 0, TimeSpan.FromHours(9));
+        old.TouchProject(project, when);
+
+        string written = File.ReadAllText(path);
+        Assert.Contains("\"format\": \"ked-launcher-state/1\"", written);
+        Assert.Equal(when, LauncherState.Load(path).Opened(project));
+    }
+
+    [Fact]
     public void 쓸_수_있는_폴더인지_본다()
     {
         using TempFolder temp = new();

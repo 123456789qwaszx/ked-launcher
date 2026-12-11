@@ -117,8 +117,7 @@ internal sealed class CardView(string tool)
         MenuFlyout menu = new() { Placement = PlacementMode.BottomEdgeAlignedRight };
         Button button = Look.Paint(new Button
         {
-            Content = "⋯",
-            FontSize = 18,
+            Content = Look.Icon(Look.MoreIcon, Look.Dim, 20, fill: true),
             Width = 40,
             Height = 32,
             Padding = new Thickness(0),

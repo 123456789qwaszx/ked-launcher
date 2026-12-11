@@ -333,11 +333,32 @@ public sealed class LauncherSession
 
         if (read.Project is not null)
         {
-            _state.TouchProject(project);
+            _state.TouchProject(project, _clock());
         }
 
         return read;
     }
+
+    /// <summary>
+    /// 「다시 찾기…」 — 사라진 프로젝트의 옮긴 자리를 연다. 열었으면 옛 자리는 목록에서 잊는다(폴더는 건드리지 않는다). 못 열면 옛 자리는 그대로다.
+    /// </summary>
+    public ProjectRead RelocateProject(string missing, string folder)
+    {
+        ProjectRead read = OpenProject(folder);
+
+        if (read.Project is { } project && !string.Equals(project.Folder, missing, StringComparison.OrdinalIgnoreCase))
+        {
+            _state.ForgetProject(missing);
+        }
+
+        return read;
+    }
+
+    /// <summary>지금 — 목록의 "마지막으로 연 때"를 말로 옮길 때 견준다.</summary>
+    public DateTimeOffset Now => _clock();
+
+    /// <summary>깔린 툴(플레이어를 넣어)이 하나라도 있는가 — 없으면 빈 목록이 「툴」로 먼저 안내한다.</summary>
+    public bool HasInstalledTools => _tools.Tools.Any(tool => _installed.List(tool).Count > 0);
 
     /// <summary>그 프로젝트를 목록에서 잊는다 — 폴더는 건드리지 않는다.</summary>
     public void ForgetProject(string folder) => _state.ForgetProject(folder);
@@ -354,17 +375,19 @@ public sealed class LauncherSession
             string fallback = Path.GetFileName(Path.TrimEndingDirectorySeparator(folder));
             bool sample = IsSample(folder);
 
+            DateTimeOffset? opened = _state.Opened(folder);
+
             if (!Directory.Exists(folder))
             {
-                rows.Add(new ProjectRow(folder, fallback, "폴더가 없다", null, sample, null));
+                rows.Add(new ProjectRow(folder, fallback, ProjectRow.MissingProblem, null, opened, sample, null));
                 continue;
             }
 
             ProjectRead read = KedProject.Read(folder);
 
             rows.Add(read.Project is { } project
-                ? new ProjectRow(folder, project.Name, null, MatchPlayer(project), sample, NewerSample(project))
-                : new ProjectRow(folder, fallback, read.Problem, null, sample, null));
+                ? new ProjectRow(folder, project.Name, null, MatchPlayer(project), opened, sample, NewerSample(project))
+                : new ProjectRow(folder, fallback, read.Problem, null, opened, sample, null));
         }
 
         return rows;

@@ -81,6 +81,7 @@ internal static class Look
     public const string SearchIcon = "M4 11a7 7 0 1 0 14 0a7 7 0 1 0 -14 0 M20 20l-4-4";
     public const string InfoIcon = "M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0 M12 11v5 M12 8h.01";
     public const string DownloadIcon = "M12 3v12 M7 10l5 5 5-5 M5 21h14";
+    public const string MoreIcon = "M4.5 12a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0 M10.5 12a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0 M16.5 12a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0";
     public const string SampleIcon = "M4 5h11l5 5v9a1 1 0 0 1-1 1H4z M8 14h8 M8 17h5";
 
     public static IBrush Brush(string color) => new SolidColorBrush(Color.Parse(color));
@@ -162,6 +163,23 @@ internal static class Look
         }
 
         return button;
+    }
+
+    /// <summary>글 칸에 바탕 · 테두리의 빛깔을 입힌다 — 찾기 칸.</summary>
+    public static TextBox PaintBox(TextBox box)
+    {
+        box.Resources["TextControlBackground"] = Panel;
+        box.Resources["TextControlBackgroundPointerOver"] = Panel;
+        box.Resources["TextControlBackgroundFocused"] = Panel;
+        box.Resources["TextControlBorderBrush"] = TileLine;
+        box.Resources["TextControlBorderBrushPointerOver"] = Brush("#4A4A55");
+        box.Resources["TextControlBorderBrushFocused"] = Accent;
+        box.Resources["TextControlForeground"] = Text;
+        box.Resources["TextControlForegroundFocused"] = Text;
+        box.Resources["TextControlPlaceholderForeground"] = Faint;
+        box.Resources["TextControlPlaceholderForegroundFocused"] = Faint;
+        box.CornerRadius = new CornerRadius(8);
+        return box;
     }
 
     /// <summary>둥근 판 — 이야기 · 몸짓 · 목록이 앉는 자리.</summary>
