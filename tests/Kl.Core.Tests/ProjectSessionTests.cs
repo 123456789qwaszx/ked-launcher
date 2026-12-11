@@ -1,7 +1,7 @@
 namespace Kl.Core.Tests;
 
 /// <summary>
-/// 화면이 부르는 프로젝트의 길 — 열기 · 기억하기 · 「재생」 · 툴을 열 것과 함께 열기 · 견본 받기 · 새 프로젝트.
+/// 화면이 부르는 프로젝트의 길 — 열기 · 기억하기 · 「재생」 · 툴을 열 것과 함께 열기 · 견본 열기 · 새 견본 받기 · 새 프로젝트.
 /// 릴리스와 프로젝트는 지어낸 폴더, 프로세스는 가짜다.
 /// </summary>
 public sealed class ProjectSessionTests
@@ -166,34 +166,106 @@ public sealed class ProjectSessionTests
     }
 
     [Fact]
-    public async Task 견본은_깐_플레이어_곁의_것을_고른_폴더_안에_받고_연다()
+    public async Task 견본은_런처_폴더의_한_자리에_받고_다음부터는_그것을_연다()
     {
         using Bench bench = new();
         LauncherSession session = bench.Open();
-        string mine = Path.Combine(bench.Work, "mine");
-        Directory.CreateDirectory(mine);
 
-        ProjectRead early = session.TakeSample(mine);
+        ProjectRead early = session.OpenSample();
         Assert.Null(early.Project);
         Assert.Contains("플레이어를 먼저 받는다", early.Problem);
 
         await bench.InstallAsync(session, Player);
-        string bundled = FakeProject.Make(bench.Paths.VersionDirectory(Player, new ToolVersion(0, 1, 0)), LauncherSession.SampleFolderName, "견본 작품", player: "0.1");
-        FakeProject.AddStory(bundled, "dune_bazaar", staging: true, game: true);
+        Bundle(bench, "0.1.0", "dune_bazaar");
 
-        ProjectRead taken = session.TakeSample(mine);
+        ProjectRead taken = session.OpenSample();
 
-        string copy = Path.Combine(mine, LauncherSession.SampleFolderName);
+        string copy = bench.Paths.SampleProject;
+        Assert.Equal(Path.Combine(bench.Paths.Root, "samples", "sample-project"), copy);
         Assert.Equal(copy, taken.Project!.Folder);
         Assert.Equal("견본 작품", taken.Project.Name);
         Assert.Equal("dune_bazaar", Assert.Single(taken.Project.Stories).Name);
         Assert.Equal(copy, session.RecentProjects[0]);
-        Assert.True(session.MatchPlayer(taken.Project)!.Ok);
+        Assert.True(session.IsSample(copy));
+        Assert.Equal("0.1.0", File.ReadAllText(bench.Paths.SampleOriginFile).Trim());
 
-        // 한 번 더 받으면 덮지 않는다.
-        ProjectRead again = session.TakeSample(mine);
-        Assert.Null(again.Project);
-        Assert.Contains("이미 있다", again.Problem);
+        // 같은 판의 견본이다 — 새로 받을 것이 없다.
+        Assert.Null(session.NewerSample(taken.Project));
+
+        // 다시 열면 고친 견본이 그대로 열린다 — 덮지 않는다.
+        File.WriteAllText(Path.Combine(copy, "고친-것.txt"), "내가 고쳤다");
+        ProjectRead again = session.OpenSample();
+        Assert.Equal(copy, again.Project!.Folder);
+        Assert.True(File.Exists(Path.Combine(copy, "고친-것.txt")));
+    }
+
+    [Fact]
+    public async Task 플레이어가_새_판이면_새_견본을_받고_옛것은_이름만_바꿔_남긴다()
+    {
+        using Bench bench = new();
+        LauncherSession session = bench.Open(clock: () => new DateTimeOffset(2026, 12, 11, 16, 43, 0, TimeSpan.FromHours(9)));
+        await bench.InstallAsync(session, Player);
+        Bundle(bench, "0.1.0", "dune_bazaar");
+        session.OpenSample();
+        File.WriteAllText(Path.Combine(bench.Paths.SampleProject, "고친-것.txt"), "내가 고쳤다");
+
+        await bench.InstallAsync(session, Player, version: "0.2.0");
+        Bundle(bench, "0.2.0", "dune_bazaar", "moon_market");
+        ProjectView open = session.Project()!.Project!;
+
+        Assert.Equal(new ToolVersion(0, 2, 0), session.NewerSample(open));
+
+        // 플레이어가 견본을 틀고 있으면 옮기지 않는다.
+        using (FileStream held = new(Path.Combine(bench.Paths.SampleProject, PlayerLink.LockFileName), FileMode.Create, FileAccess.ReadWrite, FileShare.None))
+        {
+            ProjectRead refused = session.RenewSample();
+            Assert.Null(refused.Project);
+            Assert.Contains("플레이어가 견본을 틀고 있다", refused.Problem);
+        }
+
+        ProjectRead renewed = session.RenewSample();
+
+        string kept = Path.Combine(bench.Paths.SamplesDirectory, "sample-project (옛것 2026-12-11)");
+        Assert.Equal(kept, renewed.Kept);
+        Assert.Equal(bench.Paths.SampleProject, renewed.Project!.Folder);
+        Assert.Equal(new[] { "dune_bazaar", "moon_market" }, renewed.Project.Stories.Select(story => story.Name).ToArray());
+        Assert.False(File.Exists(Path.Combine(bench.Paths.SampleProject, "고친-것.txt")));
+        Assert.Equal("내가 고쳤다", File.ReadAllText(Path.Combine(kept, "고친-것.txt")));
+        Assert.Equal("0.2.0", File.ReadAllText(bench.Paths.SampleOriginFile).Trim());
+        Assert.Null(session.NewerSample(renewed.Project));
+
+        // 같은 날 또 받으면 옛것의 이름이 겹치지 않는다.
+        Assert.Equal(kept + " 2", session.RenewSample().Kept);
+    }
+
+    [Fact]
+    public async Task 받은_판을_모르는_견본은_새_견본이_있는_것으로_보고_다른_프로젝트에는_묻지_않는다()
+    {
+        using Bench bench = new();
+        LauncherSession session = bench.Open();
+        await bench.InstallAsync(session, Player);
+        Bundle(bench, "0.1.0", "dune_bazaar");
+        ProjectView sample = session.OpenSample().Project!;
+        File.Delete(bench.Paths.SampleOriginFile);
+
+        Assert.Equal(new ToolVersion(0, 1, 0), session.NewerSample(sample));
+
+        string mine = FakeProject.Make(bench.Work, "내-작품");
+        ProjectView other = session.OpenProject(mine).Project!;
+        Assert.False(session.IsSample(other.Folder));
+        Assert.Null(session.NewerSample(other));
+    }
+
+    // 깐 플레이어의 묶음에 든 견본 — 그 판의 폴더 바로 아래.
+    private static void Bundle(Bench bench, string version, params string[] stories)
+    {
+        Assert.True(ToolVersion.TryParse(version, out ToolVersion parsed));
+        string bundled = FakeProject.Make(bench.Paths.VersionDirectory(Player, parsed), LauncherSession.SampleFolderName, "견본 작품", player: "0.1");
+
+        foreach (string story in stories)
+        {
+            FakeProject.AddStory(bundled, story, staging: true, game: true);
+        }
     }
 
     [Fact]
@@ -262,7 +334,7 @@ public sealed class ProjectSessionTests
 
         public FakeStarter Starter { get; } = new();
 
-        public LauncherSession Open(bool roles = true)
+        public LauncherSession Open(bool roles = true, Func<DateTimeOffset>? clock = null)
         {
             ToolsFile tools = new(
                 "fake-owner",
@@ -277,7 +349,7 @@ public sealed class ProjectSessionTests
                     }
                     : null);
 
-            return new LauncherSession(Paths, tools, new FolderReleaseSource(Source), Starter, new ToolVersion(0, 2, 0), locations: Locations);
+            return new LauncherSession(Paths, tools, new FolderReleaseSource(Source), Starter, new ToolVersion(0, 2, 0), clock, Locations);
         }
 
         /// <summary>지어낸 릴리스를 내고 깐다.</summary>

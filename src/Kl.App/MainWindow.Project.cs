@@ -20,7 +20,7 @@ public sealed partial class MainWindow
     private ComboBox? _recentPicker;
     private string _projectSignature = string.Empty;
 
-    /// <summary>프로젝트의 머리 — 이름 · 폴더 · 맞는 플레이어 · 단추(폴더 열기 · 견본 받기 · 새 프로젝트). 시험이 보고 누른다.</summary>
+    /// <summary>프로젝트의 머리 — 이름 · 폴더 · 맞는 플레이어 · 단추(폴더 열기 · 견본 열기 · 새 프로젝트). 시험이 보고 누른다.</summary>
     internal CardView ProjectHead => _projectView;
 
     /// <summary>최근에 연 프로젝트를 고르는 칸 — 둘 이상일 때만 선다.</summary>
@@ -114,6 +114,23 @@ public sealed partial class MainWindow
             head.Children.Add(title);
             lines.Children.Add(head);
 
+            // 런처의 견본이면 그렇다고 — 플레이어의 새 판에 새 견본이 있으면 「견본 새로 받기」(옛것은 이름만 바꿔 남긴다).
+            if (_session.IsSample(project.Folder))
+            {
+                lines.Children.Add(view.AddLine("런처의 견본이다 — 마음껏 고쳐 본다. 새 견본을 받아도 지금 것은 이름만 바뀌어 samples 폴더에 남는다", 11, 0.6));
+
+                if (_session.NewerSample(project) is { } newer)
+                {
+                    StackPanel renew = new() { Orientation = Orientation.Horizontal, Spacing = 8 };
+                    TextBlock line = view.AddLine($"새 견본이 있다 — 플레이어 {newer}의 것", 12, 1);
+                    line.Foreground = WarningBrush;
+                    line.VerticalAlignment = VerticalAlignment.Center;
+                    renew.Children.Add(line);
+                    renew.Children.Add(view.AddButton("견본 새로 받기", RenewSample, small: true));
+                    lines.Children.Add(renew);
+                }
+            }
+
             if (_session.MatchPlayer(project) is { } match)
             {
                 TextBlock line = view.AddLine(match.Line, 11, match.Ok ? 0.6 : 1);
@@ -153,7 +170,7 @@ public sealed partial class MainWindow
 
         StackPanel buttons = new() { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(0, 6, 0, 0) };
         buttons.Children.Add(view.AddButton("폴더 열기…", () => PickAndRun("프로젝트 폴더(ked-project.json이 있는 폴더)를 고른다", OpenProjectFolder), small: true));
-        buttons.Children.Add(view.AddButton("견본 받기…", () => PickAndRun("견본 프로젝트를 둘 폴더를 고른다 — 그 안에 sample-project 폴더가 생긴다", TakeSample), small: true));
+        buttons.Children.Add(view.AddButton("견본 열기", OpenSample, small: true));
         buttons.Children.Add(view.AddButton("새 프로젝트…", () => PickAndRun("새 프로젝트가 될 빈 폴더를 고른다 — 폴더 이름이 프로젝트의 이름이 된다", NewProject), small: true));
 
         if (recent.Count > 0)
@@ -290,8 +307,20 @@ public sealed partial class MainWindow
     /// <summary>프로젝트를 연다 — 「폴더 열기…」로 고른 것 · 최근 목록에서 고른 것.</summary>
     internal void OpenProjectFolder(string folder) => ShowProject(_session?.OpenProject(folder), "열었다");
 
-    /// <summary>견본 프로젝트를 그 폴더 안에 받고 연다.</summary>
-    internal void TakeSample(string parent) => ShowProject(_session?.TakeSample(parent), "견본을 받았다 — 한 줄을 고쳐 「▶ 재생」을 눌러 본다");
+    /// <summary>런처의 견본을 연다 — 없으면 깐 플레이어의 견본을 런처 폴더의 samples에 받고 연다.</summary>
+    internal void OpenSample() => ShowProject(_session?.OpenSample(), "견본을 열었다 — 한 줄을 고쳐 「▶ 재생」을 눌러 본다");
+
+    /// <summary>깐 플레이어의 새 견본을 받는다 — 지금 견본은 이름만 바꿔 samples에 남는다.</summary>
+    internal void RenewSample()
+    {
+        if (_session?.RenewSample() is not { } read)
+        {
+            return;
+        }
+
+        string kept = read.Kept is { } folder ? $" — 옛 견본은 samples\\{Path.GetFileName(folder)}에 남겼다" : string.Empty;
+        ShowProject(read, "새 견본을 받았다" + kept);
+    }
 
     /// <summary>빈 프로젝트의 틀을 그 폴더에 세우고 연다.</summary>
     internal void NewProject(string folder) => ShowProject(_session?.NewProject(folder), "새 프로젝트를 만들었다");

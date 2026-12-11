@@ -28,6 +28,7 @@ public sealed class LauncherSession
     private readonly ToolVersion _launcherVersion;
     private readonly Dictionary<string, ToolReleases> _releases = new(StringComparer.Ordinal);
     private readonly Lock _gate = new();
+    private readonly Func<DateTimeOffset> _clock;
     private ToolReleases _self;
 
     public LauncherSession(
@@ -44,6 +45,7 @@ public sealed class LauncherSession
         _starter = starter;
         _locations = locations;
         _launcherVersion = launcherVersion;
+        _clock = clock ?? (() => DateTimeOffset.Now);
         _catalog = new ReleaseCatalog(source, paths, clock);
         _installed = new InstalledTools(paths);
         _installer = new ToolInstaller(source, paths);
@@ -404,22 +406,158 @@ public sealed class LauncherSession
         => project.Player is { } wanted ? PlayerMatch.Of(wanted, InstalledPlayer) : null;
 
     /// <summary>
-    /// 견본 프로젝트를 받는다 — 깐 플레이어 곁의 견본을 <paramref name="parent"/> 안에 <c>sample-project</c> 폴더로 복사하고 연다.
-    /// 깐 폴더 안의 견본은 손대지 않는 본보기다(판을 갈면 잃는다) — 고쳐 볼 것은 이 사본이다.
+    /// 「견본 열기」(docs/SPEC.md §8.5) — 견본은 런처가 정한 한 자리(<c>samples\sample-project</c>)에 둔다. 있으면 그것을 열고,
+    /// 없으면 깐 플레이어(고른 판) 곁의 견본을 그 자리에 복사해 연다. 깐 폴더 안의 견본은 손대지 않는 본보기다(판을 갈면 잃는다) —
+    /// 고쳐 볼 것은 이 사본이다. 있는 견본은 덮지 않는다 — 새 판의 견본은 <see cref="RenewSample"/>.
     /// </summary>
-    public ProjectRead TakeSample(string parent)
+    public ProjectRead OpenSample()
     {
-        if (_tools.ToolOf(ToolsFile.PlayerRole) is not { } tool
-            || ToolCard.Pick(_installed.List(tool), _state.Picked(tool)) is not { } picked)
+        if (Directory.Exists(_paths.SampleProject))
+        {
+            return OpenProject(_paths.SampleProject);
+        }
+
+        return BundledSample(out ToolVersion version) is not { } bundled
+            ? new ProjectRead(null, "견본은 플레이어의 묶음에 들어 있다 — 아래 Player 카드에서 플레이어를 먼저 받는다")
+            : CopySample(bundled, version);
+    }
+
+    /// <summary>
+    /// 연 프로젝트가 런처의 견본이고, 깐 플레이어(고른 판)의 견본이 그것을 받은 판보다 새것이면 그 판 — 프로젝트의 머리가 「견본 새로 받기」를 세운다.
+    /// 받은 판을 모르면(판을 적은 파일이 없다) 새것으로 본다. 그 밖에는 <c>null</c>.
+    /// </summary>
+    public ToolVersion? NewerSample(ProjectView project)
+    {
+        if (!IsSample(project.Folder) || BundledSample(out ToolVersion version) is null)
+        {
+            return null;
+        }
+
+        return SampleOrigin() is { } origin && origin >= version ? null : version;
+    }
+
+    /// <summary>그 폴더가 런처의 견본인가.</summary>
+    public bool IsSample(string folder)
+        => string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)), _paths.SampleProject, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// 「견본 새로 받기」 — 지금 견본을 지우지 않고 이름만 바꿔 같은 곳에 남기고(<c>sample-project (옛것 날짜)</c> — 고친 것을 잃지 않는다),
+    /// 깐 플레이어의 견본을 그 자리에 새로 받아 연다. 플레이어가 견본을 틀고 있으면 하지 않는다.
+    /// </summary>
+    public ProjectRead RenewSample()
+    {
+        if (BundledSample(out ToolVersion version) is not { } bundled)
         {
             return new ProjectRead(null, "견본은 플레이어의 묶음에 들어 있다 — 아래 Player 카드에서 플레이어를 먼저 받는다");
         }
 
-        string destination = Path.Combine(parent, SampleFolderName);
+        if (!Directory.Exists(_paths.SampleProject))
+        {
+            return CopySample(bundled, version);
+        }
 
-        return KedProject.CopySample(Path.Combine(picked.Directory, SampleFolderName), destination) is { } problem
-            ? new ProjectRead(null, $"견본을 받지 못했다 — {problem}")
-            : OpenProject(destination);
+        if (PlayerLink.IsRunning(_paths.SampleProject))
+        {
+            return new ProjectRead(null, "플레이어가 견본을 틀고 있다 — 플레이어를 닫고 다시 누른다");
+        }
+
+        string kept = KeptSampleFolder();
+
+        try
+        {
+            Directory.Move(_paths.SampleProject, kept);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return new ProjectRead(null, $"지금 견본을 옮기지 못했다 — 툴이 그 안의 파일을 쥐고 있을 수 있다(툴을 닫고 다시 누른다): {exception.Message}");
+        }
+
+        ProjectRead read = CopySample(bundled, version);
+
+        if (read.Project is null)
+        {
+            // 새로 받지 못했으면 옛 견본을 제자리로 — 받다 만 사본은 런처 폴더 안의 것이라 걷는다.
+            try
+            {
+                if (Directory.Exists(_paths.SampleProject))
+                {
+                    Directory.Delete(_paths.SampleProject, recursive: true);
+                }
+
+                Directory.Move(kept, _paths.SampleProject);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                return new ProjectRead(null, $"{read.Problem} — 옛 견본은 {Path.GetFileName(kept)}에 있다: {exception.Message}");
+            }
+
+            return read;
+        }
+
+        return read with { Kept = kept };
+    }
+
+    // 깐 플레이어(고른 판) 곁의 견본 — 없으면 null.
+    private string? BundledSample(out ToolVersion version)
+    {
+        version = default;
+
+        if (_tools.ToolOf(ToolsFile.PlayerRole) is not { } tool
+            || ToolCard.Pick(_installed.List(tool), _state.Picked(tool)) is not { } picked)
+        {
+            return null;
+        }
+
+        version = picked.Version;
+        string bundled = Path.Combine(picked.Directory, SampleFolderName);
+        return Directory.Exists(bundled) ? bundled : null;
+    }
+
+    private ProjectRead CopySample(string bundled, ToolVersion version)
+    {
+        if (KedProject.CopySample(bundled, _paths.SampleProject) is { } problem)
+        {
+            return new ProjectRead(null, $"견본을 받지 못했다 — {problem}");
+        }
+
+        try
+        {
+            File.WriteAllText(_paths.SampleOriginFile, version + "\n");
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // 판을 못 적으면 다음에 "새 견본이 있다"가 한 번 더 뜰 뿐이다 — 견본은 받았다.
+        }
+
+        return OpenProject(_paths.SampleProject);
+    }
+
+    private ToolVersion? SampleOrigin()
+    {
+        try
+        {
+            return File.Exists(_paths.SampleOriginFile) && ToolVersion.TryParse(File.ReadAllText(_paths.SampleOriginFile).Trim(), out ToolVersion origin)
+                ? origin
+                : null;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return null;   // 못 읽으면 모르는 것 — 새 견본이 있는 것으로 본다
+        }
+    }
+
+    // 옛 견본이 갈 이름 — sample-project (옛것 2026-12-11), 겹치면 뒤에 수를 붙인다.
+    private string KeptSampleFolder()
+    {
+        string stem = $"{SampleFolderName} (옛것 {_clock():yyyy-MM-dd})";
+        string candidate = Path.Combine(_paths.SamplesDirectory, stem);
+
+        for (int n = 2; Directory.Exists(candidate) || File.Exists(candidate); n++)
+        {
+            candidate = Path.Combine(_paths.SamplesDirectory, $"{stem} {n}");
+        }
+
+        return candidate;
     }
 
     /// <summary>빈 프로젝트의 틀을 그 폴더에 세우고 연다 — 깐 플레이어가 있으면 그 판을 <c>player</c> 칸에 적는다.</summary>

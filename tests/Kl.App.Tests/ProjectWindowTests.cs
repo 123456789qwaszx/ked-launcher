@@ -31,7 +31,7 @@ public sealed class ProjectWindowTests
             {
                 Assert.Equal("프로젝트", window.ProjectHead.Lines[0]);
                 Assert.Contains(window.ProjectHead.Lines, line => line.Contains("프로젝트 폴더") && line.Contains("견본"));
-                Assert.Equal(new[] { "폴더 열기…", "견본 받기…", "새 프로젝트…" }, window.ProjectHead.Buttons.ToArray());
+                Assert.Equal(new[] { "폴더 열기…", "견본 열기", "새 프로젝트…" }, window.ProjectHead.Buttons.ToArray());
                 Assert.Empty(window.StoryViews);
                 Assert.Null(window.RecentPicker);
 
@@ -195,16 +195,12 @@ public sealed class ProjectWindowTests
     }
 
     [Fact]
-    public async Task 견본을_받고_새_프로젝트를_만들고_최근_목록에서_오간다()
+    public async Task 견본을_열고_새_프로젝트를_만들고_최근_목록에서_오간다()
     {
         using Bench bench = new();
         LauncherSession session = bench.Open();
         await bench.InstallAsync(session, Player, "Player");
-        string bundled = FakeProject.Make(
-            bench.Paths.VersionDirectory(Player, new ToolVersion(0, 1, 0)), LauncherSession.SampleFolderName, "견본 작품", player: "0.1");
-        FakeProject.AddStory(bundled, "dune_bazaar", staging: true, game: true);
-        string mine = Path.Combine(bench.Work, "mine");
-        Directory.CreateDirectory(mine);
+        Bundle(bench, "0.1.0", "dune_bazaar");
         string fresh = Path.Combine(bench.Work, "첫-작품");
 
         HeadlessUi.Run(() =>
@@ -214,40 +210,97 @@ public sealed class ProjectWindowTests
 
             try
             {
-                window.TakeSample(mine);
+                // 고를 폴더가 없다 — 런처 폴더의 samples에 받고 연다.
+                window.ProjectHead.Click("견본 열기");
 
-                string copy = Path.Combine(mine, LauncherSession.SampleFolderName);
-                Assert.StartsWith("견본 작품 — 견본을 받았다", window.StatusText);
+                string copy = bench.Paths.SampleProject;
+                Assert.StartsWith("견본 작품 — 견본을 열었다", window.StatusText);
                 Assert.Contains(copy, window.ProjectHead.Lines);
+                Assert.Contains(window.ProjectHead.Lines, line => line.StartsWith("런처의 견본이다"));
+                Assert.DoesNotContain(window.ProjectHead.Lines, line => line.StartsWith("새 견본이 있다"));
                 Assert.Equal("dune_bazaar", Assert.Single(window.StoryViews).Tool);
-
-                window.TakeSample(mine);
-                Assert.Contains("이미 있다", window.StatusText);
 
                 window.NewProject(fresh);
                 Assert.Equal("첫-작품 — 새 프로젝트를 만들었다", window.StatusText);
                 Assert.Empty(window.StoryViews);
                 Assert.Contains(window.ProjectHead.Lines, line => line.StartsWith("아직 이야기가 없다"));
+                Assert.DoesNotContain(window.ProjectHead.Lines, line => line.StartsWith("런처의 견본이다"));
                 Assert.Contains("플레이어 0.1 — 맞음(깐 판 0.1.0)", window.ProjectHead.Lines);
 
-                // 최근 목록 — 마지막에 연 것이 맨 앞. 고르면 그 프로젝트가 열린다.
-                Assert.Equal(new[] { fresh, copy }, window.RecentPicker!.ItemsSource!.Cast<string>().ToArray());
-                window.RecentPicker.SelectedItem = copy;
-                Dispatcher.UIThread.RunJobs();
+                // 다시 누르면 받아 둔 견본이 열린다.
+                window.ProjectHead.Click("견본 열기");
                 Assert.Equal("견본 작품", window.ProjectHead.Lines[0]);
-                Assert.Single(window.StoryViews);
+
+                // 최근 목록 — 마지막에 연 것이 맨 앞. 고르면 그 프로젝트가 열린다.
+                Assert.Equal(new[] { copy, fresh }, window.RecentPicker!.ItemsSource!.Cast<string>().ToArray());
+                window.RecentPicker.SelectedItem = fresh;
+                Dispatcher.UIThread.RunJobs();
+                Assert.Equal("첫-작품", window.ProjectHead.Lines[0]);
 
                 // 목록에서 빼면 그 앞의 프로젝트가 보인다 — 폴더는 그대로다.
                 window.ProjectHead.Click("목록에서 빼기");
-                Assert.Equal("첫-작품", window.ProjectHead.Lines[0]);
+                Assert.Equal("견본 작품", window.ProjectHead.Lines[0]);
                 Assert.Null(window.RecentPicker);
-                Assert.True(Directory.Exists(copy));
+                Assert.True(Directory.Exists(fresh));
             }
             finally
             {
                 window.Close();
             }
         });
+    }
+
+    [Fact]
+    public async Task 플레이어가_새_판이면_머리가_새_견본을_알리고_받으면_옛것을_남긴다()
+    {
+        using Bench bench = new();
+        LauncherSession session = bench.Open();
+        await bench.InstallAsync(session, Player, "Player");
+        Bundle(bench, "0.1.0", "dune_bazaar");
+        session.OpenSample();
+        File.WriteAllText(Path.Combine(bench.Paths.SampleProject, "고친-것.txt"), "내가 고쳤다");
+        await bench.InstallAsync(session, Player, "Player", version: "0.2.0");
+        Bundle(bench, "0.2.0", "dune_bazaar", "moon_market");
+
+        HeadlessUi.Run(() =>
+        {
+            MainWindow window = new(session, null, refreshOnOpen: false);
+            window.Show();
+
+            try
+            {
+                Assert.Contains("새 견본이 있다 — 플레이어 0.2.0의 것", window.ProjectHead.Lines);
+                Assert.Contains("견본 새로 받기", window.ProjectHead.Buttons);
+                Assert.Single(window.StoryViews);
+
+                RenderShots.Save(window, "project-sample-newer");
+
+                window.ProjectHead.Click("견본 새로 받기");
+
+                Assert.StartsWith("견본 작품 — 새 견본을 받았다 — 옛 견본은 samples\\sample-project (옛것 ", window.StatusText);
+                Assert.Equal(new[] { "dune_bazaar", "moon_market" }, window.StoryViews.Select(view => view.Tool).ToArray());
+                Assert.DoesNotContain(window.ProjectHead.Lines, line => line.StartsWith("새 견본이 있다"));
+                Assert.Contains(
+                    Directory.GetDirectories(bench.Paths.SamplesDirectory),
+                    folder => File.Exists(Path.Combine(folder, "고친-것.txt")));
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    // 깐 플레이어의 묶음에 든 견본 — 그 판의 폴더 바로 아래.
+    private static void Bundle(Bench bench, string version, params string[] stories)
+    {
+        Assert.True(ToolVersion.TryParse(version, out ToolVersion parsed));
+        string bundled = FakeProject.Make(bench.Paths.VersionDirectory(Player, parsed), LauncherSession.SampleFolderName, "견본 작품", player: "0.1");
+
+        foreach (string story in stories)
+        {
+            FakeProject.AddStory(bundled, story, staging: true, game: true);
+        }
     }
 
     private sealed class Bench : IDisposable
@@ -289,9 +342,9 @@ public sealed class ProjectWindowTests
                 new ToolVersion(0, 2, 0));
 
         /// <summary>지어낸 릴리스를 내고 깐다.</summary>
-        public async Task InstallAsync(LauncherSession session, string tool, string name)
+        public async Task InstallAsync(LauncherSession session, string tool, string name, string version = "0.1.0")
         {
-            Fake.Release(Source, tool, "0.1.0", name: name, commit: null);
+            Fake.Release(Source, tool, version, name: name, commit: null);
             await session.RefreshAsync(CancellationToken.None);
             Assert.True((await session.InstallAsync(tool, null, CancellationToken.None)).Ok);
         }

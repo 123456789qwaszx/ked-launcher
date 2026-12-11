@@ -19,7 +19,11 @@ public sealed record ProjectStory(string Name, string Folder, string? Manuscript
 public sealed record ProjectView(string Folder, string Name, string? Player, IReadOnlyList<ProjectStory> Stories, IReadOnlyList<string> MotionFiles);
 
 /// <summary>읽은 결과 — 읽었으면 <paramref name="Project"/>, 못 읽었으면 <paramref name="Problem"/>에 까닭.</summary>
-public sealed record ProjectRead(ProjectView? Project, string? Problem);
+public sealed record ProjectRead(ProjectView? Project, string? Problem)
+{
+    /// <summary>「견본 새로 받기」가 옛 견본을 옮겨 남긴 자리 — 그 밖에는 <c>null</c>.</summary>
+    public string? Kept { get; init; }
+}
 
 /// <summary>
 /// <b>프로젝트 폴더</b>(런타임 docs/PLAN_player.md §4) — 뿌리에 <c>ked-project.json</c>이 있는 폴더. 이야기는 <c>stories/&lt;이야기&gt;/</c>에,
