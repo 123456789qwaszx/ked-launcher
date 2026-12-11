@@ -89,7 +89,7 @@ public sealed partial class MainWindow
     }
 
     /// <summary>줄의 칸 — 이름 · 설명(넓게) · 판 · 상태 · ⋯.</summary>
-    private static Grid ToolGrid() => new() { ColumnDefinitions = new ColumnDefinitions("*,16,110,16,220,16,40") };
+    private Grid ToolGrid() => new() { ColumnDefinitions = new ColumnDefinitions(_narrow ? "*,16,96,16,184,16,40" : "*,16,110,16,220,16,40") };
 
     private CardView BuildToolRow(ToolCard card, bool first)
     {
@@ -237,6 +237,10 @@ public sealed partial class MainWindow
     {
         (Button more, MenuFlyout menu) = CardView.MoreButton($"{card.Title}의 일");
 
+        // 머리 — 무엇의 차림표인가(툴 · 고른 판).
+        string head = card.Picked is { } shown ? $"{card.Title} · {shown}" : card.Title;
+        menu.Items.Add(new MenuItem { Header = new TextBlock { Text = head, FontSize = 11, Foreground = Look.Faint }, IsHitTestVisible = false });
+
         if (card.GuideUrl is { } guide)
         {
             view.AddMenuItem(menu, "쓰는 법 ↗", () => OpenPage(guide));
@@ -258,10 +262,7 @@ public sealed partial class MainWindow
 
         if (installed)
         {
-            if (menu.Items.Count > 0)
-            {
-                menu.Items.Add(new Separator());
-            }
+            menu.Items.Add(new Separator());
 
             MenuItem run = view.AddMenuItem(menu, "프로젝트 없이 열기", () => RunTool(card.Tool));
             ToolTip.SetTip(run, "툴이 스스로 정한 것을 연다 — 프로젝트의 일은 작업대에서 연다");
@@ -272,7 +273,7 @@ public sealed partial class MainWindow
             }
         }
 
-        more.IsEnabled = menu.Items.Count > 0;
+        more.IsEnabled = menu.Items.Count > 1;   // 머리뿐이면 열 것이 없다
         return more;
     }
 

@@ -38,6 +38,13 @@ public sealed partial class MainWindow : Window
     private Button _guide = new() { IsVisible = false };
     private Screen _screen;
     private string _signature = string.Empty;
+    private string? _message;
+    private bool _narrow;
+    private PixelPoint _normalPosition;
+    private Size _normalSize;
+
+    /// <summary>이보다 좁은 창에서는 툴 줄의 작은 글을 숨기고 칸을 줄인다.</summary>
+    internal const double NarrowWidth = 1040;
 
     /// <summary>실제 창 — exe 곁의 <c>tools.json</c>으로 연다. 읽지 못하면 그 까닭만 보인다.</summary>
     public MainWindow()
@@ -51,12 +58,14 @@ public sealed partial class MainWindow : Window
         _refreshOnOpen = refreshOnOpen;
 
         Title = "ked 런처";
-        Width = 1120;
-        Height = 760;
-        MinWidth = 720;
-        MinHeight = 480;
+        Width = 1280;
+        Height = 800;
+        MinWidth = 820;
+        MinHeight = 520;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         Background = Look.Body;
+        RestorePlacement();
+        _narrow = Width < NarrowWidth;
 
         // 켜면 마지막 프로젝트의 작업대 — 읽을 수 없거나 없으면 목록.
         _screen = session?.Project()?.Project is not null ? Screen.Workbench : Screen.Projects;
@@ -74,8 +83,12 @@ public sealed partial class MainWindow : Window
         }
 
         Rebuild();
+        WireKeys();
         Opened += OnOpened;
+        Closing += (_, _) => SavePlacement();
         Closed += (_, _) => CancelDownloads();
+        SizeChanged += (_, _) => OnResized();
+        PositionChanged += (_, _) => TrackNormalBounds();
 
         // 창으로 돌아오면 프로젝트 폴더를 다시 읽는다 — 툴에서 이야기를 더했거나 저장했을 수 있다. 달라진 것이 있을 때만 다시 짓는다.
         Activated += (_, _) =>
@@ -108,11 +121,21 @@ public sealed partial class MainWindow : Window
     /// <summary>런처 자신의 새 판을 알리는 단추의 글 — 없으면 <c>null</c>.</summary>
     internal string? SelfNoticeText => _selfNotice.IsVisible ? _selfNotice.Content as string : null;
 
-    /// <summary>그 화면으로 간다 — 길잡이 · 「← 프로젝트」 · 줄을 연 것.</summary>
+    /// <summary>좁은 창이다 — 툴 줄의 작은 글을 숨겼다.</summary>
+    internal bool IsNarrow => _narrow;
+
+    /// <summary>그 화면으로 간다 — 일의 끝에 가는 것(연 프로젝트의 작업대 · 받으러 갈 툴의 줄). 알림 줄은 그 일이 쓴다.</summary>
     internal void Go(Screen screen)
     {
         _screen = screen;
         Rebuild();
+    }
+
+    /// <summary>사람이 옮겨 가는 것(길잡이 · 「← 프로젝트」 · Alt+←) — 지난 일의 알림을 걷고 그 화면의 안내를 보인다.</summary>
+    internal void Navigate(Screen screen)
+    {
+        _message = null;
+        Go(screen);
     }
 
     private static LauncherSession? OpenSession(out string? problem)
@@ -167,8 +190,8 @@ public sealed partial class MainWindow : Window
     {
         StackPanel top = new() { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center };
         top.Children.Add(new TextBlock { Text = "ked", FontSize = 18, FontWeight = FontWeight.Bold, Foreground = Look.Text, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 16) });
-        top.Children.Add(NavButton("프로젝트", Look.FolderIcon, () => Go(Screen.Projects)));
-        top.Children.Add(NavButton("툴", Look.ToolsIcon, () => Go(Screen.Tools), _toolsDot));
+        top.Children.Add(NavButton("프로젝트", Look.FolderIcon, () => Navigate(Screen.Projects)));
+        top.Children.Add(NavButton("툴", Look.ToolsIcon, () => Navigate(Screen.Tools), _toolsDot));
 
         StackPanel bottom = new() { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom };
 
@@ -270,6 +293,7 @@ public sealed partial class MainWindow : Window
 
         _signature = Signature();
         PaintNav();
+        ShowStatus();
 
         if (_session.NewerLauncher is { } newer && _session.SelfPage is not null)
         {
@@ -334,5 +358,91 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private void SetStatus(string text) => _status.Text = text;
+    /// <summary>알림 줄에 일의 결과를 적는다 — 다음 일이나 사람이 화면을 옮길 때까지 남는다.</summary>
+    private void SetStatus(string text)
+    {
+        _message = text;
+        ShowStatus();
+    }
+
+    /// <summary>알림 줄 — 일의 결과가 없으면 그 화면의 안내(흐리게).</summary>
+    private void ShowStatus()
+    {
+        _status.Text = _message ?? Hint();
+        _status.Foreground = _message is null ? Look.Faint : Look.Dim;
+    }
+
+    private string Hint()
+        => _session is null ? string.Empty : _screen switch
+        {
+            Screen.Projects => _projectRows.Count > 0
+                ? $"프로젝트 {_rows.Count} · 두 번 누르거나 Enter로 연다 · Ctrl+N 새 프로젝트 · Ctrl+O 폴더 추가"
+                : "Ctrl+N 새 프로젝트 · Ctrl+O 폴더 추가",
+            Screen.Workbench => "Ctrl+1 ~ 4 툴 · Ctrl+R 재생 · Alt+← 프로젝트 목록",
+            _ => "F5 새로 고침 · 판은 ▾에서 고른다 — 옛 판은 곁에 남는다",
+        };
+
+    // ── 창의 자리와 크기 ────────────────────────────────────────────────────
+
+    /// <summary>지난번 닫을 때의 자리 · 크기로 — 모르면 가운데에 기본 크기로.</summary>
+    private void RestorePlacement()
+    {
+        if (_session?.Window is not { } placement)
+        {
+            return;
+        }
+
+        Width = Math.Max(placement.Width, MinWidth);
+        Height = Math.Max(placement.Height, MinHeight);
+        Position = new PixelPoint(placement.X, placement.Y);
+        WindowStartupLocation = WindowStartupLocation.Manual;
+        WindowState = placement.Maximized ? WindowState.Maximized : WindowState.Normal;
+        _normalPosition = Position;
+        _normalSize = new Size(Width, Height);
+
+        // 그 자리가 지금 어느 화면에도 없으면(모니터를 뗐다) 가운데로.
+        Opened += (_, _) =>
+        {
+            if (Screens.ScreenFromPoint(new PixelPoint(placement.X + 40, placement.Y + 20)) is null && Screens.Primary is { } screen)
+            {
+                Position = new PixelPoint(
+                    screen.WorkingArea.X + Math.Max(0, (screen.WorkingArea.Width - (int)(Width * screen.Scaling)) / 2),
+                    screen.WorkingArea.Y + Math.Max(0, (screen.WorkingArea.Height - (int)(Height * screen.Scaling)) / 2));
+            }
+        };
+    }
+
+    // 최대화하기 전의 자리 · 크기 — 최대화한 채 닫아도 다음엔 그 크기로 돌아온다.
+    private void TrackNormalBounds()
+    {
+        if (WindowState == WindowState.Normal)
+        {
+            _normalPosition = Position;
+            _normalSize = ClientSize;
+        }
+    }
+
+    private void SavePlacement()
+    {
+        TrackNormalBounds();
+
+        if (_session is not null && _normalSize.Width > 0)
+        {
+            _session.RememberWindow(new WindowPlacement(
+                _normalPosition.X, _normalPosition.Y, _normalSize.Width, _normalSize.Height, WindowState == WindowState.Maximized));
+        }
+    }
+
+    /// <summary>창의 폭이 문턱을 넘나들면 지금 화면을 다시 짓는다 — 좁으면 툴 줄의 작은 글을 숨긴다.</summary>
+    private void OnResized()
+    {
+        TrackNormalBounds();
+        bool narrow = Bounds.Width < NarrowWidth;
+
+        if (narrow != _narrow)
+        {
+            _narrow = narrow;
+            Rebuild();
+        }
+    }
 }

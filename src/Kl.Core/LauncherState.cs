@@ -4,6 +4,15 @@ using System.Text.Json.Nodes;
 
 namespace Kl.Core;
 
+/// <summary>창의 자리와 크기(<c>state.json</c>의 <c>window</c> — v0.3.0부터). 크기는 논리 픽셀, 자리는 화면의 픽셀이다.</summary>
+public sealed record WindowPlacement(int X, int Y, double Width, double Height, bool Maximized)
+{
+    /// <summary>이보다 작은 창은 기억하지 않는다 — 깨진 값으로 보이지 않는 창이 뜨지 않게.</summary>
+    public const double MinSide = 320;
+
+    public bool IsSane => Width >= MinSide && Height >= MinSide && Width <= 20000 && Height <= 20000;
+}
+
 /// <summary>
 /// 툴마다 고른 판과 연 프로젝트 <c>state.json</c>(docs/SPEC.md §2). 없거나 깨졌으면 빈 것으로 본다 —
 /// 깔린 것의 진실은 폴더이고, 이 파일은 "어느 판을 열까"와 "어느 프로젝트를 보이고 있었나"만 기억한다.
@@ -21,6 +30,9 @@ public sealed class LauncherState
 
     /// <summary>기억하는 프로젝트의 수 — 넘으면 오래된 것부터 잊는다(v0.3.0부터 20 — 전엔 8).</summary>
     public const int MaxProjects = 20;
+
+    /// <summary>마지막으로 닫을 때의 창 — 모르면(처음 · 옛 파일) <c>null</c>.</summary>
+    public WindowPlacement? Window { get; private set; }
 
     private LauncherState(string path)
     {
@@ -59,6 +71,15 @@ public sealed class LauncherState
                     }
                 }
 
+                // 창의 자리와 크기(v0.3.0부터).
+                if (root["window"] is JsonObject window
+                    && Number(window["x"]) is { } x && Number(window["y"]) is { } y
+                    && Number(window["width"]) is { } width && Number(window["height"]) is { } height)
+                {
+                    WindowPlacement placement = new((int)x, (int)y, width, height, window["maximized"]?.GetValueKind() == JsonValueKind.True);
+                    state.Window = placement.IsSane ? placement : null;
+                }
+
                 // 마지막에 튼 이야기(v0.3.0부터) — 작업대의 「▶ 재생」이 고른다.
                 if (root["played"] is JsonObject played)
                 {
@@ -92,6 +113,21 @@ public sealed class LauncherState
         }
 
         return state;
+    }
+
+    private static double? Number(JsonNode? node)
+        => node?.GetValueKind() == JsonValueKind.Number && node.GetValue<double>() is var value && double.IsFinite(value) ? value : null;
+
+    /// <summary>닫을 때의 창을 적는다 — 깨진 값이면 적지 않는다.</summary>
+    public void RememberWindow(WindowPlacement placement)
+    {
+        if (!placement.IsSane || placement == Window)
+        {
+            return;
+        }
+
+        Window = placement;
+        Save();
     }
 
     public ToolVersion? Picked(string tool) => _picked.TryGetValue(tool, out ToolVersion version) ? version : null;
@@ -212,6 +248,18 @@ public sealed class LauncherState
         }
 
         JsonObject root = new() { ["format"] = Format, ["picked"] = picked, ["projects"] = projects, ["opened"] = opened, ["played"] = played };
+
+        if (Window is { } window)
+        {
+            root["window"] = new JsonObject
+            {
+                ["x"] = window.X,
+                ["y"] = window.Y,
+                ["width"] = Math.Round(window.Width),
+                ["height"] = Math.Round(window.Height),
+                ["maximized"] = window.Maximized,
+            };
+        }
 
         try
         {

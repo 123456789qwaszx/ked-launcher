@@ -1,3 +1,4 @@
+using Avalonia.Input;
 using Avalonia.Threading;
 using Kl.Core;
 using Kl.Core.Tests;
@@ -495,6 +496,153 @@ public sealed class ProjectWindowTests
                 window.Close();
             }
         });
+    }
+
+    [Fact]
+    public async Task 키보드로_고르고_열고_툴을_열고_재생하고_목록으로_돌아온다()
+    {
+        using Bench bench = new();
+        string moon = FakeProject.Make(bench.Work, "moon", "달 시장");
+        string sand = FakeProject.Make(bench.Work, "sand", "모래 시장");
+        string tale = FakeProject.AddStory(sand, "tale", game: true);
+        LauncherSession session = bench.Open();
+        await bench.InstallAsync(session, Writer, "Story Director");
+        await bench.InstallAsync(session, Stager, "Story Tools");
+        await bench.InstallAsync(session, Player, "Player");
+        session.OpenProject(sand);
+        session.OpenProject(moon);
+
+        HeadlessUi.Run(() =>
+        {
+            MainWindow window = new(session, null, refreshOnOpen: false);
+            window.Show();
+
+            try
+            {
+                Assert.True(window.OnKey(Key.Left, KeyModifiers.Alt));
+                Assert.Equal(Screen.Projects, window.Screen);
+                Assert.StartsWith("프로젝트 2 · 두 번 누르거나 Enter로 연다", window.StatusText);   // 일이 없으면 화면의 안내
+
+                // ↓ ↓ Enter — 둘째 줄(모래 시장)을 연다.
+                Assert.True(window.OnKey(Key.Down, KeyModifiers.None));
+                Assert.True(window.OnKey(Key.Down, KeyModifiers.None));
+                Assert.True(window.OnKey(Key.Enter, KeyModifiers.None));
+                Assert.Equal(Screen.Workbench, window.Screen);
+                Assert.Equal("모래 시장", window.WorkbenchHead.Lines[0]);
+
+                // Ctrl+3 연출 · Ctrl+R 재생.
+                Assert.True(window.OnKey(Key.D3, KeyModifiers.Control));
+                Assert.Equal(new[] { tale }, bench.Starter.Arguments[^1].ToArray());
+                Assert.True(window.OnKey(Key.R, KeyModifiers.Control));
+                Assert.Equal(new[] { "--project", sand, "--story", "tale" }, bench.Starter.Arguments[^1].ToArray());
+
+                // 찾기 — Ctrl+F로 칸에, 글을 치고 Enter면 맞는 첫 줄. Esc는 칸을 비운다.
+                window.OnKey(Key.Left, KeyModifiers.Alt);
+                Assert.True(window.OnKey(Key.F, KeyModifiers.Control));
+                window.ProjectSearch.Text = "달";
+                Dispatcher.UIThread.RunJobs();
+                Assert.Single(window.ProjectRows);
+                Assert.True(window.OnKey(Key.Escape, KeyModifiers.None));
+                Dispatcher.UIThread.RunJobs();
+                Assert.Equal(2, window.ProjectRows.Count);
+
+                window.ProjectSearch.Text = "달";
+                Dispatcher.UIThread.RunJobs();
+                window.ProjectSearch.Focus();
+                Assert.True(window.OnKey(Key.Enter, KeyModifiers.None));
+                Assert.Equal("달 시장", window.WorkbenchHead.Lines[0]);
+
+                // 작업대가 아닌 곳의 Ctrl+R · 아무 일도 없는 키는 단축키가 아니다.
+                Assert.False(window.OnKey(Key.Q, KeyModifiers.Control));
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [Fact]
+    public async Task 좁은_창은_툴_줄의_작은_글을_숨기고_창의_자리와_크기를_기억한다()
+    {
+        using Bench bench = new();
+        string project = FakeProject.Make(bench.Work, "sand", "모래 시장");
+        FakeProject.AddStory(project, "tale", game: true);
+        LauncherSession session = bench.Open();
+        await bench.InstallAsync(session, Player, "Player");
+        session.OpenProject(project);
+
+        HeadlessUi.Run(() =>
+        {
+            MainWindow window = new(session, null, refreshOnOpen: false);
+            window.Show();
+
+            try
+            {
+                Assert.False(window.IsNarrow);
+                Assert.True(window.ToolSubsVisible);
+
+                window.Width = 860;
+                Dispatcher.UIThread.RunJobs();
+                Assert.True(window.IsNarrow);
+                Assert.False(window.ToolSubsVisible);
+                Assert.Equal(new[] { "쓰기", "재료", "연출", "몸짓", "▶ 재생" }, window.ToolRow.Buttons.ToArray());
+                RenderShots.Save(window, "workbench-narrow");
+
+                window.Width = 1200;
+                window.Height = 700;
+                Dispatcher.UIThread.RunJobs();
+                Assert.True(window.ToolSubsVisible);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+
+        // 닫을 때의 크기를 기억한다 — 다음 창은 그 크기로 뜬다.
+        Assert.Equal(1200, session.Window!.Width);
+        Assert.Equal(700, session.Window.Height);
+        Assert.False(session.Window.Maximized);
+
+        HeadlessUi.Run(() =>
+        {
+            MainWindow window = new(session, null, refreshOnOpen: false);
+
+            try
+            {
+                Assert.Equal(1200, window.Width);
+                Assert.Equal(700, window.Height);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [Fact]
+    public void 안내서는_단축키의_표를_모두_적는다()
+    {
+        string guide = File.ReadAllText(Path.Combine(RepoRoot(), "docs", "GUIDE.md"));
+
+        foreach (Shortcut shortcut in MainWindow.Shortcuts)
+        {
+            Assert.Contains($"| {shortcut.Keys} | {shortcut.Does} | {shortcut.Where} |", guide);
+        }
+    }
+
+    private static string RepoRoot()
+    {
+        for (DirectoryInfo? d = new(AppContext.BaseDirectory); d is not null; d = d.Parent)
+        {
+            if (File.Exists(Path.Combine(d.FullName, "KedLauncher.sln")))
+            {
+                return d.FullName;
+            }
+        }
+
+        throw new InvalidOperationException("저장소 루트를 찾지 못했다.");
     }
 
     // 깐 플레이어의 묶음에 든 견본 — 그 판의 폴더 바로 아래.

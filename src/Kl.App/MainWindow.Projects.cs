@@ -168,7 +168,7 @@ public sealed partial class MainWindow
             banner.Resources["ButtonBackgroundPointerOver"] = Look.Brush("#33291D");
             banner.Resources["ButtonBorderBrush"] = Look.TodoLine;
             banner.Resources["ButtonBorderBrushPointerOver"] = Look.Todo;
-            page.Children.Add(view.Track("툴로 가기", banner, () => Go(Screen.Tools)));
+            page.Children.Add(view.Track("툴로 가기", banner, () => Navigate(Screen.Tools)));
         }
 
         StackPanel middle = new() { Spacing = 28, Width = 720, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 48, 0, 0) };
@@ -259,7 +259,7 @@ public sealed partial class MainWindow
         };
     }
 
-    private static Control TableHead()
+    private Control TableHead()
     {
         Grid grid = RowGrid();
         grid.Children.Add(Cell(Look.Label("이름 · 자리", 12, Look.Faint), 0));
@@ -275,7 +275,7 @@ public sealed partial class MainWindow
     }
 
     /// <summary>줄의 칸 — 이름 · 자리(넓게) · 플레이어 · 마지막으로 연 때 · ⋯.</summary>
-    private static Grid RowGrid() => new() { ColumnDefinitions = new ColumnDefinitions("*,16,220,16,120,16,40") };
+    private Grid RowGrid() => new() { ColumnDefinitions = new ColumnDefinitions(_narrow ? "*,16,168,16,104,16,40" : "*,16,220,16,120,16,40") };
 
     private static Control Cell(Control control, int column)
     {

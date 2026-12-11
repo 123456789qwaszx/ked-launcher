@@ -174,6 +174,26 @@ public sealed class ConfigTests
     }
 
     [Fact]
+    public void 창의_자리와_크기를_기억하고_깨진_값은_버린다()
+    {
+        using TempFolder temp = new();
+        string path = Path.Combine(temp.Root, "state.json");
+
+        LauncherState state = LauncherState.Load(path);
+        Assert.Null(state.Window);
+
+        state.RememberWindow(new WindowPlacement(-1200, 80, 1180.4, 760, Maximized: true));
+        Assert.Equal(new WindowPlacement(-1200, 80, 1180, 760, true), LauncherState.Load(path).Window);
+
+        // 너무 작은 창 · 숫자가 아닌 값은 기억하지 않는다.
+        state.RememberWindow(new WindowPlacement(0, 0, 40, 40, false));
+        Assert.Equal(1180, LauncherState.Load(path).Window!.Width);
+
+        File.WriteAllText(path, """{ "format": "ked-launcher-state/1", "picked": {}, "window": { "x": 0, "y": 0, "width": "넓게", "height": 700 } }""");
+        Assert.Null(LauncherState.Load(path).Window);
+    }
+
+    [Fact]
     public void 쓸_수_있는_폴더인지_본다()
     {
         using TempFolder temp = new();

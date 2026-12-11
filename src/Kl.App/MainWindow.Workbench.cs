@@ -24,6 +24,9 @@ public sealed partial class MainWindow
     /// <summary>작업대의 툴 줄 — 「쓰기」 · 「재료」 · 「연출」 · 「몸짓」 · 「▶ 재생」. 줄(Lines)은 단추 아래의 작은 글이다.</summary>
     internal CardView ToolRow => _toolRow;
 
+    /// <summary>툴 줄의 작은 글(툴 이름과 판)이 보이는가 — 좁은 창에서는 숨긴다.</summary>
+    internal bool ToolSubsVisible => _toolSubs.Count > 0 && _toolSubs.All(sub => sub.IsVisible);
+
     /// <summary>지금 그려진 이야기 — 이름 순. <see cref="CardView.Tool"/>이 이야기의 이름이다.</summary>
     internal IReadOnlyList<CardView> StoryViews => _storyViews;
 
@@ -71,7 +74,7 @@ public sealed partial class MainWindow
             },
             Padding = new Thickness(4, 2),
             HorizontalAlignment = HorizontalAlignment.Left,
-        }, ButtonKind.Text), () => Go(Screen.Projects));
+        }, ButtonKind.Text), () => Navigate(Screen.Projects));
         back.Resources["ButtonForeground"] = Look.Dim;
 
         StackPanel title = new() { Orientation = Orientation.Horizontal, Spacing = 12 };
@@ -120,7 +123,7 @@ public sealed partial class MainWindow
     private Control BuildToolRow(WorkbenchView bench)
     {
         CardView view = _toolRow;
-        Grid row = new() { ColumnDefinitions = new ColumnDefinitions("*,12,*,12,*,12,*,25,220") };
+        Grid row = new() { ColumnDefinitions = new ColumnDefinitions(_narrow ? "*,12,*,12,*,12,*,25,168" : "*,12,*,12,*,12,*,25,220") };
         int column = 0;
 
         foreach (WorkbenchTool tool in bench.Tools)
@@ -157,9 +160,10 @@ public sealed partial class MainWindow
         TextBlock sub = view.AddLine(tool.Sub, 12, tool.Installed ? Look.Dim : Look.TodoText);
         sub.TextWrapping = TextWrapping.NoWrap;
         sub.TextTrimming = TextTrimming.CharacterEllipsis;
+        sub.IsVisible = !_narrow;
         _toolSubs.Add(sub);
 
-        Button tile = Tile(icon, brush, tool.Label, sub, primary: false);
+        Button tile = Tile(icon, brush, tool.Label, sub, primary: false, _narrow);
 
         if (!tool.Installed)
         {
@@ -179,9 +183,10 @@ public sealed partial class MainWindow
         TextBlock sub = view.AddLine(play.Sub, 12, Look.OnAccentSoft);
         sub.TextWrapping = TextWrapping.NoWrap;
         sub.TextTrimming = TextTrimming.CharacterEllipsis;
+        sub.IsVisible = !_narrow;
         _toolSubs.Add(sub);
 
-        Button tile = Tile(Look.PlayIcon, Look.OnAccent, "재생", sub, primary: true);
+        Button tile = Tile(Look.PlayIcon, Look.OnAccent, "재생", sub, primary: true, _narrow);
         tile.IsEnabled = play.CanPlay;
         ToolTip.SetTip(tile, play.CanPlay
             ? $"플레이어에서 {play.Story}을(를) 처음부터 튼다 — 이야기가 여럿이면 마지막에 튼 것"
@@ -197,7 +202,7 @@ public sealed partial class MainWindow
     }
 
     /// <summary>툴 줄의 큰 단추 — 위에 그림, 아래에 이름(크게)과 작은 글.</summary>
-    private static Button Tile(string icon, IBrush brush, string label, TextBlock sub, bool primary)
+    private static Button Tile(string icon, IBrush brush, string label, TextBlock sub, bool primary, bool narrow)
     {
         Control mark = Look.Icon(icon, brush, primary ? 24 : 22, fill: primary);
         mark.HorizontalAlignment = HorizontalAlignment.Left;
@@ -215,7 +220,7 @@ public sealed partial class MainWindow
         Button tile = Look.Paint(new Button
         {
             Content = face,
-            Height = 108,
+            Height = narrow ? 88 : 108,
             Padding = new Thickness(16),
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
@@ -239,7 +244,7 @@ public sealed partial class MainWindow
         StackPanel section = new() { Spacing = 8 };
         StackPanel title = new() { Orientation = Orientation.Horizontal, Spacing = 12 };
         title.Children.Add(Look.Label("이야기", 15, Look.Text, FontWeight.Bold));
-        title.Children.Add(Look.Label($"{KedProject.StoriesFolderName}\\ 아래의 폴더 — 새 이야기는 Story Director에서 만든다", 12, Look.Faint));
+        title.Children.Add(Look.Label($"{KedProject.StoriesFolderName}\\ 아래의 폴더 — 새 이야기는 「쓰기」에서 만든다", 12, Look.Faint));
         section.Children.Add(title);
 
         if (project.Stories.Count == 0)
@@ -248,7 +253,7 @@ public sealed partial class MainWindow
             {
                 Padding = new Thickness(16, 16),
                 Child = _workbenchHead.AddLine(
-                    $"아직 이야기가 없다 — Story Director의 「새 프로젝트…」로 이 프로젝트의 {KedProject.StoriesFolderName}\\<이야기 이름> 폴더에 만든다", 13, Look.Dim),
+                    $"아직 이야기가 없다 — 「쓰기」(Story Director)의 「새 프로젝트…」로 이 프로젝트의 {KedProject.StoriesFolderName}\\<이야기 이름> 폴더에 만든다", 13, Look.Dim),
             }));
             return section;
         }
@@ -271,7 +276,7 @@ public sealed partial class MainWindow
         CardView view = new(story.Name);
 
         TextBlock name = view.AddLine(story.Name, 15, Look.Text, FontWeight.Medium);
-        name.Width = 200;
+        name.Width = _narrow ? 150 : 200;
         name.TextTrimming = TextTrimming.CharacterEllipsis;
         name.TextWrapping = TextWrapping.NoWrap;
 

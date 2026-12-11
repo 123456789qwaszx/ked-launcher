@@ -354,6 +354,12 @@ public sealed class LauncherSession
         return read;
     }
 
+    /// <summary>마지막으로 닫을 때의 창 — 모르면 <c>null</c>(가운데에 기본 크기로 뜬다).</summary>
+    public WindowPlacement? Window => _state.Window;
+
+    /// <summary>닫을 때의 창을 기억한다 — 다음에 켜면 그 자리 · 크기로 뜬다.</summary>
+    public void RememberWindow(WindowPlacement placement) => _state.RememberWindow(placement);
+
     /// <summary>지금 — 목록의 "마지막으로 연 때"를 말로 옮길 때 견준다.</summary>
     public DateTimeOffset Now => _clock();
 
