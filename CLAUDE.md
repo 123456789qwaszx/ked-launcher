@@ -10,7 +10,7 @@ ked의 툴 셋(ked-story-director · ked-story-tools · ked-motion-tool-characte
 
 `Kl.Core`(도메인 — 화면도 Avalonia도 모른다. 패키지를 쓰지 않는다) → `Kl.App`(Avalonia 화면 — 실행 파일은 `KedLauncher`).
 화면이 부르는 것은 `LauncherSession` 하나다. 바깥은 인터페이스 뒤에 있다 — 릴리스의 자리 `IReleaseSource`(`GitHubReleaseSource` · `FolderReleaseSource`), 프로세스 `IProcessStarter`.
-창은 코드로 짓는다(XAML은 `App.axaml`뿐) — `MainWindow.cs`(뼈대) · `MainWindow.Project.cs`(프로젝트 — 이야기와 그 단추) · `MainWindow.Cards.cs`(카드의 모양) · `MainWindow.Actions.cs`(카드를 누른 뒤의 일).
+창은 코드로 짓는다(XAML은 `App.axaml`뿐) — `MainWindow.cs`(셸 — 왼쪽 길잡이 · 본문 · 알림 줄) · 화면마다 `MainWindow.Projects.cs`(프로젝트 목록) · `MainWindow.Workbench.cs`(작업대 — 프로젝트 하나) · `MainWindow.Tools.cs`(툴 — 깔기 · 판) · `MainWindow.Actions.cs`(툴 화면을 누른 뒤의 일). 빛깔과 모양은 `Look.cs`, 시험의 손잡이는 `CardView.cs`.
 프로젝트(`docs/SPEC.md` §8.4 · §8.5): `KedProject`(폴더 읽기 · 틀 · 견본 복사 — 견본의 자리는 런처 폴더의 `samples\`, 차례는 `LauncherSession.OpenSample` · `RenewSample`) · `PlayerLink`(「재생」의 차례 — **ked-story-tools · ked-story-director에도 같은 차례가 따로 있다. 플레이어의 약속(런타임 `docs/PLAN_player.md` §5)이 바뀌면 셋을 함께 고친다**) · `PlayerMatch`. 런처는 프로젝트를 읽기만 한다 — 이야기 · 원고의 꼴은 툴의 것이다.
 테스트: `tests/Kl.Core.Tests`(xunit) · `tests/Kl.App.Tests`(xunit — 화면은 `HeadlessUi.Run`).
 

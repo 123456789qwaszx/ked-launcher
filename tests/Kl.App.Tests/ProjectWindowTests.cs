@@ -5,7 +5,7 @@ using Kl.Core.Tests;
 namespace Kl.App.Tests;
 
 /// <summary>
-/// 창의 첫 자리는 프로젝트다 — 이야기가 보이고, 「▶ 재생」 · 「쓰기」 · 「연출」 · 「몸짓」이 맡은 툴을 열 것과 함께 연다.
+/// 프로젝트 목록과 작업대 — 목록에서 고르면 작업대로 가고, 작업대의 「▶ 재생」 · 「쓰기」 · 「연출」 · 「몸짓」 · 「재료」가 맡은 툴을 열 것과 함께 연다.
 /// 프로젝트 · 릴리스는 지어낸 폴더, 프로세스는 가짜다. <c>KL_RENDER_DIR</c>이 있으면 장면을 그림으로 낸다.
 /// </summary>
 public sealed class ProjectWindowTests
@@ -17,7 +17,7 @@ public sealed class ProjectWindowTests
     private const string Assets = "ked-fake-assets";
 
     [Fact]
-    public void 연_프로젝트가_없으면_무엇을_할지_말한다()
+    public void 연_프로젝트가_없으면_목록에서_무엇을_할지_고른다()
     {
         using Bench bench = new();
         LauncherSession session = bench.Open();
@@ -29,18 +29,17 @@ public sealed class ProjectWindowTests
 
             try
             {
-                Assert.Equal("프로젝트", window.ProjectHead.Lines[0]);
-                Assert.Contains(window.ProjectHead.Lines, line => line.Contains("프로젝트 폴더") && line.Contains("견본"));
-                Assert.Equal(new[] { "폴더 열기…", "견본 열기", "새 프로젝트…" }, window.ProjectHead.Buttons.ToArray());
-                Assert.Empty(window.StoryViews);
-                Assert.Null(window.RecentPicker);
+                Assert.Equal(Screen.Projects, window.Screen);
+                Assert.Equal(new[] { "폴더 추가", "＋ 새 프로젝트", "견본 열기" }, window.ProjectsHead.Buttons.ToArray());
+                Assert.Empty(window.ProjectRows);
 
                 // 프로젝트가 아닌 폴더를 고르면 까닭을 말하고 그대로다.
                 window.OpenProjectFolder(bench.Work);
                 Assert.Contains("프로젝트가 아니다", window.StatusText);
-                Assert.Empty(window.StoryViews);
+                Assert.Equal(Screen.Projects, window.Screen);
+                Assert.Empty(window.ProjectRows);
 
-                RenderShots.Save(window, "project-none");
+                RenderShots.Save(window, "projects-none");
             }
             finally
             {
@@ -50,7 +49,7 @@ public sealed class ProjectWindowTests
     }
 
     [Fact]
-    public async Task 프로젝트를_열면_이야기가_보이고_단추가_맡은_툴을_연다()
+    public async Task 프로젝트를_열면_작업대에_이야기가_보이고_단추가_맡은_툴을_연다()
     {
         using Bench bench = new();
         string project = FakeProject.Make(bench.Work, "모래-시장", "견본 작품", player: "0.1");
@@ -73,23 +72,22 @@ public sealed class ProjectWindowTests
             {
                 window.OpenProjectFolder(project);
 
+                Assert.Equal(Screen.Workbench, window.Screen);
                 Assert.Equal("견본 작품 — 열었다", window.StatusText);
-                Assert.Equal("견본 작품", window.ProjectHead.Lines[0]);
-                Assert.Contains(project, window.ProjectHead.Lines);
-                Assert.Contains("플레이어 0.1 — 맞음(깐 판 0.1.0)", window.ProjectHead.Lines);
-                Assert.Contains("목록에서 빼기", window.ProjectHead.Buttons);
-                Assert.Equal("재료", window.ProjectHead.Buttons[0]);   // 이름 곁 — 머리의 첫 단추
+                Assert.Equal("견본 작품", window.WorkbenchHead.Lines[0]);
+                Assert.Contains(ProjectRow.ShortPath(project, 72), window.WorkbenchHead.Lines);
+                Assert.Contains("플레이어 0.1 — 맞음(깐 판 0.1.0)", window.WorkbenchHead.Lines);
 
                 Assert.Equal(new[] { "dune_bazaar", "new_tale" }, window.StoryViews.Select(view => view.Tool).ToArray());
 
                 CardView first = window.StoryViews[0];
-                Assert.Equal("원고 dune_bazaar.vnproject.json  ·  연출 층 있음  ·  틀 수 있음", first.Lines[1]);
-                Assert.Equal(new[] { "▶ 재생", "쓰기", "연출" }, first.Buttons.ToArray());
+                Assert.Equal(new[] { "dune_bazaar", "원고 ✓", "연출 층 ✓", "틀 수 있음" }, first.Lines.ToArray());
+                Assert.Equal(new[] { "쓰기", "연출", "▶ 재생" }, first.Buttons.ToArray());
                 Assert.True(first.IsEnabled("▶ 재생"));
 
                 // 원고도 틀 것도 아직 없는 이야기 — 재생은 꺼져 있고, 「쓰기」는 폴더를 넘긴다.
                 CardView second = window.StoryViews[1];
-                Assert.Equal("원고가 아직 없다  ·  연출 층 아직 없음  ·  틀 것이 아직 없음", second.Lines[1]);
+                Assert.Equal(new[] { "new_tale", "원고 없음", "연출 층 없음", "틀 것이 없음" }, second.Lines.ToArray());
                 Assert.False(second.IsEnabled("▶ 재생"));
 
                 first.Click("▶ 재생");
@@ -115,21 +113,32 @@ public sealed class ProjectWindowTests
 
                 CardView rig = Assert.Single(window.MotionViews);
                 Assert.Equal("cards.motion-authoring.json", rig.Tool);
-                rig.Click("몸짓");
+                rig.Click("몸짓에서 열기");
                 Assert.Equal("Character Rig — 열었다: cards.motion-authoring.json", window.StatusText);
                 Assert.Equal(new[] { motions }, bench.Starter.Arguments[4].ToArray());
                 Assert.Contains(Rigger, bench.Starter.Started[4].File);
 
                 // 「재료」 — 맡은 툴(Story Assets)에 프로젝트 폴더를 넘긴다.
-                window.ProjectHead.Click("재료");
+                window.WorkbenchHead.Click("재료");
                 Assert.Equal("Story Assets — 열었다: 견본 작품", window.StatusText);
                 Assert.Equal(new[] { project }, bench.Starter.Arguments[5].ToArray());
                 Assert.Contains(Assets, bench.Starter.Started[5].File);
 
-                // 툴 카드는 그 아래에 그대로 있다.
+                // 「탐색기에서 보기」 — 프로젝트 폴더를 연다.
+                window.WorkbenchHead.Click("탐색기에서 보기");
+                Assert.Equal(project, bench.Starter.Opened[^1]);
+
+                RenderShots.Save(window, "workbench-stories");
+
+                // 툴은 길잡이의 「툴」에 있다.
+                window.Nav.Click("툴");
+                Assert.Equal(Screen.Tools, window.Screen);
                 Assert.Equal(5, window.CardViews.Count);
 
-                RenderShots.Save(window, "project-stories");
+                // 「← 프로젝트」는 목록으로.
+                window.Nav.Click("프로젝트");
+                Assert.Equal(Screen.Projects, window.Screen);
+                Assert.Equal(project, Assert.Single(window.ProjectRows).Tool);
             }
             finally
             {
@@ -154,17 +163,17 @@ public sealed class ProjectWindowTests
             try
             {
                 window.OpenProjectFolder(project);
-                Assert.Contains("플레이어 0.2에 맞춘 프로젝트다 — 플레이어가 깔려 있지 않다", window.ProjectHead.Lines);
+                Assert.Contains("플레이어 0.2에 맞춘 프로젝트다 — 플레이어가 깔려 있지 않다", window.WorkbenchHead.Lines);
 
                 CardView story = Assert.Single(window.StoryViews);
                 story.Click("▶ 재생");
                 Assert.Contains("플레이어가 깔려 있지 않다", window.StatusText);
 
                 story.Click("연출");
-                Assert.Equal($"{Stager} — 그 툴이 깔려 있지 않다 — 아래 카드에서 받는다", window.StatusText);
+                Assert.Equal($"{Stager} — 그 툴이 깔려 있지 않다 — 「툴」에서 받는다", window.StatusText);
 
-                window.ProjectHead.Click("재료");
-                Assert.Equal($"{Assets} — 그 툴이 깔려 있지 않다 — 아래 카드에서 받는다", window.StatusText);
+                window.WorkbenchHead.Click("재료");
+                Assert.Equal($"{Assets} — 그 툴이 깔려 있지 않다 — 「툴」에서 받는다", window.StatusText);
                 Assert.Empty(bench.Starter.Started);
             }
             finally
@@ -182,10 +191,11 @@ public sealed class ProjectWindowTests
 
             try
             {
-                // 다시 켜도 마지막 프로젝트가 보인다.
-                Assert.Equal("지어낸 작품", window.ProjectHead.Lines[0]);
-                Assert.Contains("플레이어 0.2 — 새 판이 필요함(깐 판 0.1.0)", window.ProjectHead.Lines);
-                RenderShots.Save(window, "project-player-old");
+                // 다시 켜면 마지막 작업대다.
+                Assert.Equal(Screen.Workbench, window.Screen);
+                Assert.Equal("지어낸 작품", window.WorkbenchHead.Lines[0]);
+                Assert.Contains("플레이어 0.2 — 새 판이 필요함(깐 판 0.1.0)", window.WorkbenchHead.Lines);
+                RenderShots.Save(window, "workbench-player-old");
             }
             finally
             {
@@ -195,7 +205,7 @@ public sealed class ProjectWindowTests
     }
 
     [Fact]
-    public async Task 견본을_열고_새_프로젝트를_만들고_최근_목록에서_오간다()
+    public async Task 견본을_열고_새_프로젝트를_만들고_목록에서_오간다()
     {
         using Bench bench = new();
         LauncherSession session = bench.Open();
@@ -210,37 +220,41 @@ public sealed class ProjectWindowTests
 
             try
             {
-                // 고를 폴더가 없다 — 런처 폴더의 samples에 받고 연다.
-                window.ProjectHead.Click("견본 열기");
+                // 고를 폴더가 없다 — 런처 폴더의 samples에 받고 그 작업대로 간다.
+                window.ProjectsHead.Click("견본 열기");
 
                 string copy = bench.Paths.SampleProject;
+                Assert.Equal(Screen.Workbench, window.Screen);
                 Assert.StartsWith("견본 작품 — 견본을 열었다", window.StatusText);
-                Assert.Contains(copy, window.ProjectHead.Lines);
-                Assert.Contains(window.ProjectHead.Lines, line => line.StartsWith("런처의 견본이다"));
-                Assert.DoesNotContain(window.ProjectHead.Lines, line => line.StartsWith("새 견본이 있다"));
+                Assert.Equal(new[] { "견본 작품", "견본" }, window.WorkbenchHead.Lines.Take(2).ToArray());
                 Assert.Equal("dune_bazaar", Assert.Single(window.StoryViews).Tool);
 
                 window.NewProject(fresh);
                 Assert.Equal("첫-작품 — 새 프로젝트를 만들었다", window.StatusText);
                 Assert.Empty(window.StoryViews);
-                Assert.Contains(window.ProjectHead.Lines, line => line.StartsWith("아직 이야기가 없다"));
-                Assert.DoesNotContain(window.ProjectHead.Lines, line => line.StartsWith("런처의 견본이다"));
-                Assert.Contains("플레이어 0.1 — 맞음(깐 판 0.1.0)", window.ProjectHead.Lines);
+                Assert.Contains(window.WorkbenchHead.Lines, line => line.StartsWith("아직 이야기가 없다"));
+                Assert.DoesNotContain("견본", window.WorkbenchHead.Lines);
+                Assert.Contains("플레이어 0.1 — 맞음(깐 판 0.1.0)", window.WorkbenchHead.Lines);
 
-                // 다시 누르면 받아 둔 견본이 열린다.
-                window.ProjectHead.Click("견본 열기");
-                Assert.Equal("견본 작품", window.ProjectHead.Lines[0]);
+                // 목록 — 마지막에 연 것이 맨 앞. 견본 줄에는 딱지가 붙고, 견본이 목록에 있으면 「견본 열기」는 서지 않는다.
+                window.Go(Screen.Projects);
+                Assert.Equal(new[] { fresh, copy }, window.ProjectRows.Select(row => row.Tool).ToArray());
+                Assert.Equal(new[] { "첫-작품" }, window.ProjectRows[0].Lines.Take(1).ToArray());
+                Assert.Equal(new[] { "견본 작품", "견본" }, window.ProjectRows[1].Lines.Take(2).ToArray());
+                Assert.DoesNotContain("견본 열기", window.ProjectsHead.Buttons);
+                Assert.Contains("0.1 — 맞음", window.ProjectRows[0].Lines);
 
-                // 최근 목록 — 마지막에 연 것이 맨 앞. 고르면 그 프로젝트가 열린다.
-                Assert.Equal(new[] { copy, fresh }, window.RecentPicker!.ItemsSource!.Cast<string>().ToArray());
-                window.RecentPicker.SelectedItem = fresh;
-                Dispatcher.UIThread.RunJobs();
-                Assert.Equal("첫-작품", window.ProjectHead.Lines[0]);
+                RenderShots.Save(window, "projects-two");
 
-                // 목록에서 빼면 그 앞의 프로젝트가 보인다 — 폴더는 그대로다.
-                window.ProjectHead.Click("목록에서 빼기");
-                Assert.Equal("견본 작품", window.ProjectHead.Lines[0]);
-                Assert.Null(window.RecentPicker);
+                // 줄을 열면 그 작업대로.
+                window.ProjectRows[1].Open();
+                Assert.Equal(Screen.Workbench, window.Screen);
+                Assert.Equal("견본 작품", window.WorkbenchHead.Lines[0]);
+
+                // 목록에서 빼도 폴더는 그대로다.
+                window.Go(Screen.Projects);
+                window.ProjectRows[1].Click("목록에서 빼기 (폴더는 그대로)");
+                Assert.Equal(new[] { copy }, window.ProjectRows.Select(row => row.Tool).ToArray());
                 Assert.True(Directory.Exists(fresh));
             }
             finally
@@ -251,7 +265,7 @@ public sealed class ProjectWindowTests
     }
 
     [Fact]
-    public async Task 플레이어가_새_판이면_머리가_새_견본을_알리고_받으면_옛것을_남긴다()
+    public async Task 플레이어가_새_판이면_견본_줄이_새_견본을_알리고_받으면_옛것을_남긴다()
     {
         using Bench bench = new();
         LauncherSession session = bench.Open();
@@ -266,23 +280,27 @@ public sealed class ProjectWindowTests
         {
             MainWindow window = new(session, null, refreshOnOpen: false);
             window.Show();
+            window.Go(Screen.Projects);
 
             try
             {
-                Assert.Contains("새 견본이 있다 — 플레이어 0.2.0의 것", window.ProjectHead.Lines);
-                Assert.Contains("견본 새로 받기", window.ProjectHead.Buttons);
-                Assert.Single(window.StoryViews);
+                CardView sample = Assert.Single(window.ProjectRows);
+                Assert.Contains("새 견본이 있다 — 플레이어 0.2.0의 것. 지금 견본은 지우지 않고 「옛것」으로 남긴다", sample.Lines);
+                Assert.Contains("견본 새로 받기", sample.Buttons);
 
-                RenderShots.Save(window, "project-sample-newer");
+                RenderShots.Save(window, "projects-sample-newer");
 
-                window.ProjectHead.Click("견본 새로 받기");
+                sample.Click("견본 새로 받기");
 
+                Assert.Equal(Screen.Workbench, window.Screen);
                 Assert.StartsWith("견본 작품 — 새 견본을 받았다 — 옛 견본은 samples\\sample-project (옛것 ", window.StatusText);
                 Assert.Equal(new[] { "dune_bazaar", "moon_market" }, window.StoryViews.Select(view => view.Tool).ToArray());
-                Assert.DoesNotContain(window.ProjectHead.Lines, line => line.StartsWith("새 견본이 있다"));
                 Assert.Contains(
                     Directory.GetDirectories(bench.Paths.SamplesDirectory),
                     folder => File.Exists(Path.Combine(folder, "고친-것.txt")));
+
+                window.Go(Screen.Projects);
+                Assert.DoesNotContain(window.ProjectRows[0].Lines, line => line.StartsWith("새 견본이 있다"));
             }
             finally
             {

@@ -5,7 +5,7 @@ using Kl.Core.Tests;
 namespace Kl.App.Tests;
 
 /// <summary>
-/// 창이 세션의 카드를 그리고, 누른 것이 세션에 닿는가. 릴리스는 지어낸 폴더, 프로세스는 가짜다 —
+/// 툴 화면이 세션의 카드를 그리고, 누른 것이 세션에 닿는가. 릴리스는 지어낸 폴더, 프로세스는 가짜다 —
 /// 네트워크도 진짜 툴도 쓰지 않는다. <c>KL_RENDER_DIR</c>이 있으면 장면을 그림으로 낸다.
 /// </summary>
 public sealed class MainWindowTests
@@ -32,6 +32,7 @@ public sealed class MainWindowTests
         {
             MainWindow window = new(session, null, refreshOnOpen: false);
             window.Show();
+            window.Go(Screen.Tools);
 
             try
             {
@@ -80,6 +81,7 @@ public sealed class MainWindowTests
         {
             MainWindow window = new(session, null, refreshOnOpen: false);
             window.Show();
+            window.Go(Screen.Tools);
 
             try
             {
@@ -119,6 +121,7 @@ public sealed class MainWindowTests
         {
             MainWindow window = new(session, null, refreshOnOpen: false);
             window.Show();
+            window.Go(Screen.Tools);
 
             try
             {
@@ -164,6 +167,7 @@ public sealed class MainWindowTests
         {
             MainWindow window = new(session, null, refreshOnOpen: false);
             window.Show();
+            window.Go(Screen.Tools);
 
             try
             {
@@ -191,11 +195,12 @@ public sealed class MainWindowTests
         {
             MainWindow window = new(session, null, refreshOnOpen: false);
             window.Show();
+            window.Go(Screen.Tools);
 
             try
             {
                 Assert.True(window.GuideButton.IsVisible);
-                Assert.Equal("처음이면 읽기 ↗", window.GuideButton.Content);
+                Assert.Contains("처음이면 읽기 ↗", window.Nav.Buttons);
                 window.GuideButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
                 Assert.Equal(new[] { "https://example.com/start" }, bench.Starter.Opened.ToArray());
 

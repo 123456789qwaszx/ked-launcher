@@ -118,7 +118,7 @@ public sealed class PlayerLink(IProcessStarter starter)
 
         if (executable is null)
         {
-            return new PlayResult(PlayOutcome.NoPlayer, "플레이어가 깔려 있지 않다 — 아래 Player 카드에서 받는다");
+            return new PlayResult(PlayOutcome.NoPlayer, "플레이어가 깔려 있지 않다 — 「툴」에서 Player를 받는다");
         }
 
         StartResult started = starter.Start(

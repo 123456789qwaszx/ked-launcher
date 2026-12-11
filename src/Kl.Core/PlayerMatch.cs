@@ -5,24 +5,25 @@ namespace Kl.Core;
 /// 주 · 부 번호만 본다 — 끝 번호는 고치기만 한 판이다. 깐 것이 같거나 더 새것이면 맞다.
 /// </summary>
 /// <param name="Ok">깐 플레이어로 이 프로젝트를 틀 수 있다.</param>
-/// <param name="Line">프로젝트 머리에 보일 한 줄.</param>
-public sealed record PlayerMatch(bool Ok, string Line)
+/// <param name="Line">작업대의 머리에 보일 한 줄.</param>
+/// <param name="Brief">프로젝트 목록의 칸에 보일 짧은 꼴 — <c>0.3 — 맞음</c>.</param>
+public sealed record PlayerMatch(bool Ok, string Line, string Brief)
 {
     public static PlayerMatch Of(string wanted, ToolVersion? installed)
     {
         if (!TryParse(wanted, out int major, out int minor))
         {
-            return new PlayerMatch(false, $"프로젝트 파일의 player 칸을 읽지 못했다 — {wanted}");
+            return new PlayerMatch(false, $"프로젝트 파일의 player 칸을 읽지 못했다 — {wanted}", "player 칸을 읽지 못했다");
         }
 
         if (installed is not { } version)
         {
-            return new PlayerMatch(false, $"플레이어 {wanted}에 맞춘 프로젝트다 — 플레이어가 깔려 있지 않다");
+            return new PlayerMatch(false, $"플레이어 {wanted}에 맞춘 프로젝트다 — 플레이어가 깔려 있지 않다", $"{wanted} — 플레이어가 없다");
         }
 
         return version.Major > major || (version.Major == major && version.Minor >= minor)
-            ? new PlayerMatch(true, $"플레이어 {wanted} — 맞음(깐 판 {version})")
-            : new PlayerMatch(false, $"플레이어 {wanted} — 새 판이 필요함(깐 판 {version})");
+            ? new PlayerMatch(true, $"플레이어 {wanted} — 맞음(깐 판 {version})", $"{wanted} — 맞음")
+            : new PlayerMatch(false, $"플레이어 {wanted} — 새 판이 필요함(깐 판 {version})", $"{wanted} — 새 판이 필요하다");
     }
 
     /// <summary>프로젝트 파일에 적는 꼴 — 주 · 부 번호("0.1").</summary>

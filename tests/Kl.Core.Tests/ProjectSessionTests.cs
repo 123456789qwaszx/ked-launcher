@@ -78,6 +78,47 @@ public sealed class ProjectSessionTests
     }
 
     [Fact]
+    public void 목록의_줄은_기억하는_차례로_이름과_까닭을_말한다()
+    {
+        using Bench bench = new();
+        string first = FakeProject.Make(bench.Work, "첫째", "첫 작품", player: "0.1");
+        string second = FakeProject.Make(bench.Work, "둘째", name: null);
+        string gone = FakeProject.Make(bench.Work, "셋째");
+        LauncherSession session = bench.Open();
+        session.OpenProject(gone);
+        session.OpenProject(second);
+        session.OpenProject(first);
+        Directory.Delete(gone, recursive: true);
+
+        IReadOnlyList<ProjectRow> rows = session.ProjectRows();
+
+        Assert.Equal(new[] { first, second, gone }, rows.Select(row => row.Folder).ToArray());
+        Assert.Equal(new[] { "첫 작품", "둘째", "셋째" }, rows.Select(row => row.Name).ToArray());
+
+        Assert.True(rows[0].CanOpen);
+        Assert.Equal("0.1 — 플레이어가 없다", rows[0].Player!.Brief);
+        Assert.Null(rows[1].Player);   // player 칸이 없다
+        Assert.False(rows[2].CanOpen);
+        Assert.Equal("폴더가 없다", rows[2].Problem);
+        Assert.All(rows, row => Assert.False(row.IsSample));
+    }
+
+    [Theory]
+    [InlineData(@"C:\Users\river\Documents\작품", 64, @"C:\Users\river\Documents\작품")]
+    [InlineData(@"C:\Users\river\Documents\GitHub\ked-launcher\samples\sample-project", 44, @"C:\…\ked-launcher\samples\sample-project")]
+    [InlineData(@"C:\Users\river\Documents\GitHub\ked-launcher\samples\sample-project", 30, @"C:\…\samples\sample-project")]
+    [InlineData("/tmp/kl-tests/0123456789abcdef/launcher/samples/sample-project", 40, "/tmp/…/launcher/samples/sample-project")]
+    [InlineData(@"C:\아주-긴-이름의-폴더-하나뿐이라-줄일-곳이-없다", 16, "…-하나뿐이라-줄일-곳이-없다")]
+    public void 자리는_가운데를_줄인다(string path, int max, string expected)
+    {
+        string shortened = ProjectRow.ShortPath(path, max);
+
+        Assert.True(shortened.Length <= max);
+        Assert.EndsWith(expected.TrimStart('…'), shortened);
+        Assert.Equal(expected, shortened);
+    }
+
+    [Fact]
     public async Task 재생은_깐_플레이어를_그_프로젝트와_이야기로_켠다()
     {
         using Bench bench = new();
@@ -173,7 +214,7 @@ public sealed class ProjectSessionTests
 
         ProjectRead early = session.OpenSample();
         Assert.Null(early.Project);
-        Assert.Contains("플레이어를 먼저 받는다", early.Problem);
+        Assert.Contains("「툴」에서 Player를 먼저 받는다", early.Problem);
 
         await bench.InstallAsync(session, Player);
         Bundle(bench, "0.1.0", "dune_bazaar");

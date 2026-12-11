@@ -3,7 +3,7 @@ using Kl.Core;
 
 namespace Kl.App;
 
-// 누른 뒤의 일 — 새로 고침 · 받기 · 취소 · 실행 · 판 고르기 · 지우기. 결과는 알림 줄에, 카드는 다시 짓는다.
+// 툴 화면에서 누른 뒤의 일 — 새로 고침 · 받기 · 취소 · 실행 · 판 고르기 · 지우기. 결과는 알림 줄에, 화면은 다시 짓는다.
 public sealed partial class MainWindow
 {
     private readonly Dictionary<string, Download> _downloads = new(StringComparer.Ordinal);
@@ -33,8 +33,12 @@ public sealed partial class MainWindow
         }
 
         _refreshing = true;
-        _refresh.IsEnabled = false;
         SetStatus("새 판을 확인하는 중…");
+
+        if (_screen == Screen.Tools)
+        {
+            Rebuild();   // 「새로 고침」을 끈다
+        }
 
         try
         {
@@ -44,7 +48,6 @@ public sealed partial class MainWindow
         finally
         {
             _refreshing = false;
-            _refresh.IsEnabled = true;
             _confirmRemove = null;
             Rebuild();
         }
