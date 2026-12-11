@@ -354,7 +354,8 @@ C:\…\sample-project
   이 사본이다. PC마다의 파일(`player.log` · `player-request.json` · `player.lock` · `*.tmp`)은 두고 간다. 받을 자리가 이미 있거나 프로젝트 안이면
   손대지 않고 알린다. 플레이어가 깔려 있지 않으면 먼저 받으라고 알린다.
 - **「새 프로젝트…」** — 고른 폴더에 빈 프로젝트의 틀을 세우고 연다: `ked-project.json`(`name`은 폴더 이름) · `.gitignore`(PC마다의 파일 · `*.tmp`) ·
-  `.gitattributes`(yarn · json은 LF — 툴이 바이트의 지문을 적는다) · `stories\` · `game\`. 이미 프로젝트이거나 프로젝트 안이거나 그 이름의 것이
+  `.gitattributes`(yarn · json은 LF — 툴이 바이트의 지문을 적는다) · `stories\` · `game\` · `assets\`와 그 아래의 종류 폴더 다섯
+  (`backgrounds` · `portraits` · `emojis` · `cutin-panels` · `popups` — 비어 있다. 플레이어 0.2부터 그림을 여기서 읽는다 — 런타임 `docs/PLAN_player.md` §5.2). 이미 프로젝트이거나 프로젝트 안이거나 그 이름의 것이
   이미 있으면 손대지 않고 알린다. 이야기는 Story Director가 만든다(「새 프로젝트…」로 `stories\<이야기 이름>` 폴더에).
 - **`player` 칸** — 프로젝트가 맞춘 플레이어의 판(주 · 부 번호 — `"0.1"`). 새 프로젝트에는 깐 플레이어의 판을 적는다(없으면 적지 않는다).
   프로젝트의 머리에 깐 플레이어(고른 판)와 견준 한 줄이 선다 — 깐 것이 같거나 더 새것이면 "맞음", 낮으면 "새 판이 필요함"(경고색), 깔려 있지 않으면

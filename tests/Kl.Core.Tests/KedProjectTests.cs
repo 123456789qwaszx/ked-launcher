@@ -106,6 +106,12 @@ public sealed class KedProjectTests
         Assert.True(Directory.Exists(Path.Combine(folder, "stories")));
         Assert.True(Directory.Exists(Path.Combine(folder, "game")));
 
+        // 그림의 자리 — 플레이어 0.2가 읽는 종류 폴더 다섯을 빈 채로.
+        foreach (string kind in new[] { "backgrounds", "portraits", "emojis", "cutin-panels", "popups" })
+        {
+            Assert.Empty(Directory.EnumerateFileSystemEntries(Path.Combine(folder, "assets", kind)));
+        }
+
         // PC마다의 파일은 올리지 않고, 툴이 쓰는 글은 LF로 묶는다 — 견본 프로젝트와 같다.
         string ignore = File.ReadAllText(Path.Combine(folder, ".gitignore"));
         Assert.Contains("player.log\n", ignore);
@@ -136,10 +142,13 @@ public sealed class KedProjectTests
 
         string used = temp.Sub("used");
         Directory.CreateDirectory(Path.Combine(used, "stories"));
+        string withAssets = temp.Sub("with-assets");
+        Directory.CreateDirectory(Path.Combine(withAssets, "assets"));
 
         Assert.Contains("이미 프로젝트다", KedProject.Create(project, null));
         Assert.Contains("프로젝트 안에는", KedProject.Create(Path.Combine(project, "inner"), null));
         Assert.Contains("stories", KedProject.Create(used, null));
+        Assert.Contains("assets", KedProject.Create(withAssets, null));
 
         Assert.Equal(before, File.ReadAllText(Path.Combine(project, KedProject.FileName)));
         Assert.False(Directory.Exists(Path.Combine(project, "inner")));

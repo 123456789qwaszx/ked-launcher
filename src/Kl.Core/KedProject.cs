@@ -45,6 +45,12 @@ public static class KedProject
 
     public const string StagingFolderName = "staging";
 
+    /// <summary>사람이 넣는 그림이 든 곳 — 플레이어 0.2부터 읽는다(런타임 docs/PLAN_player.md §5.2).</summary>
+    public const string AssetsFolderName = "assets";
+
+    /// <summary><c>assets/</c> 아래의 종류 폴더 — 새 프로젝트에 빈 채로 세운다(배경 · 초상 · 이모지 · 컷인 판 · 팝업).</summary>
+    public static readonly IReadOnlyList<string> AssetKindFolderNames = ["backgrounds", "portraits", "emojis", "cutin-panels", "popups"];
+
     public const string ManuscriptSuffix = ".vnproject.json";
 
     public const string MotionAuthoringSuffix = ".motion-authoring.json";
@@ -180,7 +186,8 @@ public static class KedProject
     }
 
     /// <summary>
-    /// 빈 프로젝트의 틀을 세운다(docs/SPEC.md §8.5) — <c>ked-project.json</c> · <c>.gitignore</c> · <c>.gitattributes</c> · <c>stories/</c> · <c>game/</c>.
+    /// 빈 프로젝트의 틀을 세운다(docs/SPEC.md §8.5) — <c>ked-project.json</c> · <c>.gitignore</c> · <c>.gitattributes</c> · <c>stories/</c> · <c>game/</c> ·
+    /// <c>assets/</c>와 그 아래의 종류 폴더 다섯(비어 있다).
     /// 이미 프로젝트이거나 그 이름의 것이 있으면 손대지 않고 까닭을 돌려준다. 이름은 폴더 이름이다.
     /// </summary>
     /// <param name="player">맞출 플레이어의 판("0.1") — 모르면 <c>null</c>(칸을 적지 않는다).</param>
@@ -197,7 +204,7 @@ public static class KedProject
                     : $"프로젝트 안에는 프로젝트를 만들지 않는다 — 바깥 폴더가 프로젝트다: {outer}";
             }
 
-            foreach (string taken in new[] { StoriesFolderName, GameFolderName, ".gitignore", ".gitattributes" })
+            foreach (string taken in new[] { StoriesFolderName, GameFolderName, AssetsFolderName, ".gitignore", ".gitattributes" })
             {
                 if (Directory.Exists(Path.Combine(project, taken)) || File.Exists(Path.Combine(project, taken)))
                 {
@@ -207,6 +214,11 @@ public static class KedProject
 
             Directory.CreateDirectory(Path.Combine(project, StoriesFolderName));
             Directory.CreateDirectory(Path.Combine(project, GameFolderName));
+
+            foreach (string kind in AssetKindFolderNames)
+            {
+                Directory.CreateDirectory(Path.Combine(project, AssetsFolderName, kind));
+            }
 
             JsonObject root = new()
             {
