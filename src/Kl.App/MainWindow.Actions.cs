@@ -20,6 +20,9 @@ public sealed partial class MainWindow
         public ProgressBar? Bar { get; set; }
 
         public TextBlock? Text { get; set; }
+
+        /// <summary>받는 판 — 상태 칸이 "0.4.1 받는 중"으로 적는다.</summary>
+        public ToolVersion? Version { get; set; }
     }
 
     /// <summary>받는 중인 툴 — 시험이 본다.</summary>
@@ -43,7 +46,8 @@ public sealed partial class MainWindow
         try
         {
             await _session.RefreshAsync(CancellationToken.None);
-            SetStatus($"새 판을 확인했다 — {DateTime.Now:HH:mm}");
+            _checkedAt = DateTime.Now;
+            SetStatus($"새 판을 확인했다 — {_checkedAt:HH:mm}");
         }
         finally
         {
@@ -107,17 +111,18 @@ public sealed partial class MainWindow
         }
 
         DownloadProgress progress = download.Progress;
+        string what = download.Version is { } version ? $"{version} 받는 중" : "받는 중";
 
         if (progress.Total is > 0)
         {
             download.Bar.IsIndeterminate = false;
             download.Bar.Value = (double)progress.Received / progress.Total.Value;
-            download.Text.Text = $"{Megabytes(progress.Received)} / {Megabytes(progress.Total.Value)}";
+            download.Text.Text = $"{what} · {Megabytes(progress.Received)} / {Megabytes(progress.Total.Value)}";
         }
         else
         {
             download.Bar.IsIndeterminate = true;
-            download.Text.Text = progress.Received > 0 ? Megabytes(progress.Received) : "받는 중…";
+            download.Text.Text = progress.Received > 0 ? $"{what} · {Megabytes(progress.Received)}" : what + "…";
         }
     }
 
@@ -131,7 +136,7 @@ public sealed partial class MainWindow
         }
 
         RunResult result = _session.Run(tool);
-        SetStatus(result.Ok ? $"{ToolTitle(tool)} — 열었다" : $"{ToolTitle(tool)} — {result.Reason}");
+        SetStatus(result.Ok ? $"{ToolTitle(tool)} — 프로젝트 없이 열었다" : $"{ToolTitle(tool)} — {result.Reason}");
     }
 
     private void PickVersion(string tool, ToolVersion version)
@@ -141,19 +146,26 @@ public sealed partial class MainWindow
         Rebuild();
     }
 
-    /// <summary>지우기는 두 번 눌러야 한다 — 처음은 묻고, 같은 판을 한 번 더 누르면 지운다.</summary>
+    /// <summary>「이 판 지우기…」 — 곧바로 지우지 않고 그 줄의 상태 칸에서 한 번 더 묻는다(「지우기」 · 「그만두기」).</summary>
+    private void AskRemove(string tool, ToolVersion version)
+    {
+        _confirmRemove = (tool, version);
+        Rebuild();
+        SetStatus($"{ToolTitle(tool)} {version} — 지우려면 그 줄의 「지우기」를 누른다(툴의 설정은 남는다)");
+    }
+
+    private void CancelRemove()
+    {
+        _confirmRemove = null;
+        Rebuild();
+        SetStatus("지우지 않았다");
+    }
+
+    /// <summary>묻고 난 뒤의 「지우기」 — 고른 판의 폴더를 지운다. 묻지 않은 판은 지우지 않는다.</summary>
     private void RemoveVersion(string tool, ToolVersion version)
     {
-        if (_session is null)
+        if (_session is null || _confirmRemove != (tool, version))
         {
-            return;
-        }
-
-        if (_confirmRemove != (tool, version))
-        {
-            _confirmRemove = (tool, version);
-            Rebuild();
-            SetStatus($"{ToolTitle(tool)} {version} — 지우려면 한 번 더 누른다(툴의 설정은 남는다)");
             return;
         }
 

@@ -196,6 +196,80 @@ public sealed class ProjectSessionTests
     }
 
     [Fact]
+    public async Task 작업대는_쓰기_재료_연출_몸짓의_차례로_서고_재생은_마지막에_튼_이야기를_고른다()
+    {
+        using Bench bench = new(assets: true);
+        string project = FakeProject.Make(bench.Work);
+        FakeProject.AddStory(project, "a_draft");
+        string tale = FakeProject.AddStory(project, "b_tale", game: true);
+        string other = FakeProject.AddStory(project, "c_tale", game: true);
+        LauncherSession session = bench.Open();
+        await bench.InstallAsync(session, Stager);
+        await bench.InstallAsync(session, Player);
+
+        Assert.Null(session.Workbench());
+        session.OpenProject(project);
+        WorkbenchView view = session.Workbench()!;
+
+        Assert.Equal(new[] { "쓰기", "재료", "연출", "몸짓" }, view.Tools.Select(tool => tool.Label).ToArray());
+        Assert.Equal(new[] { false, false, true, false }, view.Tools.Select(tool => tool.Installed).ToArray());
+
+        // 처음엔 틀 수 있는 첫 이야기 — 툴 줄의 「연출」도 그 이야기를 넘긴다.
+        Assert.Equal("b_tale", view.Play.Story);
+        Assert.True(view.Play.CanPlay);
+        Assert.Equal("플레이어 0.1.0 · b_tale", view.Play.Sub);
+        Assert.Equal(tale, view.Tools[2].Path);
+        Assert.Equal(project, view.Tools[1].Path);   // 재료는 프로젝트 폴더
+
+        Assert.True(session.OpenTool(ToolsFile.StagerRole).Ok);
+        Assert.Equal(new[] { tale }, bench.Starter.Arguments[^1].ToArray());
+
+        // 깔리지 않은 툴은 열지 않는다.
+        Assert.False(session.OpenTool(ToolsFile.WriterRole).Ok);
+
+        // c_tale을 틀면 다음엔 그것 — 다시 켜도.
+        Assert.True(session.Play("c_tale").Ok);
+        Assert.Equal("c_tale", session.Workbench()!.Play.Story);
+        Assert.Equal("c_tale", bench.Open().Workbench()!.Play.Story);
+        Assert.Equal(other, bench.Open().Workbench()!.Tools[2].Path);
+
+        // 튼 이야기가 사라졌으면 다시 틀 수 있는 첫 이야기.
+        Directory.Delete(other, recursive: true);
+        Assert.Equal("b_tale", session.Workbench()!.Play.Story);
+    }
+
+    [Fact]
+    public void 툴_줄이_넘기는_것은_명세_6_2_그대로다()
+    {
+        ProjectStory draft = new("draft", @"P:\stories\draft", null, false, false);
+        ProjectStory written = new("tale", @"P:\stories\tale", @"P:\stories\tale\tale.vnproject.json", true, true);
+        ProjectView none = new(@"P:\", "빈 작품", null, [], []);
+        ProjectView full = new(@"P:\", "작품", null, [draft, written], [@"P:\motions\a.motion-authoring.json", @"P:\motions\b.motion-authoring.json"]);
+
+        Assert.Same(written, WorkbenchView.FocusStory(full, null));
+        Assert.Same(draft, WorkbenchView.FocusStory(full, "draft"));
+        Assert.Same(written, WorkbenchView.FocusStory(full, "사라진-이야기"));
+        Assert.Null(WorkbenchView.FocusStory(none, null));
+
+        // 쓰기 — 원고가 꼭 하나면 그것, 아니면 이야기 폴더, 이야기가 없으면 프로젝트 폴더.
+        Assert.Equal(written.Manuscript, WorkbenchView.Target(ToolsFile.WriterRole, full, written).Path);
+        Assert.Equal(draft.Folder, WorkbenchView.Target(ToolsFile.WriterRole, full, draft).Path);
+        Assert.Equal(none.Folder, WorkbenchView.Target(ToolsFile.WriterRole, none, null).Path);
+
+        // 연출 — 이야기 폴더. 이야기가 없으면 열지 않고 까닭을.
+        Assert.Equal(written.Folder, WorkbenchView.Target(ToolsFile.StagerRole, full, written).Path);
+        Assert.NotNull(WorkbenchView.Target(ToolsFile.StagerRole, none, null).Problem);
+
+        // 몸짓 — 첫 저작본. 없으면 인자 없이(빈 문서).
+        Assert.Equal(full.MotionFiles[0], WorkbenchView.Target(ToolsFile.RiggerRole, full, written).Path);
+        Assert.Null(WorkbenchView.Target(ToolsFile.RiggerRole, none, null).Path);
+        Assert.Null(WorkbenchView.Target(ToolsFile.RiggerRole, none, null).Problem);
+
+        // 재료 — 프로젝트 폴더.
+        Assert.Equal(full.Folder, WorkbenchView.Target(ToolsFile.AssetsRole, full, written).Path);
+    }
+
+    [Fact]
     public async Task 재생은_깐_플레이어를_그_프로젝트와_이야기로_켠다()
     {
         using Bench bench = new();
@@ -431,10 +505,13 @@ public sealed class ProjectSessionTests
 
     private sealed class Bench : IDisposable
     {
+        private const string Assets = "ked-fake-assets";
         private readonly TempFolder _temp = new();
+        private readonly bool _assets;
 
-        public Bench()
+        public Bench(bool assets = false)
         {
+            _assets = assets;
             Source = _temp.Sub("source");
             Work = _temp.Sub("work");
             Paths = new LauncherPaths(_temp.Sub("launcher"));
@@ -454,18 +531,23 @@ public sealed class ProjectSessionTests
 
         public LauncherSession Open(bool roles = true, Func<DateTimeOffset>? clock = null)
         {
+            Dictionary<string, string> named = new()
+            {
+                [ToolsFile.WriterRole] = Writer,
+                [ToolsFile.StagerRole] = Stager,
+                [ToolsFile.RiggerRole] = Rigger,
+                [ToolsFile.PlayerRole] = Player,
+            };
+
+            if (_assets)
+            {
+                named[ToolsFile.AssetsRole] = Assets;
+            }
+
             ToolsFile tools = new(
                 "fake-owner",
-                [Writer, Stager, Rigger, Player],
-                Roles: roles
-                    ? new Dictionary<string, string>
-                    {
-                        [ToolsFile.WriterRole] = Writer,
-                        [ToolsFile.StagerRole] = Stager,
-                        [ToolsFile.RiggerRole] = Rigger,
-                        [ToolsFile.PlayerRole] = Player,
-                    }
-                    : null);
+                _assets ? [Writer, Stager, Rigger, Player, Assets] : [Writer, Stager, Rigger, Player],
+                Roles: roles ? named : null);
 
             return new LauncherSession(Paths, tools, new FolderReleaseSource(Source), Starter, new ToolVersion(0, 2, 0), clock, Locations);
         }

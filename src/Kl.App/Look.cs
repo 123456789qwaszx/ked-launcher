@@ -182,6 +182,21 @@ internal static class Look
         return box;
     }
 
+    /// <summary>판을 고르는 칸 — 테두리만. 고를 것이 하나라 꺼져 있어도 글은 또렷하게.</summary>
+    public static ComboBox PaintCombo(ComboBox box)
+    {
+        box.Resources["ComboBoxBackground"] = Transparent;
+        box.Resources["ComboBoxBackgroundPointerOver"] = Tile;
+        box.Resources["ComboBoxBackgroundDisabled"] = Transparent;
+        box.Resources["ComboBoxBorderBrush"] = TileLine;
+        box.Resources["ComboBoxBorderBrushPointerOver"] = Brush("#4A4A55");
+        box.Resources["ComboBoxBorderBrushDisabled"] = TileLine;
+        box.Resources["ComboBoxForegroundDisabled"] = Soft;
+        box.Resources["ComboBoxDropDownGlyphForegroundDisabled"] = Faint;
+        box.CornerRadius = new CornerRadius(6);
+        return box;
+    }
+
     /// <summary>둥근 판 — 이야기 · 몸짓 · 목록이 앉는 자리.</summary>
     public static Border Frame(Control child, IBrush? background = null)
         => new()

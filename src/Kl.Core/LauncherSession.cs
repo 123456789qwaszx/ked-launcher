@@ -408,7 +408,81 @@ public sealed class LauncherSession
             return new PlayResult(PlayOutcome.Failed, "연 프로젝트가 없다");
         }
 
-        return _player.PlayStory(_state.Projects[0], story, PlayerExecutable());
+        PlayResult result = _player.PlayStory(_state.Projects[0], story, PlayerExecutable());
+
+        if (result.Ok)
+        {
+            _state.SetPlayed(_state.Projects[0], story);
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// 지금 작업대 — 연 프로젝트와 툴 줄(쓰기 · 재료 · 연출 · 몸짓 — <c>tools.json</c>의 <c>roles</c>에 있는 것만)과 「▶ 재생」.
+    /// 연 프로젝트가 없거나 읽지 못하면 <c>null</c>.
+    /// </summary>
+    public WorkbenchView? Workbench()
+    {
+        if (Project()?.Project is not { } project)
+        {
+            return null;
+        }
+
+        ProjectStory? focus = WorkbenchView.FocusStory(project, _state.Played(project.Folder));
+        Dictionary<string, ToolCard> cards = Cards().ToDictionary(card => card.Tool, StringComparer.Ordinal);
+        List<WorkbenchTool> tools = [];
+
+        foreach ((string role, string label) in WorkbenchView.Order)
+        {
+            if (_tools.ToolOf(role) is not { } tool)
+            {
+                continue;
+            }
+
+            (string? path, string what, string? problem) = WorkbenchView.Target(role, project, focus);
+            cards.TryGetValue(tool, out ToolCard? card);
+            tools.Add(new WorkbenchTool(role, label, tool, card?.Title ?? tool, card?.Picked, path, what, problem));
+        }
+
+        return new WorkbenchView(project, tools, PlayOf(focus));
+    }
+
+    private WorkbenchPlay PlayOf(ProjectStory? focus)
+    {
+        string player = InstalledPlayer is { } version ? $"플레이어 {version}" : PlayerExecutable() is not null ? "플레이어" : "플레이어가 없다";
+
+        return focus switch
+        {
+            null => new WorkbenchPlay(null, false, "이야기가 아직 없다"),
+            { HasGame: false } => new WorkbenchPlay(focus.Name, false, $"{focus.Name} — 틀 것이 아직 없다"),
+            _ => new WorkbenchPlay(focus.Name, true, $"{player} · {focus.Name}"),
+        };
+    }
+
+    /// <summary>
+    /// 툴 줄의 단추 — 지금 작업대의 프로젝트로 그 일의 툴을 연다(<see cref="WorkbenchView.Target"/>). 열지 않는 까닭이 있으면 열지 않고 그것을 돌려준다.
+    /// </summary>
+    public RunResult OpenTool(string role)
+    {
+        if (Workbench()?.Tools.FirstOrDefault(tool => tool.Role == role) is not { } button)
+        {
+            return new RunResult(false, "연 프로젝트가 없다");
+        }
+
+        if (button.Problem is { } problem)
+        {
+            return new RunResult(false, problem);
+        }
+
+        if (button.Path is { } path)
+        {
+            return OpenWith(role, path);
+        }
+
+        return ToolCard.Pick(_installed.List(button.Tool), _state.Picked(button.Tool)) is { } picked
+            ? _runner.Run(picked)
+            : new RunResult(false, "그 툴이 깔려 있지 않다 — 「툴」에서 받는다");
     }
 
     private string? PlayerExecutable()

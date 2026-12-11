@@ -21,6 +21,19 @@ public enum CardStatus
     UpdateAvailable,
 }
 
+/// <summary>길잡이의 「툴」에 점을 붙일 까닭(docs/SPEC.md §8.1).</summary>
+public enum ToolsAttention
+{
+    /// <summary>알릴 것이 없다.</summary>
+    None,
+
+    /// <summary>새 판이 있다 — 파란 점(알림).</summary>
+    Update,
+
+    /// <summary>깔린 툴이 하나도 없다 — 주황 점(할 일).</summary>
+    NothingInstalled,
+}
+
 /// <summary>
 /// 카드 하나가 보일 것(docs/SPEC.md §8.1) — 화면은 이것을 그리기만 한다. 받는 중의 진행은 화면의 상태라 여기 없다.
 /// </summary>
@@ -45,6 +58,43 @@ public sealed record ToolCard(
     IReadOnlyList<string> Notices,
     string? GuideUrl)
 {
+    /// <summary>다른 툴과 짝이 어긋난 부품의 이름(연출 코어 · 진행 코어) — 목록 아래의 흐린 한 줄이 모은다.</summary>
+    public IReadOnlyList<string> PinParts { get; init; } = [];
+
+    /// <summary>툴 화면의 상태 칸 — 최신 · 새 판 0.2.3 · 받을 판 0.1.0 · 받을 판을 모른다 · 아직 낸 판이 없다 · 이 PC용이 없다.</summary>
+    public string StateText => Status switch
+    {
+        CardStatus.UpToDate => "최신",
+        CardStatus.UpdateAvailable => $"새 판 {Available}",
+        CardStatus.NotInstalledAvailable => $"받을 판 {Available}",
+        CardStatus.NotInstalledUnknown => "받을 판을 모른다",
+        CardStatus.NotReleased => "아직 낸 판이 없다",
+        _ => "이 PC용이 없다",
+    };
+
+    /// <summary>
+    /// 짝의 알림 한 줄 — 어긋난 툴이 있으면 "연출 코어의 짝이 다른 툴이 있다 — Story Tools ↔ Character Rig. 동작에는 탈이 없다". 없으면 <c>null</c>.
+    /// 짝은 넘어가기로 정한 일이라 경고가 아니라 흐린 알림이다(계획 D5).
+    /// </summary>
+    public static string? PinSummary(IReadOnlyList<ToolCard> cards)
+    {
+        List<ToolCard> mismatched = cards.Where(card => card.PinWarnings.Count > 0).ToList();
+
+        if (mismatched.Count == 0)
+        {
+            return null;
+        }
+
+        string parts = string.Join(" · ", mismatched.SelectMany(card => card.PinParts).Distinct());
+        return $"{parts}의 짝이 다른 툴이 있다 — {string.Join(" ↔ ", mismatched.Select(card => card.Title))}. 동작에는 탈이 없다";
+    }
+
+    /// <summary>길잡이의 「툴」에 붙일 점 — 깔린 툴이 하나도 없으면 할 일, 새 판이 있으면 알림.</summary>
+    public static ToolsAttention Attention(IReadOnlyList<ToolCard> cards)
+        => cards.Count > 0 && cards.All(card => card.Picked is null) ? ToolsAttention.NothingInstalled
+            : cards.Any(card => card.Status == CardStatus.UpdateAvailable) ? ToolsAttention.Update
+            : ToolsAttention.None;
+
     public static ToolCard Build(
         string tool,
         IReadOnlyList<InstalledVersion> installed,
@@ -98,7 +148,10 @@ public sealed record ToolCard(
             mismatches.Select(WarningText).ToList(),
             releases.Entry?.PageUrl is { } url && url.StartsWith("https://", StringComparison.Ordinal) ? url : null,
             notices,
-            guideUrl);
+            guideUrl)
+        {
+            PinParts = mismatches.Select(mismatch => PinCheck.PartLabel(mismatch.Part)).Distinct().ToList(),
+        };
     }
 
     /// <summary>고른 판 — 적어 둔 판이 깔려 있으면 그것, 아니면 깔린 것 가운데 가장 높은 판.</summary>

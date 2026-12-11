@@ -17,6 +17,7 @@ public sealed class LauncherState
     private readonly Dictionary<string, ToolVersion> _picked = new(StringComparer.Ordinal);
     private readonly List<string> _projects = [];
     private readonly Dictionary<string, DateTimeOffset> _opened = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string> _played = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>기억하는 프로젝트의 수 — 넘으면 오래된 것부터 잊는다(v0.3.0부터 20 — 전엔 8).</summary>
     public const int MaxProjects = 20;
@@ -58,6 +59,18 @@ public sealed class LauncherState
                     }
                 }
 
+                // 마지막에 튼 이야기(v0.3.0부터) — 작업대의 「▶ 재생」이 고른다.
+                if (root["played"] is JsonObject played)
+                {
+                    foreach ((string folder, JsonNode? value) in played)
+                    {
+                        if (state.Remembers(folder) && value?.GetValueKind() == JsonValueKind.String && value.GetValue<string>() is { Length: > 0 } story)
+                        {
+                            state._played[folder] = story;
+                        }
+                    }
+                }
+
                 // 마지막으로 연 때(v0.3.0부터) — 없으면 모르는 것이다.
                 if (root["opened"] is JsonObject opened)
                 {
@@ -89,6 +102,21 @@ public sealed class LauncherState
     /// <summary>그 프로젝트를 마지막으로 연 때 — 모르면(옛 런처가 쓴 파일) <c>null</c>.</summary>
     public DateTimeOffset? Opened(string folder) => _opened.TryGetValue(folder, out DateTimeOffset when) ? when : null;
 
+    /// <summary>그 프로젝트에서 마지막에 튼 이야기 — 없으면 <c>null</c>.</summary>
+    public string? Played(string folder) => _played.TryGetValue(folder, out string? story) ? story : null;
+
+    /// <summary>그 프로젝트에서 이 이야기를 틀었다고 적는다 — 기억하는 프로젝트만. 쓰지 못해도 던지지 않는다.</summary>
+    public void SetPlayed(string folder, string story)
+    {
+        if (!Remembers(folder) || (_played.TryGetValue(folder, out string? known) && known == story))
+        {
+            return;
+        }
+
+        _played[folder] = story;
+        Save();
+    }
+
     /// <summary>그 프로젝트를 맨 앞에 두고 연 때를 적는다 — 열 때마다. 쓰지 못해도 던지지 않는다.</summary>
     public void TouchProject(string folder, DateTimeOffset when)
     {
@@ -102,6 +130,7 @@ public sealed class LauncherState
             foreach (string forgotten in _projects.Skip(MaxProjects))
             {
                 _opened.Remove(forgotten);
+                _played.Remove(forgotten);
             }
 
             _projects.RemoveRange(MaxProjects, _projects.Count - MaxProjects);
@@ -116,6 +145,7 @@ public sealed class LauncherState
         if (_projects.RemoveAll(known => Same(known, folder)) > 0)
         {
             _opened.Remove(folder);
+            _played.Remove(folder);
             Save();
         }
     }
@@ -171,7 +201,17 @@ public sealed class LauncherState
             }
         }
 
-        JsonObject root = new() { ["format"] = Format, ["picked"] = picked, ["projects"] = projects, ["opened"] = opened };
+        JsonObject played = [];
+
+        foreach (string folder in _projects)
+        {
+            if (_played.TryGetValue(folder, out string? story))
+            {
+                played[folder] = story;
+            }
+        }
+
+        JsonObject root = new() { ["format"] = Format, ["picked"] = picked, ["projects"] = projects, ["opened"] = opened, ["played"] = played };
 
         try
         {

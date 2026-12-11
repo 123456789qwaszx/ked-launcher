@@ -6,17 +6,23 @@ using Kl.Core;
 
 namespace Kl.App;
 
-// 작업대(docs/SPEC.md §8.4) — 프로젝트 하나. 머리(「← 프로젝트」 · 이름 · 자리 · 맞는 플레이어 · 「탐색기에서 보기」), 이야기마다
-// 「쓰기」(Story Director) · 「연출」(Story Tools) · 「▶ 재생」(플레이어), 몸짓 저작본마다 「몸짓에서 열기」(Character Rig).
+// 작업대(docs/SPEC.md §8.4) — 프로젝트 하나. 머리(「← 프로젝트」 · 이름 · 자리 · 맞는 플레이어 · 「탐색기에서 보기」),
+// 툴 줄(쓰기 · 재료 · 연출 · 몸짓 + 「▶ 재생」 — 이 화면의 입구, 늘 이 프로젝트로 연다), 이야기마다 「쓰기」 · 「연출」 · 「▶ 재생」,
+// 몸짓 저작본마다 「몸짓에서 열기」. 깔리지 않은 툴의 단추는 흐리게 서고, 누르면 툴 화면의 그 줄로 간다.
 // 런처는 프로젝트를 읽기만 한다 — 고치는 것은 툴이다. 재료의 점검은 Story Assets의 일이다 — 런처는 요약을 짓지 않는다.
 public sealed partial class MainWindow
 {
     private readonly List<CardView> _storyViews = [];
     private readonly List<CardView> _motionViews = [];
     private CardView _workbenchHead = new(string.Empty);
+    private CardView _toolRow = new(string.Empty);
+    private readonly List<TextBlock> _toolSubs = [];
 
     /// <summary>작업대의 머리 — 이름 · 자리 · 맞는 플레이어 · 「← 프로젝트」 · 「탐색기에서 보기」. 시험이 보고 누른다.</summary>
     internal CardView WorkbenchHead => _workbenchHead;
+
+    /// <summary>작업대의 툴 줄 — 「쓰기」 · 「재료」 · 「연출」 · 「몸짓」 · 「▶ 재생」. 줄(Lines)은 단추 아래의 작은 글이다.</summary>
+    internal CardView ToolRow => _toolRow;
 
     /// <summary>지금 그려진 이야기 — 이름 순. <see cref="CardView.Tool"/>이 이야기의 이름이다.</summary>
     internal IReadOnlyList<CardView> StoryViews => _storyViews;
@@ -29,14 +35,18 @@ public sealed partial class MainWindow
         _storyViews.Clear();
         _motionViews.Clear();
         _workbenchHead = new CardView(string.Empty);
+        _toolRow = new CardView(string.Empty);
+        _toolSubs.Clear();
     }
 
     private Control BuildWorkbench()
     {
-        ProjectView project = _session!.Project()!.Project!;
-        StackPanel page = new() { Spacing = 24 };
+        WorkbenchView bench = _session!.Workbench()!;
+        ProjectView project = bench.Project;
+        StackPanel page = new() { Spacing = 28 };
 
         page.Children.Add(BuildWorkbenchHead(project));
+        page.Children.Add(BuildToolRow(bench));
         page.Children.Add(BuildStories(project));
 
         if (project.MotionFiles.Count > 0)
@@ -92,9 +102,6 @@ public sealed partial class MainWindow
         left.Children.Add(facts);
 
         StackPanel right = new() { Orientation = Orientation.Horizontal, Spacing = 12, VerticalAlignment = VerticalAlignment.Bottom };
-        Button assets = view.AddButton("재료", () => OpenWith(ToolsFile.AssetsRole, project.Folder, project.Name));
-        ToolTip.SetTip(assets, "이 프로젝트의 재료(인물 · 그림 · 소리)를 Story Assets로 보고 점검한다");
-        right.Children.Add(assets);
         right.Children.Add(view.AddButton("탐색기에서 보기", () => ShowFolder(project.Folder)));
 
         DockPanel row = new();
@@ -107,6 +114,124 @@ public sealed partial class MainWindow
         head.Children.Add(row);
         view.Root = head;
         return head;
+    }
+
+    /// <summary>툴 줄 — 쓰기 · 재료 · 연출 · 몸짓(툴 이름과 깐 판을 작게)과 주된 동작 「▶ 재생」.</summary>
+    private Control BuildToolRow(WorkbenchView bench)
+    {
+        CardView view = _toolRow;
+        Grid row = new() { ColumnDefinitions = new ColumnDefinitions("*,12,*,12,*,12,*,25,220") };
+        int column = 0;
+
+        foreach (WorkbenchTool tool in bench.Tools)
+        {
+            Button tile = ToolTile(view, tool);
+            Grid.SetColumn(tile, column);
+            row.Children.Add(tile);
+            column += 2;
+        }
+
+        Border rule = new() { Width = 1, Background = Look.Line, Margin = new Thickness(0, 8), HorizontalAlignment = HorizontalAlignment.Center };
+        Grid.SetColumn(rule, 7);
+        row.Children.Add(rule);
+
+        Button play = PlayTile(view, bench.Play);
+        Grid.SetColumn(play, 8);
+        row.Children.Add(play);
+
+        return row;
+    }
+
+    // 툴 줄의 그림과 빛깔 — 시안 그대로.
+    private static (string Icon, IBrush Brush) ToolLook(string role) => role switch
+    {
+        ToolsFile.WriterRole => (Look.WriteIcon, Look.Brush("#C9B6FF")),
+        ToolsFile.AssetsRole => (Look.AssetsIcon, Look.Brush("#FFC98A")),
+        ToolsFile.StagerRole => (Look.StageIcon, Look.Brush("#8FE3C0")),
+        _ => (Look.RigIcon, Look.Brush("#FF9FB8")),
+    };
+
+    private Button ToolTile(CardView view, WorkbenchTool tool)
+    {
+        (string icon, IBrush brush) = ToolLook(tool.Role);
+        TextBlock sub = view.AddLine(tool.Sub, 12, tool.Installed ? Look.Dim : Look.TodoText);
+        sub.TextWrapping = TextWrapping.NoWrap;
+        sub.TextTrimming = TextTrimming.CharacterEllipsis;
+        _toolSubs.Add(sub);
+
+        Button tile = Tile(icon, brush, tool.Label, sub, primary: false);
+
+        if (!tool.Installed)
+        {
+            tile.Opacity = 0.6;
+            ToolTip.SetTip(tile, $"{tool.Title}이(가) 깔려 있지 않다 — 누르면 「툴」의 그 줄로 간다");
+        }
+        else
+        {
+            ToolTip.SetTip(tile, tool.Problem ?? $"{tool.Title}을(를) 이 프로젝트로 연다 — {tool.What}");
+        }
+
+        return view.Track(tool.Label, tile, () => OpenTool(tool));
+    }
+
+    private Button PlayTile(CardView view, WorkbenchPlay play)
+    {
+        TextBlock sub = view.AddLine(play.Sub, 12, Look.OnAccentSoft);
+        sub.TextWrapping = TextWrapping.NoWrap;
+        sub.TextTrimming = TextTrimming.CharacterEllipsis;
+        _toolSubs.Add(sub);
+
+        Button tile = Tile(Look.PlayIcon, Look.OnAccent, "재생", sub, primary: true);
+        tile.IsEnabled = play.CanPlay;
+        ToolTip.SetTip(tile, play.CanPlay
+            ? $"플레이어에서 {play.Story}을(를) 처음부터 튼다 — 이야기가 여럿이면 마지막에 튼 것"
+            : play.Sub);
+
+        return view.Track("▶ 재생", tile, () =>
+        {
+            if (play.Story is { } story)
+            {
+                PlayStory(story);
+            }
+        });
+    }
+
+    /// <summary>툴 줄의 큰 단추 — 위에 그림, 아래에 이름(크게)과 작은 글.</summary>
+    private static Button Tile(string icon, IBrush brush, string label, TextBlock sub, bool primary)
+    {
+        Control mark = Look.Icon(icon, brush, primary ? 24 : 22, fill: primary);
+        mark.HorizontalAlignment = HorizontalAlignment.Left;
+        mark.VerticalAlignment = VerticalAlignment.Top;
+
+        StackPanel words = new() { Spacing = 2, VerticalAlignment = VerticalAlignment.Bottom };
+        words.Children.Add(new TextBlock { Text = label, FontSize = 17, FontWeight = FontWeight.Bold });
+        words.Children.Add(sub);
+
+        Grid face = new() { RowDefinitions = new RowDefinitions("*,Auto") };
+        face.Children.Add(mark);
+        Grid.SetRow(words, 1);
+        face.Children.Add(words);
+
+        Button tile = Look.Paint(new Button
+        {
+            Content = face,
+            Height = 108,
+            Padding = new Thickness(16),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            VerticalContentAlignment = VerticalAlignment.Stretch,
+        }, primary ? ButtonKind.Primary : ButtonKind.Outline);
+        tile.CornerRadius = new CornerRadius(12);
+        tile.FontWeight = FontWeight.Normal;
+
+        if (!primary)
+        {
+            tile.Resources["ButtonBackground"] = Look.Tile;
+            tile.Resources["ButtonBackgroundPointerOver"] = Look.TileHover;
+            tile.Resources["ButtonBorderBrush"] = Look.TileLine;
+        }
+
+        return tile;
     }
 
     private Control BuildStories(ProjectView project)
@@ -247,15 +372,47 @@ public sealed partial class MainWindow
 
     // ── 누른 뒤의 일 ────────────────────────────────────────────────────────
 
+    /// <summary>이야기를 튼다 — 틀었으면 작업대를 다시 짓는다(「▶ 재생」이 마지막에 튼 이야기를 가리킨다).</summary>
     private void PlayStory(string story)
     {
-        if (_session is not null)
+        if (_session is null)
         {
-            SetStatus(_session.Play(story).Message);
+            return;
         }
+
+        PlayResult result = _session.Play(story);
+
+        if (result.Ok)
+        {
+            Rebuild();
+        }
+
+        SetStatus(result.Message);
     }
 
-    /// <summary>그 일을 맡은 툴을 열 것과 함께 연다 — 「쓰기」 · 「연출」 · 「몸짓」 · 「재료」.</summary>
+    /// <summary>
+    /// 툴 줄의 단추 — 깔려 있으면 지금 프로젝트로 연다. 깔리지 않았으면 툴 화면의 그 줄로 간다(받을 곳).
+    /// </summary>
+    private void OpenTool(WorkbenchTool tool)
+    {
+        if (_session is null)
+        {
+            return;
+        }
+
+        if (!tool.Installed)
+        {
+            _focusTool = tool.Tool;
+            Go(Screen.Tools);
+            SetStatus($"{tool.Title} — 깔려 있지 않다. 여기서 받는다");
+            return;
+        }
+
+        RunResult result = _session.OpenTool(tool.Role);
+        SetStatus(result.Ok ? $"{tool.Title} — 열었다: {tool.What}" : $"{tool.Title} — {result.Reason}");
+    }
+
+    /// <summary>이야기 줄 · 몸짓 줄의 단추 — 그 일을 맡은 툴을 열 것과 함께 연다.</summary>
     private void OpenWith(string role, string path, string what)
     {
         if (_session is null)

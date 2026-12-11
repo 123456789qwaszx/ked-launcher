@@ -241,7 +241,7 @@ public sealed partial class MainWindow : Window
             button.Resources["ButtonForeground"] = current ? Look.Text : Look.Soft;
         }
 
-        _toolsDot.IsVisible = false;
+        PaintToolsDot();
     }
 
     /// <summary>지금 화면을 통째로 다시 짓는다 — 세션이 말하는 그대로.</summary>

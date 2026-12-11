@@ -211,8 +211,8 @@ public sealed class ProjectWindowTests
                 Assert.Equal(new[] { motions }, bench.Starter.Arguments[4].ToArray());
                 Assert.Contains(Rigger, bench.Starter.Started[4].File);
 
-                // 「재료」 — 맡은 툴(Story Assets)에 프로젝트 폴더를 넘긴다.
-                window.WorkbenchHead.Click("재료");
+                // 툴 줄의 「재료」 — 맡은 툴(Story Assets)에 프로젝트 폴더를 넘긴다.
+                window.ToolRow.Click("재료");
                 Assert.Equal("Story Assets — 열었다: 견본 작품", window.StatusText);
                 Assert.Equal(new[] { project }, bench.Starter.Arguments[5].ToArray());
                 Assert.Contains(Assets, bench.Starter.Started[5].File);
@@ -232,6 +232,99 @@ public sealed class ProjectWindowTests
                 window.Nav.Click("프로젝트");
                 Assert.Equal(Screen.Projects, window.Screen);
                 Assert.Equal(project, Assert.Single(window.ProjectRows).Tool);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [Fact]
+    public async Task 툴_줄은_늘_이_프로젝트로_열고_재생은_마지막에_튼_이야기를_고른다()
+    {
+        using Bench bench = new();
+        string project = FakeProject.Make(bench.Work, "모래-시장", "모래 시장", player: "0.1");
+        string first = FakeProject.AddStory(project, "a_tale", game: true);
+        string second = FakeProject.AddStory(project, "b_tale", game: true);
+        FakeProject.AddStory(project, "c_draft", manuscript: false);
+        string motions = FakeProject.AddMotions(project);
+        string empty = FakeProject.Make(bench.Work, "빈-작품", "빈 작품");
+        LauncherSession session = bench.Open();
+        await bench.InstallAsync(session, Writer, "Story Director");
+        await bench.InstallAsync(session, Stager, "Story Tools");
+        await bench.InstallAsync(session, Rigger, "Character Rig");
+        await bench.InstallAsync(session, Player, "Player");
+        session.OpenProject(project);
+
+        HeadlessUi.Run(() =>
+        {
+            MainWindow window = new(session, null, refreshOnOpen: false);
+            window.Show();
+
+            try
+            {
+                // 쓰기 · 재료 · 연출 · 몸짓 — 툴의 이름과 깐 판을 작게. 깔리지 않은 툴(재료)은 받으러 가라고 말한다.
+                CardView row = window.ToolRow;
+                Assert.Equal(new[] { "쓰기", "재료", "연출", "몸짓", "▶ 재생" }, row.Buttons.ToArray());
+                Assert.Equal(
+                    new[] { "Story Director · 0.1.0", $"{Assets} · 받기 필요", "Story Tools · 0.1.0", "Character Rig · 0.1.0", "플레이어 0.1.0 · a_tale" },
+                    row.Lines.ToArray());
+
+                RenderShots.Save(window, "workbench-tools");
+
+                // 이야기가 여럿 — 처음엔 틀 수 있는 첫 이야기.
+                row.Click("연출");
+                Assert.Equal("Story Tools — 열었다: a_tale", window.StatusText);
+                Assert.Equal(new[] { first }, bench.Starter.Arguments[^1].ToArray());
+
+                row.Click("몸짓");
+                Assert.Equal(new[] { motions }, bench.Starter.Arguments[^1].ToArray());
+
+                // 이야기 줄에서 b_tale을 틀면 「▶ 재생」과 툴 줄이 그것을 가리킨다.
+                window.StoryViews[1].Click("▶ 재생");
+                Assert.Equal("플레이어 0.1.0 · b_tale", window.ToolRow.Lines[^1]);
+                window.ToolRow.Click("쓰기");
+                Assert.Equal(new[] { Path.Combine(second, "b_tale.vnproject.json") }, bench.Starter.Arguments[^1].ToArray());
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+
+        // 다시 켜도 마지막에 튼 이야기를 기억한다 — 그 이야기의 처음부터 튼다.
+        File.Delete(Path.Combine(project, PlayerLink.LockFileName));
+        bench.Starter.ExitsAtOnce = true;
+
+        HeadlessUi.Run(() =>
+        {
+            MainWindow window = new(session, null, refreshOnOpen: false);
+            window.Show();
+
+            try
+            {
+                Assert.Equal("플레이어 0.1.0 · b_tale", window.ToolRow.Lines[^1]);
+                window.ToolRow.Click("▶ 재생");
+                Assert.Equal(new[] { "--project", project, "--story", "b_tale" }, bench.Starter.Arguments[^1].ToArray());
+
+                // 이야기가 없는 프로젝트 — 「연출」은 열지 않고 까닭을, 「쓰기」는 프로젝트 폴더를, 「몸짓」은 인자 없이(빈 문서), 재생은 꺼져 있다.
+                window.OpenProjectFolder(empty);
+                CardView row = window.ToolRow;
+                Assert.False(row.IsEnabled("▶ 재생"));
+                Assert.Equal("이야기가 아직 없다", row.Lines[^1]);
+
+                int started = bench.Starter.Started.Count;
+                row.Click("연출");
+                Assert.Equal("Story Tools — 연출할 이야기가 아직 없다 — 「쓰기」에서 이야기를 만든다", window.StatusText);
+                Assert.Equal(started, bench.Starter.Started.Count);
+
+                row.Click("쓰기");
+                Assert.Equal(new[] { empty }, bench.Starter.Arguments[^1].ToArray());
+
+                row.Click("몸짓");
+                Assert.Empty(bench.Starter.Arguments[^1]);
+                Assert.Equal("Character Rig — 열었다: 새 저작본 — motions 폴더에 저장한다", window.StatusText);
             }
             finally
             {
@@ -265,8 +358,10 @@ public sealed class ProjectWindowTests
                 story.Click("연출");
                 Assert.Equal($"{Stager} — 그 툴이 깔려 있지 않다 — 「툴」에서 받는다", window.StatusText);
 
-                window.WorkbenchHead.Click("재료");
-                Assert.Equal($"{Assets} — 그 툴이 깔려 있지 않다 — 「툴」에서 받는다", window.StatusText);
+                // 툴 줄의 깔리지 않은 툴은 열지 않고 툴 화면의 그 줄로 간다.
+                window.ToolRow.Click("재료");
+                Assert.Equal(Screen.Tools, window.Screen);
+                Assert.Equal($"{Assets} — 깔려 있지 않다. 여기서 받는다", window.StatusText);
                 Assert.Empty(bench.Starter.Started);
             }
             finally
