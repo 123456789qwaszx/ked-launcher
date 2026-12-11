@@ -106,8 +106,8 @@ public sealed class KedProjectTests
         Assert.True(Directory.Exists(Path.Combine(folder, "stories")));
         Assert.True(Directory.Exists(Path.Combine(folder, "game")));
 
-        // 그림의 자리 — 플레이어 0.2가 읽는 종류 폴더 다섯을 빈 채로.
-        foreach (string kind in new[] { "backgrounds", "portraits", "emojis", "cutin-panels", "popups" })
+        // 그림 · 소리의 자리 — 플레이어가 읽는 종류 폴더 여섯을 빈 채로(소리는 플레이어 0.3부터).
+        foreach (string kind in new[] { "backgrounds", "portraits", "emojis", "cutin-panels", "popups", "audio" })
         {
             Assert.Empty(Directory.EnumerateFileSystemEntries(Path.Combine(folder, "assets", kind)));
         }
