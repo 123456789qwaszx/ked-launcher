@@ -199,7 +199,7 @@ public sealed partial class MainWindow : Window
         {
             _guide = _nav.Track("처음이면 읽기 ↗", Look.Paint(new Button
             {
-                Content = new TextBlock { Text = "처음이면\n읽기 ↗", FontSize = 11, TextAlignment = TextAlignment.Center, LineHeight = 16 },
+                Content = new TextBlock { Text = "처음이면\n읽기 ↗", FontSize = Look.Caption, TextAlignment = TextAlignment.Center, LineHeight = 16 },
                 Padding = new Thickness(6, 4),
                 HorizontalAlignment = HorizontalAlignment.Center,
             }, ButtonKind.Text), () => OpenPage(guide));
@@ -210,7 +210,7 @@ public sealed partial class MainWindow : Window
         bottom.Children.Add(new TextBlock
         {
             Text = _session is null ? string.Empty : _session.LauncherVersion.ToString(),
-            FontSize = 11,
+            FontSize = Look.Caption,
             Foreground = Look.Faint,
             HorizontalAlignment = HorizontalAlignment.Center,
         });
@@ -248,8 +248,7 @@ public sealed partial class MainWindow : Window
             face.Children.Add(dot);
         }
 
-        Button button = Look.Paint(new Button { Content = face, Padding = new Thickness(0, 10), CornerRadius = new CornerRadius(10) }, ButtonKind.Text);
-        button.CornerRadius = new CornerRadius(10);
+        Button button = Look.Paint(new Button { Content = face, Padding = new Thickness(0, 12) }, ButtonKind.Text);
         _navButtons[label] = button;
         return _nav.Track(label, button, action);
     }

@@ -27,10 +27,23 @@ internal enum ButtonKind
 
 /// <summary>
 /// 런처의 빛깔과 모양 — 시안(claude.ai 캔버스 「ked 런처 — UX 다듬기 시안」)의 뜻을 Fluent 어두운 테마 위에 옮긴다.
-/// 색의 단계: 파랑 = 주된 동작 · 새 판 / 주황 = 할 일 / 빨강 = 막힌 것 · 지우기 / 흐림 = 알림. 간격은 8의 배수.
+/// 색의 단계: 파랑 = 주된 동작 · 새 판 / 주황 = 할 일 / 빨강 = 막힌 것 · 지우기 / 흐림 = 알림. 간격은 4 단위.
 /// </summary>
 internal static class Look
 {
+    public const double PageTitle = 24;
+    public const double SectionTitle = 16;
+    public const double BodySize = 14;
+    public const double Detail = 13;
+    public const double Caption = 12;
+    public const double CommandHeight = 36;
+    public const double RowButton = 32;
+    public const double IconSize = 16;
+    public const double SectionGap = 20;
+    public static readonly CornerRadius Radius = new(4);
+    public static readonly Thickness RowPadding = new(16, 12);
+    public static readonly Thickness HeaderPadding = new(16, 8);
+    public static readonly IBrush DisabledIcon = Brush("#676771");
     public static readonly IBrush Body = Brush("#1B1B1F");
     public static readonly IBrush Nav = Brush("#151518");
     public static readonly IBrush Panel = Brush("#212126");
@@ -41,8 +54,8 @@ internal static class Look
     public static readonly IBrush TileLine = Brush("#34343C");
     public static readonly IBrush Text = Brush("#ECECF1");
     public static readonly IBrush Soft = Brush("#C4C4CE");
-    public static readonly IBrush Dim = Brush("#A0A0AB");
-    public static readonly IBrush Faint = Brush("#8A8A95");
+    public static readonly IBrush Dim = Brush("#AAAAB5");
+    public static readonly IBrush Faint = Brush("#9595A1");
     public static readonly IBrush Accent = Brush("#4EA1FF");
     public static readonly IBrush AccentHover = Brush("#6BB2FF");
     public static readonly IBrush AccentPressed = Brush("#3A8EEA");
@@ -116,7 +129,7 @@ internal static class Look
         => new()
         {
             Background = BadgeBack,
-            CornerRadius = new CornerRadius(6),
+            CornerRadius = Radius,
             Padding = new Thickness(8, 2),
             VerticalAlignment = VerticalAlignment.Center,
             Child = new TextBlock { Text = text, FontSize = size, Foreground = Soft },
@@ -155,7 +168,8 @@ internal static class Look
         button.Resources["ButtonBorderBrushPressed"] = borderHover;
         button.Resources["ButtonBorderBrushDisabled"] = border;
         button.BorderThickness = new Thickness(kind == ButtonKind.Outline ? 1 : 0);
-        button.CornerRadius = new CornerRadius(8);
+        button.CornerRadius = Radius;
+        button.Resources["SystemControlFocusVisualPrimaryBrush"] = Accent;
 
         if (kind == ButtonKind.Primary)
         {
@@ -178,7 +192,7 @@ internal static class Look
         box.Resources["TextControlForegroundFocused"] = Text;
         box.Resources["TextControlPlaceholderForeground"] = Faint;
         box.Resources["TextControlPlaceholderForegroundFocused"] = Faint;
-        box.CornerRadius = new CornerRadius(8);
+        box.CornerRadius = Radius;
         return box;
     }
 
@@ -193,17 +207,22 @@ internal static class Look
         box.Resources["ComboBoxBorderBrushDisabled"] = TileLine;
         box.Resources["ComboBoxForegroundDisabled"] = Soft;
         box.Resources["ComboBoxDropDownGlyphForegroundDisabled"] = Faint;
-        box.CornerRadius = new CornerRadius(6);
+        box.CornerRadius = Radius;
         return box;
     }
 
-    /// <summary>둥근 판 — 이야기 · 몸짓 · 목록이 앉는 자리.</summary>
+    public static Border TableHeading(Grid grid) => new()
+    {
+        Padding = HeaderPadding, MinHeight = CommandHeight, Background = PanelHead, Child = grid,
+    };
+
+    /// <summary>목록 판 — 이야기 · 몸짓 · 목록이 앉는 자리.</summary>
     public static Border Frame(Control child, IBrush? background = null)
         => new()
         {
             BorderBrush = Line,
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(12),
+            CornerRadius = Radius,
             Background = background ?? Transparent,
             ClipToBounds = true,
             Child = child,

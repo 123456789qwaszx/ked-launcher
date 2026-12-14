@@ -36,7 +36,7 @@ public sealed partial class MainWindow
     private Control BuildWorkbench()
     {
         WorkbenchView bench = _session!.Workbench()!;
-        StackPanel page = new() { Spacing = _narrow ? 14 : 22 };
+        StackPanel page = new() { Spacing = _narrow ? 12 : Look.SectionGap };
         page.Children.Add(BuildWorkbenchHead(bench.Project));
         page.Children.Add(BuildStoryToolbar(bench));
 
@@ -55,7 +55,7 @@ public sealed partial class MainWindow
         else
         {
             Grid columns = new() { ColumnDefinitions = new("*,28,256") };
-            StackPanel side = new() { Spacing = 22, Children = { tools } };
+            StackPanel side = new() { Spacing = Look.SectionGap, Children = { tools } };
             if (motions is not null)
             {
                 side.Children.Add(motions);
@@ -96,7 +96,7 @@ public sealed partial class MainWindow
         back.Padding = new Thickness(0, 2, 8, 2);
         back.Resources["ButtonForeground"] = Look.Dim;
         back.HorizontalAlignment = HorizontalAlignment.Left;
-        TextBlock title = Trim(view.AddLine(project.Name, 25, Look.Text, FontWeight.Bold));
+        TextBlock title = Trim(view.AddLine(project.Name, Look.PageTitle, Look.Text, FontWeight.Bold));
         DockPanel heading = new() { HorizontalAlignment = HorizontalAlignment.Left };
         if (_session!.IsSample(project.Folder))
         {
@@ -106,10 +106,10 @@ public sealed partial class MainWindow
             heading.Children.Add(badge);
         }
         heading.Children.Add(title);
-        TextBlock path = Trim(view.AddLine(ProjectRow.ShortPath(project.Folder, 72), 12, Look.Dim), project.Folder);
+        TextBlock path = Trim(view.AddLine(ProjectRow.ShortPath(project.Folder, 72), Look.Caption, Look.Dim), project.Folder);
         path.FontFamily = Look.Mono;
         StackPanel left = new() { Spacing = 4, Children = { heading, path } };
-        StackPanel right = Across(14);
+        StackPanel right = Across(12);
         PlayerMatch? match = _session.MatchPlayer(project);
         bool external = _session.HasExternalPlayer;
         string player = external
@@ -144,7 +144,6 @@ public sealed partial class MainWindow
         {
             folderLabel.Children.Add(Look.Label("탐색기에서 보기", 13, Look.Text));
         }
-        folder.CornerRadius = new CornerRadius(4);
         folder.Content = folderLabel;
         ToolTip.SetTip(folder, "탐색기에서 보기");
         right.Children.Add(folder);
@@ -152,7 +151,7 @@ public sealed partial class MainWindow
         DockPanel.SetDock(right, Dock.Right);
         row.Children.Add(right);
         row.Children.Add(left);
-        view.Root = new StackPanel { Spacing = 3, Children = { back, row } };
+        view.Root = new StackPanel { Spacing = 4, Children = { back, row } };
         return view.Root;
     }
 
@@ -193,7 +192,6 @@ public sealed partial class MainWindow
             Content = picker, Flyout = menu, Padding = new Thickness(0, 0, 4, 0),
             HorizontalAlignment = HorizontalAlignment.Left, HorizontalContentAlignment = HorizontalAlignment.Stretch,
         }, ButtonKind.Text);
-        button.CornerRadius = new CornerRadius(3);
         ToolTip.SetTip(button, $"{title} · 작업할 이야기 선택");
         return button;
     }
@@ -201,8 +199,8 @@ public sealed partial class MainWindow
     private Control BuildStoryToolbar(WorkbenchView bench)
     {
         ProjectStory? current = bench.Current;
-        StackPanel target = new() { Spacing = 3, VerticalAlignment = VerticalAlignment.Center };
-        target.Children.Add(Look.Label(current is not null ? "작업 중인 이야기" : "이야기", 12, Look.Dim));
+        StackPanel target = new() { Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
+        target.Children.Add(Look.Label(current is not null ? "작업 중인 이야기" : "이야기", Look.Caption, Look.Dim));
         target.Children.Add(StoryPicker(bench));
         string hint = current switch
         {
@@ -215,7 +213,7 @@ public sealed partial class MainWindow
             { HasGame: false } => "재생 데이터가 없습니다. 「쓰기」에서 저장한 뒤 다시 확인하세요.",
             _ => Path.GetFileName(current.Manuscript)!,
         };
-        TextBlock caption = Trim(Look.Label(hint, 13, Look.Soft), current?.Manuscript == null ? hint : hint + "\n" + current.Manuscript);
+        TextBlock caption = Trim(Look.Label(hint, Look.Detail, Look.Soft), current?.Manuscript == null ? hint : hint + "\n" + current.Manuscript);
         caption.HorizontalAlignment = HorizontalAlignment.Left;
 
         StackPanel actions = Across(8);
@@ -252,7 +250,7 @@ public sealed partial class MainWindow
 
         _toolRow.Root = new Border
         {
-            Background = Look.Tile, Padding = new Thickness(_narrow ? 14 : 20, _narrow ? 10 : 14),
+            Background = Look.Tile, Padding = new Thickness(_narrow ? 16 : 20, _narrow ? 8 : 12),
             BorderBrush = Look.TileLine, BorderThickness = new Thickness(0, 1), Child = toolbar,
         };
         return _toolRow.Root;
@@ -260,9 +258,9 @@ public sealed partial class MainWindow
 
     private Button StoryAction(string icon, string label, string key, bool enabled, bool primary = false)
     {
-        StackPanel content = Across(_narrow ? 6 : 9);
+        StackPanel content = Across(8);
         IBrush foreground = !enabled ? Look.Faint : primary ? Look.OnAccent : Look.Text;
-        content.Children.Add(Look.Icon(icon, foreground, 17, fill: primary));
+        content.Children.Add(Look.Icon(icon, foreground, Look.IconSize, fill: primary));
         content.Children.Add(Look.Label(label, 14, foreground, FontWeight.SemiBold));
         if (!_narrow)
         {
@@ -270,10 +268,10 @@ public sealed partial class MainWindow
         }
         Button button = Look.Paint(new Button
         {
-            Content = content, Height = 36, Padding = new Thickness(_narrow ? 10 : 14, 0), IsEnabled = enabled,
+            Content = content, Height = Look.CommandHeight, Padding = new Thickness(_narrow ? 8 : 12, 0), IsEnabled = enabled,
         }, primary ? ButtonKind.Primary : ButtonKind.Outline);
         AutomationProperties.SetAcceleratorKey(button, key);
-        button.CornerRadius = new CornerRadius(4);
+        ToolTip.SetShowOnDisabled(button, true);
         if (!primary || !enabled)
         {
             button.Resources["ButtonBackground"] = Look.TileLine;
@@ -295,20 +293,20 @@ public sealed partial class MainWindow
             Grid content = new() { ColumnDefinitions = new("34,*,Auto") };
             Control symbol = Look.Icon(icon, Look.Soft, 20);
             content.Children.Add(symbol);
-            TextBlock sub = Trim(_toolRow.AddLine(tool.Sub, 12, Look.Dim));
+            TextBlock sub = Trim(_toolRow.AddLine(tool.Sub, Look.Caption, Look.Dim));
             sub.Margin = new Thickness(0, 0, 8, 0);
             sub.IsVisible = !_narrow;
             _toolSubs.Add(sub);
             string label = tool.Label + (!tool.Installed ? " 받기" : bench.Choices(tool.Role).Count > 1 ? " ▾" : "");
-            StackPanel text = new() { Spacing = 3, Children = { Look.Label(label, 14, Look.Text, FontWeight.SemiBold), sub } };
+            StackPanel text = new() { Spacing = 4, Children = { Look.Label(label, Look.BodySize, Look.Text, FontWeight.SemiBold), sub } };
             Grid.SetColumn(text, 1);
             content.Children.Add(text);
-            TextBlock shortcut = Look.Label(key, 12, Look.Dim);
+            TextBlock shortcut = Look.Label(key, Look.Caption, Look.Dim);
             Grid.SetColumn(shortcut, 2);
             content.Children.Add(shortcut);
             Button button = Look.Paint(new Button
             {
-                Content = content, Padding = new Thickness(14, _narrow ? 9 : 12), HorizontalAlignment = HorizontalAlignment.Stretch,
+                Content = content, Padding = new Thickness(16, _narrow ? 8 : 12), HorizontalAlignment = HorizontalAlignment.Stretch,
                 HorizontalContentAlignment = HorizontalAlignment.Stretch,
             }, ButtonKind.Text);
             button.CornerRadius = new CornerRadius(0);
@@ -322,7 +320,7 @@ public sealed partial class MainWindow
 
         if (!_narrow)
         {
-            section.Children.Add(Look.Label("프로젝트 도구", 16, Look.Text, FontWeight.SemiBold));
+            section.Children.Add(Look.Label("프로젝트 도구", Look.SectionTitle, Look.Text, FontWeight.SemiBold));
         }
         section.Children.Add(grid);
         return section;
@@ -336,7 +334,7 @@ public sealed partial class MainWindow
         }
 
         StackPanel files = new() { Spacing = 2 };
-        TextBlock title = Look.Label("몸짓 저작본", 14, Look.Text, FontWeight.SemiBold);
+        TextBlock title = Look.Label("몸짓 저작본", Look.BodySize, Look.Text, FontWeight.SemiBold);
         title.Margin = new Thickness(0, 0, 0, 6);
         files.Children.Add(title);
         foreach (string file in bench.Project.MotionFiles)
@@ -350,9 +348,8 @@ public sealed partial class MainWindow
             icon.Margin = new Thickness(0, 0, 9, 0);
             DockPanel.SetDock(icon, Dock.Left);
             link.Children.Add(icon);
-            link.Children.Add(Trim(view.AddLine(name, 13, Look.Soft), file));
+            link.Children.Add(Trim(view.AddLine(name, Look.Detail, Look.Soft), file));
             open.Content = link;
-            open.CornerRadius = new CornerRadius(3);
             open.Padding = new Thickness(0, 5);
             open.HorizontalContentAlignment = HorizontalAlignment.Stretch;
             open.HorizontalAlignment = HorizontalAlignment.Stretch;
@@ -366,7 +363,7 @@ public sealed partial class MainWindow
     {
         StackPanel section = new() { Spacing = 12 };
         StackPanel heading = Across(10);
-        heading.Children.Add(Look.Label("이야기", 16, Look.Text, FontWeight.SemiBold));
+        heading.Children.Add(Look.Label("이야기", Look.SectionTitle, Look.Text, FontWeight.SemiBold));
         heading.Children.Add(Look.Label(bench.Project.Stories.Count.ToString(), 14, Look.Dim));
         section.Children.Add(heading);
         if (bench.Project.Stories.Count == 0)
@@ -384,7 +381,7 @@ public sealed partial class MainWindow
         string[] labels = ["이름", "원고", "연출", "재생 데이터", "바로 열기"];
         for (int i = 0; i < labels.Length; i++)
         {
-            TextBlock label = Look.Label(labels[i], 12, Look.Dim, FontWeight.Medium);
+            TextBlock label = Look.Label(labels[i], Look.Caption, Look.Dim, FontWeight.Medium);
             if (i == 4)
             {
                 label.HorizontalAlignment = HorizontalAlignment.Center;
@@ -406,7 +403,7 @@ public sealed partial class MainWindow
         return section;
     }
 
-    private static Grid StoryColumns() => new() { ColumnDefinitions = new("1.35*,*,102,94,116") };
+    private static Grid StoryColumns() => new() { ColumnDefinitions = new("1.25*,*,116,96,116") };
 
     private Control BuildStoryRow(WorkbenchView bench, ProjectStory story)
     {
@@ -414,7 +411,7 @@ public sealed partial class MainWindow
         CardView view = new(story.Name) { Primary = () => Choose(bench, story) };
         _storyViews.Add(view);
         Grid row = StoryColumns();
-        row.Height = _narrow ? 44 : 50;
+        row.Height = _narrow ? 44 : 48;
         Button select = Look.Paint(new Button
         {
             HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch,
@@ -433,7 +430,7 @@ public sealed partial class MainWindow
             name.Children.Add(new Border { Width = 2, Background = Look.Accent, HorizontalAlignment = HorizontalAlignment.Left });
         }
         name.Children.Add(Look.Icon(selected ? "M4 12l5 5L20 6" : Look.SampleIcon, selected ? Look.Accent : Look.Dim, 17, 2));
-        TextBlock title = Trim(view.AddLine(story.Name, 14, Look.Text, selected ? FontWeight.SemiBold : FontWeight.Normal));
+        TextBlock title = Trim(view.AddLine(story.Name, Look.BodySize, Look.Text, selected ? FontWeight.SemiBold : FontWeight.Normal));
         title.Margin = new Thickness(0, 0, 12, 0);
         Grid.SetColumn(title, 1);
         name.Children.Add(title);
@@ -441,16 +438,18 @@ public sealed partial class MainWindow
 
         string manuscript = story.Manuscripts.Count switch
         {
-            0 => "없음",
+            0 => "—",
             1 => Path.GetFileName(story.Manuscript)!,
-            int n => $"{n}개 · 선택",
+            int n => $"원고 {n}개 · 선택",
         };
-        string stage = story.HasStaging ? "폴더 있음" : story.HasDialogue ? "연출 시작" : "대사 내보내기";
-        string game = story.HasGame ? "있음" : "없음";
+        string stage = story.HasStaging ? "연출 열기" : story.HasDialogue ? "연출 시작" : "대사 내보내기 필요";
+        string game = story.HasGame ? "진행 파일 있음" : "—";
         AddCell(1, manuscript, story.Manuscripts.Count == 0 ? Look.Dim : Look.Soft);
         AddCell(2, stage, story.CanStage ? Look.Soft : Look.Dim);
         AddCell(3, game, story.HasGame ? Look.Text : Look.Dim);
-        ToolTip.SetTip(select, string.Join("\n", story.Manuscripts.Prepend(story.Folder).Append("클릭하여 작업할 이야기로 선택")));
+        string stageTip = story.CanStage ? stage : "쓰기에서 대사를 먼저 내보내세요.";
+        string playTip = story.HasGame ? "진행 파일이 있습니다. 내용은 플레이어에서 확인합니다." : "재생 데이터가 없습니다.";
+        ToolTip.SetTip(select, string.Join("\n", story.Manuscripts.Prepend(story.Folder).Append(stageTip).Append(playTip)));
 
         StackPanel actions = Across(2);
         foreach (WorkbenchTool tool in bench.Tools.Where(t => t.Role is ToolsFile.WriterRole or ToolsFile.StagerRole))
@@ -478,7 +477,7 @@ public sealed partial class MainWindow
 
         void AddCell(int column, string message, IBrush color)
         {
-            TextBlock cell = Trim(view.AddLine(message, 12, color));
+            TextBlock cell = Trim(view.AddLine(message, Look.Detail, color));
             cell.IsHitTestVisible = false;
             cell.Margin = new Thickness(0, 0, 9, 0);
             Grid.SetColumn(cell, column);
@@ -490,12 +489,12 @@ public sealed partial class MainWindow
     {
         Button button = Look.Paint(new Button
         {
-            Content = Look.Icon(icon, enabled ? Look.Soft : Look.Faint, 17, fill: icon == Look.PlayIcon),
+            Content = Look.Icon(icon, enabled ? Look.Text : Look.DisabledIcon, Look.IconSize, fill: icon == Look.PlayIcon),
             Width = 34, Height = 34, Padding = new Thickness(0), IsEnabled = enabled,
             HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center,
         }, ButtonKind.Text);
-        button.CornerRadius = new CornerRadius(3);
         AutomationProperties.SetName(button, tip);
+        ToolTip.SetShowOnDisabled(button, true);
         ToolTip.SetTip(button, tip);
         return button;
     }

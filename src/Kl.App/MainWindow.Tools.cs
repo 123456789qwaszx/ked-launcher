@@ -33,7 +33,7 @@ public sealed partial class MainWindow
     private Control BuildTools()
     {
         IReadOnlyList<ToolCard> cards = _session!.Cards();
-        StackPanel page = new() { Spacing = 20 };
+        StackPanel page = new() { Spacing = Look.SectionGap };
 
         DockPanel header = new();
         StackPanel right = new() { Orientation = Orientation.Horizontal, Spacing = 12, VerticalAlignment = VerticalAlignment.Center };
@@ -43,7 +43,7 @@ public sealed partial class MainWindow
             right.Children.Add(Look.Label($"새 판 확인 {checkedAt:HH:mm}", 12, Look.Faint));
         }
 
-        Button refresh = Look.Paint(new Button { Content = _refreshing ? "확인하는 중…" : "새로 고침", Padding = new Thickness(14, 6), MinHeight = 36, IsEnabled = !_refreshing }, ButtonKind.Outline);
+        Button refresh = Look.Paint(new Button { Content = _refreshing ? "확인하는 중…" : "새로 고침", Padding = new Thickness(14, 6), MinHeight = Look.CommandHeight, IsEnabled = !_refreshing }, ButtonKind.Outline);
         refresh.Click += async (_, _) => await RefreshAsync();
         ToolTip.SetTip(refresh, "툴마다 새 판이 있는지 다시 묻는다 (F5)");
         right.Children.Add(refresh);
@@ -51,7 +51,7 @@ public sealed partial class MainWindow
         header.Children.Add(right);
 
         StackPanel title = new() { Spacing = 4 };
-        title.Children.Add(Look.Label("툴", 28, Look.Text, FontWeight.Bold));
+        title.Children.Add(Look.Label("툴", Look.PageTitle, Look.Text, FontWeight.Bold));
         title.Children.Add(Look.Label("깔고 · 판을 고르고 · 지우는 곳. 일은 프로젝트의 작업대에서 연다", 13, Look.Dim));
         header.Children.Add(title);
         page.Children.Add(header);
@@ -103,7 +103,7 @@ public sealed partial class MainWindow
 
         if (card.Summary is { Length: > 0 } summary)
         {
-            words.Children.Add(view.AddLine(summary, 12, Look.Dim));
+            words.Children.Add(view.AddLine(summary, Look.Caption, Look.Dim));
         }
 
         foreach (string notice in card.Notices)
@@ -322,7 +322,7 @@ public sealed partial class MainWindow
             HorizontalAlignment = HorizontalAlignment.Left,
             MaxWidth = 860,
             Padding = new Thickness(14, 10),
-            CornerRadius = new CornerRadius(10),
+            CornerRadius = Look.Radius,
             Background = Look.Brush("#1E1E23"),
             Child = body,
         };

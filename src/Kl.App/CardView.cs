@@ -70,7 +70,7 @@ internal sealed class CardView(string tool)
         return line;
     }
 
-    public Button AddButton(string label, Action action, ButtonKind kind = ButtonKind.Outline, double size = 13)
+    public Button AddButton(string label, Action action, ButtonKind kind = ButtonKind.Outline, double size = Look.Detail)
     {
         Button button = Look.Paint(new Button
         {
@@ -79,7 +79,7 @@ internal sealed class CardView(string tool)
             HorizontalContentAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
             Padding = new Thickness(14, 6),
-            MinHeight = 32,
+            MinHeight = Look.RowButton,
         }, kind);
 
         button.Click += (_, _) => action();
@@ -118,8 +118,8 @@ internal sealed class CardView(string tool)
         Button button = Look.Paint(new Button
         {
             Content = Look.Icon(Look.MoreIcon, Look.Dim, 20, fill: true),
-            Width = 40,
-            Height = 32,
+            Width = Look.RowButton,
+            Height = Look.RowButton,
             Padding = new Thickness(0),
             HorizontalContentAlignment = HorizontalAlignment.Center,
             VerticalContentAlignment = VerticalAlignment.Center,

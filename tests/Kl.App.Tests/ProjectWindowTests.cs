@@ -179,13 +179,13 @@ public sealed class ProjectWindowTests
                 Assert.Equal(new[] { "dune_bazaar", "new_tale" }, window.StoryViews.Select(view => view.Tool).ToArray());
 
                 CardView first = window.StoryViews[0];
-                Assert.Equal(new[] { "dune_bazaar", "dune_bazaar.vnproject.json", "폴더 있음", "있음" }, first.Lines.ToArray());
+                Assert.Equal(new[] { "dune_bazaar", "dune_bazaar.vnproject.json", "연출 열기", "진행 파일 있음" }, first.Lines.ToArray());
                 Assert.Equal(new[] { "쓰기", "연출", "▶ 재생" }, first.Buttons.ToArray());
                 Assert.True(first.IsEnabled("▶ 재생"));
 
                 // 원고도 틀 것도 아직 없는 이야기 — 재생은 꺼져 있고, 「쓰기」는 폴더를 넘긴다.
                 CardView second = window.StoryViews[1];
-                Assert.Equal(new[] { "new_tale", "없음", "대사 내보내기", "없음" }, second.Lines.ToArray());
+                Assert.Equal(new[] { "new_tale", "—", "대사 내보내기 필요", "—" }, second.Lines.ToArray());
                 Assert.False(second.IsEnabled("▶ 재생"));
 
                 first.Click("▶ 재생");

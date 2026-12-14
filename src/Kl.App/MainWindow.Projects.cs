@@ -17,7 +17,7 @@ public sealed partial class MainWindow
     {
         PlaceholderText = "이름이나 자리로 찾기",
         Width = 240,
-        Height = 36,
+        Height = Look.CommandHeight,
         FontSize = 13,
         VerticalContentAlignment = VerticalAlignment.Center,
         InnerLeftContent = new Border { Padding = new Thickness(10, 0, 0, 0), Child = Look.Icon(Look.SearchIcon, Look.Faint, 16, 2) },
@@ -61,7 +61,7 @@ public sealed partial class MainWindow
         }
 
         CardView head = _projectsHead;
-        StackPanel page = new() { Spacing = 20 };
+        StackPanel page = new() { Spacing = Look.SectionGap };
 
         if (!_searchWired)
         {
@@ -80,7 +80,7 @@ public sealed partial class MainWindow
         actions.Children.Add(head.AddButton("＋ 새 프로젝트", PickNewProject, ButtonKind.Primary));
         DockPanel.SetDock(actions, Dock.Right);
         header.Children.Add(actions);
-        header.Children.Add(head.AddLine("프로젝트", 28, Look.Text, FontWeight.Bold));
+        header.Children.Add(head.AddLine("프로젝트", Look.PageTitle, Look.Text, FontWeight.Bold));
         page.Children.Add(header);
 
         // 견본이 목록에 없으면 열 길을 한 줄로.
@@ -150,7 +150,7 @@ public sealed partial class MainWindow
             text.Children.Add(view.AddLine("아직 깔린 툴이 없다 — 먼저 「툴」에서 플레이어와 툴을 받는다. 견본은 플레이어에 함께 든다", 14, Look.Brush("#F3D3A6")));
 
             DockPanel line = new();
-            TextBlock go = view.AddLine("툴로 가기 →", 13, Look.Brush("#FFC98A"), FontWeight.Bold);
+            TextBlock go = view.AddLine("툴로 가기 →", 13, Look.TodoText, FontWeight.Bold);
             DockPanel.SetDock(go, Dock.Right);
             line.Children.Add(go);
             line.Children.Add(text);
@@ -161,9 +161,8 @@ public sealed partial class MainWindow
                 Padding = new Thickness(16, 14),
                 HorizontalAlignment = HorizontalAlignment.Stretch,
                 HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                CornerRadius = new CornerRadius(12),
+                CornerRadius = Look.Radius,
             }, ButtonKind.Outline);
-            banner.CornerRadius = new CornerRadius(12);
             banner.Resources["ButtonBackground"] = Look.TodoPanel;
             banner.Resources["ButtonBackgroundPointerOver"] = Look.Brush("#33291D");
             banner.Resources["ButtonBorderBrush"] = Look.TodoLine;
@@ -171,10 +170,10 @@ public sealed partial class MainWindow
             page.Children.Add(view.Track("툴로 가기", banner, () => Navigate(Screen.Tools)));
         }
 
-        StackPanel middle = new() { Spacing = 28, Width = 720, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 48, 0, 0) };
+        StackPanel middle = new() { Spacing = 28, MaxWidth = 720, HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 48, 0, 0) };
 
         StackPanel words = new() { Spacing = 10, HorizontalAlignment = HorizontalAlignment.Center };
-        Control icon = Look.Icon(Look.FolderIcon, Look.Brush("#5C6B85"), 48, 1.4);
+        Control icon = Look.Icon(Look.FolderIcon, Look.Dim, 48, 1.4);
         icon.HorizontalAlignment = HorizontalAlignment.Center;
         words.Children.Add(icon);
         TextBlock title = view.AddLine("아직 프로젝트가 없다", 26, Look.Text, FontWeight.Bold);
@@ -205,7 +204,7 @@ public sealed partial class MainWindow
 
         Control mark = icon is null
             ? new TextBlock { Text = "＋", FontSize = 22, FontWeight = FontWeight.Bold }
-            : Look.Icon(icon, label == "견본 열기" ? Look.Brush("#FFC98A") : Look.Brush("#8FB8FF"));
+            : Look.Icon(icon, Look.Soft);
         mark.HorizontalAlignment = HorizontalAlignment.Left;
         mark.VerticalAlignment = VerticalAlignment.Top;
 
@@ -223,7 +222,6 @@ public sealed partial class MainWindow
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
             VerticalContentAlignment = VerticalAlignment.Stretch,
         }, primary ? ButtonKind.Primary : ButtonKind.Outline);
-        button.CornerRadius = new CornerRadius(12);
 
         if (!primary)
         {
@@ -245,14 +243,14 @@ public sealed partial class MainWindow
         line.Children.Add(open);
 
         StackPanel text = new() { Orientation = Orientation.Horizontal, Spacing = 12 };
-        text.Children.Add(Look.Icon(Look.SampleIcon, Look.TodoText, 18));
-        text.Children.Add(head.AddLine("견본 작품을 열어 본다 — 고쳐 보는 사본이 런처 폴더의 samples에 선다", 13, Look.Soft));
+        text.Children.Add(Look.Icon(Look.SampleIcon, Look.Soft, 18));
+        text.Children.Add(head.AddLine("견본 작품을 열어 본다 — 고쳐 보는 사본이 런처 폴더의 samples에 선다", Look.Detail, Look.Soft));
         line.Children.Add(text);
 
         return new Border
         {
             Padding = new Thickness(16, 8),
-            CornerRadius = new CornerRadius(12),
+            CornerRadius = Look.Radius,
             BorderBrush = Look.Line,
             BorderThickness = new Thickness(1),
             Child = line,
@@ -352,7 +350,7 @@ public sealed partial class MainWindow
 
         Border root = new()
         {
-            Padding = new Thickness(16, 12),
+            Padding = Look.RowPadding,
             Background = Look.Transparent,
             BorderBrush = Look.Line,
             BorderThickness = new Thickness(0, 1, 0, 0),
