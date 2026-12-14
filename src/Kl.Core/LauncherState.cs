@@ -25,6 +25,8 @@ public sealed class LauncherState
     private readonly string _path;
     private readonly Dictionary<string, ToolVersion> _picked = new(StringComparer.Ordinal);
     private readonly List<string> _projects = [];
+    private readonly HashSet<string> _pinned = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, DateTimeOffset> _activity = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, DateTimeOffset> _opened = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> _selected = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> _played = new(StringComparer.OrdinalIgnoreCase);
@@ -60,17 +62,31 @@ public sealed class LauncherState
                 }
 
                 // 옛 런처가 쓴 파일에는 이 칸이 없다.
+                if (root["pinnedProjects"] is JsonArray pins)
+                {
+                    foreach (JsonNode? value in pins)
+                    {
+                        if (value?.GetValueKind() == JsonValueKind.String && value.GetValue<string>() is { Length: > 0 } folder)
+                        {
+                            state._pinned.Add(folder);
+                        }
+                    }
+                }
+
                 if (root["projects"] is JsonArray projects)
                 {
                     foreach (JsonNode? value in projects)
                     {
                         if (value?.GetValueKind() == JsonValueKind.String && value.GetValue<string>() is { Length: > 0 } folder
-                            && state._projects.Count < MaxProjects && !state.Remembers(folder))
+                            && !state.Remembers(folder))
                         {
                             state._projects.Add(folder);
                         }
                     }
                 }
+
+                state._pinned.IntersectWith(state._projects);
+                state.TrimProjects();
 
                 // 창의 자리와 크기(v0.3.0부터).
                 if (root["window"] is JsonObject window
@@ -101,15 +117,23 @@ public sealed class LauncherState
                 }
 
                 // 마지막으로 연 때(v0.3.0부터) — 없으면 모르는 것이다.
-                if (root["opened"] is JsonObject opened)
+                ReadTimes("opened", state._opened);
+                ReadTimes("activity", state._activity);
+
+                void ReadTimes(string key, Dictionary<string, DateTimeOffset> target)
                 {
-                    foreach ((string folder, JsonNode? value) in opened)
+                    if (root[key] is not JsonObject entries)
+                    {
+                        return;
+                    }
+
+                    foreach ((string folder, JsonNode? value) in entries)
                     {
                         if (state.Remembers(folder)
                             && value?.GetValueKind() == JsonValueKind.String
                             && DateTimeOffset.TryParse(value.GetValue<string>(), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out DateTimeOffset when))
                         {
-                            state._opened[folder] = when;
+                            target[folder] = when;
                         }
                     }
                 }
@@ -176,19 +200,64 @@ public sealed class LauncherState
         _opened.Remove(folder);
         _opened[folder] = when;
 
-        if (_projects.Count > MaxProjects)
-        {
-            foreach (string forgotten in _projects.Skip(MaxProjects))
-            {
-                _opened.Remove(forgotten);
-                _played.Remove(forgotten);
-                _selected.Remove(forgotten);
-            }
+        _activity[folder] = when;
+        TrimProjects();
+        Save();
+    }
 
-            _projects.RemoveRange(MaxProjects, _projects.Count - MaxProjects);
+    // 고정은 표시 순서에만 적용한다. 현재 프로젝트는 언제나 _projects[0]이다.
+    public bool IsPinned(string folder) => _pinned.Contains(folder);
+
+    public void PinProject(string folder, bool pin)
+    {
+        if (!Remembers(folder) || IsPinned(folder) == pin)
+        {
+            return;
         }
 
+        if (pin)
+        {
+            _pinned.Add(folder);
+        }
+        else
+        {
+            _pinned.Remove(folder);
+            TrimProjects(folder);
+        }
         Save();
+    }
+
+    public DateTimeOffset? LastUsed(string folder)
+        => _activity.TryGetValue(folder, out DateTimeOffset when) ? when : Opened(folder);
+
+    public void RecordUse(string folder, DateTimeOffset when)
+    {
+        if (Remembers(folder))
+        {
+            _activity[folder] = when;
+            Save();
+        }
+    }
+
+    // 고정한 작품을 제외한 최근 스무 개를 남긴다.
+    private void TrimProjects(string? keep = null)
+    {
+        // 오래된 고정을 해제해도 그 순간 해당 행이 목록에서 사라지지 않게 한다.
+        foreach (string folder in _projects.Where(f => !IsPinned(f))
+            .OrderByDescending(f => keep is not null && Same(keep, f)).Skip(MaxProjects).ToArray())
+        {
+            _projects.Remove(folder);
+            ClearHistory(folder);
+        }
+    }
+
+    private void ClearHistory(string folder)
+    {
+        _pinned.Remove(folder);
+        _opened.Remove(folder);
+        _activity.Remove(folder);
+        _played.Remove(folder);
+        _selected.Remove(folder);
     }
 
     /// <summary>그 프로젝트를 잊는다 — 폴더는 건드리지 않는다.</summary>
@@ -196,9 +265,7 @@ public sealed class LauncherState
     {
         if (_projects.RemoveAll(known => Same(known, folder)) > 0)
         {
-            _opened.Remove(folder);
-            _played.Remove(folder);
-            _selected.Remove(folder);
+            ClearHistory(folder);
             Save();
         }
     }
@@ -245,9 +312,19 @@ public sealed class LauncherState
         }
 
         JsonObject opened = [];
+        JsonObject activity = [];
+        JsonArray pins = [];
 
         foreach (string folder in _projects)
         {
+            if (IsPinned(folder))
+            {
+                pins.Add(folder);
+            }
+            if (_activity.TryGetValue(folder, out DateTimeOffset used))
+            {
+                activity[folder] = used.ToString("o", CultureInfo.InvariantCulture);
+            }
             if (_opened.TryGetValue(folder, out DateTimeOffset when))
             {
                 opened[folder] = when.ToString("o", CultureInfo.InvariantCulture);
@@ -272,6 +349,8 @@ public sealed class LauncherState
 
         JsonObject root = new() { ["format"] = Format, ["picked"] = picked, ["projects"] = projects, ["opened"] = opened, ["played"] = played, ["selectedStory"] = selected };
 
+        root["pinnedProjects"] = pins;
+        root["activity"] = activity;
         if (Window is { } window)
         {
             root["window"] = new JsonObject

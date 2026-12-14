@@ -19,6 +19,11 @@ public sealed record ProjectRow(
     bool IsSample,
     ToolVersion? NewerSample)
 {
+    public bool IsPinned { get; init; }
+    public string? Story { get; init; }
+    public bool StoryMissing { get; init; }
+    public DateTimeOffset? LastUsed { get; init; }
+
     /// <summary>읽을 수 있는 프로젝트다 — 누르면 작업대로 간다.</summary>
     public bool CanOpen => Problem is null;
 
@@ -32,7 +37,8 @@ public sealed record ProjectRow(
     public bool Matches(string? query)
         => string.IsNullOrWhiteSpace(query)
             || Name.Contains(query.Trim(), StringComparison.OrdinalIgnoreCase)
-            || Folder.Contains(query.Trim(), StringComparison.OrdinalIgnoreCase);
+            || Folder.Contains(query.Trim(), StringComparison.OrdinalIgnoreCase)
+            || Story?.Contains(query.Trim(), StringComparison.OrdinalIgnoreCase) == true;
 
     /// <summary>마지막으로 연 때를 사람의 말로 — 오늘 21:40 · 어제 · 12월 9일 · 2025년 12월 9일 · 모르면 —.</summary>
     public static string When(DateTimeOffset? opened, DateTimeOffset now)

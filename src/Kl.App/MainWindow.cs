@@ -324,7 +324,7 @@ public sealed partial class MainWindow : Window
 
         if (_screen == Screen.Projects)
         {
-            parts.AddRange(_session.ProjectRows().Select(row => $"{row.Folder}|{row.Name}|{row.Problem}|{row.Player?.Line}|{row.NewerSample}"));
+            parts.AddRange(_session.ProjectRows().Select(row => $"{row.Folder}|{row.Name}|{row.Problem}|{row.Player?.Line}|{row.NewerSample}|{row.Story}|{row.StoryMissing}|{row.IsPinned}|{row.LastUsed}"));
         }
         else if (_session.Project() is { } read)
         {

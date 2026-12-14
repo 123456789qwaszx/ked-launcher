@@ -1,3 +1,4 @@
+using Avalonia.Input.Platform;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -20,6 +21,59 @@ public sealed class ProjectWindowTests
     private const string Rigger = "ked-fake-rigger";
     private const string Player = "ked-fake-player";
     private const string Assets = "ked-fake-assets";
+
+    [Fact]
+    public async Task 폴더를_놓고_이야기로_찾고_고정하고_경로를_복사한다()
+    {
+        using Bench bench = new();
+        string one = FakeProject.Make(bench.Work, "moon", "달빛 아래의 약속", player: "0.1");
+        string two = FakeProject.Make(bench.Work, "station", "마지막 열차", player: "0.2");
+        string three = FakeProject.Make(bench.Work, "garden", "새벽의 정원");
+        FakeProject.AddStory(one, "01. 프롤로그");
+        FakeProject.AddStory(two, "03. 오래된 편지");
+        LauncherSession session = bench.Open();
+        await bench.InstallAsync(session, Player, "Player");
+        HeadlessUi.Run(() =>
+        {
+            MainWindow window = new(session, null, refreshOnOpen: false);
+            window.Show();
+            try
+            {
+                Assert.False(window.DropProjectFolders([]));
+                Assert.True(window.DropProjectFolders([one]));
+                Assert.Equal(Screen.Workbench, window.Screen);
+                window.Go(Screen.Projects);
+                Assert.True(window.DropProjectFolders([three, two, bench.Work]));
+                Assert.Equal(3, window.ProjectRows.Count);
+                window.ProjectRows[1].Open();
+                window.Go(Screen.Projects);
+                window.ProjectRows[2].Click("상단에 고정");
+                Assert.Equal(one, window.ProjectRows[0].Tool);
+                Assert.Equal(two, session.Project()!.Project!.Folder);
+                Assert.NotNull(window.ProjectRows[0].Root.ContextFlyout);
+                HeadlessUi.Pump(window.CopyProjectPathAsync(one));
+                var text = window.Clipboard!.TryGetTextAsync();
+                HeadlessUi.Pump(text);
+                Assert.Equal(one, text.GetAwaiter().GetResult());
+                window.Navigate(Screen.Projects);
+                RenderShots.Save(window, "projects-pinned");
+                window.Width = 820;
+                Dispatcher.UIThread.RunJobs();
+                RenderShots.Save(window, "projects-820");
+                window.ProjectSearch.Text = "편지";
+                Dispatcher.UIThread.RunJobs();
+                Assert.Equal(two, Assert.Single(window.ProjectRows).Tool);
+                window.ProjectSearch.Text = "";
+                Dispatcher.UIThread.RunJobs();
+                window.ProjectRows[0].Click("고정 해제");
+                Assert.Equal(two, window.ProjectRows[0].Tool);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
 
     [Fact]
     public async Task 처음_켜면_빈_상태가_새로_만들기_견본_폴더_추가를_보이고_툴이_없으면_툴로_먼저_안내한다()
@@ -110,7 +164,7 @@ public sealed class ProjectWindowTests
 
                 CardView gone = window.ProjectRows[2];
                 Assert.Contains("폴더가 없다", gone.Lines);
-                Assert.Equal(new[] { "다시 찾기…", "탐색기에서 보기", "목록에서 빼기 (폴더는 그대로)" }, gone.Buttons.ToArray());
+                Assert.Equal(new[] { "상단에 고정", "경로 복사", "다시 찾기…", "탐색기에서 보기", "목록에서 빼기 (폴더는 그대로)" }, gone.Buttons.ToArray());
                 Assert.False(gone.IsEnabled("탐색기에서 보기"));
                 Assert.Null(gone.Primary);   // 열 수 없다
 

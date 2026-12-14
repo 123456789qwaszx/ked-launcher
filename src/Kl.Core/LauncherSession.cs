@@ -344,10 +344,20 @@ public sealed class LauncherSession
     /// </summary>
     public ProjectRead RelocateProject(string missing, string folder)
     {
+        bool pinned = _state.IsPinned(missing);
+        string? selected = _state.SelectedStory(missing);
         ProjectRead read = OpenProject(folder);
 
         if (read.Project is { } project && !string.Equals(project.Folder, missing, StringComparison.OrdinalIgnoreCase))
         {
+            if (pinned)
+            {
+                _state.PinProject(project.Folder, true);
+            }
+            if (selected is not null && _state.SelectedStory(project.Folder) is null && project.Stories.Any(story => story.Name == selected))
+            {
+                _state.SelectStory(project.Folder, selected);
+            }
             _state.ForgetProject(missing);
         }
 
@@ -369,6 +379,8 @@ public sealed class LauncherSession
     /// <summary>그 프로젝트를 목록에서 잊는다 — 폴더는 건드리지 않는다.</summary>
     public void ForgetProject(string folder) => _state.ForgetProject(folder);
 
+    public void PinProject(string folder, bool pin) => _state.PinProject(folder, pin);
+
     /// <summary>
     /// 프로젝트 목록 — 기억하는 프로젝트마다 한 줄, 마지막에 연 차례. 폴더마다 다시 읽는다(진실은 폴더다) — 사라졌거나 못 읽으면 그 까닭이 줄에 든다.
     /// </summary>
@@ -383,20 +395,20 @@ public sealed class LauncherSession
 
             DateTimeOffset? opened = _state.Opened(folder);
 
-            if (!Directory.Exists(folder))
+            ProjectRead read = Directory.Exists(folder) ? KedProject.Read(folder) : new ProjectRead(null, ProjectRow.MissingProblem);
+            ProjectView? project = read.Project;
+            string? story = _state.SelectedStory(folder) ?? _state.Played(folder);
+            rows.Add(new ProjectRow(folder, project?.Name ?? fallback, read.Problem,
+                project is null ? null : MatchPlayer(project), opened, sample, project is null ? null : NewerSample(project))
             {
-                rows.Add(new ProjectRow(folder, fallback, ProjectRow.MissingProblem, null, opened, sample, null));
-                continue;
-            }
-
-            ProjectRead read = KedProject.Read(folder);
-
-            rows.Add(read.Project is { } project
-                ? new ProjectRow(folder, project.Name, null, MatchPlayer(project), opened, sample, NewerSample(project))
-                : new ProjectRow(folder, fallback, read.Problem, null, opened, sample, null));
+                IsPinned = _state.IsPinned(folder),
+                Story = story,
+                StoryMissing = project is not null && story is not null && !project.Stories.Any(item => item.Name == story),
+                LastUsed = _state.LastUsed(folder),
+            });
         }
 
-        return rows;
+        return rows.OrderByDescending(row => row.IsPinned).ToList();
     }
 
     /// <summary>폴더를 탐색기로 연다 — 열지 못하면 까닭.</summary>
@@ -425,6 +437,7 @@ public sealed class LauncherSession
         if (result.Ok)
         {
             _state.SetPlayed(_state.Projects[0], story);
+            _state.RecordUse(_state.Projects[0], Now);
         }
 
         return result;
@@ -441,6 +454,7 @@ public sealed class LauncherSession
         }
 
         _state.SelectStory(folder, name);
+        _state.RecordUse(folder, Now);
         return true;
     }
 
@@ -515,10 +529,19 @@ public sealed class LauncherSession
             return new RunResult(false, "열 대상이 바뀌었다 — 새로 고침 후 다시 선택한다");
         }
 
+        RunResult Record(RunResult result)
+        {
+            if (result.Ok)
+            {
+                _state.RecordUse(bench.Project.Folder, Now);
+            }
+            return result;
+        }
+
         if (file is not null)
         {
             return bench.Choices(role).Contains(file)
-                ? OpenWith(role, file)
+                ? Record(OpenWith(role, file))
                 : new RunResult(false, "선택한 파일을 찾을 수 없다");
         }
 
@@ -529,11 +552,11 @@ public sealed class LauncherSession
 
         if (button.Path is { } path)
         {
-            return OpenWith(role, path);
+            return Record(OpenWith(role, path));
         }
 
         return ToolCard.Pick(_installed.List(button.Tool), _state.Picked(button.Tool)) is { } picked
-            ? _runner.Run(picked)
+            ? Record(_runner.Run(picked))
             : new RunResult(false, "그 툴이 깔려 있지 않다 — 「툴」에서 받는다");
     }
 

@@ -12,6 +12,39 @@ public sealed class ProjectSessionTests
     private const string Player = "ked-fake-player";
 
     [Fact]
+    public void 고정한_작품은_최근_스무_개와_별개이며_현재_작품을_바꾸지_않는다()
+    {
+        using Bench bench = new();
+        string project = FakeProject.Make(bench.Work);
+        FakeProject.AddStory(project, "chapter");
+        LauncherSession session = bench.Open();
+        session.OpenProject(project);
+        session.SelectStory(project, "chapter");
+        session.PinProject(project, true);
+        for (int i = 0; i < LauncherState.MaxProjects; i++)
+        {
+            session.OpenProject(FakeProject.Make(bench.Work, $"project{i}"));
+        }
+        LauncherSession next = bench.Open();
+        Assert.Equal(21, next.RecentProjects.Count);
+        Assert.Equal("project19", Path.GetFileName(next.Project()!.Project!.Folder));
+        ProjectRow first = next.ProjectRows()[0];
+        Assert.True(first.IsPinned);
+        Assert.Equal("chapter", first.Story);
+        Assert.NotNull(first.LastUsed);
+        Assert.True(first.Matches("CHAP"));
+        string moved = Path.Combine(bench.Work, "moved");
+        Directory.Move(project, moved);
+        next.RelocateProject(project, moved);
+        Assert.True(next.ProjectRows()[0].IsPinned);
+        Assert.Equal("chapter", next.ProjectRows()[0].Story);
+        next.ForgetProject(moved);
+        next.OpenProject(moved);
+        Assert.False(next.ProjectRows()[0].IsPinned);
+        Assert.Null(next.ProjectRows()[0].Story);
+    }
+
+    [Fact]
     public void 연_프로젝트를_기억하고_폴더에서_다시_읽는다()
     {
         using Bench bench = new();

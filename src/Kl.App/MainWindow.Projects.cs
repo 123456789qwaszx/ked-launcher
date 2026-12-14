@@ -1,6 +1,9 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
+using Avalonia.Automation;
+using Avalonia.VisualTree;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
@@ -15,7 +18,7 @@ public sealed partial class MainWindow
     private readonly List<CardView> _projectRows = [];
     private readonly TextBox _search = Look.PaintBox(new TextBox
     {
-        PlaceholderText = "이름이나 자리로 찾기",
+        PlaceholderText = "프로젝트 · 이야기 · 경로 검색",
         Width = 240,
         Height = Look.CommandHeight,
         FontSize = 13,
@@ -53,6 +56,59 @@ public sealed partial class MainWindow
 
     private Control BuildProjects()
     {
+        Control content = BuildProjectList();
+        DragDrop.SetAllowDrop(content, true);
+        DragDrop.AddDragOverHandler(content, (_, e) =>
+        {
+            e.DragEffects = e.DataTransfer.Contains(DataFormat.File) ? DragDropEffects.Copy : DragDropEffects.None;
+            e.Handled = true;
+        });
+        DragDrop.AddDropHandler(content, (_, e) =>
+        {
+            var folders = e.DataTransfer.TryGetFiles()?.OfType<IStorageFolder>()
+                .Select(folder => folder.TryGetLocalPath()).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            e.Handled = true;
+            e.DragEffects = DropProjectFolders(folders ?? []) ? DragDropEffects.Copy : DragDropEffects.None;
+        });
+        return content;
+    }
+
+    internal bool DropProjectFolders(IReadOnlyList<string> folders)
+    {
+        if (_session is null || _screen != Screen.Projects || folders.Count == 0)
+        {
+            SetStatus("프로젝트 폴더를 끌어 놓으세요.");
+            return false;
+        }
+
+        if (folders.Count == 1)
+        {
+            OpenProjectFolder(folders[0]);
+            return _screen == Screen.Workbench;
+        }
+
+        int count = 0;
+        string? problem = null;
+        foreach (string folder in folders.Reverse())
+        {
+            ProjectRead read = _session.OpenProject(folder);
+            if (read.Project is not null)
+            {
+                count++;
+            }
+            else
+            {
+                problem ??= read.Problem;
+            }
+        }
+        _search.Text = string.Empty;
+        Rebuild();
+        SetStatus($"폴더 {folders.Count}개 중 {count}개 확인" + (problem is null ? "" : $" · {problem}"));
+        return count > 0;
+    }
+
+    private Control BuildProjectList()
+    {
         _rows = _session!.ProjectRows();
 
         if (_rows.Count == 0)
@@ -75,6 +131,7 @@ public sealed partial class MainWindow
         // 머리 — 제목 · 찾기 · 폴더 추가 · ＋ 새 프로젝트(주된 동작).
         DockPanel header = new();
         StackPanel actions = new() { Orientation = Orientation.Horizontal, Spacing = 12 };
+        _search.Width = _narrow ? 204 : 268;
         actions.Children.Add(_search);
         actions.Children.Add(head.AddButton("폴더 추가", AddFolder));
         actions.Children.Add(head.AddButton("＋ 새 프로젝트", PickNewProject, ButtonKind.Primary));
@@ -82,8 +139,9 @@ public sealed partial class MainWindow
         header.Children.Add(actions);
         header.Children.Add(head.AddLine("프로젝트", Look.PageTitle, Look.Text, FontWeight.Bold));
         page.Children.Add(header);
+        page.Children.Add(Look.Label("폴더를 끌어 놓아 추가할 수 있습니다. 프로젝트 이름을 두 번 누르면 작업대가 열립니다.", Look.Detail, Look.Dim));
 
-        // 견본이 목록에 없으면 열 길을 한 줄로.
+        // 견본은 처음 목록을 열 때도 찾을 수 있게 한다.
         if (!_rows.Any(row => row.IsSample))
         {
             page.Children.Add(SampleOffer(head));
@@ -179,7 +237,7 @@ public sealed partial class MainWindow
         TextBlock title = view.AddLine("아직 프로젝트가 없다", 26, Look.Text, FontWeight.Bold);
         title.HorizontalAlignment = HorizontalAlignment.Center;
         words.Children.Add(title);
-        TextBlock about = view.AddLine("프로젝트는 작품 하나의 폴더다 — 이야기 · 재료 · 몸짓이 그 안에 있다.\n새로 만들거나, 견본을 열어 보거나, 이미 있는 폴더를 더한다.", 14, Look.Dim);
+        TextBlock about = view.AddLine("새 프로젝트를 만들거나 견본을 열어 보세요.\n기존 프로젝트는 폴더를 이 창에 끌어 놓으면 열립니다.", 14, Look.Dim);
         about.TextAlignment = TextAlignment.Center;
         about.LineHeight = 22;
         words.Children.Add(about);
@@ -244,7 +302,7 @@ public sealed partial class MainWindow
 
         StackPanel text = new() { Orientation = Orientation.Horizontal, Spacing = 12 };
         text.Children.Add(Look.Icon(Look.SampleIcon, Look.Soft, 18));
-        text.Children.Add(head.AddLine("견본 작품을 열어 본다 — 고쳐 보는 사본이 런처 폴더의 samples에 선다", Look.Detail, Look.Soft));
+        text.Children.Add(head.AddLine("견본은 런처의 samples 폴더에 사본으로 열립니다.", Look.Detail, Look.Soft));
         line.Children.Add(text);
 
         return new Border
@@ -260,20 +318,23 @@ public sealed partial class MainWindow
     private Control TableHead()
     {
         Grid grid = RowGrid();
-        grid.Children.Add(Cell(Look.Label("이름 · 자리", 12, Look.Faint), 0));
-        grid.Children.Add(Cell(Look.Label("플레이어", 12, Look.Faint), 1));
-        grid.Children.Add(Cell(Look.Label("마지막으로 연 때", 12, Look.Faint), 2));
-
-        return new Border
+        string[] labels = ["프로젝트", "작업한 이야기", "플레이어", "최근 사용"];
+        for (int i = 0; i < labels.Length; i++)
         {
-            Padding = new Thickness(16, 8),
-            Background = Look.PanelHead,
-            Child = grid,
-        };
+            TextBlock label = Look.Label(labels[i], Look.Caption, Look.Dim, FontWeight.Medium);
+            if (i == 0)
+            {
+                label.Margin = new Thickness(40, 0, 0, 0);
+            }
+            grid.Children.Add(Cell(label, i));
+        }
+        return Look.TableHeading(grid);
     }
 
-    /// <summary>줄의 칸 — 이름 · 자리(넓게) · 플레이어 · 마지막으로 연 때 · ⋯.</summary>
-    private Grid RowGrid() => new() { ColumnDefinitions = new ColumnDefinitions(_narrow ? "*,16,168,16,104,16,40" : "*,16,220,16,120,16,40") };
+    private Grid RowGrid() => new()
+    {
+        ColumnDefinitions = new(_narrow ? "1.6*,8,*,8,128,8,92,8,32" : "1.65*,16,*,16,160,16,108,16,32"),
+    };
 
     private static Control Cell(Control control, int column)
     {
@@ -287,15 +348,18 @@ public sealed partial class MainWindow
         IBrush main = row.CanOpen ? Look.Text : Look.Faint;
 
         // 이름(크게) · 견본 딱지, 그 아래 자리(흐리게 · 고정폭 · 가운데를 줄인다).
-        StackPanel name = new() { Orientation = Orientation.Horizontal, Spacing = 8 };
-        name.Children.Add(view.AddLine(row.Name, 16, main, FontWeight.Medium));
-
+        DockPanel name = new() { HorizontalAlignment = HorizontalAlignment.Left };
+        TextBlock title = Trim(view.AddLine(row.Name, Look.BodySize, main, FontWeight.SemiBold));
         if (row.IsSample)
         {
-            name.Children.Add(view.AddBadge("견본", 11));
+            Border badge = view.AddBadge("견본", Look.Caption);
+            DockPanel.SetDock(badge, Dock.Right);
+            badge.Margin = new Thickness(8, 0, 0, 0);
+            name.Children.Add(badge);
         }
+        name.Children.Add(title);
 
-        TextBlock path = view.AddLine(ProjectRow.ShortPath(row.Folder), 12, row.CanOpen ? Look.Dim : Look.Faint);
+        TextBlock path = view.AddLine(ProjectRow.ShortPath(row.Folder, _narrow ? 22 : 40), 12, row.CanOpen ? Look.Dim : Look.Faint);
         path.FontFamily = Look.Mono;
         path.TextWrapping = TextWrapping.NoWrap;
         path.TextTrimming = TextTrimming.CharacterEllipsis;
@@ -318,9 +382,12 @@ public sealed partial class MainWindow
         }
         else if (row.Player is { } match)
         {
-            StackPanel line = new() { Orientation = Orientation.Horizontal, Spacing = 8 };
-            line.Children.Add(Look.Dot(match.Ok ? Look.Ok : Look.Todo));
-            line.Children.Add(view.AddLine(match.Brief, 13, match.Ok ? Look.Soft : Look.TodoText));
+            DockPanel line = new();
+            Control dot = Look.Dot(match.Ok ? Look.Ok : Look.Todo, 6);
+            dot.Margin = new Thickness(0, 0, 8, 0);
+            DockPanel.SetDock(dot, Dock.Left);
+            line.Children.Add(dot);
+            line.Children.Add(Trim(view.AddLine(_narrow ? match.Compact : match.Brief, Look.Detail, match.Ok ? Look.Soft : Look.TodoText), match.Line));
             ToolTip.SetTip(line, match.Line);
             player = line;
         }
@@ -329,11 +396,39 @@ public sealed partial class MainWindow
             player = view.AddLine("—", 13, Look.Faint);
         }
 
-        TextBlock when = view.AddLine(ProjectRow.When(row.Opened, _session!.Now), 13, row.CanOpen ? Look.Soft : Look.Faint);
+        TextBlock when = view.AddLine(ProjectRow.When(row.LastUsed, _session!.Now), Look.Detail, row.CanOpen ? Look.Soft : Look.Faint);
+        if (row.LastUsed is { } used)
+        {
+            ToolTip.SetTip(when, $"런처에서 마지막으로 사용한 시각 · {used.ToLocalTime():yyyy-MM-dd HH:mm:ss}");
+        }
+        string story = row.Story ?? "—";
+        TextBlock recent = Trim(view.AddLine(story, Look.Detail, row.StoryMissing ? Look.TodoText : Look.Soft),
+            row.StoryMissing ? $"{story} · 이야기 폴더를 찾을 수 없습니다." : story);
+        string pinLabel = row.IsPinned ? "고정 해제" : "상단에 고정";
+        void TogglePin()
+        {
+            _session.PinProject(row.Folder, !row.IsPinned);
+            Rebuild();
+            SetStatus($"{row.Name} · {(row.IsPinned ? "고정 해제" : "상단에 고정")}");
+        }
+        Button pin = Look.Paint(new Button
+        {
+            Content = Look.Icon("M12 3L14.8 8.8L21 9.7L16.5 14.1L17.6 20.4L12 17.4L6.4 20.4L7.5 14.1L3 9.7L9.2 8.8Z",
+                row.IsPinned ? Look.Accent : Look.Dim, 17, fill: row.IsPinned),
+            Width = Look.RowButton, Height = Look.RowButton, Padding = new Thickness(0),
+            HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0),
+        }, ButtonKind.Text);
+        pin.Click += (_, _) => TogglePin();
+        ToolTip.SetTip(pin, pinLabel);
+        AutomationProperties.SetName(pin, $"{row.Name} · {pinLabel}");
+        DockPanel project = new() { Children = { pin, first } };
 
         // ⋯ — (폴더가 없으면) 다시 찾기… · 탐색기에서 보기 · 목록에서 빼기.
         (Button more, MenuFlyout menu) = CardView.MoreButton("이 프로젝트의 일");
 
+        view.AddMenuItem(menu, pinLabel, TogglePin);
+        view.AddMenuItem(menu, "경로 복사", () => _ = CopyProjectPathAsync(row.Folder));
         if (row.IsMissing)
         {
             view.AddMenuItem(menu, "다시 찾기…", () => PickAndRun("옮긴 프로젝트 폴더를 고른다", folder => RelocateProject(row.Folder, folder)));
@@ -343,10 +438,11 @@ public sealed partial class MainWindow
         view.AddMenuItem(menu, "목록에서 빼기 (폴더는 그대로)", () => ForgetProject(row.Folder), Look.Blocked);
 
         Grid grid = RowGrid();
-        grid.Children.Add(Cell(first, 0));
-        grid.Children.Add(Cell(player, 1));
-        grid.Children.Add(Cell(when, 2));
-        grid.Children.Add(Cell(more, 3));
+        grid.Children.Add(Cell(project, 0));
+        grid.Children.Add(Cell(recent, 1));
+        grid.Children.Add(Cell(player, 2));
+        grid.Children.Add(Cell(when, 3));
+        grid.Children.Add(Cell(more, 4));
 
         Border root = new()
         {
@@ -354,6 +450,7 @@ public sealed partial class MainWindow
             Background = Look.Transparent,
             BorderBrush = Look.Line,
             BorderThickness = new Thickness(0, 1, 0, 0),
+            ContextFlyout = menu,
             Focusable = row.CanOpen,
             Cursor = row.CanOpen ? new Cursor(StandardCursorType.Hand) : Cursor.Default,
             Child = grid,
@@ -362,11 +459,12 @@ public sealed partial class MainWindow
         if (row.CanOpen)
         {
             view.Primary = () => OpenProjectFolder(row.Folder);
-            root.Tapped += (_, _) => SelectRow(view);
-            root.DoubleTapped += (_, _) => view.Open();
+            static bool OnButton(object? source) => source is Visual visual && visual.GetSelfAndVisualAncestors().OfType<Button>().Any();
+            root.Tapped += (_, e) => { if (!OnButton(e.Source)) SelectRow(view); };
+            root.DoubleTapped += (_, e) => { if (!OnButton(e.Source)) view.Open(); };
             root.KeyDown += (_, e) =>
             {
-                if (e.Key == Key.Enter)
+                if (e.Key == Key.Enter && !OnButton(e.Source))
                 {
                     e.Handled = true;
                     view.Open();
@@ -395,6 +493,7 @@ public sealed partial class MainWindow
         {
             root.Background = Look.Selected;
             root.Focus();
+            root.BringIntoView();
         }
     }
 
@@ -491,6 +590,25 @@ public sealed partial class MainWindow
         {
             Rebuild();
             SetStatus(read.Problem ?? "프로젝트를 열지 못했다");
+        }
+    }
+
+    internal async Task CopyProjectPathAsync(string folder)
+    {
+        try
+        {
+            if (Clipboard is not { } clipboard)
+            {
+                SetStatus("클립보드를 사용할 수 없습니다.");
+                return;
+            }
+            await clipboard.SetTextAsync(folder);
+            SetStatus($"프로젝트 경로 복사 완료 · {folder}");
+        }
+        catch (Exception exception) when (exception is IOException or InvalidOperationException or NotSupportedException
+            or UnauthorizedAccessException or System.Runtime.InteropServices.ExternalException)
+        {
+            SetStatus($"경로를 복사할 수 없습니다 · {exception.Message}");
         }
     }
 
