@@ -5,7 +5,7 @@ public enum CardStatus
     /// <summary>깔리지 않았고 받을 판이 있다.</summary>
     NotInstalledAvailable,
 
-    /// <summary>깔리지 않았고 받을 판을 모른다 — 아직 확인하지 못했다(처음 켰거나 닿지 못했다).</summary>
+    /// <summary>깔리지 않았고 확인 필요 — 아직 확인하지 못했다(처음 켰거나 닿지 못했다).</summary>
     NotInstalledUnknown,
 
     /// <summary>깔리지 않았고, 확인해 보니 이 런처가 읽을 수 있는 판이 아직 없다.</summary>
@@ -61,21 +61,26 @@ public sealed record ToolCard(
     /// <summary>다른 툴과 짝이 어긋난 부품의 이름(연출 코어 · 진행 코어) — 목록 아래의 흐린 한 줄이 모은다.</summary>
     public IReadOnlyList<string> PinParts { get; init; } = [];
 
-    /// <summary>툴 화면의 상태 칸 — 최신 · 새 판 0.2.3 · 받을 판 0.1.0 · 받을 판을 모른다 · 아직 낸 판이 없다 · 이 PC용이 없다.</summary>
+    public ToolVersion? Latest { get; init; }
+    public bool CheckFailed { get; init; }
+
+    // 직접 선택한 버전과 가장 높은 설치 버전은 모두 남긴다.
+    public IEnumerable<ToolVersion> CleanupVersions =>
+        InstalledVersions.Skip(1).Where(version => version != Picked);
+
     public string StateText => Status switch
     {
+        CardStatus.UpToDate when Picked != InstalledVersions.FirstOrDefault() => "이전 버전 사용 중",
+        CardStatus.UpToDate when CheckFailed => "확인 필요",
+        CardStatus.UpToDate when Latest > Picked => "설치본 없음",
         CardStatus.UpToDate => "최신",
-        CardStatus.UpdateAvailable => $"새 판 {Available}",
-        CardStatus.NotInstalledAvailable => $"받을 판 {Available}",
-        CardStatus.NotInstalledUnknown => "받을 판을 모른다",
-        CardStatus.NotReleased => "아직 낸 판이 없다",
-        _ => "이 PC용이 없다",
+        CardStatus.UpdateAvailable => "업데이트 가능",
+        CardStatus.NotInstalledAvailable => "미설치",
+        CardStatus.NotInstalledUnknown => "확인 필요",
+        CardStatus.NotReleased => "출시 전",
+        _ => "설치본 없음",
     };
 
-    /// <summary>
-    /// 짝의 알림 한 줄 — 어긋난 툴이 있으면 "연출 코어의 짝이 다른 툴이 있다 — Story Tools ↔ Character Rig. 동작에는 탈이 없다". 없으면 <c>null</c>.
-    /// 짝은 넘어가기로 정한 일이라 경고가 아니라 흐린 알림이다(계획 D5).
-    /// </summary>
     public static string? PinSummary(IReadOnlyList<ToolCard> cards)
     {
         List<ToolCard> mismatched = cards.Where(card => card.PinWarnings.Count > 0).ToList();
@@ -86,7 +91,7 @@ public sealed record ToolCard(
         }
 
         string parts = string.Join(" · ", mismatched.SelectMany(card => card.PinParts).Distinct());
-        return $"{parts}의 짝이 다른 툴이 있다 — {string.Join(" ↔ ", mismatched.Select(card => card.Title))}. 동작에는 탈이 없다";
+        return $"{parts} 버전 차이 · {string.Join(" ↔ ", mismatched.Select(card => card.Title))}";
     }
 
     /// <summary>길잡이의 「툴」에 붙일 점 — 깔린 툴이 하나도 없으면 할 일, 새 판이 있으면 알림.</summary>
@@ -150,6 +155,8 @@ public sealed record ToolCard(
             notices,
             guideUrl)
         {
+            Latest = latest?.Version,
+            CheckFailed = releases.Problem is not null || latest is null || releases.NeedsNewerLauncher,
             PinParts = mismatches.Select(mismatch => PinCheck.PartLabel(mismatch.Part)).Distinct().ToList(),
         };
     }

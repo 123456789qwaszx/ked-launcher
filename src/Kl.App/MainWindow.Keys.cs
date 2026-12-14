@@ -162,6 +162,12 @@ public sealed partial class MainWindow
 
     private bool OnToolsKey(Key key, bool none)
     {
+        if (key == Key.Escape && none && _pending is not null)
+        {
+            CancelReview();
+            return true;
+        }
+
         if (key == Key.Escape && none && _confirmRemove is not null)
         {
             CancelRemove();

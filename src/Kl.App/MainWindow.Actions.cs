@@ -30,11 +30,13 @@ public sealed partial class MainWindow
 
     internal async Task RefreshAsync()
     {
-        if (_session is null || _refreshing)
+        if (_session is null || !CanChange)
         {
             return;
         }
 
+        _changeResult = null;
+        _confirmRemove = null;
         _refreshing = true;
         SetStatus("새 판을 확인하는 중…");
 
@@ -59,13 +61,14 @@ public sealed partial class MainWindow
 
     private async void StartInstall(string tool) => await InstallAsync(tool);
 
-    internal async Task InstallAsync(string tool)
+    internal async Task<InstallResult> InstallAsync(string tool, ToolChange? expected = null)
     {
-        if (_session is null || _downloads.ContainsKey(tool))
+        if (_session is null || _downloads.ContainsKey(tool) || (expected is null && !CanInstall))
         {
-            return;
+            return new InstallResult(InstallOutcome.Failed, "다른 작업이 진행 중입니다.");
         }
 
+        _changeResult = null;
         Download download = new();
         _downloads[tool] = download;
         _confirmRemove = null;
@@ -82,7 +85,7 @@ public sealed partial class MainWindow
 
         try
         {
-            result = await _session.InstallAsync(tool, progress, download.Cancel.Token);
+            result = await _session.InstallAsync(tool, progress, download.Cancel.Token, expected);
         }
         finally
         {
@@ -101,6 +104,7 @@ public sealed partial class MainWindow
             InstallOutcome.Canceled => $"{title} — 받기를 그만두었다",
             _ => $"{title} — 깔지 못했다: {result.Reason}",
         });
+        return result;
     }
 
     private static void ShowProgress(Download download)
@@ -117,7 +121,8 @@ public sealed partial class MainWindow
         {
             download.Bar.IsIndeterminate = false;
             download.Bar.Value = (double)progress.Received / progress.Total.Value;
-            download.Text.Text = $"{what} · {Megabytes(progress.Received)} / {Megabytes(progress.Total.Value)}";
+            download.Text.Text = $"{download.Bar.Value:P0} · {Megabytes(progress.Received)}";
+            ToolTip.SetTip(download.Text, $"{what} · {Megabytes(progress.Received)} / {Megabytes(progress.Total.Value)}");
         }
         else
         {
@@ -141,6 +146,8 @@ public sealed partial class MainWindow
 
     private void PickVersion(string tool, ToolVersion version)
     {
+        if (!CanChange) return;
+        _changeResult = null;
         _session?.Pick(tool, version);
         _confirmRemove = null;
         Rebuild();
@@ -149,6 +156,8 @@ public sealed partial class MainWindow
     /// <summary>「이 판 지우기…」 — 곧바로 지우지 않고 그 줄의 상태 칸에서 한 번 더 묻는다(「지우기」 · 「그만두기」).</summary>
     private void AskRemove(string tool, ToolVersion version)
     {
+        if (!CanChange) return;
+        _changeResult = null;
         _confirmRemove = (tool, version);
         Rebuild();
         SetStatus($"{ToolTitle(tool)} {version} — 지우려면 그 줄의 「지우기」를 누른다(툴의 설정은 남는다)");
@@ -194,6 +203,7 @@ public sealed partial class MainWindow
 
     private void CancelDownloads()
     {
+        _stopUpdates = true;
         foreach (Download download in _downloads.Values.ToList())
         {
             try

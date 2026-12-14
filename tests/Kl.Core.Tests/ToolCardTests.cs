@@ -5,11 +5,11 @@ public sealed class ToolCardTests
 {
     [Theory]
     [InlineData(CardStatus.UpToDate, "최신")]
-    [InlineData(CardStatus.UpdateAvailable, "새 판 0.2.0")]
-    [InlineData(CardStatus.NotInstalledAvailable, "받을 판 0.2.0")]
-    [InlineData(CardStatus.NotInstalledUnknown, "받을 판을 모른다")]
-    [InlineData(CardStatus.NotReleased, "아직 낸 판이 없다")]
-    [InlineData(CardStatus.NotInstalledNoPackage, "이 PC용이 없다")]
+    [InlineData(CardStatus.UpdateAvailable, "업데이트 가능")]
+    [InlineData(CardStatus.NotInstalledAvailable, "미설치")]
+    [InlineData(CardStatus.NotInstalledUnknown, "확인 필요")]
+    [InlineData(CardStatus.NotReleased, "출시 전")]
+    [InlineData(CardStatus.NotInstalledNoPackage, "설치본 없음")]
     public void 상태_칸의_말(CardStatus status, string expected)
         => Assert.Equal(expected, Card("ked-fake-tool", "Fake", status, available: new ToolVersion(0, 2, 0)).StateText);
 
@@ -21,7 +21,7 @@ public sealed class ToolCardTests
         ToolCard writer = Card("ked-fake-writer", "Story Director", CardStatus.UpToDate);
 
         Assert.Null(ToolCard.PinSummary([writer]));
-        Assert.Equal("연출 코어의 짝이 다른 툴이 있다 — Story Tools ↔ Character Rig. 동작에는 탈이 없다", ToolCard.PinSummary([writer, stager, rigger]));
+        Assert.Equal("연출 코어 버전 차이 · Story Tools ↔ Character Rig", ToolCard.PinSummary([writer, stager, rigger]));
     }
 
     [Fact]

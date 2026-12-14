@@ -165,8 +165,48 @@ public sealed class LauncherSession
         }
     }
 
+    /// <summary>선택한 업데이트를 모두 적용했을 때 같은 부품을 서로 다른 커밋에서 가져오는 툴을 확인한다.</summary>
+    public IReadOnlyList<string> PreviewUpdates(IReadOnlyList<ToolChange> changes)
+    {
+        Dictionary<string, ReleaseManifest> after = new(StringComparer.Ordinal);
+        foreach (string tool in _tools.Tools)
+        {
+            if (ToolCard.Pick(_installed.List(tool), _state.Picked(tool)) is { } installed)
+            {
+                after[tool] = installed.Manifest;
+            }
+        }
+
+        lock (_gate)
+        {
+            foreach (ToolChange change in changes)
+            {
+                if (_releases.TryGetValue(change.Tool, out ToolReleases? releases) && releases.Latest is { } latest && latest.Version == change.Version)
+                {
+                    after[change.Tool] = latest;
+                }
+            }
+        }
+
+        return PinCheck.Run(after)
+            .Where(pair => changes.Any(change => change.Tool == pair.Key))
+            .SelectMany(pair => pair.Value.Select(mismatch =>
+                $"{PinCheck.PartLabel(mismatch.Part)} 버전 차이 · {string.Join(" ↔ ", mismatch.Others.Select(other => other.Name).Append(after[pair.Key].Name).Order(StringComparer.Ordinal))}"))
+            .Distinct().ToList();
+    }
+
+    public RemoveResult RemoveOldVersion(ToolChange change)
+    {
+        ToolCard? card = Cards().FirstOrDefault(item => item.Tool == change.Tool);
+        if (card is null || card.Picked != change.Picked || !card.CleanupVersions.Contains(change.Version))
+        {
+            return new RemoveResult(false, "설치 버전이 바뀌어 정리를 건너뛰었습니다.");
+        }
+        return Remove(change.Tool, change.Version);
+    }
+
     /// <summary>받을 수 있는 최신 판을 깐다 — 끝나면 그 판을 고른다.</summary>
-    public async Task<InstallResult> InstallAsync(string tool, IProgress<DownloadProgress>? progress, CancellationToken cancellation)
+    public async Task<InstallResult> InstallAsync(string tool, IProgress<DownloadProgress>? progress, CancellationToken cancellation, ToolChange? expected = null)
     {
         if (WriteProblem is { } problem)
         {
@@ -183,6 +223,12 @@ public sealed class LauncherSession
         if (releases is not { Entry: { } entry, Latest: { } manifest, ManifestJson: { } json })
         {
             return new InstallResult(InstallOutcome.Failed, "받을 판을 모른다 — 새로 고친 뒤 다시");
+        }
+
+        if (expected is not null && (tool != expected.Tool || manifest.Version != expected.Version ||
+            ToolCard.Pick(_installed.List(tool), _state.Picked(tool))?.Version != expected.Picked))
+        {
+            return new InstallResult(InstallOutcome.Failed, "버전이 바뀌었습니다. 다시 확인하세요.");
         }
 
         InstallResult result = await _installer.InstallAsync(tool, entry, manifest, json, progress, cancellation).ConfigureAwait(false);

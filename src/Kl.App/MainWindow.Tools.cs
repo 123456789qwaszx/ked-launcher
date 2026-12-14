@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -7,9 +8,7 @@ using Kl.Core;
 
 namespace Kl.App;
 
-// 툴(docs/SPEC.md §8.1) — 깔고 · 판을 고르고 · 지우는 곳. 일은 프로젝트의 작업대에서 연다.
-// 한 툴 = 한 줄: 이름 · 한 줄 설명 · 판 ▾ · 상태(최신 / 새 판과 「받기」 / 받는 중의 막대와 취소) · ⋯(쓰는 법 · 릴리스 노트 · 짝 ·
-// 프로젝트 없이 열기 · 이 판 지우기…). 짝이 다른 것은 목록 아래의 흐린 한 줄로 모은다 — 넘어가기로 정한 일이라 경고가 아니다.
+// 툴 관리(docs/SPEC.md §8.1). 사용 버전과 최신 버전을 비교하고 설치, 업데이트, 정리를 시작한다.
 public sealed partial class MainWindow
 {
     private readonly List<CardView> _views = [];
@@ -35,33 +34,71 @@ public sealed partial class MainWindow
         IReadOnlyList<ToolCard> cards = _session!.Cards();
         StackPanel page = new() { Spacing = Look.SectionGap };
 
+        _toolsHead = new CardView("tools");
+        IReadOnlyList<ToolChange> updates = ToolChange.Updates(cards);
+        IReadOnlyList<ToolChange> cleanup = ToolChange.Cleanup(cards);
         DockPanel header = new();
-        StackPanel right = new() { Orientation = Orientation.Horizontal, Spacing = 12, VerticalAlignment = VerticalAlignment.Center };
-
-        if (_checkedAt is { } checkedAt)
+        StackPanel right = Across(8);
+        if (_applying)
         {
-            right.Children.Add(Look.Label($"새 판 확인 {checkedAt:HH:mm}", 12, Look.Faint));
+            right.Children.Add(_toolsHead.AddButton("전체 중단", CancelDownloads));
         }
+        else
+        {
+            if (cleanup.Count > 0)
+            {
+                Button old = _toolsHead.AddButton("이전 버전 정리", () => ReviewChanges(cleanup, cleanup: true));
+                old.IsEnabled = CanChange && _session.WriteProblem is null;
+                right.Children.Add(old);
+            }
 
-        Button refresh = Look.Paint(new Button { Content = _refreshing ? "확인하는 중…" : "새로 고침", Padding = new Thickness(14, 6), MinHeight = Look.CommandHeight, IsEnabled = !_refreshing }, ButtonKind.Outline);
-        refresh.Click += async (_, _) => await RefreshAsync();
-        ToolTip.SetTip(refresh, "툴마다 새 판이 있는지 다시 묻는다 (F5)");
-        right.Children.Add(refresh);
+            Button refresh = _toolsHead.AddButton(_refreshing ? "확인 중…" : "새로 고침", async () => await RefreshAsync());
+            refresh.IsEnabled = CanChange;
+            ToolTip.SetTip(refresh, "릴리스 다시 확인 · F5");
+            right.Children.Add(refresh);
+            if (updates.Count > 0)
+            {
+                Button update = _toolsHead.AddButton("모두 업데이트", () => ReviewChanges(updates), ButtonKind.Primary);
+                update.IsEnabled = CanChange && _session.WriteProblem is null;
+                ToolTip.SetTip(update, $"설치된 툴 {updates.Count}개의 새 버전을 확인합니다.");
+                right.Children.Add(update);
+            }
+        }
         DockPanel.SetDock(right, Dock.Right);
         header.Children.Add(right);
-
         StackPanel title = new() { Spacing = 4 };
-        title.Children.Add(Look.Label("툴", Look.PageTitle, Look.Text, FontWeight.Bold));
-        title.Children.Add(Look.Label("깔고 · 판을 고르고 · 지우는 곳. 일은 프로젝트의 작업대에서 연다", 13, Look.Dim));
+        title.Children.Add(Look.Label("툴 관리", Look.PageTitle, Look.Text, FontWeight.Bold));
+        string counts = $"설치 {cards.Count(card => card.Picked is not null)}개  ·  업데이트 {updates.Count}개";
+        if (!_narrow && _checkedAt is { } checkedAt)
+        {
+            counts += $"  ·  마지막 확인 {checkedAt:HH:mm}";
+        }
+        title.Children.Add(Look.Label(counts, Look.Detail, Look.Dim));
         header.Children.Add(title);
         page.Children.Add(header);
 
+        if (_pending is { } plan)
+        {
+            page.Children.Add(BuildReview(plan));
+        }
+        else if (_changeResult is not null)
+        {
+            page.Children.Add(_toolsHead.AddLine(_changeResult, Look.Detail, Look.Soft));
+        }
+
         StackPanel rows = new();
+        Grid labels = ToolGrid();
+        string[] columns = ["도구", "사용 버전", "최신 버전", "상태 및 작업"];
+        for (int i = 0; i < columns.Length; i++)
+        {
+            AddCell(labels, Look.Label(columns[i], Look.Caption, Look.Dim, FontWeight.Medium), i);
+        }
+        rows.Children.Add(Look.TableHeading(labels));
         Control? focused = null;
 
         foreach (ToolCard card in cards)
         {
-            CardView view = BuildToolRow(card, first: rows.Children.Count == 0);
+            CardView view = BuildToolRow(card);
             _views.Add(view);
             rows.Children.Add(view.Root);
 
@@ -89,9 +126,9 @@ public sealed partial class MainWindow
     }
 
     /// <summary>줄의 칸 — 이름 · 설명(넓게) · 판 · 상태 · ⋯.</summary>
-    private Grid ToolGrid() => new() { ColumnDefinitions = new ColumnDefinitions(_narrow ? "*,16,96,16,184,16,40" : "*,16,110,16,220,16,40") };
+    private Grid ToolGrid() => new() { ColumnDefinitions = new ColumnDefinitions(_narrow ? "*,8,88,8,76,8,184,8,32" : "*,16,112,16,104,16,228,16,32") };
 
-    private CardView BuildToolRow(ToolCard card, bool first)
+    private CardView BuildToolRow(ToolCard card)
     {
         CardView view = new(card.Tool);
         _downloads.TryGetValue(card.Tool, out Download? download);
@@ -99,16 +136,20 @@ public sealed partial class MainWindow
 
         // 이름 · 한 줄 설명 · 알릴 것(확인하지 못했다 · 런처가 낡았다 · 자리 파일).
         StackPanel words = new() { Spacing = 3, VerticalAlignment = VerticalAlignment.Center };
-        words.Children.Add(view.AddLine(card.Title, 15, Look.Text, FontWeight.Bold));
+        words.Children.Add(Trim(view.AddLine(card.Title, Look.BodySize, Look.Text, FontWeight.SemiBold)));
 
         if (card.Summary is { Length: > 0 } summary)
         {
-            words.Children.Add(view.AddLine(summary, Look.Caption, Look.Dim));
+            TextBlock description = view.AddLine(summary, Look.Caption, Look.Dim);
+            description.MaxLines = 2;
+            description.TextTrimming = TextTrimming.CharacterEllipsis;
+            ToolTip.SetTip(description, summary);
+            words.Children.Add(description);
         }
 
         foreach (string notice in card.Notices)
         {
-            words.Children.Add(view.AddLine(notice, 11, notice.Contains("런처를 새 판으로", StringComparison.Ordinal) ? Look.TodoText : Look.Faint));
+            words.Children.Add(view.AddLine(notice, Look.Caption, notice.Contains("런처를 새 판으로", StringComparison.Ordinal) ? Look.TodoText : Look.Faint));
         }
 
         if (card.PinLine is { } pin)
@@ -119,17 +160,33 @@ public sealed partial class MainWindow
         Grid grid = ToolGrid();
         AddCell(grid, words, 0);
         AddCell(grid, BuildVersionCell(card, view), 1);
-        AddCell(grid, BuildStateCell(card, view, download), 2);
-        AddCell(grid, BuildToolMenu(card, view, download, installed), 3);
+        TextBlock latest = view.AddLine(card.Latest?.ToString() ?? "—", Look.Detail, card.Available is null ? Look.Soft : Look.LinkText);
+        if (card.NotesUrl is { } notes)
+        {
+            StackPanel link = Across(4);
+            link.Children.Add(latest);
+            link.Children.Add(Look.Icon("M5 19L19 5M6 5H19V18", Look.LinkText, 12));
+            Button release = Look.Paint(new Button { Content = link, Padding = new Thickness(0), VerticalAlignment = VerticalAlignment.Center }, ButtonKind.Link);
+            AutomationProperties.SetName(release, $"{card.Title} {card.Latest} 릴리스 노트 열기");
+            release.Click += (_, _) => OpenPage(notes);
+            ToolTip.SetTip(release, "릴리스 노트 열기");
+            AddCell(grid, release, 2);
+        }
+        else
+        {
+            AddCell(grid, latest, 2);
+        }
+        AddCell(grid, BuildStateCell(card, view, download), 3);
+        AddCell(grid, BuildToolMenu(card, view, download, installed), 4);
 
         bool focused = card.Tool == _focusTool;
 
         view.Root = new Border
         {
-            Padding = new Thickness(16, 14),
+            Padding = Look.RowPadding,
             Background = focused ? Look.InfoPanel : card.Status == CardStatus.UpdateAvailable ? Look.Panel : Look.Transparent,
             BorderBrush = Look.Line,
-            BorderThickness = new Thickness(0, first ? 0 : 1, 0, 0),
+            BorderThickness = new Thickness(0, 1, 0, 0),
             Child = grid,
         };
 
@@ -157,7 +214,7 @@ public sealed partial class MainWindow
             FontSize = 13,
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Center,
-            IsEnabled = card.InstalledVersions.Count > 1,
+            IsEnabled = card.InstalledVersions.Count > 1 && CanChange,
         });
 
         ToolTip.SetTip(pick, card.InstalledVersions.Count > 1
@@ -190,6 +247,7 @@ public sealed partial class MainWindow
             top.Children.Add(cancel);
             download.Text = view.AddLine(string.Empty, 12, Look.Soft);
             download.Text.TextWrapping = TextWrapping.NoWrap;
+            download.Text.TextTrimming = TextTrimming.CharacterEllipsis;
             top.Children.Add(download.Text);
 
             download.Bar = new ProgressBar { Minimum = 0, Maximum = 1, Height = 4, MinHeight = 4, CornerRadius = new CornerRadius(2) };
@@ -210,23 +268,33 @@ public sealed partial class MainWindow
             return ask;
         }
 
-        if (card.Available is not null)
+        if (card.Available is { } version)
         {
-            StackPanel row = new() { Orientation = Orientation.Horizontal, Spacing = 12, VerticalAlignment = VerticalAlignment.Center };
-            row.Children.Add(view.AddLine(card.StateText, 13, Look.LinkText));
-            Button get = view.AddButton("받기", () => StartInstall(card.Tool), ButtonKind.Primary, 12);
-            get.Padding = new Thickness(12, 4);
-            get.MinHeight = 30;
-            get.IsEnabled = _session?.WriteProblem is null;
+            bool update = card.Picked is not null;
+            DockPanel row = new() { VerticalAlignment = VerticalAlignment.Center };
+            Button get = view.AddButton(update ? "업데이트" : "받기", () =>
+            {
+                if (update)
+                {
+                    ReviewChanges([new ToolChange(card.Tool, card.Title, card.Picked, version)]);
+                }
+                else
+                {
+                    StartInstall(card.Tool);
+                }
+            }, ButtonKind.Outline, Look.Detail);
+            get.Padding = new Thickness(_narrow ? 8 : 12, 4);
+            get.IsEnabled = (update ? CanChange : CanInstall) && _session?.WriteProblem is null;
+            DockPanel.SetDock(get, Dock.Right);
             row.Children.Add(get);
+            row.Children.Add(view.AddLine(card.StateText, Look.Detail, update ? Look.LinkText : Look.Dim));
             return row;
         }
 
-        TextBlock state = view.AddLine(card.StateText, 13, card.Status == CardStatus.UpToDate ? Look.OkText : Look.Faint);
-
+        TextBlock state = view.AddLine(card.StateText, Look.Detail, Look.Soft);
         if (card.Status == CardStatus.NotInstalledUnknown)
         {
-            ToolTip.SetTip(state, "아직 확인하지 못했다 — 처음 켰거나 닿지 못했다. 「새로 고침」으로 다시 묻는다");
+            ToolTip.SetTip(state, "새로 고침으로 릴리스를 다시 확인하세요.");
         }
 
         return state;
@@ -267,7 +335,7 @@ public sealed partial class MainWindow
             MenuItem run = view.AddMenuItem(menu, "프로젝트 없이 열기", () => RunTool(card.Tool));
             ToolTip.SetTip(run, "툴이 스스로 정한 것을 연다 — 프로젝트의 일은 작업대에서 연다");
 
-            if (download is null)
+            if (download is null && CanChange)
             {
                 view.AddMenuItem(menu, "이 판 지우기…", () => AskRemove(card.Tool, card.Picked!.Value), Look.Blocked);
             }
@@ -294,8 +362,10 @@ public sealed partial class MainWindow
         DockPanel.SetDock(details, Dock.Right);
         line.Children.Add(details);
 
-        StackPanel text = new() { Orientation = Orientation.Horizontal, Spacing = 10 };
-        text.Children.Add(Look.Icon(Look.InfoIcon, Look.Dim, 16, 2));
+        DockPanel text = new();
+        Control icon = Look.Icon(Look.InfoIcon, Look.Dim, 16, 2);
+        icon.Margin = new Thickness(0, 0, 8, 0);
+        text.Children.Add(icon);
         TextBlock words = view.AddLine(summary, 13, Look.Dim);
         words.TextWrapping = TextWrapping.Wrap;
         text.Children.Add(words);
