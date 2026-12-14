@@ -5,11 +5,13 @@ using System.Text.Json.Nodes;
 
 namespace Kl.Core;
 
-/// <summary>프로젝트 안의 이야기 하나 — <c>stories/&lt;이야기&gt;</c>. 이름은 폴더 이름이다(게임 쪽 <c>game/story/&lt;이야기&gt;</c>도 같다).</summary>
-/// <param name="Manuscript">Story Director의 프로젝트 파일(<c>*.vnproject.json</c>) — 폴더에 꼭 하나 있을 때만. 없거나 여럿이면 <c>null</c>.</param>
-/// <param name="HasStaging">연출 층(<c>staging</c> 폴더)이 있다 — Story Tools로 연출을 붙인 이야기다.</param>
-/// <param name="HasGame">플레이어가 읽을 것(<c>game/story/&lt;이야기&gt;</c>의 진행 JSON)이 있다 — 틀 수 있다.</param>
-public sealed record ProjectStory(string Name, string Folder, string? Manuscript, bool HasStaging, bool HasGame);
+/// <summary>프로젝트 안의 이야기 하나 — <c>stories/&lt;이야기&gt;</c>. 이름은 폴더 이름이다.
+/// 원고와 대사, 연출, 재생 데이터의 존재만 확인한다. 각 파일의 내용은 해당 툴이 검사한다.</summary>
+public sealed record ProjectStory(string Name, string Folder, IReadOnlyList<string> Manuscripts, bool HasStaging, bool HasGame, bool HasDialogue = false)
+{
+    public string? Manuscript => Manuscripts.Count == 1 ? Manuscripts[0] : null;
+    public bool CanStage => HasStaging || HasDialogue;
+}
 
 /// <summary>프로젝트 폴더를 읽은 모습(docs/SPEC.md §8.4) — 화면은 이것을 그린다.</summary>
 /// <param name="Name">프로젝트 파일의 <c>name</c> — 없으면 폴더 이름.</param>
@@ -163,16 +165,19 @@ public static class KedProject
 
             string[] manuscripts = Directory.GetFiles(folder, "*" + ManuscriptSuffix)
                 .Where(path => path.EndsWith(ManuscriptSuffix, StringComparison.OrdinalIgnoreCase))
+                .Order(StringComparer.OrdinalIgnoreCase)
                 .ToArray();
 
+            string dialogue = Path.Combine(folder, "exported", "yarn");
             string game = Path.Combine(project, GameFolderName, GameStoryFolderName, name);
 
             found.Add(new ProjectStory(
                 name,
                 folder,
-                manuscripts.Length == 1 ? manuscripts[0] : null,
+                manuscripts,
                 Directory.Exists(Path.Combine(folder, StagingFolderName)),
-                Directory.Exists(game) && Directory.EnumerateFiles(game, "*" + ProgressionSuffix).Any()));
+                Directory.Exists(game) && Directory.EnumerateFiles(game, "*" + ProgressionSuffix).Any(),
+                Directory.Exists(dialogue) && Directory.EnumerateFiles(dialogue, "*.yarn").Any()));
         }
 
         return found;

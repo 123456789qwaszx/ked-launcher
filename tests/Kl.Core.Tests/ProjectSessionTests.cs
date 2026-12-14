@@ -196,13 +196,13 @@ public sealed class ProjectSessionTests
     }
 
     [Fact]
-    public async Task 작업대는_쓰기_재료_연출_몸짓의_차례로_서고_재생은_마지막에_튼_이야기를_고른다()
+    public async Task 비교_재생은_작업_대상을_바꾸지_않고_사라진_이야기는_대신_열지_않는다()
     {
         using Bench bench = new(assets: true);
         string project = FakeProject.Make(bench.Work);
         FakeProject.AddStory(project, "a_draft");
-        string tale = FakeProject.AddStory(project, "b_tale", game: true);
-        string other = FakeProject.AddStory(project, "c_tale", game: true);
+        string tale = FakeProject.AddStory(project, "b_tale", staging: true, game: true);
+        string other = FakeProject.AddStory(project, "c_tale", staging: true, game: true);
         LauncherSession session = bench.Open();
         await bench.InstallAsync(session, Stager);
         await bench.InstallAsync(session, Player);
@@ -227,22 +227,96 @@ public sealed class ProjectSessionTests
         // 깔리지 않은 툴은 열지 않는다.
         Assert.False(session.OpenTool(ToolsFile.WriterRole).Ok);
 
-        // c_tale을 틀면 다음엔 그것 — 다시 켜도.
         Assert.True(session.Play("c_tale").Ok);
-        Assert.Equal("c_tale", session.Workbench()!.Play.Story);
-        Assert.Equal("c_tale", bench.Open().Workbench()!.Play.Story);
+        Assert.Equal("b_tale", session.Workbench()!.Play.Story);
+        Assert.Equal("b_tale", bench.Open().Workbench()!.Play.Story);
+        Assert.False(session.SelectStory(project, "unknown"));
+        Assert.True(session.SelectStory(project, "c_tale"));
         Assert.Equal(other, bench.Open().Workbench()!.Tools[2].Path);
 
-        // 튼 이야기가 사라졌으면 다시 틀 수 있는 첫 이야기.
         Directory.Delete(other, recursive: true);
-        Assert.Equal("b_tale", session.Workbench()!.Play.Story);
+        Assert.True(session.Workbench()!.Missing);
+        Assert.False(session.OpenTool(ToolsFile.WriterRole).Ok);
+        Assert.False(session.OpenTool(ToolsFile.StagerRole).Ok);
+        Assert.False(session.Play("c_tale").Ok);
+        Assert.True(session.SelectStory(project, "a_draft"));
+        Assert.False(session.Workbench()!.Play.CanPlay);
+        Assert.Equal("a_draft", bench.Open().Workbench()!.Play.Story);
+    }
+
+    [Fact]
+    public void 옛_재생_기록에서_한번만_선택하고_프로젝트를_잊으면_함께_지운다()
+    {
+        using Bench bench = new();
+        string project = FakeProject.Make(bench.Work);
+        FakeProject.AddStory(project, "a", game: true);
+        FakeProject.AddStory(project, "b", game: true);
+        LauncherState old = LauncherState.Load(bench.Paths.StateFile);
+        old.TouchProject(project, DateTimeOffset.Now);
+        old.SetPlayed(project, "b");
+        var json = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(bench.Paths.StateFile))!.AsObject();
+        json.Remove("selectedStory");
+        File.WriteAllText(bench.Paths.StateFile, json.ToJsonString());
+
+        LauncherSession session = bench.Open();
+        Assert.Equal("b", session.Workbench()!.Current!.Name);
+        Assert.True(session.SelectStory(project, "a"));
+        string other = FakeProject.Make(bench.Work, "second");
+        FakeProject.AddStory(other, "c");
+        session.OpenProject(other);
+        Assert.Equal("c", session.Workbench()!.Current!.Name);
+        Assert.False(session.SelectStory(project, "b"));
+        session.OpenProject(project);
+        Assert.Equal("a", bench.Open().Workbench()!.Current!.Name);
+        LauncherState state = LauncherState.Load(bench.Paths.StateFile);
+        Assert.Equal("b", state.Played(project));
+        state.ForgetProject(project);
+        Assert.Null(state.SelectedStory(project));
+        Assert.Null(state.Played(project));
+        Assert.Equal("c", state.SelectedStory(other));
+        for (int i = 0; i < LauncherState.MaxProjects; i++)
+        {
+            state.TouchProject(Path.Combine(bench.Work, i.ToString()), DateTimeOffset.Now);
+        }
+        Assert.Null(state.SelectedStory(other));
+        Assert.Null(LauncherState.Load(bench.Paths.StateFile).SelectedStory(other));
+    }
+
+    [Fact]
+    public async Task 원고_선택_도중_파일이_사라지거나_바뀌면_다른_파일을_열지_않는다()
+    {
+        using Bench bench = new();
+        string project = FakeProject.Make(bench.Work);
+        string story = FakeProject.AddStory(project, "first");
+        string more = Path.Combine(story, "extra.vnproject.json");
+        LauncherSession session = bench.Open();
+        await bench.InstallAsync(session, Writer);
+        await bench.InstallAsync(session, Stager);
+        session.OpenProject(project);
+        WorkbenchView initial = session.Workbench()!;
+        File.WriteAllText(more, "{}");
+        WorkbenchView menu = session.Workbench()!;
+        Assert.Equal(2, menu.Current!.Manuscripts.Count);
+        Assert.False(session.OpenTool(ToolsFile.WriterRole).Ok);
+        Assert.False(session.OpenTool(ToolsFile.WriterRole, Path.Combine(project, "other.vnproject.json"), menu).Ok);
+        File.Delete(more);
+        Assert.False(session.OpenTool(ToolsFile.WriterRole, more, menu).Ok);
+        File.Delete(initial.Current!.Manuscript!);
+        Assert.False(session.OpenTool(ToolsFile.WriterRole, expected: initial).Ok);
+        Assert.Empty(session.Workbench()!.Current!.Manuscripts);
+        string folder = Directory.CreateDirectory(Path.Combine(story, "exported", "yarn")).FullName;
+        Assert.False(session.OpenTool(ToolsFile.StagerRole).Ok);
+        Assert.Empty(bench.Starter.Started);
+        File.WriteAllText(Path.Combine(folder, "scene.yarn"), "title: Start");
+        Assert.True(session.OpenTool(ToolsFile.StagerRole).Ok);
+        Assert.Equal(story, Assert.Single(bench.Starter.Arguments[0]));
     }
 
     [Fact]
     public void 툴_줄이_넘기는_것은_명세_6_2_그대로다()
     {
-        ProjectStory draft = new("draft", @"P:\stories\draft", null, false, false);
-        ProjectStory written = new("tale", @"P:\stories\tale", @"P:\stories\tale\tale.vnproject.json", true, true);
+        ProjectStory draft = new("draft", @"P:\stories\draft", [], false, false);
+        ProjectStory written = new("tale", @"P:\stories\tale", [@"P:\stories\tale\tale.vnproject.json"], true, true);
         ProjectView none = new(@"P:\", "빈 작품", null, [], []);
         ProjectView full = new(@"P:\", "작품", null, [draft, written], [@"P:\motions\a.motion-authoring.json", @"P:\motions\b.motion-authoring.json"]);
 
@@ -260,8 +334,8 @@ public sealed class ProjectSessionTests
         Assert.Equal(written.Folder, WorkbenchView.Target(ToolsFile.StagerRole, full, written).Path);
         Assert.NotNull(WorkbenchView.Target(ToolsFile.StagerRole, none, null).Problem);
 
-        // 몸짓 — 첫 저작본. 없으면 인자 없이(빈 문서).
-        Assert.Equal(full.MotionFiles[0], WorkbenchView.Target(ToolsFile.RiggerRole, full, written).Path);
+        // 몸짓 — 여럿이면 고른다. 없으면 인자 없이(빈 문서).
+        Assert.NotNull(WorkbenchView.Target(ToolsFile.RiggerRole, full, written).Problem);
         Assert.Null(WorkbenchView.Target(ToolsFile.RiggerRole, none, null).Path);
         Assert.Null(WorkbenchView.Target(ToolsFile.RiggerRole, none, null).Problem);
 
@@ -298,6 +372,7 @@ public sealed class ProjectSessionTests
         LauncherSession session = bench.Open();
         session.OpenProject(project);
 
+        FakeProject.AddStory(project, "tale", game: true);
         string built = Path.Combine(bench.Work, "built", "KedPlayer.exe");
         Directory.CreateDirectory(Path.GetDirectoryName(built)!);
         File.WriteAllText(built, "x");

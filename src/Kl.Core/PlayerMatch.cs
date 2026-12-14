@@ -9,6 +9,9 @@ namespace Kl.Core;
 /// <param name="Brief">프로젝트 목록의 칸에 보일 짧은 꼴 — <c>0.3 — 맞음</c>.</param>
 public sealed record PlayerMatch(bool Ok, string Line, string Brief)
 {
+    /// <summary>작업대의 오른쪽에 붙일 짧은 안내. 자세한 설명은 도움말로 보인다.</summary>
+    public string Label { get; init; } = Line;
+
     public static PlayerMatch Of(string wanted, ToolVersion? installed)
     {
         if (!TryParse(wanted, out int major, out int minor))
@@ -18,12 +21,15 @@ public sealed record PlayerMatch(bool Ok, string Line, string Brief)
 
         if (installed is not { } version)
         {
-            return new PlayerMatch(false, $"플레이어 {wanted}에 맞춘 프로젝트다 — 플레이어가 깔려 있지 않다", $"{wanted} — 플레이어가 없다");
+            return new PlayerMatch(false, $"플레이어 {wanted}에 맞춘 프로젝트다 — 플레이어가 깔려 있지 않다", $"{wanted} — 플레이어가 없다")
+            {
+                Label = $"플레이어 받기 · {wanted} 필요",
+            };
         }
 
         return version.Major > major || (version.Major == major && version.Minor >= minor)
-            ? new PlayerMatch(true, $"플레이어 {wanted} — 맞음(깐 판 {version})", $"{wanted} — 맞음")
-            : new PlayerMatch(false, $"플레이어 {wanted} — 새 판이 필요함(깐 판 {version})", $"{wanted} — 새 판이 필요하다");
+            ? new PlayerMatch(true, $"플레이어 {wanted} — 맞음(깐 판 {version})", $"{wanted} — 맞음") { Label = $"플레이어 {version} · 호환" }
+            : new PlayerMatch(false, $"플레이어 {wanted} — 새 판이 필요함(깐 판 {version})", $"{wanted} — 새 판이 필요하다") { Label = $"플레이어 {version} · {wanted} 필요" };
     }
 
     /// <summary>프로젝트 파일에 적는 꼴 — 주 · 부 번호("0.1").</summary>

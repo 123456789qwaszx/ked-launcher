@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -6,405 +7,482 @@ using Kl.Core;
 
 namespace Kl.App;
 
-// 작업대(docs/SPEC.md §8.4) — 프로젝트 하나. 머리(「← 프로젝트」 · 이름 · 자리 · 맞는 플레이어 · 「탐색기에서 보기」),
-// 툴 줄(쓰기 · 재료 · 연출 · 몸짓 + 「▶ 재생」 — 이 화면의 입구, 늘 이 프로젝트로 연다), 이야기마다 「쓰기」 · 「연출」 · 「▶ 재생」,
-// 몸짓 저작본마다 「몸짓에서 열기」. 깔리지 않은 툴의 단추는 흐리게 서고, 누르면 툴 화면의 그 줄로 간다.
-// 런처는 프로젝트를 읽기만 한다 — 고치는 것은 툴이다. 재료의 점검은 Story Assets의 일이다 — 런처는 요약을 짓지 않는다.
 public sealed partial class MainWindow
 {
     private readonly List<CardView> _storyViews = [];
     private readonly List<CardView> _motionViews = [];
+    private readonly List<TextBlock> _toolSubs = [];
     private CardView _workbenchHead = new(string.Empty);
     private CardView _toolRow = new(string.Empty);
-    private readonly List<TextBlock> _toolSubs = [];
+    private CardView _choices = new(string.Empty);
 
-    /// <summary>작업대의 머리 — 이름 · 자리 · 맞는 플레이어 · 「← 프로젝트」 · 「탐색기에서 보기」. 시험이 보고 누른다.</summary>
     internal CardView WorkbenchHead => _workbenchHead;
-
-    /// <summary>작업대의 툴 줄 — 「쓰기」 · 「재료」 · 「연출」 · 「몸짓」 · 「▶ 재생」. 줄(Lines)은 단추 아래의 작은 글이다.</summary>
     internal CardView ToolRow => _toolRow;
-
-    /// <summary>툴 줄의 작은 글(툴 이름과 판)이 보이는가 — 좁은 창에서는 숨긴다.</summary>
+    internal CardView Choices => _choices;
     internal bool ToolSubsVisible => _toolSubs.Count > 0 && _toolSubs.All(sub => sub.IsVisible);
-
-    /// <summary>지금 그려진 이야기 — 이름 순. <see cref="CardView.Tool"/>이 이야기의 이름이다.</summary>
     internal IReadOnlyList<CardView> StoryViews => _storyViews;
-
-    /// <summary>지금 그려진 몸짓 저작본 — <see cref="CardView.Tool"/>이 파일의 이름이다.</summary>
     internal IReadOnlyList<CardView> MotionViews => _motionViews;
 
     private void ClearWorkbenchHandles()
     {
         _storyViews.Clear();
         _motionViews.Clear();
+        _toolSubs.Clear();
         _workbenchHead = new CardView(string.Empty);
         _toolRow = new CardView(string.Empty);
-        _toolSubs.Clear();
+        _choices = new CardView(string.Empty);
     }
 
     private Control BuildWorkbench()
     {
         WorkbenchView bench = _session!.Workbench()!;
-        ProjectView project = bench.Project;
-        StackPanel page = new() { Spacing = 28 };
+        StackPanel page = new() { Spacing = _narrow ? 14 : 22 };
+        page.Children.Add(BuildWorkbenchHead(bench.Project));
+        page.Children.Add(BuildCover(bench));
 
-        page.Children.Add(BuildWorkbenchHead(project));
-        page.Children.Add(BuildToolRow(bench));
-        page.Children.Add(BuildStories(project));
-
-        if (project.MotionFiles.Count > 0)
+        Control stories = BuildStories(bench);
+        Control tools = BuildProjectTools(bench);
+        Control? motions = BuildMotionFiles(bench);
+        if (_narrow)
         {
-            page.Children.Add(BuildMotions(project));
+            page.Children.Add(tools);
+            page.Children.Add(stories);
+            if (motions is not null)
+            {
+                page.Children.Add(motions);
+            }
+        }
+        else
+        {
+            Grid columns = new() { ColumnDefinitions = new("*,24,268") };
+            StackPanel side = new() { Spacing = 22, Children = { tools } };
+            if (motions is not null)
+            {
+                side.Children.Add(motions);
+            }
+            Grid.SetColumn(side, 2);
+            columns.Children.Add(stories);
+            columns.Children.Add(side);
+            page.Children.Add(columns);
         }
 
-        return Page(page, top: 24);
+        ScrollViewer scroll = Page(page, top: _narrow ? 8 : 18);
+        scroll.Tag = bench.Project.Folder;
+        if (_body.Child is ScrollViewer previous && Equals(previous.Tag, scroll.Tag))
+        {
+            Vector offset = previous.Offset;
+            scroll.Loaded += (_, _) => scroll.Offset = offset;
+        }
+        return scroll;
     }
+
+    private static TextBlock Trim(TextBlock text, string? tip = null)
+    {
+        text.TextWrapping = TextWrapping.NoWrap;
+        text.TextTrimming = TextTrimming.CharacterEllipsis;
+        ToolTip.SetTip(text, tip ?? text.Text);
+        return text;
+    }
+
+    private static StackPanel Across(double spacing) => new()
+    {
+        Orientation = Orientation.Horizontal, Spacing = spacing, VerticalAlignment = VerticalAlignment.Center,
+    };
 
     private Control BuildWorkbenchHead(ProjectView project)
     {
         CardView view = _workbenchHead;
-
-        Button back = view.Track("← 프로젝트", Look.Paint(new Button
-        {
-            Content = new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                Spacing = 6,
-                Children = { Look.Icon(Look.BackIcon, Look.Dim, 14, 2), new TextBlock { Text = "프로젝트", FontSize = 13 } },
-            },
-            Padding = new Thickness(4, 2),
-            HorizontalAlignment = HorizontalAlignment.Left,
-        }, ButtonKind.Text), () => Navigate(Screen.Projects));
+        Button back = view.AddButton("← 프로젝트", () => Navigate(Screen.Projects), ButtonKind.Text);
+        back.Padding = new Thickness(0, 2, 8, 2);
         back.Resources["ButtonForeground"] = Look.Dim;
-
-        StackPanel title = new() { Orientation = Orientation.Horizontal, Spacing = 12 };
-        title.Children.Add(view.AddLine(project.Name, 28, Look.Text, FontWeight.Bold));
-
+        back.HorizontalAlignment = HorizontalAlignment.Left;
+        TextBlock title = Trim(view.AddLine(project.Name, 25, Look.Text, FontWeight.Bold));
+        DockPanel heading = new() { HorizontalAlignment = HorizontalAlignment.Left };
         if (_session!.IsSample(project.Folder))
         {
-            title.Children.Add(view.AddBadge("견본"));
+            Border badge = view.AddBadge("견본");
+            DockPanel.SetDock(badge, Dock.Right);
+            badge.Margin = new Thickness(10, 0, 0, 0);
+            heading.Children.Add(badge);
         }
-
-        StackPanel facts = new() { Orientation = Orientation.Horizontal, Spacing = 16 };
-        TextBlock path = view.AddLine(ProjectRow.ShortPath(project.Folder, 72), 13, Look.Dim);
+        heading.Children.Add(title);
+        TextBlock path = Trim(view.AddLine(ProjectRow.ShortPath(project.Folder, 72), 12, Look.Dim), project.Folder);
         path.FontFamily = Look.Mono;
-        path.TextWrapping = TextWrapping.NoWrap;
-        ToolTip.SetTip(path, project.Folder);
-        facts.Children.Add(path);
-
-        if (_session.MatchPlayer(project) is { } match)
+        StackPanel left = new() { Spacing = 4, Children = { heading, path } };
+        StackPanel right = Across(14);
+        PlayerMatch? match = _session.MatchPlayer(project);
+        bool external = _session.HasExternalPlayer;
+        string player = external
+            ? "외부 플레이어" + (project.Player is null ? "" : $" · 요구 {project.Player}")
+            : match?.Label ?? (_session.InstalledPlayer is { } v ? $"플레이어 {v}" : "플레이어 받기");
+        bool warn = !external && (match?.Ok == false || _session.InstalledPlayer is null);
+        StackPanel status = Across(8);
+        status.Children.Add(Look.Dot(warn ? Look.Todo : Look.Ok, 7));
+        string detail = external ? player : match?.Line ?? player;
+        TextBlock info = Trim(view.AddLine(player, 12, warn ? Look.TodoText : Look.Soft), detail);
+        info.MaxWidth = _narrow ? 260 : 356;
+        status.Children.Add(info);
+        if (_session.PlayerTool is { } tool)
         {
-            StackPanel line = new() { Orientation = Orientation.Horizontal, Spacing = 8 };
-            line.Children.Add(Look.Dot(match.Ok ? Look.Ok : Look.Todo));
-            line.Children.Add(view.AddLine(match.Line, 13, match.Ok ? Look.Dim : Look.TodoText));
-            facts.Children.Add(line);
+            Button versions = view.Track("툴에서 확인", Look.Paint(new Button { Content = status, Padding = new Thickness(7) }, ButtonKind.Text),
+                () => { _focusTool = tool; Go(Screen.Tools); });
+            if (warn)
+            {
+                status.Children.Add(Look.Icon("M9 6l6 6-6 6", Look.TodoText, 14));
+            }
+            ToolTip.SetTip(versions, $"{detail} · 툴에서 확인");
+            right.Children.Add(versions);
         }
-
-        StackPanel left = new() { Spacing = 8 };
-        left.Children.Add(title);
-        left.Children.Add(facts);
-
-        StackPanel right = new() { Orientation = Orientation.Horizontal, Spacing = 12, VerticalAlignment = VerticalAlignment.Bottom };
-        right.Children.Add(view.AddButton("탐색기에서 보기", () => ShowFolder(project.Folder)));
-
+        else
+        {
+            right.Children.Add(status);
+        }
+        Button folder = view.AddButton("탐색기에서 보기", () => ShowFolder(project.Folder));
+        StackPanel folderLabel = Across(7);
+        folderLabel.Children.Add(Look.Icon(Look.FolderIcon, Look.Soft, 17));
+        if (!_narrow)
+        {
+            folderLabel.Children.Add(Look.Label("탐색기에서 보기", 13, Look.Text));
+        }
+        folder.Content = folderLabel;
+        ToolTip.SetTip(folder, "탐색기에서 보기");
+        right.Children.Add(folder);
         DockPanel row = new();
         DockPanel.SetDock(right, Dock.Right);
         row.Children.Add(right);
         row.Children.Add(left);
-
-        StackPanel head = new() { Spacing = 8 };
-        head.Children.Add(back);
-        head.Children.Add(row);
-        view.Root = head;
-        return head;
+        view.Root = new StackPanel { Spacing = 3, Children = { back, row } };
+        return view.Root;
     }
 
-    /// <summary>툴 줄 — 쓰기 · 재료 · 연출 · 몸짓(툴 이름과 깐 판을 작게)과 주된 동작 「▶ 재생」.</summary>
-    private Control BuildToolRow(WorkbenchView bench)
+    private static (string Icon, IBrush Brush, string Key) ToolLook(string role) => role switch
     {
-        CardView view = _toolRow;
-        Grid row = new() { ColumnDefinitions = new ColumnDefinitions(_narrow ? "*,12,*,12,*,12,*,25,168" : "*,12,*,12,*,12,*,25,220") };
-        int column = 0;
-
-        foreach (WorkbenchTool tool in bench.Tools)
-        {
-            Button tile = ToolTile(view, tool);
-            Grid.SetColumn(tile, column);
-            row.Children.Add(tile);
-            column += 2;
-        }
-
-        Border rule = new() { Width = 1, Background = Look.Line, Margin = new Thickness(0, 8), HorizontalAlignment = HorizontalAlignment.Center };
-        Grid.SetColumn(rule, 7);
-        row.Children.Add(rule);
-
-        Button play = PlayTile(view, bench.Play);
-        Grid.SetColumn(play, 8);
-        row.Children.Add(play);
-
-        return row;
-    }
-
-    // 툴 줄의 그림과 빛깔 — 시안 그대로.
-    private static (string Icon, IBrush Brush) ToolLook(string role) => role switch
-    {
-        ToolsFile.WriterRole => (Look.WriteIcon, Look.Brush("#C9B6FF")),
-        ToolsFile.AssetsRole => (Look.AssetsIcon, Look.Brush("#FFC98A")),
-        ToolsFile.StagerRole => (Look.StageIcon, Look.Brush("#8FE3C0")),
-        _ => (Look.RigIcon, Look.Brush("#FF9FB8")),
+        ToolsFile.WriterRole => (Look.WriteIcon, Look.Brush("#C9B6FF"), "Ctrl+1"),
+        ToolsFile.AssetsRole => (Look.AssetsIcon, Look.Brush("#FFC98A"), "Ctrl+2"),
+        ToolsFile.StagerRole => (Look.StageIcon, Look.Brush("#8FE3C0"), "Ctrl+3"),
+        _ => (Look.RigIcon, Look.Brush("#FF9FB8"), "Ctrl+4"),
     };
 
-    private Button ToolTile(CardView view, WorkbenchTool tool)
+    private Control BuildCover(WorkbenchView bench)
     {
-        (string icon, IBrush brush) = ToolLook(tool.Role);
-        TextBlock sub = view.AddLine(tool.Sub, 12, tool.Installed ? Look.Dim : Look.TodoText);
-        sub.TextWrapping = TextWrapping.NoWrap;
-        sub.TextTrimming = TextTrimming.CharacterEllipsis;
-        sub.IsVisible = !_narrow;
-        _toolSubs.Add(sub);
-
-        Button tile = Tile(icon, brush, tool.Label, sub, primary: false, _narrow);
-
-        if (!tool.Installed)
+        ProjectStory? current = bench.Current;
+        StackPanel cover = new() { Margin = new Thickness(_narrow ? 20 : 26, _narrow ? 12 : 19), Spacing = 4 };
+        cover.Children.Add(Look.Label(current is not null ? "작업 중인 이야기" : "이야기", 13, Look.LinkText, FontWeight.SemiBold));
+        string title = current?.Name ?? (bench.Missing ? "이야기 다시 선택" : "첫 이야기 만들기");
+        TextBlock name = Trim(_toolRow.AddLine(title, 27, Look.Text, FontWeight.Bold));
+        name.MaxWidth = _narrow ? 350 : 510;
+        name.HorizontalAlignment = HorizontalAlignment.Left;
+        if (bench.Project.Stories.Count > 1 || bench.Missing)
         {
-            tile.Opacity = 0.6;
-            ToolTip.SetTip(tile, $"{tool.Title}이(가) 깔려 있지 않다 — 누르면 「툴」의 그 줄로 간다");
+            MenuFlyout menu = new();
+            foreach (ProjectStory story in bench.Project.Stories)
+            {
+                MenuItem item = _choices.AddMenuItem(menu, story.Name, () => Choose(bench, story));
+                item.Header = Trim(Look.Label(story.Name, 14, story == current ? Look.LinkText : Look.Text), story.Folder);
+                item.MaxWidth = 480;
+            }
+            StackPanel picker = Across(10);
+            picker.Children.Add(name);
+            picker.Children.Add(Look.Icon("M6 9l6 6 6-6", Look.LinkText, 19, 2));
+            Button button = Look.Paint(new Button
+            {
+                Content = picker, Flyout = menu, Padding = new Thickness(0, 0, 8, 0), HorizontalAlignment = HorizontalAlignment.Left,
+            }, ButtonKind.Text);
+            ToolTip.SetTip(button, "작업할 이야기 선택");
+            cover.Children.Add(button);
         }
         else
         {
-            ToolTip.SetTip(tile, tool.Problem ?? $"{tool.Title}을(를) 이 프로젝트로 연다 — {tool.What}");
+            cover.Children.Add(name);
         }
 
-        return view.Track(tool.Label, tile, () => OpenTool(tool));
+        string hint = current switch
+        {
+            null when bench.Missing => bench.Play.Sub,
+            null => "「쓰기」에서 새 원고를 만들어 이야기를 시작하세요.",
+            { Manuscripts.Count: 0 } => "원고가 없습니다. 「쓰기」에서 이 이야기 폴더에 원고를 만드세요.",
+            { Manuscripts.Count: > 1 } => $"원고 {current.Manuscripts.Count}개 · 「쓰기」에서 열 파일을 선택하세요.",
+            { CanStage: false } => "연출을 시작하려면 「쓰기」에서 대사를 내보내세요.",
+            { HasStaging: false } => "「연출 시작」에서 내보낸 대사를 연결하세요.",
+            { HasGame: false } => "재생 데이터가 없습니다. 「쓰기」에서 저장한 뒤 다시 확인하세요.",
+            _ => Path.GetFileName(current.Manuscript)!,
+        };
+        TextBlock caption = Trim(Look.Label(hint, 13, Look.InfoText), current?.Manuscript == null ? hint : hint + "\n" + current.Manuscript);
+        caption.MaxWidth = _narrow ? 420 : 550;
+        caption.HorizontalAlignment = HorizontalAlignment.Left;
+        cover.Children.Add(caption);
+
+        StackPanel actions = Across(10);
+        actions.Margin = new Thickness(0, _narrow ? 6 : 12, 0, 0);
+        foreach (WorkbenchTool tool in bench.Tools.Where(t => t.Role is ToolsFile.WriterRole or ToolsFile.StagerRole))
+        {
+            var (icon, color, key) = ToolLook(tool.Role);
+            bool choose = bench.Choices(tool.Role).Count > 1;
+            string label = tool.Role == ToolsFile.StagerRole && current is { HasStaging: false, CanStage: true } ? "연출 시작" : tool.Label;
+            label += tool.Problem is not null && !choose ? "" : !tool.Installed ? " 받기" : choose ? " ▾" : "";
+            Button button = CoverButton(icon, color, label, key, tool.Problem is null || choose);
+            ToolTip.SetTip(button, choose ? tool.Sub : tool.Problem ?? tool.Sub);
+            actions.Children.Add(_toolRow.Track(tool.Label, button, () => OpenTool(bench, tool, button)));
+        }
+
+        Button play = CoverButton(Look.PlayIcon, Look.OnAccent, "재생", "Ctrl+R", bench.Play.CanPlay, primary: true);
+        ToolTip.SetTip(play, bench.Play.Sub);
+        actions.Children.Add(_toolRow.Track("▶ 재생", play, () => PlayStory(bench, current)));
+        cover.Children.Add(actions);
+        _toolRow.Root = Look.Frame(new Grid { Children = { new WorkbenchSky { IsHitTestVisible = false }, cover } });
+        return _toolRow.Root;
     }
 
-    private Button PlayTile(CardView view, WorkbenchPlay play)
+    private static Button CoverButton(string icon, IBrush color, string label, string key, bool enabled, bool primary = false)
     {
-        TextBlock sub = view.AddLine(play.Sub, 12, Look.OnAccentSoft);
-        sub.TextWrapping = TextWrapping.NoWrap;
-        sub.TextTrimming = TextTrimming.CharacterEllipsis;
-        sub.IsVisible = !_narrow;
-        _toolSubs.Add(sub);
-
-        Button tile = Tile(Look.PlayIcon, Look.OnAccent, "재생", sub, primary: true, _narrow);
-        tile.IsEnabled = play.CanPlay;
-        ToolTip.SetTip(tile, play.CanPlay
-            ? $"플레이어에서 {play.Story}을(를) 처음부터 튼다 — 이야기가 여럿이면 마지막에 튼 것"
-            : play.Sub);
-
-        return view.Track("▶ 재생", tile, () =>
+        StackPanel content = Across(8);
+        content.Children.Add(Look.Icon(icon, enabled ? color : Look.Faint, 18, fill: primary));
+        content.Children.Add(Look.Label(label, 14, !enabled ? Look.Dim : primary ? Look.OnAccent : Look.Text, FontWeight.SemiBold));
+        content.Children.Add(Look.Label(key, 11, primary && enabled ? Look.OnAccentSoft : Look.Dim));
+        Button button = Look.Paint(new Button
         {
-            if (play.Story is { } story)
-            {
-                PlayStory(story);
-            }
-        });
-    }
-
-    /// <summary>툴 줄의 큰 단추 — 위에 그림, 아래에 이름(크게)과 작은 글.</summary>
-    private static Button Tile(string icon, IBrush brush, string label, TextBlock sub, bool primary, bool narrow)
-    {
-        Control mark = Look.Icon(icon, brush, primary ? 24 : 22, fill: primary);
-        mark.HorizontalAlignment = HorizontalAlignment.Left;
-        mark.VerticalAlignment = VerticalAlignment.Top;
-
-        StackPanel words = new() { Spacing = 2, VerticalAlignment = VerticalAlignment.Bottom };
-        words.Children.Add(new TextBlock { Text = label, FontSize = 17, FontWeight = FontWeight.Bold });
-        words.Children.Add(sub);
-
-        Grid face = new() { RowDefinitions = new RowDefinitions("*,Auto") };
-        face.Children.Add(mark);
-        Grid.SetRow(words, 1);
-        face.Children.Add(words);
-
-        Button tile = Look.Paint(new Button
-        {
-            Content = face,
-            Height = narrow ? 88 : 108,
-            Padding = new Thickness(16),
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            VerticalContentAlignment = VerticalAlignment.Stretch,
+            Content = content, Height = 40, Padding = new Thickness(14, 0), IsEnabled = enabled,
         }, primary ? ButtonKind.Primary : ButtonKind.Outline);
-        tile.CornerRadius = new CornerRadius(12);
-        tile.FontWeight = FontWeight.Normal;
-
         if (!primary)
         {
-            tile.Resources["ButtonBackground"] = Look.Tile;
-            tile.Resources["ButtonBackgroundPointerOver"] = Look.TileHover;
-            tile.Resources["ButtonBorderBrush"] = Look.TileLine;
+            button.Resources["ButtonBackground"] = Look.Brush("#303B54");
+            button.Resources["ButtonBorderBrush"] = Look.Brush("#495472");
+            button.Resources["ButtonBackgroundPointerOver"] = Look.Brush("#414E70");
         }
-
-        return tile;
+        return button;
     }
 
-    private Control BuildStories(ProjectView project)
+    private Control BuildProjectTools(WorkbenchView bench)
     {
-        StackPanel section = new() { Spacing = 8 };
-        StackPanel title = new() { Orientation = Orientation.Horizontal, Spacing = 12 };
-        title.Children.Add(Look.Label("이야기", 15, Look.Text, FontWeight.Bold));
-        title.Children.Add(Look.Label($"{KedProject.StoriesFolderName}\\ 아래의 폴더 — 새 이야기는 「쓰기」에서 만든다", 12, Look.Faint));
-        section.Children.Add(title);
-
-        if (project.Stories.Count == 0)
+        StackPanel section = new() { Spacing = 12 };
+        Grid grid = new() { ColumnDefinitions = new(_narrow ? "*,12,*" : "*"), RowDefinitions = new(_narrow ? "Auto" : "Auto,10,Auto") };
+        int index = 0;
+        foreach (WorkbenchTool tool in bench.Tools.Where(t => t.Role is ToolsFile.AssetsRole or ToolsFile.RiggerRole))
         {
-            section.Children.Add(Look.Frame(new Border
+            var (icon, color, key) = ToolLook(tool.Role);
+            Grid content = new() { ColumnDefinitions = new("34,*,Auto") };
+            Control symbol = Look.Icon(icon, color, 23);
+            content.Children.Add(symbol);
+            TextBlock sub = Trim(_toolRow.AddLine(tool.Sub, 12, Look.Dim));
+            sub.IsVisible = !_narrow;
+            _toolSubs.Add(sub);
+            string label = tool.Label + (!tool.Installed ? " 받기" : bench.Choices(tool.Role).Count > 1 ? " ▾" : "");
+            StackPanel text = new() { Spacing = 3, Children = { Look.Label(label, 15, Look.Text, FontWeight.SemiBold), sub } };
+            Grid.SetColumn(text, 1);
+            content.Children.Add(text);
+            TextBlock shortcut = Look.Label(key, 12, Look.Dim);
+            Grid.SetColumn(shortcut, 2);
+            content.Children.Add(shortcut);
+            Button button = Look.Paint(new Button
             {
-                Padding = new Thickness(16, 16),
-                Child = _workbenchHead.AddLine(
-                    $"아직 이야기가 없다 — 「쓰기」(Story Director)의 「새 프로젝트…」로 이 프로젝트의 {KedProject.StoriesFolderName}\\<이야기 이름> 폴더에 만든다", 13, Look.Dim),
-            }));
+                Content = content, Padding = new Thickness(14, _narrow ? 9 : 12), HorizontalAlignment = HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            }, ButtonKind.Outline);
+            ToolTip.SetTip(button, tool.Sub);
+            button.Resources["ButtonBackground"] = Look.Panel;
+            Grid.SetColumn(button, _narrow ? index : 0);
+            Grid.SetRow(button, _narrow ? 0 : index);
+            grid.Children.Add(_toolRow.Track(tool.Label, button, () => OpenTool(bench, tool, button)));
+            index += 2;
+        }
+
+        if (!_narrow)
+        {
+            section.Children.Add(Look.Label("프로젝트 도구", 17, Look.Text, FontWeight.SemiBold));
+        }
+        section.Children.Add(grid);
+        return section;
+    }
+
+    private Control? BuildMotionFiles(WorkbenchView bench)
+    {
+        if (bench.Project.MotionFiles.Count == 0 || bench.Tools.FirstOrDefault(t => t.Role == ToolsFile.RiggerRole) is not { } rig)
+        {
+            return null;
+        }
+
+        StackPanel files = new() { Spacing = 2 };
+        files.Children.Add(Look.Label("몸짓 저작본", 13, Look.Dim, FontWeight.SemiBold));
+        foreach (string file in bench.Project.MotionFiles)
+        {
+            string name = Path.GetFileName(file);
+            CardView view = new(name);
+            _motionViews.Add(view);
+            Button open = view.AddButton("몸짓에서 열기", () => OpenTool(bench, rig, null, file), ButtonKind.Text);
+            open.Content = Trim(view.AddLine(name, 13, Look.LinkText), file);
+            open.Padding = new Thickness(0, 5);
+            open.HorizontalContentAlignment = HorizontalAlignment.Left;
+            open.HorizontalAlignment = HorizontalAlignment.Stretch;
+            view.Root = open;
+            files.Children.Add(open);
+        }
+        return files;
+    }
+
+    private Control BuildStories(WorkbenchView bench)
+    {
+        StackPanel section = new() { Spacing = 12 };
+        StackPanel heading = Across(10);
+        heading.Children.Add(Look.Label("이야기", 17, Look.Text, FontWeight.SemiBold));
+        heading.Children.Add(Look.Badge(bench.Project.Stories.Count.ToString()));
+        section.Children.Add(heading);
+        if (bench.Project.Stories.Count == 0)
+        {
+            TextBlock empty = _workbenchHead.AddLine("아직 이야기가 없습니다. 원고를 저장한 뒤 F5로 새로 고치세요.", 14, Look.Soft);
+            empty.Margin = new Thickness(20, 24);
+            section.Children.Add(Look.Frame(empty, Look.Panel));
             return section;
         }
 
         StackPanel rows = new();
-
-        foreach (ProjectStory story in project.Stories)
+        Grid header = StoryColumns();
+        header.Background = Look.PanelHead;
+        header.Height = _narrow ? 32 : 38;
+        string[] labels = ["이름", "원고", "연출", "재생 데이터", "바로 열기"];
+        for (int i = 0; i < labels.Length; i++)
         {
-            CardView view = BuildStory(story, first: rows.Children.Count == 0);
-            _storyViews.Add(view);
-            rows.Children.Add(view.Root);
+            TextBlock label = Look.Label(labels[i], 12, Look.Dim, FontWeight.Medium);
+            label.Margin = new Thickness(i == 0 ? 18 : i == 4 ? 21 : 0, 0, 0, 0);
+            Grid.SetColumn(label, i);
+            header.Children.Add(label);
         }
-
+        rows.Children.Add(header);
+        foreach (ProjectStory story in bench.Project.Stories)
+        {
+            rows.Children.Add(BuildStoryRow(bench, story));
+        }
         section.Children.Add(Look.Frame(rows, Look.Panel));
         return section;
     }
 
-    private CardView BuildStory(ProjectStory story, bool first)
+    private static Grid StoryColumns() => new() { ColumnDefinitions = new("1.35*,*,102,94,116") };
+
+    private Control BuildStoryRow(WorkbenchView bench, ProjectStory story)
     {
-        CardView view = new(story.Name);
+        bool selected = bench.Current == story;
+        CardView view = new(story.Name) { Primary = () => Choose(bench, story) };
+        _storyViews.Add(view);
+        Grid row = StoryColumns();
+        row.Height = _narrow ? 48 : 58;
+        Button select = Look.Paint(new Button
+        {
+            HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch,
+            Padding = new Thickness(0),
+        }, ButtonKind.Text);
+        select.CornerRadius = new CornerRadius(0);
+        select.Resources["ButtonBackground"] = selected ? Look.Selected : Look.Transparent;
+        select.Resources["ButtonBackgroundPointerOver"] = selected ? Look.InfoLine : Look.TileHover;
+        select.Click += (_, _) => view.Open();
+        AutomationProperties.SetName(select, $"{story.Name} · {(selected ? "작업 중" : "선택")}");
+        Grid.SetColumnSpan(select, 4);
+        row.Children.Add(select);
+        Grid name = new() { ColumnDefinitions = new("40,*"), IsHitTestVisible = false };
+        if (selected)
+        {
+            name.Children.Add(new Border { Width = 3, Height = 30, Background = Look.Accent, HorizontalAlignment = HorizontalAlignment.Left });
+        }
+        name.Children.Add(Look.Icon(selected ? "M4 12l5 5L20 6" : Look.SampleIcon, selected ? Look.Accent : Look.Dim, 17, 2));
+        TextBlock title = Trim(view.AddLine(story.Name, 14, selected ? Look.LinkText : Look.Text, FontWeight.SemiBold));
+        title.Margin = new Thickness(0, 0, 12, 0);
+        Grid.SetColumn(title, 1);
+        name.Children.Add(title);
+        row.Children.Add(name);
 
-        TextBlock name = view.AddLine(story.Name, 15, Look.Text, FontWeight.Medium);
-        name.Width = _narrow ? 150 : 200;
-        name.TextTrimming = TextTrimming.CharacterEllipsis;
-        name.TextWrapping = TextWrapping.NoWrap;
+        string manuscript = story.Manuscripts.Count switch
+        {
+            0 => "없음",
+            1 => Path.GetFileName(story.Manuscript)!,
+            int n => $"{n}개 · 선택",
+        };
+        string stage = story.HasStaging ? "폴더 있음" : story.HasDialogue ? "연출 시작" : "대사 내보내기";
+        string game = story.HasGame ? "있음" : "없음";
+        AddCell(1, manuscript, story.Manuscripts.Count switch { 0 => Look.Dim, 1 => Look.Soft, _ => Look.LinkText });
+        AddCell(2, stage, story.HasStaging ? Look.Soft : story.HasDialogue ? Look.LinkText : Look.TodoText);
+        AddCell(3, game, story.HasGame ? Look.OkText : Look.Dim);
+        ToolTip.SetTip(select, string.Join("\n", story.Manuscripts.Prepend(story.Folder).Append("클릭하여 작업할 이야기로 선택")));
 
-        StackPanel chips = new() { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
-        chips.Children.Add(Chip(view, story.Manuscript is not null ? "원고 ✓" : "원고 없음", story.Manuscript is not null ? null : Look.Faint,
-            story.Manuscript is { } path ? Path.GetFileName(path) : "원고(*.vnproject.json)가 꼭 하나일 때 「쓰기」가 그것을 연다"));
-        chips.Children.Add(Chip(view, story.HasStaging ? "연출 층 ✓" : "연출 층 없음", story.HasStaging ? null : Look.Faint, null));
-        chips.Children.Add(story.HasGame
-            ? Chip(view, "틀 수 있음", Look.OkText, null, Look.OkChip)
-            : Chip(view, "틀 것이 없음", Look.Faint, "「쓰기」에서 저장하면 game 폴더에 생긴다"));
-
-        StackPanel buttons = new() { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
-        buttons.Children.Add(view.AddButton("쓰기", () => OpenWith(ToolsFile.WriterRole, story.Manuscript ?? story.Folder, story.Name), ButtonKind.Text));
-        buttons.Children.Add(view.AddButton("연출", () => OpenWith(ToolsFile.StagerRole, story.Folder, story.Name), ButtonKind.Text));
-
-        Button play = view.AddButton("▶ 재생", () => PlayStory(story.Name), ButtonKind.Link);
-        play.BorderBrush = Look.InfoLine;
-        play.BorderThickness = new Thickness(1);
-        play.IsEnabled = story.HasGame;
-        ToolTip.SetTip(play, story.HasGame
-            ? "플레이어에서 이 이야기를 처음부터 튼다 — 켜져 있으면 그 플레이어로 보낸다"
-            : "틀 것이 아직 없다 — 「쓰기」에서 저장하면 game 폴더에 생긴다");
-        buttons.Children.Add(play);
-
-        DockPanel body = new();
-        DockPanel.SetDock(name, Dock.Left);
-        DockPanel.SetDock(buttons, Dock.Right);
-        body.Children.Add(name);
-        body.Children.Add(buttons);
-        body.Children.Add(chips);
-
+        StackPanel actions = Across(2);
+        foreach (WorkbenchTool tool in bench.Tools.Where(t => t.Role is ToolsFile.WriterRole or ToolsFile.StagerRole))
+        {
+            var (icon, color, _) = ToolLook(tool.Role);
+            bool enabled = tool.Role != ToolsFile.StagerRole || story.CanStage;
+            Button action = RowAction(icon, color, enabled ? $"{story.Name} · {tool.Label}" : "「쓰기」에서 대사를 먼저 내보내세요.", enabled);
+            actions.Children.Add(view.Track(tool.Label, action, () =>
+            {
+                if (enabled && Choose(bench, story))
+                {
+                    _toolRow.Click(tool.Label);
+                }
+            }));
+        }
+        Button play = RowAction(Look.PlayIcon, Look.LinkText, story.HasGame ? $"{story.Name} 재생 · 작업 대상 유지" : "재생 데이터 없음", story.HasGame);
+        actions.Children.Add(view.Track("▶ 재생", play, () => PlayStory(bench, story)));
+        Grid.SetColumn(actions, 4);
+        row.Children.Add(actions);
         view.Root = new Border
         {
-            Padding = new Thickness(16, 12),
-            BorderBrush = Look.Line,
-            BorderThickness = new Thickness(0, first ? 0 : 1, 0, 0),
-            Child = body,
+            BorderThickness = new Thickness(0, 1, 0, 0), BorderBrush = Look.Line, Background = selected ? Look.Selected : Look.Transparent, Child = row,
         };
+        return view.Root;
 
-        return view;
+        void AddCell(int column, string message, IBrush color)
+        {
+            TextBlock cell = Trim(view.AddLine(message, 12, color));
+            cell.IsHitTestVisible = false;
+            cell.Margin = new Thickness(0, 0, 9, 0);
+            Grid.SetColumn(cell, column);
+            row.Children.Add(cell);
+        }
     }
 
-    private static Border Chip(CardView view, string text, IBrush? brush, string? tip, IBrush? background = null)
+    private static Button RowAction(string icon, IBrush color, string tip, bool enabled)
     {
-        Border chip = new()
+        Button button = Look.Paint(new Button
         {
-            Background = background ?? Look.Chip,
-            CornerRadius = new CornerRadius(6),
-            Padding = new Thickness(8, 3),
-            Child = view.AddLine(text, 12, brush ?? Look.Soft),
-        };
-
-        if (tip is not null)
-        {
-            ToolTip.SetTip(chip, tip);
-        }
-
-        return chip;
+            Content = Look.Icon(icon, enabled ? color : Look.Faint, 17, fill: icon == Look.PlayIcon),
+            Width = 34, Height = 34, Padding = new Thickness(0), IsEnabled = enabled,
+            HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center,
+        }, ButtonKind.Text);
+        AutomationProperties.SetName(button, tip);
+        ToolTip.SetTip(button, tip);
+        return button;
     }
 
-    private Control BuildMotions(ProjectView project)
+    private bool Choose(WorkbenchView bench, ProjectStory story)
     {
-        StackPanel section = new() { Spacing = 8 };
-        section.Children.Add(Look.Label("몸짓 · 이모지", 15, Look.Text, FontWeight.Bold));
-
-        StackPanel rows = new();
-
-        foreach (string file in project.MotionFiles)
-        {
-            string name = Path.GetFileName(file);
-            CardView view = new(name);
-
-            TextBlock path = view.AddLine($"{KedProject.MotionsFolderName}\\{name}", 13, Look.Soft);
-            path.FontFamily = Look.Mono;
-
-            Button open = view.AddButton("몸짓에서 열기", () => OpenWith(ToolsFile.RiggerRole, file, name), ButtonKind.Text);
-
-            DockPanel body = new();
-            DockPanel.SetDock(open, Dock.Right);
-            body.Children.Add(open);
-            body.Children.Add(path);
-
-            view.Root = new Border
-            {
-                Padding = new Thickness(16, 12),
-                BorderBrush = Look.Line,
-                BorderThickness = new Thickness(0, rows.Children.Count == 0 ? 0 : 1, 0, 0),
-                Child = body,
-            };
-
-            _motionViews.Add(view);
-            rows.Children.Add(view.Root);
-        }
-
-        section.Children.Add(Look.Frame(rows, Look.Panel));
-        return section;
-    }
-
-    // ── 누른 뒤의 일 ────────────────────────────────────────────────────────
-
-    /// <summary>이야기를 튼다 — 틀었으면 작업대를 다시 짓는다(「▶ 재생」이 마지막에 튼 이야기를 가리킨다).</summary>
-    private void PlayStory(string story)
-    {
-        if (_session is null)
-        {
-            return;
-        }
-
-        PlayResult result = _session.Play(story);
-
-        if (result.Ok)
+        if (!_session!.SelectStory(bench.Project.Folder, story.Name))
         {
             Rebuild();
+            SetStatus("이야기를 찾을 수 없습니다. 목록에서 다시 선택하세요.");
+            return false;
         }
+        if (bench.Current != story)
+        {
+            Rebuild();
+            SetStatus($"작업 중 · {story.Name}");
+        }
+        return true;
+    }
 
+    private void PlayStory(WorkbenchView bench, ProjectStory? story)
+    {
+        if (story is not { HasGame: true })
+        {
+            SetStatus(bench.Play.Sub);
+            return;
+        }
+        PlayResult result = _session!.Play(story.Name, bench.Project.Folder);
         SetStatus(result.Message);
     }
 
-    /// <summary>
-    /// 툴 줄의 단추 — 깔려 있으면 지금 프로젝트로 연다. 깔리지 않았으면 툴 화면의 그 줄로 간다(받을 곳).
-    /// </summary>
-    private void OpenTool(WorkbenchTool tool)
+    private void OpenTool(WorkbenchView bench, WorkbenchTool tool, Button? anchor, string? file = null)
     {
-        if (_session is null)
+        IReadOnlyList<string> files = bench.Choices(tool.Role);
+        if (tool.Problem is { } problem && files.Count < 2)
         {
+            SetStatus($"{tool.Title} — {problem}");
             return;
         }
-
         if (!tool.Installed)
         {
             _focusTool = tool.Tool;
@@ -412,21 +490,30 @@ public sealed partial class MainWindow
             SetStatus($"{tool.Title} — 깔려 있지 않다. 여기서 받는다");
             return;
         }
-
-        RunResult result = _session.OpenTool(tool.Role);
-        SetStatus(result.Ok ? $"{tool.Title} — 열었다: {tool.What}" : $"{tool.Title} — {result.Reason}");
-    }
-
-    /// <summary>이야기 줄 · 몸짓 줄의 단추 — 그 일을 맡은 툴을 열 것과 함께 연다.</summary>
-    private void OpenWith(string role, string path, string what)
-    {
-        if (_session is null)
+        if (file is null && anchor is not null && files.Count > 1)
         {
+            MenuFlyout menu = new();
+            _choices = new CardView(tool.Role);
+            foreach (string choice in files)
+            {
+                MenuItem item = _choices.AddMenuItem(menu, Path.GetFileName(choice), () => OpenTool(bench, tool, null, choice));
+                item.Header = Trim(Look.Label(Path.GetFileName(choice), 13, Look.Text), choice);
+                item.MaxWidth = 500;
+            }
+            // 이야기 줄을 눌러 작업대를 다시 지었다면 새 단추가 배치된 뒤에 펼친다.
+            if (anchor.IsLoaded)
+            {
+                menu.ShowAt(anchor);
+            }
+            else
+            {
+                anchor.Loaded += (_, _) => menu.ShowAt(anchor);
+            }
             return;
         }
 
-        string title = _session.ToolTitle(role) ?? role;
-        RunResult result = _session.OpenWith(role, path);
-        SetStatus(result.Ok ? $"{title} — 열었다: {what}" : $"{title} — {result.Reason}");
+        RunResult result = _session!.OpenTool(tool.Role, file, bench);
+        string what = file is null ? tool.What : Path.GetFileName(file);
+        SetStatus(result.Ok ? $"{tool.Title} — 열었다: {what}" : $"{tool.Title} — {result.Reason}");
     }
 }

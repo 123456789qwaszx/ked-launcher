@@ -2,7 +2,6 @@ namespace Kl.Core;
 
 /// <summary>
 /// 작업대의 툴 줄의 단추 하나(docs/SPEC.md §8.4) — 지금 작업대의 프로젝트로 맡은 툴을 연다.
-/// 넘기는 것은 명세 §6.2 그대로다(툴이 프로젝트 폴더를 받는 통일은 다음 일 — 계획 §8.8 U4).
 /// </summary>
 /// <param name="Role">맡은 일(<c>tools.json</c>의 <c>roles</c>) — <c>writer</c> · <c>assets</c> · <c>stager</c> · <c>rigger</c>.</param>
 /// <param name="Label">단추의 이름 — 쓰기 · 재료 · 연출 · 몸짓.</param>
@@ -21,7 +20,7 @@ public sealed record WorkbenchTool(string Role, string Label, string Tool, strin
 }
 
 /// <summary>
-/// 작업대의 「▶ 재생」(docs/SPEC.md §8.4) — 이야기가 하나면 그것, 여럿이면 마지막에 튼 이야기(처음이면 틀 수 있는 첫 이야기).
+/// 작업 중인 이야기의 재생 데이터와 안내 문구.
 /// </summary>
 /// <param name="Story">틀 이야기 — 이야기가 없으면 <c>null</c>.</param>
 /// <param name="CanPlay">틀 것이 있다(<c>game/story/&lt;이야기&gt;</c>).</param>
@@ -29,9 +28,18 @@ public sealed record WorkbenchTool(string Role, string Label, string Tool, strin
 public sealed record WorkbenchPlay(string? Story, bool CanPlay, string Sub);
 
 /// <summary>작업대 하나 — 프로젝트와 툴 줄(쓰기 · 재료 · 연출 · 몸짓)과 「▶ 재생」.</summary>
-public sealed record WorkbenchView(ProjectView Project, IReadOnlyList<WorkbenchTool> Tools, WorkbenchPlay Play)
+public sealed record WorkbenchView(ProjectView Project, IReadOnlyList<WorkbenchTool> Tools, ProjectStory? Current, WorkbenchPlay Play)
 {
-    /// <summary>툴 줄의 차례와 이름 — 대사를 쓰고, 재료를 갖추고, 연출을 붙이고, 몸짓을 다듬는다(계획 Q3).</summary>
+    public bool Missing => Current is null && Project.Stories.Count > 0;
+
+    public IReadOnlyList<string> Choices(string role) => role switch
+    {
+        ToolsFile.WriterRole => Current?.Manuscripts ?? [],
+        ToolsFile.RiggerRole => Project.MotionFiles,
+        _ => [],
+    };
+
+    /// <summary>단축키 Ctrl+1 ~ 4의 차례와 이름. 화면에서는 이야기와 프로젝트로 나누어 배치한다.</summary>
     public static readonly IReadOnlyList<(string Role, string Label)> Order =
     [
         (ToolsFile.WriterRole, "쓰기"),
@@ -41,7 +49,7 @@ public sealed record WorkbenchView(ProjectView Project, IReadOnlyList<WorkbenchT
     ];
 
     /// <summary>
-    /// 툴 줄과 「▶ 재생」이 고르는 이야기 — 하나면 그것, 여럿이면 마지막에 튼 이야기(아직 있으면), 아니면 틀 수 있는 첫 이야기, 그도 없으면 첫 이야기.
+    /// 선택 기록이 없을 때만 고르는 첫 이야기 — 하나면 그것, 여럿이면 마지막에 튼 이야기(아직 있으면), 아니면 틀 수 있는 첫 이야기, 그도 없으면 첫 이야기.
     /// 이야기가 없으면 <c>null</c>.
     /// </summary>
     public static ProjectStory? FocusStory(ProjectView project, string? played)
@@ -54,22 +62,22 @@ public sealed record WorkbenchView(ProjectView Project, IReadOnlyList<WorkbenchT
                 ?? project.Stories[0],
         };
 
-    /// <summary>
-    /// 그 일의 툴에 넘길 것(docs/SPEC.md §6.2 그대로) — 「쓰기」는 고른 이야기의 원고(꼭 하나일 때 · 아니면 이야기 폴더 · 이야기가 없으면 프로젝트 폴더),
-    /// 「재료」는 프로젝트 폴더, 「연출」은 고른 이야기의 폴더(이야기가 없으면 열지 않는다), 「몸짓」은 첫 저작본(없으면 인자 없이 — 빈 문서로 뜬다).
-    /// </summary>
+    /// <summary>여러 파일 중 하나를 임의로 열지 않는다. 사용자가 파일을 고른 뒤에만 그 경로를 넘긴다.</summary>
     public static (string? Path, string What, string? Problem) Target(string role, ProjectView project, ProjectStory? focus)
         => role switch
         {
-            ToolsFile.WriterRole => focus is null
-                ? (project.Folder, project.Name, null)
-                : (focus.Manuscript ?? focus.Folder, focus.Name, null),
-            ToolsFile.StagerRole => focus is null
-                ? (null, project.Name, "연출할 이야기가 아직 없다 — 「쓰기」에서 이야기를 만든다")
-                : (focus.Folder, focus.Name, null),
-            ToolsFile.RiggerRole => project.MotionFiles.Count > 0
-                ? (project.MotionFiles[0], System.IO.Path.GetFileName(project.MotionFiles[0]), null)
-                : (null, "새 저작본 — motions 폴더에 저장한다", null),
+            ToolsFile.WriterRole or ToolsFile.StagerRole when focus is null && project.Stories.Count > 0
+                => (null, project.Name, "작업할 이야기를 다시 선택한다"),
+            ToolsFile.WriterRole when focus is null => (project.Folder, project.Name, null),
+            ToolsFile.WriterRole when focus.Manuscripts.Count > 1 => (null, focus.Name, "열 원고를 선택한다"),
+            ToolsFile.WriterRole => (focus.Manuscript ?? focus.Folder, focus.Name, null),
+            ToolsFile.StagerRole when focus is null => (null, project.Name, "연출할 이야기가 아직 없다 — 「쓰기」에서 이야기를 만든다"),
+            ToolsFile.StagerRole when !focus.CanStage => (null, focus.Name, "「쓰기」에서 대사를 먼저 내보낸다"),
+            ToolsFile.StagerRole => (focus.Folder, focus.Name, null),
+            ToolsFile.RiggerRole when project.MotionFiles.Count > 1 => (null, project.Name, "열 저작본을 선택한다"),
+            ToolsFile.RiggerRole when project.MotionFiles.Count == 1
+                => (project.MotionFiles[0], System.IO.Path.GetFileName(project.MotionFiles[0]), null),
+            ToolsFile.RiggerRole => (null, "새 저작본 — motions 폴더에 저장한다", null),
             _ => (project.Folder, project.Name, null),
         };
 }

@@ -333,8 +333,8 @@ public sealed partial class MainWindow : Window
 
             if (read.Project is { } project)
             {
-                parts.AddRange([project.Folder, project.Name, project.Player ?? string.Empty]);
-                parts.AddRange(project.Stories.Select(story => $"{story.Name}|{story.Manuscript}|{story.HasStaging}|{story.HasGame}"));
+                parts.AddRange([project.Folder, project.Name, project.Player ?? string.Empty, _session.HasExternalPlayer.ToString()]);
+                parts.AddRange(project.Stories.Select(story => $"{story.Name}|{string.Join("|", story.Manuscripts)}|{story.HasDialogue}|{story.HasStaging}|{story.HasGame}"));
                 parts.AddRange(project.MotionFiles);
             }
         }

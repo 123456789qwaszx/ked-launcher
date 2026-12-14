@@ -407,11 +407,17 @@ public sealed class LauncherSession
     /// 지금 프로젝트의 이야기를 플레이어에서 처음부터 튼다(<see cref="PlayerLink"/>). 플레이어는 런처가 깐 것(고른 판)이고,
     /// 깔지 않았으면 PC의 자리 파일이 가리키는 것이다(소스에서 지은 플레이어를 한 번 켠 PC).
     /// </summary>
-    public PlayResult Play(string story)
+    public PlayResult Play(string story, string? folder = null)
     {
         if (_state.Projects.Count == 0)
         {
             return new PlayResult(PlayOutcome.Failed, "연 프로젝트가 없다");
+        }
+
+        if ((folder is not null && folder != _state.Projects[0])
+            || Project()?.Project?.Stories.Any(item => item.Name == story && item.HasGame) != true)
+        {
+            return new PlayResult(PlayOutcome.Failed, $"{story} — 재생 데이터를 찾을 수 없다");
         }
 
         PlayResult result = _player.PlayStory(_state.Projects[0], story, PlayerExecutable());
@@ -422,6 +428,20 @@ public sealed class LauncherSession
         }
 
         return result;
+    }
+
+    public string? PlayerTool => _tools.ToolOf(ToolsFile.PlayerRole);
+    public bool HasExternalPlayer => InstalledPlayer is null && _locations?.Read(PlayerLocationName) is not null;
+
+    public bool SelectStory(string folder, string name)
+    {
+        if (Project()?.Project is not { } project || project.Folder != folder || !project.Stories.Any(item => item.Name == name))
+        {
+            return false;
+        }
+
+        _state.SelectStory(folder, name);
+        return true;
     }
 
     /// <summary>
@@ -435,7 +455,17 @@ public sealed class LauncherSession
             return null;
         }
 
-        ProjectStory? focus = WorkbenchView.FocusStory(project, _state.Played(project.Folder));
+        // 옛 기록은 최초 선택에만 쓴다. 사라진 원고를 다른 이야기로 대신 열지 않는다.
+        string? selected = _state.SelectedStory(project.Folder);
+        ProjectStory? focus = selected is null
+            ? WorkbenchView.FocusStory(project, _state.Played(project.Folder))
+            : project.Stories.FirstOrDefault(story => story.Name == selected);
+
+        if (selected is null && focus is not null)
+        {
+            _state.SelectStory(project.Folder, focus.Name);
+        }
+
         Dictionary<string, ToolCard> cards = Cards().ToDictionary(card => card.Tool, StringComparer.Ordinal);
         List<WorkbenchTool> tools = [];
 
@@ -451,7 +481,10 @@ public sealed class LauncherSession
             tools.Add(new WorkbenchTool(role, label, tool, card?.Title ?? tool, card?.Picked, path, what, problem));
         }
 
-        return new WorkbenchView(project, tools, PlayOf(focus));
+        WorkbenchPlay play = focus is null && project.Stories.Count > 0
+            ? new WorkbenchPlay(null, false, $"선택한 이야기 ‘{selected}’을 찾을 수 없다")
+            : PlayOf(focus);
+        return new WorkbenchView(project, tools, focus, play);
     }
 
     private WorkbenchPlay PlayOf(ProjectStory? focus)
@@ -461,7 +494,7 @@ public sealed class LauncherSession
         return focus switch
         {
             null => new WorkbenchPlay(null, false, "이야기가 아직 없다"),
-            { HasGame: false } => new WorkbenchPlay(focus.Name, false, $"{focus.Name} — 틀 것이 아직 없다"),
+            { HasGame: false } => new WorkbenchPlay(focus.Name, false, $"{focus.Name} — 재생 데이터가 없다"),
             _ => new WorkbenchPlay(focus.Name, true, $"{player} · {focus.Name}"),
         };
     }
@@ -469,11 +502,24 @@ public sealed class LauncherSession
     /// <summary>
     /// 툴 줄의 단추 — 지금 작업대의 프로젝트로 그 일의 툴을 연다(<see cref="WorkbenchView.Target"/>). 열지 않는 까닭이 있으면 열지 않고 그것을 돌려준다.
     /// </summary>
-    public RunResult OpenTool(string role)
+    public RunResult OpenTool(string role, string? file = null, WorkbenchView? expected = null)
     {
-        if (Workbench()?.Tools.FirstOrDefault(tool => tool.Role == role) is not { } button)
+        if (Workbench() is not { } bench || bench.Tools.FirstOrDefault(tool => tool.Role == role) is not { } button)
         {
             return new RunResult(false, "연 프로젝트가 없다");
+        }
+
+        if (expected is not null && (expected.Project.Folder != bench.Project.Folder || expected.Play.Story != bench.Play.Story
+            || (file is null && expected.Tools.FirstOrDefault(tool => tool.Role == role)?.Path != button.Path)))
+        {
+            return new RunResult(false, "열 대상이 바뀌었다 — 새로 고침 후 다시 선택한다");
+        }
+
+        if (file is not null)
+        {
+            return bench.Choices(role).Contains(file)
+                ? OpenWith(role, file)
+                : new RunResult(false, "선택한 파일을 찾을 수 없다");
         }
 
         if (button.Problem is { } problem)

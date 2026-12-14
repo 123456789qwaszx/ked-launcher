@@ -26,6 +26,7 @@ public sealed class LauncherState
     private readonly Dictionary<string, ToolVersion> _picked = new(StringComparer.Ordinal);
     private readonly List<string> _projects = [];
     private readonly Dictionary<string, DateTimeOffset> _opened = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string> _selected = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> _played = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>기억하는 프로젝트의 수 — 넘으면 오래된 것부터 잊는다(v0.3.0부터 20 — 전엔 8).</summary>
@@ -80,14 +81,21 @@ public sealed class LauncherState
                     state.Window = placement.IsSane ? placement : null;
                 }
 
-                // 마지막에 튼 이야기(v0.3.0부터) — 작업대의 「▶ 재생」이 고른다.
-                if (root["played"] is JsonObject played)
+                ReadStories("played", state._played);
+                ReadStories("selectedStory", state._selected);
+
+                void ReadStories(string key, Dictionary<string, string> stories)
                 {
-                    foreach ((string folder, JsonNode? value) in played)
+                    if (root[key] is not JsonObject entries)
+                    {
+                        return;
+                    }
+
+                    foreach ((string folder, JsonNode? value) in entries)
                     {
                         if (state.Remembers(folder) && value?.GetValueKind() == JsonValueKind.String && value.GetValue<string>() is { Length: > 0 } story)
                         {
-                            state._played[folder] = story;
+                            stories[folder] = story;
                         }
                     }
                 }
@@ -142,14 +150,21 @@ public sealed class LauncherState
     public string? Played(string folder) => _played.TryGetValue(folder, out string? story) ? story : null;
 
     /// <summary>그 프로젝트에서 이 이야기를 틀었다고 적는다 — 기억하는 프로젝트만. 쓰지 못해도 던지지 않는다.</summary>
-    public void SetPlayed(string folder, string story)
+    public void SetPlayed(string folder, string story) => RememberStory(_played, folder, story);
+
+    /// <summary>비교 재생과 무관하게 프로젝트마다 작업할 이야기를 기억한다.</summary>
+    public string? SelectedStory(string folder) => _selected.GetValueOrDefault(folder);
+
+    public void SelectStory(string folder, string story) => RememberStory(_selected, folder, story);
+
+    private void RememberStory(Dictionary<string, string> stories, string folder, string story)
     {
-        if (!Remembers(folder) || (_played.TryGetValue(folder, out string? known) && known == story))
+        if (!Remembers(folder) || stories.GetValueOrDefault(folder) == story)
         {
             return;
         }
 
-        _played[folder] = story;
+        stories[folder] = story;
         Save();
     }
 
@@ -167,6 +182,7 @@ public sealed class LauncherState
             {
                 _opened.Remove(forgotten);
                 _played.Remove(forgotten);
+                _selected.Remove(forgotten);
             }
 
             _projects.RemoveRange(MaxProjects, _projects.Count - MaxProjects);
@@ -182,6 +198,7 @@ public sealed class LauncherState
         {
             _opened.Remove(folder);
             _played.Remove(folder);
+            _selected.Remove(folder);
             Save();
         }
     }
@@ -238,6 +255,7 @@ public sealed class LauncherState
         }
 
         JsonObject played = [];
+        JsonObject selected = [];
 
         foreach (string folder in _projects)
         {
@@ -245,9 +263,14 @@ public sealed class LauncherState
             {
                 played[folder] = story;
             }
+
+            if (SelectedStory(folder) is { } choice)
+            {
+                selected[folder] = choice;
+            }
         }
 
-        JsonObject root = new() { ["format"] = Format, ["picked"] = picked, ["projects"] = projects, ["opened"] = opened, ["played"] = played };
+        JsonObject root = new() { ["format"] = Format, ["picked"] = picked, ["projects"] = projects, ["opened"] = opened, ["played"] = played, ["selectedStory"] = selected };
 
         if (Window is { } window)
         {

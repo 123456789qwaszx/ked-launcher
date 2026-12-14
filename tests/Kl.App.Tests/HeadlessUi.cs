@@ -81,7 +81,7 @@ internal static class RenderShots
 
     public static bool Enabled => Directory is not null;
 
-    public static AppBuilder UseSkiaIfRendering(this AppBuilder builder) => Enabled ? builder.UseSkia() : builder;
+    public static AppBuilder UseSkiaIfRendering(this AppBuilder builder) => Enabled ? builder.WithInterFont().UseSkia() : builder;
 
     public static void Save(TopLevel window, string name)
     {
