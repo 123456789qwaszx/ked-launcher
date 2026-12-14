@@ -1,3 +1,6 @@
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
 using Avalonia.VisualTree;
 using Avalonia.Input;
 using Avalonia.Threading;
@@ -624,6 +627,54 @@ public sealed class ProjectWindowTests
                 window.Height = 720;
                 Dispatcher.UIThread.RunJobs();
                 RenderShots.Save(window, "workbench-820");
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [Fact]
+    public void 이야기_이름이_길어도_실행_단추_세_개가_한_줄에_들어간다()
+    {
+        using Bench bench = new();
+        string project = FakeProject.Make(bench.Work);
+        FakeProject.AddStory(project, new string('별', 48), staging: true, game: true);
+        FakeProject.AddStory(project, "둘째");
+        LauncherSession session = bench.Open();
+        session.OpenProject(project);
+
+        HeadlessUi.Run(() =>
+        {
+            MainWindow window = new(session, null, refreshOnOpen: false);
+            window.Show();
+            try
+            {
+                foreach (int width in new[] { 1280, 820, 1040 })
+                {
+                    window.Width = width;
+                    Dispatcher.UIThread.RunJobs();
+                    Control toolbar = window.ToolRow.Root;
+                    Button[] buttons = toolbar.GetVisualDescendants().OfType<Button>().ToArray();
+                    Button picker = Assert.Single(buttons, button => button.Flyout is not null);
+                    Button[] actions = buttons.Where(button => button != picker).ToArray();
+                    Assert.Equal(new[] { "Ctrl+1", "Ctrl+3", "Ctrl+R" }, actions.Select(AutomationProperties.GetAcceleratorKey));
+                    double right = picker.TranslatePoint(new Point(picker.Bounds.Width, 0), toolbar)!.Value.X;
+                    double top = actions[0].TranslatePoint(default, toolbar)!.Value.Y;
+                    foreach (Button button in actions)
+                    {
+                        Point position = button.TranslatePoint(default, toolbar)!.Value;
+                        Assert.Equal(top, position.Y);
+                        Assert.True(button.Bounds.Width > 0 && right <= position.X);
+                        right = position.X + button.Bounds.Width;
+                    }
+                    Assert.True(right <= toolbar.Bounds.Width);
+                    if (width == 1040)
+                    {
+                        RenderShots.Save(window, "workbench-1040");
+                    }
+                }
             }
             finally
             {
