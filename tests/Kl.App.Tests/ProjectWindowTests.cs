@@ -403,7 +403,7 @@ public sealed class ProjectWindowTests
                 Assert.Equal(new[] { "--create-story", Path.Combine(empty, "stories", "MainStory") }, bench.Starter.Arguments[^1].ToArray());
 
                 row.Click("몸짓");
-                Assert.Empty(bench.Starter.Arguments[^1]);
+                Assert.Equal(new[] { "--project=" + empty }, bench.Starter.Arguments[^1].ToArray());
                 Assert.Equal("Character Rig — 열었다: 새 저작본 — motions 폴더에 저장한다", window.StatusText);
             }
             finally

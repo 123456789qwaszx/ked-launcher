@@ -11,6 +11,7 @@
   },
   "programs": {
     "player": { "tool": "ked-presentation-runtime", "file": "KedPlayer.exe" },
+    "rigger": { "tool": "ked-motion-tool-characterRig", "file": "Mt.App.exe" },
     "st": { "tool": "ked-story-tools", "file": "st.exe" }
   },
   "guide": "https://github.com/123456789qwaszx/ked-launcher/blob/main/docs/GUIDE.md",

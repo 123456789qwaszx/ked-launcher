@@ -644,7 +644,9 @@ public sealed class LauncherSession
         }
 
         return ToolCard.Pick(_installed.List(button.Tool), _state.Picked(button.Tool)) is { } picked
-            ? Record(_runner.Run(picked))
+            ? Record(role == ToolsFile.RiggerRole
+                ? _runner.Run(picked, "--project=" + bench.Project.Folder)
+                : _runner.Run(picked))
             : new RunResult(false, "그 툴이 깔려 있지 않다 — 「툴」에서 받는다");
     }
 
