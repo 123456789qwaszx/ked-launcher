@@ -173,7 +173,7 @@ public sealed partial class MainWindow
                 : "이름을 정하면 Story Director에서 첫 대사를 작성할 수 있습니다.";
             intro.Children.Add(_workbenchHead.AddLine(help, Look.Detail, Look.Soft));
             Control body = !bench.Missing && writer != null
-                ? LibraryBar(intro, _workbenchHead.AddButton("첫 이야기 만들기", () => PrepareTool(bench, writer, create: true), ButtonKind.Primary))
+                ? ActionBar(intro, _workbenchHead.AddButton("첫 이야기 만들기", () => PrepareTool(bench, writer, create: true), ButtonKind.Primary))
                 : intro;
             return new Border { Background = Look.Tile, Padding = new Thickness(20, 18), Child = body };
         }
@@ -213,7 +213,7 @@ public sealed partial class MainWindow
         Button play = StoryAction("미리보기", bench.Play.CanPlay, primary: true);
         ToolTip.SetTip(play, bench.Play.Sub);
         actions.Children.Add(_toolRow.Track("미리보기", play, () => PlayStory(bench, current)));
-        var toolbar = LibraryBar(target, actions);
+        var toolbar = ActionBar(target, actions);
         _toolRow.Root = toolbar;
         var finish = Across(6);
         if (current.Manuscript != null)
@@ -221,7 +221,7 @@ public sealed partial class MainWindow
         finish.Children.Add(_workbenchHead.AddButton("작품 내보내기", () => OpenDistribution(bench)));
         var caption = Look.Label(hint ?? string.Empty, Look.Detail, Look.Soft);
         caption.TextWrapping = TextWrapping.Wrap;
-        var panel = new StackPanel { Spacing = 12, Children = { toolbar, LibraryBar(caption, finish) } };
+        var panel = new StackPanel { Spacing = 12, Children = { toolbar, ActionBar(caption, finish) } };
         return new Border
         {
             Background = Look.Tile, Padding = new Thickness(_narrow ? 16 : 20, 14),

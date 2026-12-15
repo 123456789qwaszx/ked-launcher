@@ -43,10 +43,32 @@ public sealed partial class MainWindow
         }));
         var import = head.AddButton("패키지 열기…", PickPackage, ButtonKind.Outline);
         import.IsEnabled = !_libraryBusy;
-        actions.Children.Add(import);
-        actions.Children.Add(head.AddButton("새 작품 만들기", () => Navigate(Screen.Studio), ButtonKind.Primary));
-        page.Children.Add(LibraryBar(head.AddLine("보관함", Look.PageTitle, Look.Text, FontWeight.Bold), actions));
-        page.Children.Add(head.AddLine("마켓과 내 프로젝트에서 모은 원고와 에셋을 조합해 작품을 만드세요.", Look.BodySize, Look.Dim));
+        var library = session.StudioContents();
+        bool empty = !_fromProject && library.Items.Count == 0;
+        bool canCreate = library.Items.Any(part => part.Item.Unit.Kind == "원고");
+        if (!empty) actions.Children.Add(import);
+        if (canCreate) actions.Children.Add(head.AddButton("새 작품 만들기", () => Navigate(Screen.Studio), ButtonKind.Primary));
+        page.Children.Add(ActionBar(head.AddLine("보관함", Look.PageTitle, Look.Text, FontWeight.Bold), actions));
+
+        if (empty)
+        {
+            _libraryQuery = "";
+            LibrarySearch = new();
+            if (project != null)
+                actions.Children.Insert(0, head.AddButton("프로젝트 편집", () => Navigate(Screen.Workbench), ButtonKind.Text));
+            AddLibraryMessages(page, head, library.Problems);
+            var buttons = Across(8);
+            buttons.Children.Add(SourceButton(head, project));
+            buttons.Children.Add(import);
+            if (session.MarketContents().Items.Count > 0)
+                buttons.Children.Add(head.AddButton("마켓 둘러보기", () => { _marketQuery = ""; Navigate(Screen.Market); }, ButtonKind.Text));
+            page.Children.Add(CollectionPrompt("보관함이 비어 있습니다",
+                project == null ? "프로젝트에서 원고와 에셋을 가져오거나 패키지 파일을 여세요."
+                    : $"‘{project.Name}’에서 원고와 에셋을 가져오거나 패키지 파일을 여세요.", buttons));
+            return Page(page, top: 24);
+        }
+        if (!canCreate && !_fromProject)
+            page.Children.Add(head.AddLine("새 작품을 만들려면 원고 한 편을 보관함에 담으세요.", Look.BodySize, Look.Dim));
 
         StackPanel context = new() { Spacing = 3 };
         context.Children.Add(Trim(head.AddLine(project?.Name ?? "프로젝트를 선택하세요", Look.SectionTitle, Look.Text, FontWeight.SemiBold)));
@@ -62,6 +84,7 @@ public sealed partial class MainWindow
             {
                 var option = head.AddMenuItem(menu, row.Name, () =>
                 {
+                    if (_fromProject) { OpenLibrarySource(row.Folder); return; }
                     var result = session.OpenProject(row.Folder);
                     if (result.Problem != null) SetStatus(result.Problem);
                     Rebuild();
@@ -81,7 +104,7 @@ public sealed partial class MainWindow
         }
         choose.IsEnabled = !_libraryBusy;
         links.Children.Add(choose);
-        var projectBox = Look.Frame(LibraryBar(context, links), Look.Panel);
+        var projectBox = Look.Frame(ActionBar(context, links), Look.Panel);
         projectBox.Padding = Look.RowPadding;
         page.Children.Add(projectBox);
 
@@ -106,16 +129,6 @@ public sealed partial class MainWindow
             }
             tabs.Children.Add(button);
         }
-        LibrarySearch = Look.PaintBox(new TextBox
-        {
-            PlaceholderText = "이름 · 종류 · 창작자 검색", Text = _libraryQuery, Width = _narrow ? 180 : 248,
-            Height = Look.CommandHeight, VerticalContentAlignment = VerticalAlignment.Center,
-            InnerLeftContent = new Border { Padding = new Thickness(10, 0, 0, 0), Child = Look.Icon(Look.SearchIcon, Look.Faint, 16) },
-        });
-        page.Children.Add(LibraryBar(tabs, LibrarySearch));
-        if (_libraryNotice != null)
-            page.Children.Add(head.AddLine(_libraryNotice, Look.Detail, _libraryFailed ? Look.Blocked : Look.OkText));
-
         List<(ContentUnit Unit, LibraryItem? Item)> rows = [];
         IReadOnlyList<string> problems;
         if (_fromProject && project != null)
@@ -126,7 +139,6 @@ public sealed partial class MainWindow
         }
         else
         {
-            var library = session.StudioContents();
             _received.Clear();
             foreach (var part in library.Items)
             {
@@ -135,13 +147,24 @@ public sealed partial class MainWindow
             }
             problems = library.Problems;
         }
-        if (problems.Count > 0)
+        if (rows.Count == 0)
         {
-            var warning = head.AddLine($"읽기 문제 {problems.Count}건 · {problems[0]}", Look.Detail, Look.TodoText);
-            ToolTip.SetTip(warning, string.Join("\n", problems));
-            page.Children.Add(warning);
+            _libraryQuery = "";
+            LibrarySearch = new();
+            page.Children.Add(tabs);
+            AddLibraryMessages(page, head, problems);
+            var other = Across(8);
+            var browse = head.AddButton("다른 프로젝트 열기…", PickLibrarySource);
+            browse.IsEnabled = !_libraryBusy;
+            other.Children.Add(browse);
+            page.Children.Add(CollectionPrompt("담을 수 있는 항목이 없습니다",
+                "프로젝트에서 시나리오를 작성하거나 원고와 에셋이 있는 다른 프로젝트를 여세요.", other));
+            return Page(page, top: 24);
         }
-
+        LibrarySearch = CollectionSearch("이름 · 종류 · 창작자 검색", _libraryQuery);
+        page.Children.Add(ActionBar(tabs, LibrarySearch));
+        AddLibraryMessages(page, head, problems);
+        var noResults = SearchPrompt(LibrarySearch);
         StackPanel list = new();
         page.Children.Add(Look.Frame(list, Look.Panel));
         void Filter()
@@ -152,14 +175,7 @@ public sealed partial class MainWindow
             var matches = rows.Where(r => $"{r.Unit.Kind} {r.Unit.Target} {(r.Item == null ? null : _received.GetValueOrDefault(r.Item.Id))}".Contains(query, StringComparison.OrdinalIgnoreCase)).ToList();
             if (matches.Count == 0)
             {
-                string text = query.Length > 0 ? "검색 결과가 없습니다."
-                    : _fromProject ? "이 프로젝트에 담을 수 있는 원고나 에셋이 없습니다."
-                    : project == null ? "왼쪽 마켓에서 원고나 에셋을 담거나 .kedpack 파일을 여세요."
-                    : "‘프로젝트에서 담기’를 눌러 원고나 에셋을 추가하세요.";
-                var blank = Look.Label(text, Look.BodySize, Look.Dim);
-                blank.Margin = new Thickness(24, 40);
-                blank.HorizontalAlignment = HorizontalAlignment.Center;
-                list.Children.Add(blank);
+                list.Children.Add(noResults);
                 return;
             }
             var summary = Look.Label($"{(_fromProject ? "프로젝트 항목" : "패키지")}  {matches.Count}개", Look.Detail, Look.Dim);
@@ -185,7 +201,73 @@ public sealed partial class MainWindow
         return scroll;
     }
 
-    private static DockPanel LibraryBar(Control left, Control right)
+    private void AddLibraryMessages(StackPanel page, CardView head, IReadOnlyList<string> problems)
+    {
+        if (_libraryNotice != null)
+            page.Children.Add(head.AddLine(_libraryNotice, Look.Detail, _libraryFailed ? Look.Blocked : Look.OkText));
+        if (problems.Count == 0) return;
+        var warning = head.AddLine($"읽기 문제 {problems.Count}건 · {problems[0]}", Look.Detail, Look.TodoText);
+        ToolTip.SetTip(warning, string.Join("\n", problems));
+        page.Children.Add(warning);
+    }
+
+    private Button SourceButton(CardView head, ProjectView? project)
+    {
+        var button = project == null
+            ? head.AddButton("프로젝트 폴더 선택…", PickLibrarySource, ButtonKind.Primary)
+            : head.AddButton("프로젝트에서 담기", () => ShowSource(project), ButtonKind.Primary);
+        button.IsEnabled = !_libraryBusy;
+        return button;
+    }
+
+    private void PickLibrarySource() => PickAndRun("원고와 에셋을 가져올 프로젝트 폴더 선택", OpenLibrarySource);
+
+    internal void OpenLibrarySource(string folder)
+    {
+        var read = _session!.OpenProject(folder);
+        if (read.Project == null) { SetStatus(read.Problem ?? "프로젝트를 열 수 없습니다."); return; }
+        ShowSource(read.Project);
+    }
+
+    private void ShowSource(ProjectView project)
+    {
+        _libraryProject = project.Folder;
+        _fromProject = true;
+        _libraryQuery = "";
+        _libraryNotice = null;
+        Navigate(Screen.Library);
+    }
+
+    private TextBox CollectionSearch(string hint, string query) => Look.PaintBox(new TextBox
+    {
+        PlaceholderText = hint, Text = query, Width = _narrow ? 190 : 260,
+        Height = Look.CommandHeight, VerticalContentAlignment = VerticalAlignment.Center,
+        InnerLeftContent = new Border { Padding = new Thickness(10, 0, 0, 0), Child = Look.Icon(Look.SearchIcon, Look.Faint, 16) },
+    });
+
+    private static Border SearchPrompt(TextBox search)
+    {
+        var actions = Across(8);
+        var clear = Look.Paint(new Button { Content = "검색 지우기", MinHeight = Look.RowButton }, ButtonKind.Outline);
+        clear.Click += (_, _) => { search.Text = ""; search.Focus(); };
+        actions.Children.Add(clear);
+        return CollectionPrompt("검색 결과가 없습니다", "다른 검색어를 입력하거나 전체 목록을 확인하세요.", actions);
+    }
+
+    private static Border CollectionPrompt(string title, string help, StackPanel actions)
+    {
+        var heading = Look.Label(title, Look.SectionTitle, Look.Text, FontWeight.SemiBold);
+        var detail = Look.Label(help, Look.BodySize, Look.Dim);
+        heading.TextAlignment = detail.TextAlignment = TextAlignment.Center;
+        detail.TextWrapping = TextWrapping.Wrap;
+        actions.HorizontalAlignment = HorizontalAlignment.Center;
+        actions.Margin = new Thickness(0, 12, 0, 0);
+        var panel = Look.Frame(new StackPanel { Spacing = 8, Children = { heading, detail, actions } }, Look.Panel);
+        panel.Padding = new Thickness(24, 48);
+        return panel;
+    }
+
+    private static DockPanel ActionBar(Control left, Control right)
     {
         DockPanel.SetDock(right, Dock.Right);
         right.Margin = new Thickness(12, 0, 0, 0);
@@ -242,7 +324,7 @@ public sealed partial class MainWindow
         view.Root = new Border
         {
             BorderThickness = new Thickness(0, 1, 0, 0), BorderBrush = Look.Line, Padding = Look.RowPadding,
-            Child = LibraryBar(detail, buttonHost),
+            Child = ActionBar(detail, buttonHost),
         };
         return view.Root;
     }

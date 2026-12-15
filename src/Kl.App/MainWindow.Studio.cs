@@ -18,7 +18,7 @@ public sealed partial class MainWindow
         var back = Across(6);
         back.Children.Add(head.AddButton("마켓", () => Navigate(Screen.Market), ButtonKind.Text));
         back.Children.Add(head.AddButton("보관함", () => Navigate(Screen.Library), ButtonKind.Text));
-        page.Children.Add(LibraryBar(head.AddLine("새 작품 만들기", Look.PageTitle, Look.Text, FontWeight.Bold), back));
+        page.Children.Add(ActionBar(head.AddLine("새 작품 만들기", Look.PageTitle, Look.Text, FontWeight.Bold), back));
         page.Children.Add(head.AddLine("원고 한 편을 고르고 필요한 에셋을 추가하세요. 배역과 장면은 프로젝트 편집 화면에서 지정합니다.", Look.BodySize, Look.Dim));
         var title = StudioName = Look.PaintBox(new TextBox
         {
@@ -44,8 +44,8 @@ public sealed partial class MainWindow
         }
         title.TextChanged += (_, _) => { if (title == StudioName) { _projectTitle = title.Text ?? ""; Update(); } };
         title.IsEnabled = !_marketBusy;
-        page.Children.Add(LibraryBar(title, create));
-        page.Children.Add(LibraryBar(summary, reset));
+        page.Children.Add(ActionBar(title, create));
+        page.Children.Add(ActionBar(summary, reset));
         if (changed || library.Problems.Count > 0)
             page.Children.Add(head.AddLine(library.Problems.FirstOrDefault() ?? "변경된 패키지를 선택에서 제외했습니다.", Look.Detail, Look.TodoText));
         foreach (var (category, story, player) in new[]
@@ -105,7 +105,7 @@ public sealed partial class MainWindow
                     Background = chosen ? Look.Selected : Look.Panel,
                     BorderThickness = new Thickness(0, 1, 0, 0),
                     BorderBrush = Look.Line,
-                    Child = LibraryBar(WithCover(desc, item, false), actions)
+                    Child = ActionBar(WithCover(desc, item, false), actions)
                 };
                 group.Children.Add(row.Root);
             }

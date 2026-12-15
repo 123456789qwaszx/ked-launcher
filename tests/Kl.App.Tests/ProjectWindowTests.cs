@@ -172,8 +172,9 @@ public sealed class ProjectWindowTests
                 window.MarketSearch.Text = "마루";
                 Dispatcher.UIThread.RunJobs();
                 Assert.Single(window.MarketRows);
-                window.MarketSearch.Text = "";
-                Dispatcher.UIThread.RunJobs();
+                Assert.DoesNotContain("새 작품 만들기", window.MarketHead.Buttons);
+                ClearMissingSearch(window, window.MarketSearch);
+                Assert.Equal(4, window.MarketRows.Count);
                 for (int i = 0; i < 4; i++)
                 {
                     window.MarketRows[i].Click("보관함에 담기");
@@ -182,6 +183,7 @@ public sealed class ProjectWindowTests
                 }
                 window.MarketHead.Click("보관함");
                 Assert.Equal(4, window.LibraryRows.Count);
+                Assert.All(window.LibraryRows, row => Assert.DoesNotContain("마켓 등록", row.Buttons));
                 window.LibraryHead.Click("새 작품 만들기");
                 Assert.False(window.MarketHead.IsEnabled("저장 위치 선택…"));
                 for (int i = 0; i < 4; i++) window.MarketRows[i].Click("선택");
@@ -285,6 +287,56 @@ public sealed class ProjectWindowTests
         });
     }
 
+    private static void ClearMissingSearch(MainWindow window, TextBox search)
+    {
+        search.Text = "검색결과없음";
+        Dispatcher.UIThread.RunJobs();
+        var clear = Assert.Single(window.GetVisualDescendants().OfType<Button>(), b => b.Content as string == "검색 지우기");
+        clear.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("", search.Text);
+        Assert.True(search.IsFocused);
+    }
+
+    [Fact]
+    public void 빈_보관함에서_폴더를_열어_에셋만_담으면_원고를_안내한다()
+    {
+        using Bench bench = new();
+        string empty = FakeProject.Make(bench.Work, "empty", "빈 프로젝트");
+        string art = FakeProject.Make(bench.Work, "art", "배경 모음");
+        var bg = Directory.CreateDirectory(Path.Combine(art, "assets", "backgrounds"));
+        File.WriteAllText(Path.Combine(bg.FullName, "sea.png"), "sample");
+        LauncherSession session = bench.Open();
+        HeadlessUi.Run(() =>
+        {
+            MainWindow window = new(session, null, refreshOnOpen: false);
+            window.Show();
+            try
+            {
+                window.Nav.Click("마켓");
+                Assert.Contains("프로젝트 폴더 선택…", window.MarketHead.Buttons);
+                Assert.DoesNotContain("새 작품 만들기", window.MarketHead.Buttons);
+                window.MarketHead.Click("보관함");
+                Assert.Contains("패키지 열기…", window.LibraryHead.Buttons);
+                Assert.DoesNotContain("마켓 둘러보기", window.LibraryHead.Buttons);
+                window.OpenLibrarySource(bench.Work);
+                Assert.Equal(Screen.Library, window.Screen);
+                Assert.NotEmpty(window.StatusText);
+                window.OpenLibrarySource(empty);
+                Assert.Contains("다른 프로젝트 열기…", window.LibraryHead.Buttons);
+                Assert.Empty(window.LibraryRows);
+                window.OpenLibrarySource(art);
+                Assert.Single(window.LibraryRows).Click("보관함에 담기");
+                HeadlessUi.Pump(window.LibraryTask);
+                window.LibraryHead.Click("보관한 항목");
+                Assert.Contains("마켓 등록", Assert.Single(window.LibraryRows).Buttons);
+                Assert.DoesNotContain("새 작품 만들기", window.LibraryHead.Buttons);
+                Assert.Contains(window.LibraryHead.Lines, line => line.Contains("원고 한 편"));
+            }
+            finally { window.Close(); }
+        });
+    }
+
     [Fact]
     public void 창고에서_원고와_재료를_찾고_다른_작품으로_복사한다()
     {
@@ -308,13 +360,15 @@ public sealed class ProjectWindowTests
             try
             {
                 window.Nav.Click("보관함");
-                Assert.False(window.LibraryHead.IsEnabled("프로젝트에서 담기"));
+                Assert.True(window.LibraryHead.IsEnabled("프로젝트 폴더 선택…"));
                 window.OpenProjectFolder(target);
                 window.OpenProjectFolder(source);
                 window.Nav.Click("보관함");
                 window.LibraryHead.Click("프로젝트에서 담기");
                 Assert.Equal(5, window.LibraryRows.Count);
                 RenderShots.Save(window, "library-source");
+                ClearMissingSearch(window, window.LibrarySearch);
+                Assert.Equal(5, window.LibraryRows.Count);
                 window.LibrarySearch.Text = "인물";
                 Dispatcher.UIThread.RunJobs();
                 Assert.Single(window.LibraryRows).Click("보관함에 담기");

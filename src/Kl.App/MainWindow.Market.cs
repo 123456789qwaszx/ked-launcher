@@ -86,36 +86,46 @@ public sealed partial class MainWindow
         CardView head = MarketHead = new("market");
         var session = _session!;
         StackPanel page = new() { Spacing = 16 };
-        var library = session.LibraryContents();
-        var owned = library.Items.Select(i => i.Id).ToHashSet();
+        var library = session.StudioContents();
+        var owned = library.Items.Select(i => i.Item.Id).ToHashSet();
         var market = session.MarketContents();
         var actions = Across(8);
         actions.Children.Add(head.AddButton("마켓 폴더", () =>
         {
             if (session.ShowMarket() is { } problem) SetStatus(problem);
         }));
-        actions.Children.Add(head.AddButton("보관함", () =>
+        bool empty = market.Items.Count == 0;
+        bool canList = library.Items.Any(part => part.Source == null);
+        var openLibrary = head.AddButton("보관함", () =>
         {
             _fromProject = false;
             _libraryQuery = "";
             Navigate(Screen.Library);
-        }, ButtonKind.Text));
-        actions.Children.Add(head.AddButton("새 작품 만들기", () => Navigate(Screen.Studio), ButtonKind.Primary));
-        page.Children.Add(LibraryBar(head.AddLine("마켓", Look.PageTitle, Look.Text, FontWeight.Bold), actions));
+        }, empty && canList ? ButtonKind.Primary : ButtonKind.Text);
+        page.Children.Add(ActionBar(head.AddLine("마켓", Look.PageTitle, Look.Text, FontWeight.Bold), actions));
         page.Children.Add(head.AddLine("이 PC에서 무료로 공유하는 원고와 에셋입니다.", Look.BodySize, Look.Dim));
-        MarketSearch = Look.PaintBox(new TextBox
-        {
-            PlaceholderText = "제목 · 창작자 · 종류 검색",
-            InnerLeftContent = new Border { Padding = new Thickness(10, 0, 0, 0), Child = Look.Icon(Look.SearchIcon, Look.Faint, 16, 2) },
-            Text = _marketQuery,
-            Height = Look.CommandHeight,
-            Width = _narrow ? 220 : 300,
-            VerticalContentAlignment = VerticalAlignment.Center
-        });
-        var count = head.AddLine("", Look.Detail, Look.LinkText);
-        page.Children.Add(LibraryBar(count, MarketSearch));
         if (_marketNote != null) page.Children.Add(head.AddLine(_marketNote, Look.Detail, Look.Soft));
         if (market.Problems.Count > 0) page.Children.Add(head.AddLine($"확인 필요 {market.Problems.Count}건 · {market.Problems[0]}", Look.Detail, Look.TodoText));
+        if (empty)
+        {
+            MarketRows.Clear();
+            MarketSearch = new();
+            _marketQuery = "";
+            var buttons = Across(8);
+            if (!canList) buttons.Children.Add(SourceButton(head, session.Project()?.Project));
+            buttons.Children.Add(openLibrary);
+            page.Children.Add(CollectionPrompt("등록된 항목이 없습니다",
+                canList ? "보관함에서 직접 만든 항목의 ‘마켓 등록’을 누르세요."
+                    : "직접 만든 원고나 에셋을 보관함에 담은 뒤 마켓에 등록하세요.", buttons));
+            return Page(page, top: 24);
+        }
+        actions.Children.Add(openLibrary);
+        if (library.Items.Any(part => part.Item.Unit.Kind == "원고"))
+            actions.Children.Add(head.AddButton("새 작품 만들기", () => Navigate(Screen.Studio), ButtonKind.Primary));
+        MarketSearch = CollectionSearch("제목 · 창작자 · 종류 검색", _marketQuery);
+        var count = head.AddLine("", Look.Detail, Look.LinkText);
+        page.Children.Add(ActionBar(count, MarketSearch));
+        var noResults = SearchPrompt(MarketSearch);
         StackPanel list = new() { Spacing = 8 };
         page.Children.Add(list);
         void Filter()
@@ -147,16 +157,14 @@ public sealed partial class MainWindow
                 }, have ? ButtonKind.Text : ButtonKind.Outline);
                 get.IsEnabled = !_marketBusy && !have;
                 get.MinWidth = 112;
-                var frame = Look.Frame(LibraryBar(WithCover(lines, item, true), get), Look.Panel);
+                var frame = Look.Frame(ActionBar(WithCover(lines, item, true), get), Look.Panel);
                 frame.Padding = Look.RowPadding;
                 row.Root = frame;
                 list.Children.Add(frame);
             }
             count.Text = $"무료 항목 {MarketRows.Count}개    ·    보관함 {owned.Count}개";
             if (MarketRows.Count == 0)
-                list.Children.Add(head.AddLine(market.Items.Count == 0
-                    ? "등록된 항목이 없습니다. 보관함에서 직접 만든 항목을 선택해 등록하세요."
-                    : "검색 결과가 없습니다.", Look.BodySize, Look.Dim));
+                list.Children.Add(noResults);
         }
         var search = MarketSearch;
         search.TextChanged += (_, _) => { if (_screen == Screen.Market && search == MarketSearch) { _marketQuery = search.Text ?? ""; Filter(); } };
