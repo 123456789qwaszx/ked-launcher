@@ -106,7 +106,7 @@ internal sealed class PlayerDialog : Window
         var choices = _session.ProjectPlayers(_project);
         foreach (var problem in choices.Problems) _list.Children.Add(Actions.AddLine(problem, Look.Detail, Look.TodoText));
         if (choices.Items.Count == 0)
-            _list.Children.Add(Actions.AddLine("툴에서 Player를 설치하거나 창고에서 Player 명세를 작품에 꺼내세요.", Look.Detail, Look.Soft));
+            _list.Children.Add(Actions.AddLine("도구 관리에서 Player를 설치하거나 보관함에서 Player 명세를 작품에 꺼내세요.", Look.Detail, Look.Soft));
         foreach (var (template, problem) in choices.Items)
         {
             var row = new CardView(template.Unit.Target);
@@ -116,8 +116,8 @@ internal sealed class PlayerDialog : Window
             var apply = row.AddButton("사용", () => Choose(template), ButtonKind.Primary);
             apply.IsEnabled = problem == null;
             if (template.Id == PlayerTemplate.BuiltIn)
-                buttons.Children.Add(row.AddButton("창고에 담기", () =>
-                    _notice.Text = _session.StorePlayer(template).Problem ?? "Player 명세를 창고에 담았습니다."));
+                buttons.Children.Add(row.AddButton("보관함에 담기", () =>
+                    _notice.Text = _session.StorePlayer(template).Problem ?? "Player 명세를 보관함에 담았습니다."));
             else
                 buttons.Children.Add(row.AddButton("파일 연결", async () =>
                 {
@@ -141,7 +141,7 @@ internal sealed class PlayerDialog : Window
     private void AddRegistration()
     {
         _list.Children.Add(Actions.AddLine("외부 Player 등록", Look.BodySize, Look.Text, FontWeight.SemiBold));
-        _list.Children.Add(Actions.AddLine("KED 실행 규약을 지원하는 신뢰할 수 있는 빌드만 연결하세요. 창고에는 명세만 저장됩니다. 등록 후 창고에서 이 작품에 꺼내세요.", Look.Detail, Look.Soft));
+        _list.Children.Add(Actions.AddLine("KED 실행 규약을 지원하는 신뢰할 수 있는 빌드만 연결하세요. 보관함에는 명세만 저장됩니다. 등록 후 보관함에서 이 작품에 꺼내세요.", Look.Detail, Look.Soft));
         var id = Look.PaintBox(new TextBox { PlaceholderText = "예) studio-player", MaxLength = 48 });
         var version = Look.PaintBox(new TextBox { PlaceholderText = "예) 1.0.0", MaxLength = 32 });
         var api = Look.PaintBox(new TextBox { PlaceholderText = "예) 0.6", MaxLength = 22 });
@@ -152,11 +152,11 @@ internal sealed class PlayerDialog : Window
             DockPanel.SetDock(name, Dock.Left);
             _list.Children.Add(new DockPanel { Children = { name, input } });
         }
-        _list.Children.Add(Actions.AddButton("실행 파일 선택 후 창고에 등록…", async () =>
+        _list.Children.Add(Actions.AddButton("실행 파일 선택 후 보관함에 등록…", async () =>
         {
             if (await Pick(this, message => _notice.Text = message) is not { } path) return;
             var result = _session.RegisterPlayer(id.Text?.Trim() ?? "", version.Text?.Trim() ?? "", api.Text?.Trim() ?? "", path);
-            _notice.Text = result.Problem ?? "등록 완료 · 창고에서 꺼내기 또는 마켓 등록을 선택하세요.";
+            _notice.Text = result.Problem ?? "등록 완료 · 보관함에서 꺼내기 또는 마켓 등록을 선택하세요.";
         }));
     }
 }

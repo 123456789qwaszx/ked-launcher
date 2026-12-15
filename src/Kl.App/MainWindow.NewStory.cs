@@ -57,7 +57,7 @@ public sealed partial class MainWindow
                 _focusTool = tool.Tool;
                 Go(Screen.Tools);
                 SetStatus(create ? "새 이야기 만들기를 지원하는 Story Director가 필요합니다. 새로 고침 후 버전을 확인하세요."
-                    : $"{tool.Title} — 깔려 있지 않다. 여기서 받는다");
+                    : $"{tool.Title} — 설치할 도구를 선택하세요.");
                 return;
             }
             change = new(tool.Tool, card.Title, card.Picked, version);
@@ -96,7 +96,7 @@ public sealed partial class MainWindow
         Button cancel = view.AddButton("취소", () => dialog.Close(false));
         cancel.IsCancel = true;
         buttons.Children.Add(cancel);
-        string submit = change is null ? "만들고 쓰기" : tool.Installed ? "업데이트 후 열기" : "설치 후 열기";
+        string submit = change is null ? "만들고 편집하기" : tool.Installed ? "업데이트 후 열기" : "설치 후 열기";
         Button ok = view.AddButton(submit, () => dialog.Close(true), ButtonKind.Primary);
         ok.IsDefault = true;
         buttons.Children.Add(ok);

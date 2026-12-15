@@ -87,15 +87,15 @@ public sealed partial class MainWindow
         {
             if (session.ShowMarket() is { } problem) SetStatus(problem);
         }));
-        actions.Children.Add(head.AddButton("내 창고", () =>
+        actions.Children.Add(head.AddButton("보관함", () =>
         {
             _fromProject = false;
             _libraryQuery = "";
             Navigate(Screen.Library);
         }, ButtonKind.Text));
-        actions.Children.Add(head.AddButton("새 작품 조합", () => Navigate(Screen.Studio), ButtonKind.Primary));
+        actions.Children.Add(head.AddButton("새 작품 만들기", () => Navigate(Screen.Studio), ButtonKind.Primary));
         page.Children.Add(LibraryBar(head.AddLine("마켓", Look.PageTitle, Look.Text, FontWeight.Bold), actions));
-        page.Children.Add(head.AddLine("이 PC에서 공유하는 무료 자료입니다. 내 자료는 창고에서 등록하세요.", Look.BodySize, Look.Dim));
+        page.Children.Add(head.AddLine("이 PC에서 무료로 공유하는 원고와 에셋입니다.", Look.BodySize, Look.Dim));
         MarketSearch = Look.PaintBox(new TextBox
         {
             PlaceholderText = "제목 · 창작자 · 종류 검색",
@@ -132,10 +132,10 @@ public sealed partial class MainWindow
                 if (item.Player is { } player)
                     lines.Children.Add(row.AddLine($"프로젝트 {player.ProjectVersion} 호환 · 명세만 제공 · 실행 파일 별도", Look.Caption, Look.LinkText));
                 bool have = owned.Contains(item.Id);
-                var get = row.AddButton(have ? "보유 중" : "창고에 담기", () =>
+                var get = row.AddButton(have ? "보유 중" : "보관함에 담기", () =>
                 {
                     if (!_marketBusy && !have)
-                        MarketTask = MarketChange(() => session.Collect(offer), $"{info.Title} · 창고에 담았습니다.");
+                        MarketTask = MarketChange(() => session.Collect(offer), $"{info.Title} · 보관함에 담았습니다.");
                 }, have ? ButtonKind.Text : ButtonKind.Outline);
                 get.IsEnabled = !_marketBusy && !have;
                 get.MinWidth = 112;
@@ -144,10 +144,10 @@ public sealed partial class MainWindow
                 row.Root = frame;
                 list.Children.Add(frame);
             }
-            count.Text = $"무료 자료 {MarketRows.Count}개    ·    내 창고 {owned.Count}개";
+            count.Text = $"무료 항목 {MarketRows.Count}개    ·    보관함 {owned.Count}개";
             if (MarketRows.Count == 0)
                 list.Children.Add(head.AddLine(market.Items.Count == 0
-                    ? "아직 등록한 자료가 없습니다. 창고에서 본인이 만든 자료를 골라 마켓에 등록하세요."
+                    ? "등록된 항목이 없습니다. 보관함에서 직접 만든 항목을 선택해 등록하세요."
                     : "검색 결과가 없습니다.", Look.BodySize, Look.Dim));
         }
         var search = MarketSearch;
@@ -195,7 +195,7 @@ public sealed partial class MainWindow
         };
         StackPanel page = new() { Margin = new Thickness(24), Spacing = 12 };
         CardView controls = new("listing");
-        page.Children.Add(controls.AddLine("무료 자료 등록", Look.SectionTitle, Look.Text, FontWeight.Bold));
+        page.Children.Add(controls.AddLine("무료 항목 등록", Look.SectionTitle, Look.Text, FontWeight.Bold));
         page.Children.Add(controls.AddLine("직접 배포할 수 있는 자료만 등록하세요. 이 PC의 마켓 폴더에 복사하며 외부로 전송하지 않습니다.", Look.Detail, Look.Dim));
         TextBox Field(string caption, int max, string initial = "")
         {

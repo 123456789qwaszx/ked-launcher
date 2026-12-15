@@ -107,7 +107,8 @@ public sealed record ToolCard(
         ToolReleases releases,
         IReadOnlyList<PinMismatch> mismatches,
         string? guideUrl = null,
-        IReadOnlyList<string>? locationNotices = null)
+        IReadOnlyList<string>? locationNotices = null,
+        string? role = null)
     {
         InstalledVersion? picked = Pick(installed, pickedInState);
         ReleaseManifest? latest = releases.Latest;
@@ -130,12 +131,12 @@ public sealed record ToolCard(
         if (releases.Problem is { } problem)
         {
             string when = releases.CheckedAt is { } at ? $" (마지막으로 확인한 때 {at.ToLocalTime():MM-dd HH:mm})" : string.Empty;
-            notices.Add($"새 판을 확인하지 못했다 — {problem}{when}");
+            notices.Add($"업데이트 확인 실패 — {problem}{when}");
         }
 
         if (releases.NeedsNewerLauncher)
         {
-            notices.Add("더 새 판이 있다 — 읽으려면 런처를 새 판으로 바꾼다");
+            notices.Add("새 버전을 확인하려면 런처를 업데이트하세요.");
         }
 
         notices.AddRange(releases.Skipped.Select(skipped => $"건너뛴 릴리스 {skipped}"));
@@ -144,7 +145,15 @@ public sealed record ToolCard(
         return new ToolCard(
             tool,
             shown?.Name ?? tool,
-            shown?.Summary,
+            role switch
+            {
+                ToolsFile.WriterRole => "시나리오 및 분기 편집",
+                ToolsFile.StagerRole => "장면 및 대사 연출 편집",
+                ToolsFile.RiggerRole => "캐릭터 리깅 및 모션 편집",
+                ToolsFile.PlayerRole => "비주얼 노벨 실행 및 테스트",
+                ToolsFile.AssetsRole => "캐릭터, 이미지 및 오디오 관리",
+                _ => shown?.Summary,
+            },
             status,
             installed.Select(i => i.Version).ToList(),
             picked?.Version,

@@ -12,7 +12,7 @@ public sealed record CastingOption(CastingKind Kind, string Path, string Label, 
 {
     public string? ImportTarget => Package == null ? null : SeparateCopy ? CastingLibrary.Alternate(Package).Target : Package.Unit.Target;
     public override string ToString() => Package == null ? Label :
-        SeparateCopy ? $"{Label}  ·  별도 복사" : $"{Label}  ·  창고 {Package.Id[..6]}";
+        SeparateCopy ? $"{Label}  ·  별도 복사" : $"{Label}  ·  보관함 {Package.Id[..6]}";
 }
 
 public sealed record CastingPlan(string Project, string Story, string Revision, IReadOnlyList<CastingField> Fields,

@@ -12,13 +12,13 @@ public sealed record ProductionReport(CastingPlan Plan, IReadOnlyList<Production
     public bool ReadyToPreview => Exported && !HasBrokenBindings && !Plan.NeedsReview &&
         Plan.State == DraftState.Applied && HasGameFiles && PlayerProblem == null;
 
-    public string Next => !Exported ? Plan.DraftProblem ?? "쓰기에서 원고를 저장해 대사와 진행 파일을 내보내세요."
-        : Plan.NeedsReview || HasBrokenBindings ? "배정에서 이전 연결과 누락된 파일을 확인하세요."
+    public string Next => !Exported ? Plan.DraftProblem ?? "시나리오 편집에서 원고를 저장해 대사와 재생 데이터를 내보내세요."
+        : Plan.NeedsReview || HasBrokenBindings ? "캐릭터·배경 설정에서 이전 연결과 누락된 파일을 확인하세요."
         : Plan.State is DraftState.Changed or DraftState.Unknown ? "기존 연출을 확인하세요. 수동 편집한 파일은 그대로 유지됩니다."
-        : Plan.State == DraftState.None ? "배정에서 원하는 인물과 배경, 음악을 골라 주세요. 빈 칸은 남겨도 됩니다."
-        : Plan.State == DraftState.Pending ? "저장한 배정을 반영하려면 배정에서 연출 초안을 적용하세요."
-        : !HasGameFiles ? "재생용 장면이 없거나 비어 있습니다. 쓰기와 연출에서 다시 확인하세요."
-        : PlayerProblem ?? "초안이 현재 배정과 일치합니다. 재생으로 확인하세요.";
+        : Plan.State == DraftState.None ? "캐릭터·배경 설정에서 원하는 인물과 배경, 음악을 골라 주세요. 빈 칸은 남겨도 됩니다."
+        : Plan.State == DraftState.Pending ? "저장한 배정을 반영하려면 캐릭터·배경 설정에서 연출 초안을 적용하세요."
+        : !HasGameFiles ? "재생용 장면이 없거나 비어 있습니다. 시나리오 편집과 연출 편집에서 다시 확인하세요."
+        : PlayerProblem ?? "초안이 현재 배정과 일치합니다. 미리보기로 확인하세요.";
 
     public string Draft => Plan.State switch
     {
@@ -47,7 +47,7 @@ public sealed partial class LauncherSession
             {
                 if (!plan.Saved.TryGetValue(field.Key, out var path))
                 {
-                    string hint = available.Contains(field.Kind) ? "미배정" : "미배정 · 프로젝트와 창고에 후보 없음";
+                    string hint = available.Contains(field.Kind) ? "미배정" : "미배정 · 프로젝트와 보관함에 후보 없음";
                     materials.Add(new(field, MaterialState.Unassigned, hint, null));
                     continue;
                 }
@@ -72,7 +72,7 @@ public sealed partial class LauncherSession
                 new FileInfo(ContentUnit.Resolve(root, $"game/story/{story}/" + f.Key["background/".Length..])) is { Exists: true, Length: > 0 });
             var choice = KedProject.Read(root).Project is { } view ? SelectionOf(view, true, out _) : null;
             string? player = choice?.Template != null || choice?.Problem != null ? choice.Problem :
-                PlayerExecutable() == null ? "툴에서 Player를 설치하거나 실행 파일을 확인하세요." :
+                PlayerExecutable() == null ? "도구 관리에서 Player를 설치하거나 실행 파일을 확인하세요." :
                 !HasExternalPlayer && KedProject.Read(root).Project is { } project && MatchPlayer(project) is { Ok: false } match ? match.Line : null;
             return (new(plan, materials, sources, plan.SourceProblem, game, player), null);
         }

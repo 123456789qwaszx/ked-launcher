@@ -244,7 +244,8 @@ public sealed class ProjectSessionTests
         session.OpenProject(project);
         WorkbenchView view = session.Workbench()!;
 
-        Assert.Equal(new[] { "쓰기", "재료", "연출", "몸짓" }, view.Tools.Select(tool => tool.Label).ToArray());
+        Assert.Equal("장면 및 대사 연출 편집", session.Cards().Single(card => card.Tool == Stager).Summary);
+        Assert.Equal(new[] { "시나리오 편집", "에셋 관리", "연출 편집", "모션 편집" }, view.Tools.Select(tool => tool.Label).ToArray());
         Assert.Equal(new[] { false, false, true, false }, view.Tools.Select(tool => tool.Installed).ToArray());
 
         // 처음엔 틀 수 있는 첫 이야기 — 툴 줄의 「연출」도 그 이야기를 넘긴다.
@@ -435,7 +436,7 @@ public sealed class ProjectSessionTests
 
         RunResult missing = session.OpenWith(ToolsFile.WriterRole, manuscript);
         Assert.False(missing.Ok);
-        Assert.Contains("깔려 있지 않다", missing.Reason);
+        Assert.Contains("도구 관리에서 해당 도구를 먼저 설치하세요.", missing.Reason);
         Assert.Equal(Writer, session.ToolTitle(ToolsFile.WriterRole));
 
         await bench.InstallAsync(session, Writer, name: "Fake Writer");
@@ -473,7 +474,7 @@ public sealed class ProjectSessionTests
 
         ProjectRead early = session.OpenSample();
         Assert.Null(early.Project);
-        Assert.Contains("「툴」에서 Player를 먼저 받는다", early.Problem);
+        Assert.Contains("도구 관리에서 Player를 먼저 설치하세요.", early.Problem);
 
         await bench.InstallAsync(session, Player);
         Bundle(bench, "0.1.0", "dune_bazaar");
@@ -598,7 +599,7 @@ public sealed class ProjectSessionTests
     [InlineData("0.2", "0.1.9", false, "새 판이 필요함")]
     [InlineData("1.0", "0.9.0", false, "새 판이 필요함")]
     [InlineData("0.2.1", "0.2.0", true, "맞음")]
-    [InlineData("0.1", null, false, "깔려 있지 않다")]
+    [InlineData("0.1", null, false, "설치되지 않았습니다")]
     [InlineData("새것", "0.1.0", false, "읽지 못했다")]
     public void 프로젝트가_맞춘_플레이어와_깐_플레이어를_주_부_번호로_견준다(string wanted, string? installed, bool ok, string expected)
     {

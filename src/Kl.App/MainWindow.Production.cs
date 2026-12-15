@@ -36,12 +36,12 @@ public sealed partial class MainWindow
             current.Project.Folder != report.Plan.Project || current.Current?.Name != report.Plan.Story) return;
         switch (action)
         {
-            case "다시 점검": OpenProduction(current); break;
-            case "배정": OpenCasting(current); break;
-            case "재생": PlayStory(current, current.Current); break;
-            case "창고": Navigate(Screen.Library); break;
-            case "툴": Navigate(Screen.Tools); break;
-            case "쓰기" when current.Tools.FirstOrDefault(t => t.Role == ToolsFile.WriterRole) is { } tool:
+            case "다시 검사": OpenProduction(current); break;
+            case "캐릭터·배경 설정": OpenCasting(current); break;
+            case "미리보기": PlayStory(current, current.Current); break;
+            case "보관함": Navigate(Screen.Library); break;
+            case "도구": Navigate(Screen.Tools); break;
+            case "시나리오 편집" when current.Tools.FirstOrDefault(t => t.Role == ToolsFile.WriterRole) is { } tool:
                 OpenTool(current, tool, null); break;
         }
     }
@@ -54,7 +54,7 @@ internal sealed class ProductionDialog : Window
     internal ProductionDialog(WorkbenchView bench, ProductionReport report)
     {
         var plan = report.Plan;
-        Title = "제작 점검"; Width = 780; Height = 690; MinWidth = 600; MinHeight = 460;
+        Title = "프로젝트 검사"; Width = 780; Height = 690; MinWidth = 600; MinHeight = 460;
         WindowStartupLocation = WindowStartupLocation.CenterOwner; Background = Look.Body;
         DockPanel page = new() { Margin = new Thickness(22) };
         Content = page;
@@ -64,11 +64,11 @@ internal sealed class ProductionDialog : Window
         DockPanel.SetDock(top, Dock.Top); page.Children.Add(top);
         var buttons = new WrapPanel { Margin = new Thickness(0, 12, 0, 0), HorizontalAlignment = HorizontalAlignment.Right };
         var writer = bench.Tools.FirstOrDefault(t => t.Role == ToolsFile.WriterRole);
-        foreach (string name in new[] { "다시 점검", "툴", "창고", "쓰기", "배정", "재생", "닫기" })
+        foreach (string name in new[] { "다시 검사", "도구", "보관함", "시나리오 편집", "캐릭터·배경 설정", "미리보기", "닫기" })
         {
             var button = Actions.AddButton(name, () => Close(name == "닫기" ? (string?)null : name));
             button.Margin = new Thickness(3);
-            button.IsEnabled = name switch { "쓰기" => writer != null, "재생" => bench.Play.CanPlay && report.HasGameFiles && report.PlayerProblem == null, _ => true };
+            button.IsEnabled = name switch { "시나리오 편집" => writer != null, "미리보기" => bench.Play.CanPlay && report.HasGameFiles && report.PlayerProblem == null, _ => true };
             buttons.Children.Add(button);
         }
         DockPanel.SetDock(buttons, Dock.Bottom); page.Children.Add(buttons);

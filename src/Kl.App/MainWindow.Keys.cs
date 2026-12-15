@@ -16,11 +16,11 @@ public sealed partial class MainWindow
         new("Ctrl+N", "새 프로젝트", "어디서나"),
         new("Ctrl+O", "폴더 추가(이미 있는 프로젝트)", "어디서나"),
         new("Alt+←", "프로젝트 목록으로", "어디서나"),
-        new("F5", "새로 고침 — 툴의 새 판을 묻고 폴더를 다시 읽는다", "어디서나"),
+        new("F5", "새로 고침 — 도구 업데이트 확인 및 폴더 다시 읽기", "어디서나"),
         new("↑ · ↓", "줄 고르기", "프로젝트 목록"),
         new("Enter", "고른 줄 열기(찾기 칸에서는 맞는 첫 줄)", "프로젝트 목록"),
         new("Ctrl+F", "찾기 칸으로", "프로젝트 목록"),
-        new("Esc", "찾기 칸 비우기 · 지우기를 그만두기", "프로젝트 목록 · 툴"),
+        new("Esc", "검색어 지우기 · 확인 취소", "프로젝트 목록 · 도구"),
     ];
 
     private void WireKeys() => AddHandler(KeyDownEvent, (_, e) => e.Handled = OnKey(e.Key, e.KeyModifiers), RoutingStrategies.Tunnel);

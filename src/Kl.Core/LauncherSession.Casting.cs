@@ -75,7 +75,7 @@ public sealed partial class LauncherSession
                         if (original.EndsWith("/character.json", StringComparison.Ordinal)) continue;
                         string path = unit.Target + original[item.Unit.Target.Length..];
                         if (CastingSource.Option(path, item) is { } option) options.Add(option with { SeparateCopy = exists });
-                        else warnings.Add($"창고 · 명령에 쓸 수 없는 이름입니다. 공백·특수문자를 확인하세요 · {original}");
+                        else warnings.Add($"보관함 · 명령에 쓸 수 없는 이름입니다. 공백·특수문자를 확인하세요 · {original}");
                     }
                 }
                 catch (Exception e) when (CastingError(e)) { warnings.Add(e.Message); }
@@ -83,16 +83,16 @@ public sealed partial class LauncherSession
             var restored = source.Saved.Restore(fields, warnings, out bool review);
             foreach (var path in restored.Values)
             {
-                if (!options.Any(o => o.Path == path && o.Package == null)) warnings.Add($"다시 선택할 재료 · {path}");
+                if (!options.Any(o => o.Path == path && o.Package == null)) warnings.Add($"다시 선택할 에셋 · {path}");
             }
             string dialogue = ContentUnit.Resolve(source.Folder, "exported/yarn");
             bool exported = Directory.Exists(dialogue) && Directory.EnumerateFiles(dialogue, "*.yarn").Any();
             string? problem = source.Pages.Compare(dialogue);
             if (problem == null && exported && !fields.Where(f => f.Kind == CastingKind.Background)
                 .Select(f => f.Key["background/".Length..]).ToHashSet().SetEquals(Directory.EnumerateFiles(dialogue, "*.yarn").Select(f => Path.GetFileName(f)!)))
-                problem = "원고와 내보낸 장면이 다릅니다. 쓰기에서 다시 저장하세요.";
+                problem = "원고와 내보낸 장면이 다릅니다. 시나리오 편집에서 다시 저장하세요.";
             if (problem == null && exported && !HasProgression(source))
-                problem = "진행 파일이 없습니다. 쓰기에서 다시 저장하세요.";
+                problem = "재생 데이터가 없습니다. 시나리오 편집에서 다시 저장하세요.";
             if (problem != null) warnings.Add(problem);
             return (new(project, story, source.Revision, fields, options, restored, warnings, exported, Composer() != null,
                 source.Saved.Outputs.Count > 0, review, source.Saved.Status(source, restored), problem)
@@ -106,7 +106,7 @@ public sealed partial class LauncherSession
 
     public CastingResult SaveCasting(CastingPlan plan, IReadOnlyDictionary<string, CastingOption> selections, bool compose, bool confirmReview = false)
         => WriteCasting(plan, selections, compose ? Composer() is { } exe ? path => CastingDraft.Compose(exe, path)
-            : _ => throw new InvalidDataException("툴에서 Story Tools를 설치하세요.") : null, confirmReview);
+            : _ => throw new InvalidDataException("도구 관리에서 Story Tools를 설치하세요.") : null, confirmReview);
 
     internal CastingResult WriteCasting(CastingPlan plan, IReadOnlyDictionary<string, CastingOption> selections, Action<string>? compose, bool confirmReview = false)
     {
@@ -132,10 +132,10 @@ public sealed partial class LauncherSession
                 {
                     string target = option.ImportTarget!;
                     if (!packages.TryAdd(target, package) && packages[target] != package)
-                        throw new InvalidDataException($"같은 재료의 다른 버전을 함께 꺼낼 수 없습니다. {package.Unit.Name}");
+                        throw new InvalidDataException($"같은 에셋의 다른 버전을 함께 꺼낼 수 없습니다. {package.Unit.Name}");
                 }
                 else if (!File.Exists(ContentUnit.Resolve(plan.Project, option.Path)))
-                    throw new InvalidDataException($"재료가 사라졌습니다. {option.Path}");
+                    throw new InvalidDataException($"에셋이 사라졌습니다. {option.Path}");
                 bindings.Add(key, option.Path);
             }
 
@@ -144,7 +144,7 @@ public sealed partial class LauncherSession
             {
                 var receipt = Receipt(package.Id);
                 if ((File.Exists(receipt) ? ReadCredit(receipt, package.Id) : null) != plan.Offers.GetValueOrDefault(package.Id))
-                    throw new InvalidDataException("재료의 이용 조건이 바뀌었습니다. 배정 창을 다시 열어 주세요.");
+                    throw new InvalidDataException("에셋의 이용 조건이 바뀌었습니다. 배정 창을 다시 열어 주세요.");
                 string target = Destination(plan.Project, new ContentUnit(relative), out bool exists);
                 if (exists) throw new InvalidDataException(ExistingContent);
                 ContentUnit.RejectLink(_paths.LibraryDirectory);
@@ -188,7 +188,7 @@ public sealed partial class LauncherSession
         string staging = ContentUnit.Resolve(source.Folder, "staging");
         string game = ContentUnit.Resolve(source.Project, $"game/story/{source.Story}");
         if (!Directory.Exists(dialogue) || !HasProgression(source))
-            throw new InvalidDataException("먼저 Story Director에서 저장해 대사와 진행 파일을 내보내세요.");
+            throw new InvalidDataException("먼저 Story Director에서 저장해 대사와 재생 데이터를 내보내세요.");
         if (File.Exists(Path.Combine(staging, "compose.json")))
             throw new InvalidDataException("별도 합성 경로를 쓰는 작품입니다. 배정만 저장하고 연출은 Story Tools에서 편집하세요.");
 

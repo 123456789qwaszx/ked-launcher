@@ -29,7 +29,7 @@ internal sealed class DistributionDialog : Window
     internal Task Operation { get; private set; } = Task.CompletedTask;
     internal CardView Actions { get; } = new("distribution");
     internal CheckBox Confirm { get; } = new() { Content = "포함 파일과 이용 조건을 확인했습니다." };
-    private readonly CheckBox _all = new() { Content = "추가 재료 포함 · 다른 이야기의 그림과 소리도 포함될 수 있습니다." };
+    private readonly CheckBox _all = new() { Content = "추가 에셋 포함 · 다른 이야기의 그림과 소리도 포함될 수 있습니다." };
     private readonly StackPanel _details = new() { Spacing = 4 };
     private readonly LauncherSession _session;
     private readonly ProjectView _project;
@@ -66,7 +66,7 @@ internal sealed class DistributionDialog : Window
         bottom.Children.Add(_status);
         bottom.Children.Add(Confirm);
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
-        _refresh = Actions.AddButton("다시 점검", Inspect);
+        _refresh = Actions.AddButton("다시 검사", Inspect);
         _save = Actions.AddButton("ZIP 저장 위치…", PickDestination, ButtonKind.Primary);
         buttons.Children.Add(_refresh);
         buttons.Children.Add(Actions.AddButton("닫기", () => { if (!_busy) Close(); }));

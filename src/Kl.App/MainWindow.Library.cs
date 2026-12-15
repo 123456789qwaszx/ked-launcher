@@ -44,15 +44,15 @@ public sealed partial class MainWindow
         var import = head.AddButton("패키지 열기…", PickPackage, ButtonKind.Outline);
         import.IsEnabled = !_libraryBusy;
         actions.Children.Add(import);
-        actions.Children.Add(head.AddButton("새 작품 조합", () => Navigate(Screen.Studio), ButtonKind.Primary));
-        page.Children.Add(LibraryBar(head.AddLine("개인 창고", Look.PageTitle, Look.Text, FontWeight.Bold), actions));
-        page.Children.Add(head.AddLine("마켓과 내 프로젝트에서 모은 원고와 재료를 조합해 작품을 만드세요.", Look.BodySize, Look.Dim));
+        actions.Children.Add(head.AddButton("새 작품 만들기", () => Navigate(Screen.Studio), ButtonKind.Primary));
+        page.Children.Add(LibraryBar(head.AddLine("보관함", Look.PageTitle, Look.Text, FontWeight.Bold), actions));
+        page.Children.Add(head.AddLine("마켓과 내 프로젝트에서 모은 원고와 에셋을 조합해 작품을 만드세요.", Look.BodySize, Look.Dim));
 
         StackPanel context = new() { Spacing = 3 };
         context.Children.Add(Trim(head.AddLine(project?.Name ?? "프로젝트를 선택하세요", Look.SectionTitle, Look.Text, FontWeight.SemiBold)));
-        context.Children.Add(Trim(head.AddLine(project?.Folder ?? "프로젝트를 열면 창고에 담거나 꺼낼 수 있습니다.", Look.Caption, Look.Dim)));
+        context.Children.Add(Trim(head.AddLine(project?.Folder ?? "프로젝트를 열면 보관함에 담거나 꺼낼 수 있습니다.", Look.Caption, Look.Dim)));
         StackPanel links = Across(8);
-        if (project != null) links.Children.Add(head.AddButton("작업대", () => Navigate(Screen.Workbench), ButtonKind.Link));
+        if (project != null) links.Children.Add(head.AddButton("프로젝트 편집", () => Navigate(Screen.Workbench), ButtonKind.Link));
         Button choose;
         var available = session.ProjectRows().Where(row => row.CanOpen && row.Folder != project?.Folder).ToList();
         if (available.Count > 0)
@@ -92,7 +92,7 @@ public sealed partial class MainWindow
         StackPanel tabs = Across(6);
         foreach (bool source in new[] { false, true })
         {
-            var button = head.AddButton(source ? "프로젝트에서 담기" : "보관함", () => Tab(source), ButtonKind.Text);
+            var button = head.AddButton(source ? "프로젝트에서 담기" : "보관한 항목", () => Tab(source), ButtonKind.Text);
             button.IsEnabled = !source || project != null;
             if (source == _fromProject)
             {
@@ -149,9 +149,9 @@ public sealed partial class MainWindow
             if (matches.Count == 0)
             {
                 string text = query.Length > 0 ? "검색 결과가 없습니다."
-                    : _fromProject ? "이 프로젝트에 담을 수 있는 원고나 재료가 없습니다."
-                    : project == null ? "왼쪽 마켓에서 자료를 담거나 .kedpack 파일을 여세요."
-                    : "프로젝트에서 담기를 눌러 첫 패키지를 만드세요.";
+                    : _fromProject ? "이 프로젝트에 담을 수 있는 원고나 에셋이 없습니다."
+                    : project == null ? "왼쪽 마켓에서 원고나 에셋을 담거나 .kedpack 파일을 여세요."
+                    : "‘프로젝트에서 담기’를 눌러 원고나 에셋을 추가하세요.";
                 var blank = Look.Label(text, Look.BodySize, Look.Dim);
                 blank.Margin = new Thickness(24, 40);
                 blank.HorizontalAlignment = HorizontalAlignment.Center;
@@ -214,14 +214,14 @@ public sealed partial class MainWindow
         detail.Children.Add(new StackPanel { Spacing = 3, Children = { title, path } });
         (string? problem, bool exists) = project == null ? ("프로젝트를 선택하세요.", false)
             : item == null ? (null, false) : LauncherSession.ContentConflict(project.Folder, unit);
-        string label = item == null ? "창고에 담기" : exists ? "같은 이름 있음"
+        string label = item == null ? "보관함에 담기" : exists ? "같은 이름 있음"
             : problem != null && project != null ? "복사 불가" : "꺼내기";
         Button action = view.AddButton(label, () =>
         {
             if (project == null || problem != null || _libraryBusy) return;
             LibraryTask = item == null
-                ? Transfer(() => _session!.StoreContent(project.Folder, unit), "창고에 담았습니다", project.Folder)
-                : Transfer(() => _session!.ApplyContent(project.Folder, item), unit.IsPlayer ? "작업대 → Player 템플릿에서 사용할 Player를 선택하세요" : $"‘{project.Name}’에 복사했습니다", project.Folder);
+                ? Transfer(() => _session!.StoreContent(project.Folder, unit), "보관함에 담았습니다", project.Folder)
+                : Transfer(() => _session!.ApplyContent(project.Folder, item), unit.IsPlayer ? "프로젝트 편집 화면의 Player 템플릿에서 사용할 Player를 선택하세요" : $"‘{project.Name}’에 복사했습니다", project.Folder);
         });
         action.IsEnabled = problem == null && !_libraryBusy;
         action.MinWidth = 100;
@@ -250,14 +250,14 @@ public sealed partial class MainWindow
         {
             var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
             {
-                Title = "창고에 등록할 패키지 선택", AllowMultiple = false,
+                Title = "보관함에 등록할 패키지 선택", AllowMultiple = false,
                 FileTypeFilter = [new FilePickerFileType("KED 패키지") { Patterns = ["*.kedpack"] }],
             });
             if (files.FirstOrDefault()?.TryGetLocalPath() is { } path)
             {
                 _fromProject = false;
                 _libraryQuery = "";
-                LibraryTask = Transfer(() => _session!.ImportPackage(path), "창고에 등록했습니다", _libraryProject);
+                LibraryTask = Transfer(() => _session!.ImportPackage(path), "보관함에 등록했습니다", _libraryProject);
                 await LibraryTask;
             }
         }

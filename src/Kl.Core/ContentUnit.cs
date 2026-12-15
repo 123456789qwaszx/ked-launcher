@@ -25,7 +25,7 @@ public sealed record ContentUnit(string Target)
         ["assets", "popups", _] => "팝업",
         ["assets", "emojis", _] => "이모지",
         ["assets", "audio", _] => "소리",
-        _ => throw new InvalidDataException("지원하지 않는 재료입니다."),
+        _ => throw new InvalidDataException("지원하지 않는 에셋입니다."),
     };
 
     private static bool HasSuffix(string name, string suffix)

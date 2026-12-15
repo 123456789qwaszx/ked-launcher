@@ -24,7 +24,7 @@ public sealed partial class LauncherSession
         EnsureProject(project);
         var view = KedProject.Read(project).Project ?? throw new InvalidDataException("작품을 다시 여세요.");
         if (!view.Stories.Any(s => s.Name == story && s.HasGame))
-            throw new InvalidDataException("선택한 이야기의 진행 파일이 없습니다.");
+            throw new InvalidDataException("선택한 이야기의 재생 데이터가 없습니다.");
         var data = new DistributionStory(project, story);
         data.Inspect(allAssets);
         var sources = ReadSources(project, out _);
@@ -34,7 +34,7 @@ public sealed partial class LauncherSession
             if (issue != null) data.Warnings.Add("원고 확인 필요 · " + issue);
             if (plan?.DraftProblem is { } problem) throw new InvalidDataException(problem);
             if (plan is { State: DraftState.Pending } || plan?.NeedsReview == true)
-                throw new InvalidDataException("배정이 아직 반영되지 않았습니다. 작업대에서 배정을 확인하세요.");
+                throw new InvalidDataException("배정이 아직 반영되지 않았습니다. 프로젝트 편집 화면에서 배정을 확인하세요.");
             if (plan is { State: DraftState.Changed or DraftState.Unknown })
                 data.Warnings.Add("초안과 다른 연출이 있습니다. 현재 재생본을 확인하세요.");
         }
@@ -42,7 +42,7 @@ public sealed partial class LauncherSession
         var selection = SelectionOf(view, true, out var executable);
         if (selection.Problem != null) throw new InvalidDataException(selection.Problem);
         var player = selection.Template ?? (InstalledPlayer is { } installed ? PlayerTemplate.Standard(installed) :
-            throw new InvalidDataException("툴에서 Player를 설치하거나 작업대에서 외부 Player를 선택하세요."));
+            throw new InvalidDataException("도구 관리에서 Player를 설치하거나 프로젝트 편집 화면에서 외부 Player를 선택하세요."));
         if (DistributionCommands.Check(player, data.Commands) is { } warning) data.Warnings.Add(warning);
         executable ??= ResolvePlayer(player, view.Player, true);
         string playerFolder = Path.GetDirectoryName(executable)!;
@@ -169,7 +169,7 @@ public sealed partial class LauncherSession
             string destination = ContentUnit.Resolve(parent, title + ".zip");
             if (Path.Exists(destination)) throw new InvalidDataException("같은 이름의 ZIP이 이미 있습니다. 이름이나 저장 위치를 바꾸세요.");
             var plan = PrepareDistribution(reviewed.Project, reviewed.Story, reviewed.AllAssets);
-            if (plan.Review.Revision != reviewed.Revision) throw new InvalidDataException("검토 후 파일이 바뀌었습니다. 다시 점검하세요.");
+            if (plan.Review.Revision != reviewed.Revision) throw new InvalidDataException("검토 후 파일이 바뀌었습니다. 다시 검사하세요.");
             string edition = Guid.NewGuid().ToString("N");
             string content = $"Content/{edition}/";
             string gameName = title + ".exe";

@@ -60,14 +60,14 @@ public sealed partial class MainWindow
             {
                 Button update = _toolsHead.AddButton("모두 업데이트", () => ReviewChanges(updates), ButtonKind.Primary);
                 update.IsEnabled = CanChange && _session.WriteProblem is null;
-                ToolTip.SetTip(update, $"설치된 툴 {updates.Count}개의 새 버전을 확인합니다.");
+                ToolTip.SetTip(update, $"설치된 도구 {updates.Count}개의 새 버전을 확인합니다.");
                 right.Children.Add(update);
             }
         }
         DockPanel.SetDock(right, Dock.Right);
         header.Children.Add(right);
         StackPanel title = new() { Spacing = 4 };
-        title.Children.Add(Look.Label("툴 관리", Look.PageTitle, Look.Text, FontWeight.Bold));
+        title.Children.Add(Look.Label("도구 관리", Look.PageTitle, Look.Text, FontWeight.Bold));
         string counts = $"설치 {cards.Count(card => card.Picked is not null)}개  ·  업데이트 {updates.Count}개";
         if (!_narrow && _checkedAt is { } checkedAt)
         {
@@ -149,7 +149,7 @@ public sealed partial class MainWindow
 
         foreach (string notice in card.Notices)
         {
-            words.Children.Add(view.AddLine(notice, Look.Caption, notice.Contains("런처를 새 판으로", StringComparison.Ordinal) ? Look.TodoText : Look.Faint));
+            words.Children.Add(view.AddLine(notice, Look.Caption, notice.Contains("런처를 업데이트", StringComparison.Ordinal) ? Look.TodoText : Look.Faint));
         }
 
         if (card.PinLine is { } pin)
@@ -218,8 +218,8 @@ public sealed partial class MainWindow
         });
 
         ToolTip.SetTip(pick, card.InstalledVersions.Count > 1
-            ? "깔린 판 — 고른 판으로 연다(옛 판은 곁에 남아 있다)"
-            : $"깔린 판 {picked}");
+            ? "사용할 버전을 선택하세요. 다른 버전도 유지됩니다."
+            : $"설치 버전 {picked}");
 
         pick.SelectionChanged += (_, _) =>
         {
@@ -260,10 +260,10 @@ public sealed partial class MainWindow
         if (card.Picked is { } picked && _confirmRemove == (card.Tool, picked))
         {
             StackPanel ask = new() { Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
-            ask.Children.Add(view.AddLine($"판 {picked}을 지운다 — 툴의 설정은 남는다", 12, Look.Blocked));
+            ask.Children.Add(view.AddLine($"{picked} 버전을 삭제합니다. 도구 설정은 유지됩니다.", 12, Look.Blocked));
             StackPanel buttons = new() { Orientation = Orientation.Horizontal, Spacing = 4 };
-            buttons.Children.Add(view.AddButton("지우기", () => RemoveVersion(card.Tool, picked), ButtonKind.Danger, 12));
-            buttons.Children.Add(view.AddButton("그만두기", CancelRemove, ButtonKind.Text, 12));
+            buttons.Children.Add(view.AddButton("삭제", () => RemoveVersion(card.Tool, picked), ButtonKind.Danger, 12));
+            buttons.Children.Add(view.AddButton("취소", CancelRemove, ButtonKind.Text, 12));
             ask.Children.Add(buttons);
             return ask;
         }
@@ -272,7 +272,7 @@ public sealed partial class MainWindow
         {
             bool update = card.Picked is not null;
             DockPanel row = new() { VerticalAlignment = VerticalAlignment.Center };
-            Button get = view.AddButton(update ? "업데이트" : "받기", () =>
+            Button get = view.AddButton(update ? "업데이트" : "설치", () =>
             {
                 if (update)
                 {
@@ -311,7 +311,7 @@ public sealed partial class MainWindow
 
         if (card.GuideUrl is { } guide)
         {
-            view.AddMenuItem(menu, "쓰는 법 ↗", () => OpenPage(guide));
+            view.AddMenuItem(menu, "사용 가이드", () => OpenPage(guide));
         }
 
         if (card.NotesUrl is { } notes)
@@ -333,11 +333,11 @@ public sealed partial class MainWindow
             menu.Items.Add(new Separator());
 
             MenuItem run = view.AddMenuItem(menu, "프로젝트 없이 열기", () => RunTool(card.Tool));
-            ToolTip.SetTip(run, "툴이 스스로 정한 것을 연다 — 프로젝트의 일은 작업대에서 연다");
+            ToolTip.SetTip(run, "프로젝트를 지정하지 않고 도구를 실행합니다.");
 
             if (download is null && CanChange)
             {
-                view.AddMenuItem(menu, "이 판 지우기…", () => AskRemove(card.Tool, card.Picked!.Value), Look.Blocked);
+                view.AddMenuItem(menu, "이 버전 삭제…", () => AskRemove(card.Tool, card.Picked!.Value), Look.Blocked);
             }
         }
 
@@ -404,6 +404,6 @@ public sealed partial class MainWindow
         ToolsAttention attention = _session is null ? ToolsAttention.None : ToolCard.Attention(_session.Cards());
         _toolsDot.IsVisible = attention != ToolsAttention.None;
         _toolsDot.Fill = attention == ToolsAttention.NothingInstalled ? Look.Todo : Look.Accent;
-        ToolTip.SetTip(_toolsDot, attention == ToolsAttention.NothingInstalled ? "깔린 툴이 없다" : "새 판이 있다");
+        ToolTip.SetTip(_toolsDot, attention == ToolsAttention.NothingInstalled ? "설치된 도구가 없습니다" : "업데이트 가능");
     }
 }

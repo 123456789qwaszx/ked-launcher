@@ -137,7 +137,8 @@ public sealed partial class LauncherSession
                     _releases[tool],
                     mismatches.TryGetValue(tool, out IReadOnlyList<PinMismatch>? found) ? found : [],
                     _tools.GuideOf(tool),
-                    LocationNotices(tool, installed[tool])))
+                    LocationNotices(tool, installed[tool]),
+                    _tools.Roles?.FirstOrDefault(pair => pair.Value == tool).Key))
                 .ToList();
         }
     }
@@ -652,7 +653,7 @@ public sealed partial class LauncherSession
             ? Record(role == ToolsFile.RiggerRole
                 ? _runner.Run(picked, "--project=" + bench.Project.Folder)
                 : _runner.Run(picked))
-            : new RunResult(false, "그 툴이 깔려 있지 않다 — 「툴」에서 받는다");
+            : new RunResult(false, "도구 관리에서 해당 도구를 먼저 설치하세요.");
     }
 
     private string? PlayerExecutable()
@@ -680,7 +681,7 @@ public sealed partial class LauncherSession
 
         return ToolCard.Pick(_installed.List(tool), _state.Picked(tool)) is { } picked
             ? _runner.Run(picked, path)
-            : new RunResult(false, "그 툴이 깔려 있지 않다 — 「툴」에서 받는다");
+            : new RunResult(false, "도구 관리에서 해당 도구를 먼저 설치하세요.");
     }
 
     /// <summary>그 일을 맡은 툴의 이름 — 깔린 판의 이름, 없으면 저장소 이름. 맡은 툴이 없으면 <c>null</c>.</summary>
@@ -722,7 +723,7 @@ public sealed partial class LauncherSession
         }
 
         return BundledSample(out ToolVersion version) is not { } bundled
-            ? new ProjectRead(null, "견본은 플레이어의 묶음에 들어 있다 — 「툴」에서 Player를 먼저 받는다")
+            ? new ProjectRead(null, "견본을 열려면 도구 관리에서 Player를 먼저 설치하세요.")
             : CopySample(bundled, version);
     }
 
@@ -752,7 +753,7 @@ public sealed partial class LauncherSession
     {
         if (BundledSample(out ToolVersion version) is not { } bundled)
         {
-            return new ProjectRead(null, "견본은 플레이어의 묶음에 들어 있다 — 「툴」에서 Player를 먼저 받는다");
+            return new ProjectRead(null, "견본을 열려면 도구 관리에서 Player를 먼저 설치하세요.");
         }
 
         if (!Directory.Exists(_paths.SampleProject))

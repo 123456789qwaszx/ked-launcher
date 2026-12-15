@@ -8,25 +8,25 @@ ked의 툴 셋과 플레이어를 한 창에서 **받고 · 갈고 · 실행**�
 | Story Tools | [ked-story-tools](https://github.com/123456789qwaszx/ked-story-tools) | 연출가 — 줄마다의 연출 |
 | Character Rig | [ked-motion-tool-characterRig](https://github.com/123456789qwaszx/ked-motion-tool-characterRig) | 애니메이터 — 몸짓 · 이모지 |
 | Player | [ked-presentation-runtime](https://github.com/123456789qwaszx/ked-presentation-runtime) | 모두 — 만든 것을 유니티 없이 본다(`KedPlayer.exe`) |
-| Story Assets | [ked-story-assets](https://github.com/123456789qwaszx/ked-story-assets) | 모두 — 인물 · 그림 · 소리를 보고 점검한다(작업대의 「재료」) |
+| Story Assets | [ked-story-assets](https://github.com/123456789qwaszx/ked-story-assets) | 모두 — 인물 · 그림 · 소리를 보고 점검한다(프로젝트 편집 화면의 「에셋 관리」) |
 
 런처는 빌드하지 않는다. 툴 저장소의 CI/CD가 GitHub 릴리스에 올린 zip과 `release.json`을 받아 쓴다.
-세 툴은 런타임([ked-presentation-runtime](https://github.com/123456789qwaszx/ked-presentation-runtime)) 코어의 사본을 들고 있어서, 서로 다른 판에 맞춰진 툴이 있으면 「툴」 화면에 알린다.
+세 툴은 런타임([ked-presentation-runtime](https://github.com/123456789qwaszx/ked-presentation-runtime)) 코어의 사본을 들고 있어서, 서로 다른 판에 맞춰진 툴이 있으면 「도구」 화면에 알린다.
 
 ## 쓰기
 
 1. [Releases](https://github.com/123456789qwaszx/ked-launcher/releases)에서 zip을 받아 쓸 수 있는 폴더에 푼다(`Program Files`는 아니다).
 2. `KedLauncher.exe`를 연다.
-3. 왼쪽 길잡이의 「툴」에서 Player와 자기 툴을 「받기」.
-4. 「프로젝트」에서 「견본 열기」 → 작업대의 「▶ 재생」. 새 작품은 「＋ 새 프로젝트」 → 「첫 이야기 만들기」 → 이름 확인 → 「만들고 쓰기」. Story Director가 없으면 「설치 후 열기」를 누른다. 기존 작품은 「폴더 추가」로 연다.
+3. 왼쪽 길잡이의 「도구」에서 Player와 자기 툴을 「설치」한다.
+4. 「프로젝트」에서 「견본 열기」 → 프로젝트 편집 화면의 「미리보기」. 새 작품은 「＋ 새 프로젝트」 → 「첫 이야기 만들기」 → 이름 확인 → 「만들고 편집하기」. Story Director가 없으면 「설치 후 열기」를 누른다. 기존 작품은 「폴더 추가」로 연다.
 
-**마켓**에서 이 PC에 등록된 자료를 **창고**에 담고 **새 작품 조합**에서 원고와 재료를 선택한다. **작업대**에서 Player를 고른 뒤 **작품 내보내기**로 감상용 Windows ZIP을 만든다. 런처를 설치할 때 `export/KedStart.exe`도 함께 푼다.
+**마켓**에서 이 PC에 등록된 자료를 **보관함**에 담고 **새 작품 만들기**에서 원고와 에셋을 선택한다. **프로젝트 편집**에서 Player를 고른 뒤 **작품 내보내기**로 감상용 Windows ZIP을 만든다. 런처를 설치할 때 `export/KedStart.exe`도 함께 푼다.
 
 [제작 과정](docs/PLATFORM.md) · [Player 템플릿](docs/PLAYER-TEMPLATE.md) · [배포용 ZIP 만들기](docs/DISTRIBUTION.md)
 
-켜면 마지막 작업대와 선택한 이야기가 다시 보인다. 목록에서 다른 이야기를 재생해도 작업 대상은 그대로다.
-받은 것은 런처 폴더의 `tools\`에 깔린다. 새 판을 받아도 옛 판은 남는다 — 판 ▾에서 골라 쓰고, 필요 없으면 `⋯` → 「이 판 지우기…」.
-작업대의 **배정**에서 화자별 인물과 장면별 배경·음악을 고른다. 창고에서 재료를 꺼내고 Story Tools로 연출 초안을 합성할 수 있다.
+켜면 마지막 프로젝트 편집 화면과 선택한 이야기가 다시 보인다. 목록에서 다른 이야기를 재생해도 작업 대상은 그대로다.
+받은 것은 런처 폴더의 `tools\`에 깔린다. 새 판을 받아도 옛 판은 남는다 — 판 ▾에서 골라 쓰고, 필요 없으면 `⋯` → 「이 버전 삭제…」.
+프로젝트 편집 화면의 **캐릭터·배경 설정**에서 화자별 인물과 장면별 배경·음악을 고른다. 보관함에서 에셋을 꺼내고 Story Tools로 연출 초안을 합성할 수 있다.
 
 프로젝트는 뿌리에 `ked-project.json`이 있는 폴더다.
 

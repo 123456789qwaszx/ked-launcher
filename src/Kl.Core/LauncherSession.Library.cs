@@ -98,7 +98,7 @@ public sealed partial class LauncherSession
                     item = ContentPackage.Read(output, verify: true, expected: offer?.Item);
                 }
                 string target = Path.Combine(folder, item.FileName);
-                if (Path.Exists(target)) return new(null, "같은 내용의 패키지가 이미 창고에 있습니다.");
+                if (Path.Exists(target)) return new(null, "같은 내용의 패키지가 이미 보관함에 있습니다.");
                 if (offer == null) File.Move(temp, target);
                 else SaveCollected(temp, target, offer);
                 return new(item, null);

@@ -139,7 +139,7 @@ public sealed partial class LauncherSession
             if (PlayerTool is { } tool && _installed.List(tool).FirstOrDefault(i => i.Version.ToString() == template.Version) is { } installed &&
                 ToolRunner.Executable(installed, out _) is { } path)
                 return path;
-            throw new InvalidDataException($"툴에서 Player {template.Version}을 설치하세요.");
+            throw new InvalidDataException($"도구 관리에서 Player {template.Version}을 설치하세요.");
         }
         string link = LinkFile(template);
         if (!File.Exists(link)) throw new InvalidDataException("이 PC에서 Player 실행 파일을 연결하세요.");
@@ -172,7 +172,7 @@ public sealed partial class LauncherSession
         }
         if (SelectedPlayer(project) is { Template: { } active } && active.Id != PlayerTemplate.BuiltIn &&
             !items.Any(i => i.Template == active))
-            errors.Add("현재 선택한 명세가 작품 목록에 없습니다. 창고에서 다시 꺼내거나 기본값을 사용하세요.");
+            errors.Add("현재 선택한 명세가 작품 목록에 없습니다. 보관함에서 다시 꺼내거나 기본값을 사용하세요.");
         foreach (var template in InstalledTemplates())
             if (!items.Any(i => i.Template == template)) items.Add(new(template, PlayerProblem(template, project.Player)));
         return new(items, errors);

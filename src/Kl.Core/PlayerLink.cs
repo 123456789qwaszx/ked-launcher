@@ -129,7 +129,7 @@ public sealed class PlayerLink(IProcessStarter starter)
 
         if (executable is null)
         {
-            return new PlayResult(PlayOutcome.NoPlayer, "플레이어가 깔려 있지 않다 — 「툴」에서 Player를 받는다");
+            return new PlayResult(PlayOutcome.NoPlayer, "플레이어가 설치되지 않았습니다. 도구 관리에서 Player를 설치하세요.");
         }
 
         StartResult started = starter.Start(

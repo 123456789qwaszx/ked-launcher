@@ -82,7 +82,7 @@ internal sealed class CastingPages
                     found.Clear();
                 }
                 if (line == "===" && expected != null && !expected.SequenceEqual(found))
-                    return $"원고와 내보낸 줄 순서가 다릅니다 · {Path.GetFileName(file)} · 쓰기에서 다시 저장하세요.";
+                    return $"원고와 내보낸 줄 순서가 다릅니다 · {Path.GetFileName(file)} · 시나리오 편집에서 다시 저장하세요.";
                 int tag = line.LastIndexOf(" #line:", StringComparison.Ordinal);
                 if (tag < 0 || line.StartsWith("//", StringComparison.Ordinal)) continue;
                 string id = line[(tag + 7)..].Trim();
@@ -91,7 +91,7 @@ internal sealed class CastingPages
                 string content = line[..tag].Trim().Replace(@"\<\<", "<<").Replace(@"\>\>", ">>")
                     .Replace(@"\/\/", "//").Replace(@"\#", "#").Replace(@"\\", @"\");
                 if (!_lines.TryGetValue(id, out var text) || content != text)
-                    return $"원고와 내보낸 대사가 다릅니다 · {id} · 쓰기에서 다시 저장하세요.";
+                    return $"원고와 내보낸 대사가 다릅니다 · {id} · 시나리오 편집에서 다시 저장하세요.";
             }
         }
         return null;
@@ -139,6 +139,6 @@ internal static class CastingMedia
                     && header[12..16].SequenceEqual("IHDR"u8)
                     && System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(header[16..]) > 0
                     && System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(header[20..]) > 0);
-        if (!valid) throw new InvalidDataException($"재료의 파일 형식을 확인하세요 · {option.Path}");
+        if (!valid) throw new InvalidDataException($"에셋의 파일 형식을 확인하세요 · {option.Path}");
     }
 }

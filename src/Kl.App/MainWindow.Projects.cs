@@ -205,10 +205,10 @@ public sealed partial class MainWindow
         {
             StackPanel text = new() { Orientation = Orientation.Horizontal, Spacing = 12 };
             text.Children.Add(Look.Icon(Look.DownloadIcon, Look.Todo, 18, 2));
-            text.Children.Add(view.AddLine("아직 깔린 툴이 없다 — 먼저 「툴」에서 플레이어와 툴을 받는다. 견본은 플레이어에 함께 든다", 14, Look.Brush("#F3D3A6")));
+            text.Children.Add(view.AddLine("도구 관리에서 필요한 도구를 설치하세요. Player를 설치하면 견본을 열 수 있습니다.", 14, Look.Brush("#F3D3A6")));
 
             DockPanel line = new();
-            TextBlock go = view.AddLine("툴로 가기 →", 13, Look.TodoText, FontWeight.Bold);
+            TextBlock go = view.AddLine("도구 관리 열기 →", 13, Look.TodoText, FontWeight.Bold);
             DockPanel.SetDock(go, Dock.Right);
             line.Children.Add(go);
             line.Children.Add(text);
@@ -225,7 +225,7 @@ public sealed partial class MainWindow
             banner.Resources["ButtonBackgroundPointerOver"] = Look.Brush("#33291D");
             banner.Resources["ButtonBorderBrush"] = Look.TodoLine;
             banner.Resources["ButtonBorderBrushPointerOver"] = Look.Todo;
-            page.Children.Add(view.Track("툴로 가기", banner, () => Navigate(Screen.Tools)));
+            page.Children.Add(view.Track("도구 관리 열기", banner, () => Navigate(Screen.Tools)));
         }
 
         StackPanel middle = new() { Spacing = 28, MaxWidth = 720, HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 48, 0, 0) };
@@ -234,7 +234,7 @@ public sealed partial class MainWindow
         Control icon = Look.Icon(Look.FolderIcon, Look.Dim, 48, 1.4);
         icon.HorizontalAlignment = HorizontalAlignment.Center;
         words.Children.Add(icon);
-        TextBlock title = view.AddLine("아직 프로젝트가 없다", 26, Look.Text, FontWeight.Bold);
+        TextBlock title = view.AddLine("아직 프로젝트가 없습니다", 26, Look.Text, FontWeight.Bold);
         title.HorizontalAlignment = HorizontalAlignment.Center;
         words.Children.Add(title);
         TextBlock about = view.AddLine("새 프로젝트를 만들거나 견본을 열어 보세요.\n기존 프로젝트는 폴더를 이 창에 끌어 놓으면 열립니다.", 14, Look.Dim);
@@ -244,9 +244,9 @@ public sealed partial class MainWindow
         middle.Children.Add(words);
 
         Grid choices = new() { ColumnDefinitions = new ColumnDefinitions("*,12,*,12,*") };
-        choices.Children.Add(Choice(view, 0, "＋ 새 프로젝트", "빈 틀을 고른 폴더에 세운다", null, PickNewProject, primary: true));
-        choices.Children.Add(Choice(view, 2, "견본 열기", "「모래 시장」 — 고쳐 보는 사본", Look.SampleIcon, OpenSample));
-        choices.Children.Add(Choice(view, 4, "폴더 추가", "이미 있는 프로젝트를 목록에", Look.FolderAddIcon, AddFolder));
+        choices.Children.Add(Choice(view, 0, "＋ 새 프로젝트", "빈 폴더에서 시작하기", null, PickNewProject, primary: true));
+        choices.Children.Add(Choice(view, 2, "견본 열기", "모래 시장 예제 살펴보기", Look.SampleIcon, OpenSample));
+        choices.Children.Add(Choice(view, 4, "폴더 추가", "기존 프로젝트 불러오기", Look.FolderAddIcon, AddFolder));
         middle.Children.Add(choices);
 
         page.Children.Add(middle);
@@ -553,10 +553,10 @@ public sealed partial class MainWindow
     internal void RelocateProject(string missing, string folder) => ShowProject(_session?.RelocateProject(missing, folder), "옮긴 자리를 찾았다");
 
     /// <summary>프로젝트를 연다 — 「폴더 추가」로 고른 것 · 목록에서 연 줄. 열면 그 작업대로 간다.</summary>
-    internal void OpenProjectFolder(string folder) => ShowProject(_session?.OpenProject(folder), "열었다");
+    internal void OpenProjectFolder(string folder) => ShowProject(_session?.OpenProject(folder), "열기 완료");
 
     /// <summary>런처의 견본을 연다 — 없으면 깐 플레이어의 견본을 런처 폴더의 samples에 받고 연다.</summary>
-    internal void OpenSample() => ShowProject(_session?.OpenSample(), "견본을 열었다 — 한 줄을 고쳐 「▶ 재생」을 눌러 본다");
+    internal void OpenSample() => ShowProject(_session?.OpenSample(), "견본을 열었습니다. 미리보기로 확인하세요.");
 
     /// <summary>깐 플레이어의 새 견본을 받는다 — 지금 견본은 이름만 바꿔 samples에 남는다.</summary>
     internal void RenewSample()
@@ -571,7 +571,7 @@ public sealed partial class MainWindow
     }
 
     /// <summary>빈 프로젝트의 틀을 그 폴더에 세우고 연다.</summary>
-    internal void NewProject(string folder) => ShowProject(_session?.NewProject(folder), "새 프로젝트를 만들었다");
+    internal void NewProject(string folder) => ShowProject(_session?.NewProject(folder), "새 프로젝트를 만들었습니다");
 
     /// <summary>연 결과를 보인다 — 열었으면 그 작업대로, 못 열었으면 지금 화면에 까닭.</summary>
     private void ShowProject(ProjectRead? read, string done)

@@ -22,9 +22,9 @@ public sealed record PlayerMatch(bool Ok, string Line, string Brief)
 
         if (installed is not { } version)
         {
-            return new PlayerMatch(false, $"플레이어 {wanted}에 맞춘 프로젝트다 — 플레이어가 깔려 있지 않다", $"{wanted} — 플레이어가 없다")
+            return new PlayerMatch(false, $"플레이어가 설치되지 않았습니다. 필요한 버전은 {wanted}입니다.", $"{wanted} — 플레이어가 없다")
             {
-                Label = $"플레이어 받기 · {wanted} 필요",
+                Label = $"플레이어 설치 · {wanted} 필요",
                 Compact = $"{wanted} · 미설치",
             };
         }

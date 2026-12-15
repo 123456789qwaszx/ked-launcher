@@ -22,7 +22,7 @@ public sealed partial class MainWindow
 
     private async Task ReadCasting(LauncherSession session, string project, string name)
     {
-        SetStatus("원고와 창고 재료를 확인하고 있습니다…");
+        SetStatus("원고와 보관함 에셋을 확인하고 있습니다…");
         var (plan, problem) = await Task.Run(() => session.LoadCasting(project, name));
         if (!IsVisible || _screen != Screen.Workbench || session.Workbench() is not { } current ||
             current.Project.Folder != project || current.Current?.Name != name || OwnedWindows.Count > 0) return;
@@ -42,7 +42,7 @@ public sealed partial class MainWindow
         Casting = null;
         if (result == null) return;
         Rebuild();
-        SetStatus($"{plan.Story} · 배정 저장 · 창고에서 {result.Copied}개 복사" +
+        SetStatus($"{plan.Story} · 배정 저장 · 보관함에서 {result.Copied}개 복사" +
             (result.Scenes == 0 ? " · 기존 연출 유지" : $" · {result.Scenes}개 장면에 초안을 적용했습니다. 연출 또는 재생에서 확인하세요."));
     }
 }
@@ -70,7 +70,7 @@ internal sealed class CastingDialog : Window
     {
         _session = session;
         _plan = plan;
-        Title = "배역 · 장면 배정";
+        Title = "캐릭터·배경 설정";
         Width = 790;
         Height = 720;
         MinWidth = 620;
@@ -92,7 +92,7 @@ internal sealed class CastingDialog : Window
         state.Children.Add(StateLabel);
         state.Children.Add(story);
         header.Children.Add(state);
-        header.Children.Add(Actions.AddLine("창고 표시가 있는 재료는 저장할 때 프로젝트로 복사됩니다. 원고는 그대로 유지됩니다.", Look.Detail, Look.Dim));
+        header.Children.Add(Actions.AddLine("보관함 표시가 있는 에셋은 저장할 때 프로젝트로 복사됩니다. 원고는 그대로 유지됩니다.", Look.Detail, Look.Dim));
         DockPanel.SetDock(header, Dock.Top);
         page.Children.Add(header);
 
@@ -197,7 +197,7 @@ internal sealed class CastingDialog : Window
     private ComboBox Picker(CastingField field)
     {
         var choices = _plan.Options.Where(o => o.Kind == field.Kind).ToList();
-        List<object> menu = [choices.Count == 0 ? "재료 없음" : "배정 안 함", .. choices];
+        List<object> menu = [choices.Count == 0 ? "에셋 없음" : "배정 안 함", .. choices];
         int selected = 0;
         if (_plan.Saved.TryGetValue(field.Key, out var path))
         {
@@ -261,7 +261,7 @@ internal sealed class CastingDialog : Window
         StateLabel.Foreground = changes > 0 || _plan.State is DraftState.Pending or DraftState.Changed or DraftState.Unknown
             ? Look.TodoText : Look.LinkText;
         int count = selected.Values.Select(o => o.Package?.Id).Where(id => id != null).Distinct().Count();
-        _summary.Text = $"배정 {selected.Count} / {_plan.Fields.Count}   ·   창고에서 가져올 패키지 {count}개";
+        _summary.Text = $"배정 {selected.Count} / {_plan.Fields.Count}   ·   보관함에서 가져올 패키지 {count}개";
         var replacements = new List<string>();
         foreach (var field in _plan.Fields)
         {
@@ -278,11 +278,11 @@ internal sealed class CastingDialog : Window
         bool missing = _picks.Values.Any(p => p.SelectedIndex > 0 && p.SelectedItem is not CastingOption);
         bool conflict = selected.Values.Where(o => o.Package != null).GroupBy(o => o.ImportTarget, StringComparer.OrdinalIgnoreCase)
             .Any(group => group.Select(o => o.Package!.Id).Distinct().Count() > 1);
-        string? blocked = missing ? "누락된 재료를 다시 선택하거나 ‘배정 안 함’으로 바꿔 주세요."
-            : conflict ? "같은 재료의 버전을 하나만 선택하세요." : _plan.DraftProblem;
-        _status.Text = blocked ?? (selected.Values.Any(o => o.SeparateCopy) ? "같은 이름의 기존 재료를 보존하고 새 파일명으로 복사합니다."
-            : !_plan.HasDialogue ? "초안을 적용하려면 먼저 쓰기에서 원고를 저장해 대사를 내보내세요."
-            : !_plan.CanCompose ? "초안을 적용하려면 툴에서 Story Tools를 설치하세요."
+        string? blocked = missing ? "누락된 에셋을 다시 선택하거나 ‘배정 안 함’으로 바꿔 주세요."
+            : conflict ? "같은 에셋의 버전을 하나만 선택하세요." : _plan.DraftProblem;
+        _status.Text = blocked ?? (selected.Values.Any(o => o.SeparateCopy) ? "같은 이름의 기존 에셋을 보존하고 새 파일명으로 복사합니다."
+            : !_plan.HasDialogue ? "초안을 적용하려면 먼저 시나리오 편집에서 원고를 저장해 대사를 내보내세요."
+            : !_plan.CanCompose ? "초안을 적용하려면 도구 관리에서 Story Tools를 설치하세요."
             : "초안은 말하는 인물 한 명을 중앙에 세웁니다. 직접 편집한 연출은 보호됩니다.");
         _status.Foreground = blocked == null ? Look.Dim : Look.TodoText;
         _apply.IsEnabled = blocked == null && _plan.HasDialogue && _plan.CanCompose && (selected.Count > 0 || _plan.HasDraft);
@@ -295,7 +295,7 @@ internal sealed class CastingDialog : Window
         if (_busy) return;
         if (_picks.Values.Any(p => p.SelectedIndex > 0 && p.SelectedItem is not CastingOption))
         {
-            _status.Text = "누락된 재료를 다시 선택하거나 ‘배정 안 함’으로 바꿔 주세요.";
+            _status.Text = "누락된 에셋을 다시 선택하거나 ‘배정 안 함’으로 바꿔 주세요.";
             _status.Foreground = Look.Blocked;
             return;
         }
@@ -308,7 +308,7 @@ internal sealed class CastingDialog : Window
         var selected = Selected();
         _busy = true;
         IsEnabled = false;
-        _status.Text = "배정과 재료를 확인하고 있습니다…";
+        _status.Text = "배정과 에셋을 확인하고 있습니다…";
         _status.Foreground = Look.Dim;
         CastingResult result;
         try { result = await Task.Run(() => _session.SaveCasting(_plan, selected, compose, _review != null)); }

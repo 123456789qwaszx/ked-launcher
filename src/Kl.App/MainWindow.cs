@@ -62,7 +62,7 @@ public sealed partial class MainWindow : Window
         _session = session;
         _refreshOnOpen = refreshOnOpen;
 
-        Title = "ked 런처";
+        Title = "KED 런처";
         Width = 1280;
         Height = 800;
         MinWidth = 820;
@@ -193,23 +193,23 @@ public sealed partial class MainWindow : Window
     private Control BuildNav()
     {
         StackPanel top = new() { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center };
-        top.Children.Add(new TextBlock { Text = "ked", FontSize = 18, FontWeight = FontWeight.Bold, Foreground = Look.Text, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 16) });
+        top.Children.Add(new TextBlock { Text = "KED", FontSize = 18, FontWeight = FontWeight.Bold, Foreground = Look.Text, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 16) });
         top.Children.Add(NavButton("프로젝트", Look.FolderIcon, () => Navigate(Screen.Projects)));
         top.Children.Add(NavButton("마켓", "M3 10l2 -6h14l2 6v2h-18z M5 12v8h14v-8 M10 20v-5h4v5", () => Navigate(Screen.Market)));
-        top.Children.Add(NavButton("창고", "M3 4h18v5H3z M5 9v11h14V9 M10 13h4", () => Navigate(Screen.Library)));
-        top.Children.Add(NavButton("툴", Look.ToolsIcon, () => Navigate(Screen.Tools), _toolsDot));
+        top.Children.Add(NavButton("보관함", "M3 4h18v5H3z M5 9v11h14V9 M10 13h4", () => Navigate(Screen.Library)));
+        top.Children.Add(NavButton("도구", Look.ToolsIcon, () => Navigate(Screen.Tools), _toolsDot));
 
         StackPanel bottom = new() { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom };
 
         if (_session?.Guide is { } guide)
         {
-            _guide = _nav.Track("처음이면 읽기 ↗", Look.Paint(new Button
+            _guide = _nav.Track("사용 가이드", Look.Paint(new Button
             {
-                Content = new TextBlock { Text = "처음이면\n읽기 ↗", FontSize = Look.Caption, TextAlignment = TextAlignment.Center, LineHeight = 16 },
+                Content = new TextBlock { Text = "사용 가이드", FontSize = Look.Caption, TextAlignment = TextAlignment.Center, LineHeight = 16 },
                 Padding = new Thickness(6, 4),
                 HorizontalAlignment = HorizontalAlignment.Center,
             }, ButtonKind.Text), () => OpenPage(guide));
-            ToolTip.SetTip(_guide, "처음 쓰는 사람의 안내를 브라우저로 연다");
+            ToolTip.SetTip(_guide, "브라우저에서 사용 가이드 열기");
             bottom.Children.Add(_guide);
         }
 
@@ -266,9 +266,9 @@ public sealed partial class MainWindow : Window
         {
             bool current = label switch
             {
-                "툴" => _screen == Screen.Tools,
+                "도구" => _screen == Screen.Tools,
                 "마켓" => _screen == Screen.Market,
-                "창고" => _screen is Screen.Library or Screen.Studio,
+                "보관함" => _screen is Screen.Library or Screen.Studio,
                 _ => _screen is Screen.Projects or Screen.Workbench,
             };
             button.Resources["ButtonBackground"] = current ? Look.Selected : Look.Transparent;
@@ -310,7 +310,7 @@ public sealed partial class MainWindow : Window
 
         if (_session.NewerLauncher is { } newer && _session.SelfPage is not null)
         {
-            _selfNotice.Content = $"런처 새 판 {newer} ↗";
+            _selfNotice.Content = $"런처 업데이트 {newer} ↗";
             _selfNotice.IsVisible = true;
         }
         else

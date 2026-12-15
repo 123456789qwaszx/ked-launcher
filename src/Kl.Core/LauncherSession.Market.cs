@@ -189,11 +189,11 @@ public sealed partial class LauncherSession
             if (parts.Count(p => p.Item.Unit.IsStory) != 1)
                 throw new InvalidDataException("시작할 원고 한 편을 선택하세요.");
             if (parts.DistinctBy(p => p.Item.Unit.Target, StringComparer.OrdinalIgnoreCase).Count() != parts.Length)
-                throw new InvalidDataException("같은 이름의 재료는 한 버전만 선택하세요.");
+                throw new InvalidDataException("같은 이름의 에셋은 한 버전만 선택하세요.");
             if (parts.Count(p => p.Item.Unit.IsPlayer) > 1)
                 throw new InvalidDataException("작품을 재생할 Player는 하나만 선택하세요.");
             var owned = StudioContents().Items.ToHashSet();
-            if (!parts.All(owned.Contains)) throw new InvalidDataException("창고나 이용 조건이 바뀌었습니다. 다시 선택하세요.");
+            if (!parts.All(owned.Contains)) throw new InvalidDataException("보관함이나 이용 조건이 바뀌었습니다. 다시 선택하세요.");
             string scratch = Path.Combine(parent, ".ked-" + Guid.NewGuid().ToString("N"));
             string stage = Path.Combine(scratch, name);
             var template = parts.FirstOrDefault(p => p.Item.Unit.IsPlayer)?.Item.Player;

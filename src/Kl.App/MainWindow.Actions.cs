@@ -42,7 +42,7 @@ public sealed partial class MainWindow
         _changeResult = null;
         _confirmRemove = null;
         _refreshing = true;
-        SetStatus("새 판을 확인하는 중…");
+        SetStatus("업데이트 확인 중…");
 
         if (_screen == Screen.Tools)
         {
@@ -53,7 +53,7 @@ public sealed partial class MainWindow
         {
             await _session.RefreshAsync(CancellationToken.None);
             _checkedAt = DateTime.Now;
-            SetStatus($"새 판을 확인했다 — {_checkedAt:HH:mm}");
+            SetStatus($"업데이트 확인 완료 · {_checkedAt:HH:mm}");
         }
         finally
         {
@@ -103,10 +103,10 @@ public sealed partial class MainWindow
 
         SetStatus(result.Outcome switch
         {
-            InstallOutcome.Installed => $"{title} — 깔았다",
-            InstallOutcome.AlreadyInstalled => $"{title} — 이미 깔려 있다",
-            InstallOutcome.Canceled => $"{title} — 받기를 그만두었다",
-            _ => $"{title} — 깔지 못했다: {result.Reason}",
+            InstallOutcome.Installed => $"{title} — 설치 완료",
+            InstallOutcome.AlreadyInstalled => $"{title} — 이미 설치됨",
+            InstallOutcome.Canceled => $"{title} — 설치 취소",
+            _ => $"{title} — 설치 실패 · {result.Reason}",
         });
         return result;
     }
@@ -145,7 +145,7 @@ public sealed partial class MainWindow
         }
 
         RunResult result = _session.Run(tool);
-        SetStatus(result.Ok ? $"{ToolTitle(tool)} — 프로젝트 없이 열었다" : $"{ToolTitle(tool)} — {result.Reason}");
+        SetStatus(result.Ok ? $"{ToolTitle(tool)} — 프로젝트 없이 실행" : $"{ToolTitle(tool)} — {result.Reason}");
     }
 
     private void PickVersion(string tool, ToolVersion version)
@@ -164,14 +164,14 @@ public sealed partial class MainWindow
         _changeResult = null;
         _confirmRemove = (tool, version);
         Rebuild();
-        SetStatus($"{ToolTitle(tool)} {version} — 지우려면 그 줄의 「지우기」를 누른다(툴의 설정은 남는다)");
+        SetStatus($"{ToolTitle(tool)} {version} — 삭제하려면 해당 버전 옆의 삭제를 누르세요.");
     }
 
     private void CancelRemove()
     {
         _confirmRemove = null;
         Rebuild();
-        SetStatus("지우지 않았다");
+        SetStatus("삭제를 취소했습니다.");
     }
 
     /// <summary>묻고 난 뒤의 「지우기」 — 고른 판의 폴더를 지운다. 묻지 않은 판은 지우지 않는다.</summary>
@@ -186,7 +186,7 @@ public sealed partial class MainWindow
         string title = ToolTitle(tool);
         RemoveResult result = _session.Remove(tool, version);
         Rebuild();
-        SetStatus(result.Ok ? $"{title} {version} — 지웠다" : $"{title} {version} — {result.Reason}");
+        SetStatus(result.Ok ? $"{title} {version} — 삭제 완료" : $"{title} {version} — {result.Reason}");
     }
 
     private void OpenPage(string url)

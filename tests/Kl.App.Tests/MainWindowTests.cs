@@ -149,12 +149,12 @@ public sealed class MainWindowTests
                 Assert.Equal("Story Director", cards[0].Lines[0]);
                 Assert.Contains("0.7.0", cards[0].Lines);
                 Assert.Contains("런타임 진행 코어 5cc9a285", cards[0].Lines);   // ⋯ 안의 짝
-                Assert.Equal(new[] { "받기" }, cards[0].Buttons.ToArray());
+                Assert.Equal(new[] { "설치" }, cards[0].Buttons.ToArray());
                 Assert.Null(cards[0].VersionPicker);
 
                 // 깔려 있고 새 판이 있다 — 「실행」은 ⋯ 안의 「프로젝트 없이 열기」다.
                 Assert.Contains("업데이트 가능", cards[1].Lines);
-                Assert.Equal(new[] { "업데이트", "프로젝트 없이 열기", "이 판 지우기…" }, cards[1].Buttons.ToArray());
+                Assert.Equal(new[] { "업데이트", "프로젝트 없이 열기", "이 버전 삭제…" }, cards[1].Buttons.ToArray());
                 Assert.Equal("0.1.0", cards[1].VersionPicker!.SelectedItem as string);
                 Assert.False(cards[1].VersionPicker!.IsEnabled);   // 깔린 판이 하나다
 
@@ -162,7 +162,7 @@ public sealed class MainWindowTests
                 Assert.Equal(Rigger, cards[2].Lines[0]);
                 Assert.Empty(cards[2].Buttons);
                 Assert.Contains("확인 필요", cards[2].Lines);
-                Assert.Contains(cards[2].Lines, line => line.StartsWith("새 판을 확인하지 못했다"));
+                Assert.Contains(cards[2].Lines, line => line.StartsWith("업데이트 확인 실패"));
 
                 // 확인했는데 낸 판이 없다 — 까닭을 늘어놓지 않는다.
                 Assert.Equal(new[] { Empty, "—", "—", "출시 전" }, cards[3].Lines.ToArray());
@@ -201,8 +201,8 @@ public sealed class MainWindowTests
 
                 CardView card = Assert.Single(window.CardViews);
                 Assert.Contains("최신", card.Lines);
-                Assert.Equal(new[] { "프로젝트 없이 열기", "이 판 지우기…" }, card.Buttons.ToArray());
-                Assert.Equal("Story Tools — 깔았다", window.StatusText);
+                Assert.Equal(new[] { "프로젝트 없이 열기", "이 버전 삭제…" }, card.Buttons.ToArray());
+                Assert.Equal("Story Tools — 설치 완료", window.StatusText);
                 Assert.Empty(window.Downloading);
                 Assert.False(window.ToolsDotVisible);
 
@@ -210,7 +210,7 @@ public sealed class MainWindowTests
 
                 Assert.EndsWith(Fake.Run, Assert.Single(bench.Starter.Started).File);
                 Assert.Empty(bench.Starter.Arguments[0]);
-                Assert.Equal("Story Tools — 프로젝트 없이 열었다", window.StatusText);
+                Assert.Equal("Story Tools — 프로젝트 없이 실행", window.StatusText);
             }
             finally
             {
@@ -249,23 +249,23 @@ public sealed class MainWindowTests
                 Assert.Equal("0.1.0", card.VersionPicker!.SelectedItem as string);
 
                 // 「이 판 지우기…」는 곧바로 지우지 않고 그 줄에서 한 번 더 묻는다.
-                card.Click("이 판 지우기…");
+                card.Click("이 버전 삭제…");
                 card = Assert.Single(window.CardViews);
-                Assert.Contains("판 0.1.0을 지운다 — 툴의 설정은 남는다", card.Lines);
-                Assert.Contains("지우기", card.Buttons);
+                Assert.Contains("0.1.0 버전을 삭제합니다. 도구 설정은 유지됩니다.", card.Lines);
+                Assert.Contains("삭제", card.Buttons);
                 RenderShots.Save(window, "tools-remove-ask");
 
-                card.Click("그만두기");
+                card.Click("취소");
                 card = Assert.Single(window.CardViews);
-                Assert.DoesNotContain("지우기", card.Buttons);
+                Assert.DoesNotContain("삭제", card.Buttons);
                 Assert.Equal(2, session.Cards()[0].InstalledVersions.Count);
 
-                card.Click("이 판 지우기…");
-                Assert.Single(window.CardViews).Click("지우기");
+                card.Click("이 버전 삭제…");
+                Assert.Single(window.CardViews).Click("삭제");
                 card = Assert.Single(window.CardViews);
                 Assert.Equal("0.2.0", card.VersionPicker!.SelectedItem as string);
                 Assert.Single(session.Cards()[0].InstalledVersions);
-                Assert.Equal("Story Tools 0.1.0 — 지웠다", window.StatusText);
+                Assert.Equal("Story Tools 0.1.0 — 삭제 완료", window.StatusText);
             }
             finally
             {
@@ -330,14 +330,14 @@ public sealed class MainWindowTests
             try
             {
                 Assert.True(window.GuideButton.IsVisible);
-                Assert.Contains("처음이면 읽기 ↗", window.Nav.Buttons);
+                Assert.Contains("사용 가이드", window.Nav.Buttons);
                 window.GuideButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
                 Assert.Equal(new[] { "https://example.com/start" }, bench.Starter.Opened.ToArray());
 
                 // 설명서는 깔기 전에도 연다 — 적어 둔 툴에만 선다.
-                Assert.Equal(new[] { "쓰는 법 ↗" }, window.CardViews[0].Buttons.ToArray());
+                Assert.Equal(new[] { "사용 가이드" }, window.CardViews[0].Buttons.ToArray());
                 Assert.Empty(window.CardViews[1].Buttons);
-                window.CardViews[0].Click("쓰는 법 ↗");
+                window.CardViews[0].Click("사용 가이드");
                 Assert.Equal("https://example.com/stager", bench.Starter.Opened[^1]);
 
                 RenderShots.Save(window, "tools-guides");

@@ -17,9 +17,9 @@ public sealed partial class MainWindow
         var page = new StackPanel { Spacing = 16 };
         var back = Across(6);
         back.Children.Add(head.AddButton("마켓", () => Navigate(Screen.Market), ButtonKind.Text));
-        back.Children.Add(head.AddButton("창고", () => Navigate(Screen.Library), ButtonKind.Text));
-        page.Children.Add(LibraryBar(head.AddLine("새 작품 조합", Look.PageTitle, Look.Text, FontWeight.Bold), back));
-        page.Children.Add(head.AddLine("원고 한 편을 고르고 필요한 재료를 추가하세요. 배역과 장면은 작업대에서 지정합니다.", Look.BodySize, Look.Dim));
+        back.Children.Add(head.AddButton("보관함", () => Navigate(Screen.Library), ButtonKind.Text));
+        page.Children.Add(LibraryBar(head.AddLine("새 작품 만들기", Look.PageTitle, Look.Text, FontWeight.Bold), back));
+        page.Children.Add(head.AddLine("원고 한 편을 고르고 필요한 에셋을 추가하세요. 배역과 장면은 프로젝트 편집 화면에서 지정합니다.", Look.BodySize, Look.Dim));
         var title = StudioName = Look.PaintBox(new TextBox
         {
             Text = _projectTitle,
@@ -37,8 +37,8 @@ public sealed partial class MainWindow
             var selected = _chosen.FirstOrDefault(p => p.Item.Player != null)?.Item.Player;
             string? issue = selected == null ? null : _session.PlayerProblem(selected);
             bool conflict = _chosen.DistinctBy(p => p.Item.Unit.Target, StringComparer.OrdinalIgnoreCase).Count() != _chosen.Count;
-            summary.Text = _marketBusy ? "선택한 자료를 확인 중입니다…" : conflict ? "이름이 겹치는 자료는 한 버전만 선택하세요." :
-                issue ?? $"원고 {stories} / 1    ·    재료 {_chosen.Count - stories - (selected == null ? 0 : 1)}개    ·    {selected?.Label ?? "기본 Player"}";
+            summary.Text = _marketBusy ? "선택한 항목을 확인 중입니다…" : conflict ? "이름이 겹치는 항목은 한 버전만 선택하세요." :
+                issue ?? $"원고 {stories} / 1    ·    에셋 {_chosen.Count - stories - (selected == null ? 0 : 1)}개    ·    {selected?.Label ?? "기본 Player"}";
             create.IsEnabled = !_marketBusy && issue == null && stories == 1 && !conflict && !string.IsNullOrWhiteSpace(title.Text);
             reset.IsEnabled = !_marketBusy && _chosen.Count > 0;
         }
@@ -62,7 +62,7 @@ public sealed partial class MainWindow
             group.Children.Add(new Border { Background = Look.PanelHead, Child = label });
             if (rows.Length == 0)
             {
-                var empty = head.AddLine(player ? "작업대에서도 Player를 선택할 수 있습니다." : story ? "마켓이나 내 프로젝트에서 원고를 먼저 담아 주세요." : "재료는 작품을 만든 뒤에도 추가할 수 있습니다.", Look.Detail, Look.Dim);
+                var empty = head.AddLine(player ? "프로젝트 편집 화면에서도 Player를 선택할 수 있습니다." : story ? "마켓이나 내 프로젝트에서 원고를 먼저 담아 주세요." : "에셋은 작품을 만든 뒤에도 추가할 수 있습니다.", Look.Detail, Look.Dim);
                 empty.Margin = Look.RowPadding;
                 group.Children.Add(empty);
             }
@@ -144,7 +144,7 @@ public sealed partial class MainWindow
         _chosen.Clear();
         _projectTitle = "";
         if (_screen == Screen.Studio)
-            ShowProject(_session!.OpenProject(project.Folder), "작품을 만들었습니다. 「제작 점검」에서 원고와 배정 상태, 다음 작업을 확인하세요.");
+            ShowProject(_session!.OpenProject(project.Folder), "작품을 만들었습니다. 「프로젝트 검사」에서 원고와 배정 상태, 다음 작업을 확인하세요.");
         else
         {
             Rebuild();

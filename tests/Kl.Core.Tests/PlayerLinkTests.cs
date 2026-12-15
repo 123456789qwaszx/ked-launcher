@@ -105,7 +105,7 @@ public sealed class PlayerLinkTests
         PlayResult failed = link.PlayStory(project, "tale", Player);
 
         Assert.Equal(PlayOutcome.NoPlayer, none.Outcome);
-        Assert.Contains("「툴」에서 Player를 받는다", none.Message);
+        Assert.Contains("도구 관리에서 Player를 설치하세요.", none.Message);
         Assert.Equal(PlayOutcome.Failed, failed.Outcome);
         Assert.Contains("가짜가 거절했다", failed.Message);
         Assert.Empty(starter.Started);

@@ -158,7 +158,7 @@ public sealed class LauncherSessionTests
 
         Assert.Equal(CardStatus.NotInstalledAvailable, cards[0].Status);
         Assert.Equal(CardStatus.NotInstalledUnknown, cards[1].Status);
-        Assert.Contains("확인하지 못했다", Assert.Single(cards[1].Notices));
+        Assert.Contains("업데이트 확인 실패", Assert.Single(cards[1].Notices));
     }
 
     [Fact]
