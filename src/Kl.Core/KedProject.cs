@@ -61,7 +61,7 @@ public static class KedProject
 
     public const string MotionAuthoringSuffix = ".motion-authoring.json";
 
-    private const string ProgressionSuffix = ".progression.json";
+    internal const string ProgressionSuffix = ".progression.json";
 
     // 프로젝트를 복사할 때 두고 가는 것 — 플레이어와 툴이 주고받는 PC마다의 파일(런타임 docs/PLAN_player.md §5).
     private static readonly string[] PerMachineFiles = ["player.log", "player-request.json", "player.lock"];

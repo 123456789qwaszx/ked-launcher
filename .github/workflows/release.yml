@@ -42,6 +42,10 @@ jobs:
           dotnet publish src/Kl.App/Kl.App.csproj -c Release -r win-x64 --self-contained `
             -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
             -p:Version=$version -o publish
+          dotnet publish src/Kl.Start/Kl.Start.csproj -c Release -r win-x64 --self-contained `
+            -p:PublishSingleFile=true -p:PublishTrimmed=true -p:EnableCompressionInSingleFile=true `
+            -p:IncludeNativeLibrariesForSelfExtract=true -o publish/export
+          if (-not (Test-Path publish/export/KedStart.exe)) { throw "작품 시작 프로그램이 없다" }
           if (-not (Test-Path publish/tools.json)) { throw "tools.json이 exe 곁에 없다" }
       - name: Zip
         shell: pwsh

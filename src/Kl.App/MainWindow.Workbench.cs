@@ -383,6 +383,8 @@ public sealed partial class MainWindow
         if (bench.Current?.Manuscript != null)
             heading.Children.Add(_workbenchHead.AddButton("제작 점검", () => OpenProduction(bench)));
         heading.Children.Add(_workbenchHead.AddButton("Player 템플릿", () => OpenPlayers(bench.Project)));
+        if (bench.Current != null)
+            heading.Children.Add(_workbenchHead.AddButton("작품 내보내기", () => OpenDistribution(bench)));
         section.Children.Add(heading);
         if (bench.Project.Stories.Count == 0)
         {

@@ -23,6 +23,46 @@ public sealed class ProjectWindowTests
     private const string Assets = "ked-fake-assets";
 
     [Fact]
+    public void 작품_내보내기는_포함_파일과_조건을_확인한_뒤에_가능하다()
+    {
+        using Bench bench = new();
+        var session = bench.Open();
+        var root = FakeProject.Make(bench.Work, "draft", "테스트 작품");
+        FakeProject.AddStory(root, "day", manuscript: false, game: true);
+        var game = Path.Combine(root, "game", "story", "day");
+        File.WriteAllText(Directory.GetFiles(game).Single(), """{"StartEpisodeId":"one","Nodes":[{"EpisodeId":"one","DialogueEntryId":"Start","NextOptions":[]}]}""");
+        File.WriteAllText(Path.Combine(game, "test.yarn"), "title: Start\n---\n안녕 #line:hello\n===\n");
+        var exe = Path.Combine(bench.Work, "MyPlayer.exe");
+        File.WriteAllText(exe, "external");
+        var item = session.RegisterPlayer("my-player", "1.0.0", "0.6", exe).Item!;
+        Assert.Null(session.ApplyContent(root, item).Problem);
+        var view = session.OpenProject(root).Project!;
+        Assert.Null(session.SelectPlayer(view, session.SelectedPlayer(view), item.Player));
+        var export = Directory.CreateDirectory(Path.Combine(bench.Paths.Root, "export"));
+        File.WriteAllText(Path.Combine(export.FullName, "KedStart.exe"), "start");
+        HeadlessUi.Run(() =>
+        {
+            var window = new MainWindow(session, null, refreshOnOpen: false);
+            window.Show();
+            try
+            {
+                window.OpenProjectFolder(root);
+                window.WorkbenchHead.Click("작품 내보내기");
+                var dialog = Assert.IsType<DistributionDialog>(window.Distribution);
+                HeadlessUi.Pump(dialog.Operation);
+                Assert.False(dialog.Actions.IsEnabled("ZIP 저장 위치…"));
+                dialog.Confirm.IsChecked = true;
+                Assert.True(dialog.Actions.IsEnabled("ZIP 저장 위치…"));
+                RenderShots.Save(dialog, "export-dialog");
+                dialog.StartExport(bench.Work);
+                HeadlessUi.Pump(dialog.Operation);
+                Assert.True(File.Exists(Path.Combine(bench.Work, "테스트 작품.zip")));
+            }
+            finally { window.Close(); }
+        });
+    }
+
+    [Fact]
     public void 조합에서_Player를_바꾸면_마지막_선택만_저장된다()
     {
         using Bench bench = new();

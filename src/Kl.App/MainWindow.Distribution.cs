@@ -1,0 +1,171 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Platform.Storage;
+using Kl.Core;
+
+namespace Kl.App;
+
+public sealed partial class MainWindow
+{
+    internal DistributionDialog? Distribution { get; private set; }
+
+    private async void OpenDistribution(WorkbenchView bench)
+    {
+        if (_session == null || Distribution != null || bench.Current == null) return;
+        Distribution = new DistributionDialog(_session, bench.Project, bench.Current.Name);
+        var dialog = Distribution.ShowDialog<string?>(this);
+        Distribution.Inspect();
+        var file = await dialog;
+        Distribution = null;
+        if (file != null && IsVisible) SetStatus($"내보내기 완료 · {file}");
+    }
+}
+
+internal sealed class DistributionDialog : Window
+{
+    protected override Type StyleKeyOverride => typeof(Window);
+    internal Task Operation { get; private set; } = Task.CompletedTask;
+    internal CardView Actions { get; } = new("distribution");
+    internal CheckBox Confirm { get; } = new() { Content = "포함 파일과 이용 조건을 확인했습니다." };
+    private readonly CheckBox _all = new() { Content = "추가 재료 포함 · 다른 이야기의 그림과 소리도 포함될 수 있습니다." };
+    private readonly StackPanel _details = new() { Spacing = 4 };
+    private readonly LauncherSession _session;
+    private readonly ProjectView _project;
+    private readonly string _story;
+    private readonly TextBlock _status;
+    private readonly TextBox _title;
+    private readonly Button _save;
+    private readonly Button _refresh;
+    private DistributionReview? _review;
+    private bool _busy;
+
+    internal DistributionDialog(LauncherSession session, ProjectView project, string story)
+    {
+        _session = session;
+        _project = project;
+        _story = story;
+        Title = "작품 내보내기";
+        Width = 780; Height = 706; MinWidth = 620; MinHeight = 500;
+        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        Background = Look.Body;
+        var page = new DockPanel { Margin = new Thickness(22) };
+        Content = page;
+        var top = new StackPanel { Spacing = 8, Margin = new Thickness(0, 0, 0, 12) };
+        top.Children.Add(Actions.AddLine($"{Title} · {story}", Look.SectionTitle, Look.Text, FontWeight.Bold));
+        top.Children.Add(Actions.AddLine("선택한 이야기 한 편과 Player를 Windows용 ZIP으로 묶습니다. 감상자는 압축을 풀고 작품 이름의 실행 파일을 엽니다.", Look.Detail, Look.Soft));
+        _title = Look.PaintBox(new TextBox { Text = project.Name, PlaceholderText = "작품 이름 · ZIP과 실행 파일에 사용", MaxLength = 80 });
+        top.Children.Add(_title);
+        top.Children.Add(_all);
+        _all.IsCheckedChanged += (_, _) => Inspect();
+        DockPanel.SetDock(top, Dock.Top);
+        page.Children.Add(top);
+        var bottom = new StackPanel { Spacing = 5, Margin = new Thickness(0, 12, 0, 0) };
+        _status = Actions.AddLine("", Look.Detail, Look.TodoText);
+        bottom.Children.Add(_status);
+        bottom.Children.Add(Confirm);
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
+        _refresh = Actions.AddButton("다시 점검", Inspect);
+        _save = Actions.AddButton("ZIP 저장 위치…", PickDestination, ButtonKind.Primary);
+        buttons.Children.Add(_refresh);
+        buttons.Children.Add(Actions.AddButton("닫기", () => { if (!_busy) Close(); }));
+        buttons.Children.Add(_save);
+        bottom.Children.Add(buttons);
+        DockPanel.SetDock(bottom, Dock.Bottom);
+        page.Children.Add(bottom);
+        page.Children.Add(new ScrollViewer { Content = _details });
+        Confirm.IsCheckedChanged += (_, _) => Update();
+        _title.TextChanged += (_, _) => Update();
+        Closing += (_, args) => { if (_busy) args.Cancel = true; };
+        Update();
+    }
+
+    private void Update()
+    {
+        _refresh.IsEnabled = _all.IsEnabled = _title.IsEnabled = !_busy;
+        Confirm.IsEnabled = !_busy && _review != null;
+        _save.IsEnabled = Confirm.IsEnabled && Confirm.IsChecked == true && !string.IsNullOrWhiteSpace(_title.Text);
+    }
+
+    internal void Inspect()
+    {
+        if (!_busy) Operation = Check(_all.IsChecked == true);
+    }
+
+    private async Task Check(bool all)
+    {
+        _busy = true;
+        _review = null;
+        Confirm.IsChecked = false;
+        _details.Children.Clear();
+        _status.Text = "재생 파일, 분기와 Player 빌드를 확인하고 있습니다…";
+        Update();
+        try
+        {
+            var (review, problem) = await Task.Run(() => _session.ReviewDistribution(_project.Folder, _story, all));
+            _status.Text = problem ?? "표시된 이용 조건은 가져올 때의 기록입니다. 배포 권한은 직접 확인하세요.";
+            if (review == null) return;
+            _review = review;
+            // 빈 줄과 파일 수가 많은 목록을 하나의 무제한 줄바꿈 문단으로 측정하지 않는다.
+            void Line(string value, IBrush color)
+            {
+                foreach (string paragraph in value.ReplaceLineEndings("\n").Split('\n', StringSplitOptions.RemoveEmptyEntries))
+                    _details.Children.Add(new TextBlock
+                    {
+                        Text = paragraph,
+                        TextWrapping = TextWrapping.Wrap,
+                        MaxLines = 32,
+                        FontSize = Look.Detail,
+                        Foreground = color
+                    });
+            }
+            Line($"{review.Player}   ·   에피소드 {review.Episodes}개   ·   대사 ID {review.Lines}개   ·   압축 전 {review.Bytes / 1048576d:0.#} MiB", Look.LinkText);
+            if (review.Warnings.Length > 0) Line(string.Join("\n", review.Warnings), Look.TodoText);
+            Line("크레디트와 이용 조건", Look.Text);
+            Line(review.Credits, Look.Soft);
+            Line($"콘텐츠 {review.Content.Length}개 · 합성본과 사용 캐릭터의 표정 세트, 공용 모션과 이모지 포함", Look.Text);
+            Line(string.Join("\n", review.Content), Look.Soft);
+            Line($"Player 구성 파일 {review.Runtime.Length}개", Look.Text);
+            Line(string.Join("\n", review.Runtime), Look.Soft);
+        }
+        finally { _busy = false; Update(); }
+    }
+
+    private async void PickDestination()
+    {
+        if (!_save.IsEnabled) return;
+        try
+        {
+            var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "ZIP 파일을 저장할 폴더" });
+            if (folders.FirstOrDefault()?.TryGetLocalPath() is { } parent) StartExport(parent);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or NotSupportedException)
+        {
+            _status.Text = e.Message;
+        }
+    }
+
+    internal void StartExport(string parent)
+    {
+        if (_save.IsEnabled && _review != null) Operation = Export(_review, parent, _title.Text!.Trim());
+    }
+
+    private async Task Export(DistributionReview review, string parent, string title)
+    {
+        _busy = true;
+        Update();
+        _status.Text = "점검한 파일을 다시 대조하고 Player와 함께 압축하고 있습니다…";
+        try
+        {
+            var (file, problem) = await Task.Run(() => _session.ExportDistribution(review, parent, title));
+            if (file == null) _status.Text = problem;
+            else
+            {
+                _busy = false;
+                Close(file);
+            }
+        }
+        finally { _busy = false; Update(); }
+    }
+}
