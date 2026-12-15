@@ -36,7 +36,7 @@ public sealed class ContentLibraryTests : IDisposable
     public void 다른_런처에서_원고를_받아_목차에_있는_판만_꺼낸다()
     {
         Put("stories/dawn/project.vnproject.json", """{"files":[{"path":"story/sf_one.vnstory.json"}]}""");
-        Put("stories/dawn/story/sf_one.vnstory.json", """{"name":"새벽"}""");
+        Put("stories/dawn/story/sf_one.vnstory.json", """{"name":"새벽","nodes":[]}""");
         Put("stories/dawn/story/old.vnstory.json");
         Put("stories/dawn/runtime.target.json");
         Put("stories/dawn/staging/compose.json");
@@ -181,5 +181,14 @@ public sealed class ContentLibraryTests : IDisposable
         Assert.Empty(Directory.GetFileSystemEntries(outside));
         File.CreateSymbolicLink(Path.Combine(_source, "assets/audio/link.wav"), Path.Combine(_source, "assets/audio/rain.wav"));
         Assert.NotNull(_session.StoreContent(_source, new("assets/audio/link.wav")).Problem);
+    }
+
+    [Fact]
+    public void 잘못된_본문은_창고에_등록하지_않는다()
+    {
+        Put("stories/dawn/project.vnproject.json", """{"files":[{"path":"story/a.vnstory.json"}]}""");
+        Put("stories/dawn/story/a.vnstory.json", "{");
+        Assert.Contains("본문 형식", _session.StoreContent(_source, new("stories/dawn")).Problem);
+        Assert.Empty(_session.LibraryContents().Items);
     }
 }

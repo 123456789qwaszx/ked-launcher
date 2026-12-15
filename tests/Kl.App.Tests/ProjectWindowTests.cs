@@ -39,7 +39,9 @@ public sealed class ProjectWindowTests
         {
             var dest = Path.Combine(path.Contains("harin") ? other : project, "assets", path);
             Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
-            File.WriteAllText(dest, "sample");
+            File.WriteAllBytes(dest, Convert.FromBase64String(path.EndsWith(".png")
+                ? "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+                : "UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQIAAAAAAA=="));
         }
         Assert.Null(session.StoreContent(other, new ContentUnit("assets/portraits/harin")).Problem);
         session.OpenProject(project);
@@ -51,6 +53,7 @@ public sealed class ProjectWindowTests
             {
                 RenderShots.Save(window, "casting-workbench");
                 Assert.True(window.OnKey(Key.D5, KeyModifiers.Control));
+                HeadlessUi.Pump(window.LoadingCasting);
                 var dialog = Assert.IsType<CastingDialog>(window.Casting);
                 dialog.Actions.Click("캐릭터 키로 채우기");
                 Assert.Equal(7, dialog.Picks.Count);
@@ -58,6 +61,7 @@ public sealed class ProjectWindowTests
                 foreach (var (key, picker) in dialog.Picks.Where(p => !p.Key.StartsWith("speaker/")))
                     picker.SelectedIndex = key.Contains("교실") ? 2 : 1;
                 Assert.False(dialog.Actions.IsEnabled("연출 초안 적용"));
+                Assert.Contains("저장 전 변경 7개", dialog.StateLabel.Text);
                 RenderShots.Save(dialog, "casting");
                 dialog.Width = 620;
                 dialog.Height = 480;
@@ -68,9 +72,15 @@ public sealed class ProjectWindowTests
                 Assert.True(File.Exists(Path.Combine(project, "assets/portraits/harin/a/01.png")));
                 Assert.True(File.Exists(Path.Combine(folder, "casting.json")));
                 window.ToolRow.Click("배정");
+                HeadlessUi.Pump(window.LoadingCasting);
                 var again = Assert.IsType<CastingDialog>(window.Casting);
+                Assert.Contains("미반영", again.StateLabel.Text);
+                RenderShots.Save(again, "casting-pending");
                 Assert.All(again.Picks.Values, pick => Assert.IsType<CastingOption>(pick.SelectedItem));
                 Assert.Null(Assert.IsType<CastingOption>(again.Picks["speaker/하린"].SelectedItem).Package);
+                again.Picks["background/festival_eve_교실.yarn"].SelectedIndex = 1;
+                Assert.Contains("변경 1개", again.StateLabel.Text);
+                RenderShots.Save(again, "casting-replace");
                 again.Actions.Click("취소");
             }
             finally { window.Close(); }

@@ -1,0 +1,562 @@
+{
+  "formatVersion": 3,
+  "fileId": "sf_tw95x0hn",
+  "name": "festival_eve",
+  "nodes": [
+    {
+      "id": "nd_ushhar34",
+      "kind": "dialogue",
+      "name": "Festival_Tent",
+      "layout": {
+        "x": 454.03,
+        "y": 40.42
+      },
+      "script": {
+        "primaryLocale": "ko-KR",
+        "sourceRevision": 1,
+        "sourceContentHash": "5EE808645B5D3FA2F1ADD3F496C78C084850CB7E6EC111188F6D67E516FF56EC",
+        "lines": [
+          {
+            "id": "ln_b76q68hg",
+            "revision": 3
+          },
+          {
+            "id": "ln_rxvmhx0i",
+            "revision": 2
+          },
+          {
+            "id": "ln_q1me6jy8",
+            "revision": 2
+          },
+          {
+            "id": "ln_4i38h8b3",
+            "revision": 3
+          }
+        ],
+        "locales": [
+          {
+            "locale": "ko-KR",
+            "entries": {
+              "ln_b76q68hg": {
+                "speaker": "서리",
+                "text": "어제 그린 화살표가 없어졌어. 여기, 꼬리만 남았잖아!"
+              },
+              "ln_rxvmhx0i": {
+                "speaker": "다인",
+                "text": "간판이 마르기도 전에 마루가 그 위에서 낮잠을 잤거든."
+              },
+              "ln_q1me6jy8": {
+                "speaker": "마루",
+                "text": "어쩐지 등에서 자꾸 물감 냄새가 나더라."
+              },
+              "ln_4i38h8b3": {
+                "speaker": "서리",
+                "text": "내일 처음 오는 손님도 우리 천막을 찾을 수 있게, 무슨 표시를 해 둘까?"
+              }
+            }
+          }
+        ]
+      },
+      "episodeMark": "Festival_Tent",
+      "lines": []
+    },
+    {
+      "id": "nd_b3c35fxj",
+      "kind": "dialogue",
+      "name": "Festival_Remake",
+      "layout": {
+        "x": 405.17,
+        "y": 581.6
+      },
+      "script": {
+        "primaryLocale": "ko-KR",
+        "sourceRevision": 1,
+        "sourceContentHash": "A431C549283F650E26177D97B44DBC74F454CB06849E6C12C5D92B5084A6F36E",
+        "lines": [
+          {
+            "id": "ln_kdy67tc8",
+            "revision": 3
+          },
+          {
+            "id": "ln_2ibajvnq",
+            "revision": 2
+          },
+          {
+            "id": "ln_prrx0d33",
+            "revision": 2
+          },
+          {
+            "id": "ln_068q2fi1",
+            "revision": 2
+          }
+        ],
+        "locales": [
+          {
+            "locale": "ko-KR",
+            "entries": {
+              "ln_kdy67tc8": {
+                "speaker": "서리",
+                "text": "입구에서 세 번째 천막까지 쭉, 여기서 오른쪽으로 쏙."
+              },
+              "ln_2ibajvnq": {
+                "speaker": "다인",
+                "text": "잠깐, 손님 쪽에서 보면 왼쪽이야!"
+              },
+              "ln_prrx0d33": {
+                "speaker": "서리",
+                "text": "아차. 또 꼬리만 남을 뻔했네."
+              },
+              "ln_068q2fi1": {
+                "speaker": "마루",
+                "text": "난 이쪽 끝을 잡을게. 이번엔 다 마를 때까지 서 있을게."
+              }
+            }
+          }
+        ]
+      },
+      "episodeMark": "Festival_Remake",
+      "lines": []
+    },
+    {
+      "id": "nd_8dn0igwy",
+      "kind": "dialogue",
+      "name": "Festival_Shortcut",
+      "layout": {
+        "x": 13.38,
+        "y": 480.49
+      },
+      "script": {
+        "primaryLocale": "ko-KR",
+        "sourceRevision": 1,
+        "sourceContentHash": "5265695482CB75B7305072C17A79F20619871A80C300E005BCC84BA2E8B5EBD0",
+        "lines": [
+          {
+            "id": "ln_jfze1fzb",
+            "revision": 3
+          },
+          {
+            "id": "ln_rbxvmjp0",
+            "revision": 2
+          },
+          {
+            "id": "ln_j1v81kqe",
+            "revision": 2
+          },
+          {
+            "id": "ln_fih4v3qp",
+            "revision": 2
+          }
+        ],
+        "locales": [
+          {
+            "locale": "ko-KR",
+            "entries": {
+              "ln_jfze1fzb": {
+                "speaker": "다인",
+                "text": "요 발자국을 하나씩 이어 붙이면 어때?"
+              },
+              "ln_rbxvmjp0": {
+                "speaker": "서리",
+                "text": "마루야, 발 좀 빌려줄래?"
+              },
+              "ln_j1v81kqe": {
+                "speaker": "마루",
+                "text": "나 또 씻어야 해?"
+              },
+              "ln_fih4v3qp": {
+                "speaker": "서리",
+                "text": "아니, 스티커랑 크기만 재 보려고!"
+              }
+            }
+          }
+        ]
+      },
+      "episodeMark": "Festival_Shortcut",
+      "lines": []
+    },
+    {
+      "id": "nd_exq3wbfy",
+      "kind": "dialogue",
+      "name": "Festival_Wrapup",
+      "layout": {
+        "x": 207.32,
+        "y": 1026.12
+      },
+      "script": {
+        "primaryLocale": "ko-KR",
+        "sourceRevision": 1,
+        "sourceContentHash": "66CCBC0823969FA5B6F7E686D7A1A3ACA21DF686C4D5F15B0BF3DC88F7C2C294",
+        "lines": [
+          {
+            "id": "ln_yfg43av8",
+            "revision": 3
+          },
+          {
+            "id": "ln_jb5v7as4",
+            "revision": 2
+          }
+        ],
+        "locales": [
+          {
+            "locale": "ko-KR",
+            "entries": {
+              "ln_yfg43av8": {
+                "speaker": "다인",
+                "text": "장터 입구에서 여기까지, 얼마나 걸릴까?"
+              },
+              "ln_jb5v7as4": {
+                "speaker": "서리",
+                "text": "우리도 처음 온 척하고 한번 걸어 보자."
+              }
+            }
+          }
+        ]
+      },
+      "episodeMark": "Festival_Wrapup",
+      "lines": [
+        {
+          "lineId": "ln_yfg43av8",
+          "detour": [
+            "nd_25h2x841",
+            "nd_xmki0c6d"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nd_xfp8pum4",
+      "kind": "dialogue",
+      "name": "Festival_Street",
+      "layout": {
+        "x": 493.21,
+        "y": 1792.27
+      },
+      "script": {
+        "primaryLocale": "ko-KR",
+        "sourceRevision": 1,
+        "sourceContentHash": "3F2B60F5A112EB49DD1CC91A7BFE0AFCA4899CA043CBF55EAC4138FAF0DE90C4",
+        "lines": [
+          {
+            "id": "ln_ngjwdzsb",
+            "revision": 3
+          },
+          {
+            "id": "ln_f70g3xzg",
+            "revision": 2
+          },
+          {
+            "id": "ln_hv7zzi8m",
+            "revision": 2
+          },
+          {
+            "id": "ln_hb0cdhkt",
+            "revision": 2
+          },
+          {
+            "id": "ln_mmj0m4fe",
+            "revision": 2
+          },
+          {
+            "id": "ln_g2hh953n",
+            "revision": 2
+          },
+          {
+            "id": "ln_9k3krs99",
+            "revision": 2
+          }
+        ],
+        "locales": [
+          {
+            "locale": "ko-KR",
+            "entries": {
+              "ln_ngjwdzsb": {
+                "speaker": "다인",
+                "text": "빨강, 파랑, 노랑… 여기서 어느 쪽이더라?"
+              },
+              "ln_f70g3xzg": {
+                "speaker": "서리",
+                "text": "저기 봐. 누가 우리 간판 앞에 멈춰 섰어."
+              },
+              "ln_hv7zzi8m": {
+                "speaker": "마루",
+                "text": "저 꼬마, 아침부터 붕어빵은 어디서 파느냐고 세 번이나 물어봤는데."
+              },
+              "ln_hb0cdhkt": {
+                "speaker": "다인",
+                "text": "벌써 저 끝에서 손을 흔드네!"
+              },
+              "ln_mmj0m4fe": {
+                "speaker": "서리",
+                "text": "내일 첫 손님은 정해진 것 같지?"
+              },
+              "ln_g2hh953n": {
+                "speaker": "마루",
+                "text": "내일이라니? 벌써 한 마리 구웠는데."
+              },
+              "ln_9k3krs99": {
+                "text": "마루가 내민 붕어빵 등에는 작은 화살표가 새겨져 있었다."
+              }
+            }
+          }
+        ]
+      },
+      "episodeMark": "Festival_Street",
+      "lines": [
+        {
+          "lineId": "ln_hb0cdhkt",
+          "detour": [
+            "nd_t2vv61n2",
+            "nd_8dxcia1w",
+            "nd_q1q036hx"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nd_25h2x841",
+      "kind": "dialogue",
+      "name": "Festival_Wrapup_Remade",
+      "layout": {
+        "x": 1024.56,
+        "y": 1063.77
+      },
+      "script": {
+        "primaryLocale": "ko-KR",
+        "sourceRevision": 1,
+        "sourceContentHash": "8EC976239675C8407CEE7A67E79530623BC05540B4B0F0A0C9010EF489086538",
+        "lines": [
+          {
+            "id": "ln_s7tk0up3",
+            "revision": 3
+          }
+        ],
+        "locales": [
+          {
+            "locale": "ko-KR",
+            "entries": {
+              "ln_s7tk0up3": {
+                "speaker": "서리",
+                "text": "붓을 떼지 않고 그렸더니 길이 꼭 물고기 한 마리 같아."
+              }
+            }
+          }
+        ]
+      },
+      "branchCard": true,
+      "lines": [
+        {
+          "lineId": "ln_s7tk0up3",
+          "condition": {
+            "kind": "beginIf",
+            "condition": "성실 2 이상"
+          }
+        }
+      ],
+      "trailing": [
+        {
+          "kind": "endIf"
+        }
+      ]
+    },
+    {
+      "id": "nd_xmki0c6d",
+      "kind": "dialogue",
+      "name": "Festival_Wrapup_Sticker",
+      "layout": {
+        "x": 995.38,
+        "y": 1317.48
+      },
+      "script": {
+        "primaryLocale": "ko-KR",
+        "sourceRevision": 1,
+        "sourceContentHash": "CA9E31DE4A59B8531DFFC0E6F09E173CC1982AB106F03BFC8810EE5D94453A16",
+        "lines": [
+          {
+            "id": "ln_v9rdek8z",
+            "revision": 3
+          }
+        ],
+        "locales": [
+          {
+            "locale": "ko-KR",
+            "entries": {
+              "ln_v9rdek8z": {
+                "speaker": "서리",
+                "text": "마루 발자국 덕분에 고양이도 따라오겠네."
+              }
+            }
+          }
+        ]
+      },
+      "branchCard": true,
+      "lines": [
+        {
+          "lineId": "ln_v9rdek8z",
+          "condition": {
+            "kind": "beginIf",
+            "condition": "성실 2 미만"
+          }
+        }
+      ],
+      "trailing": [
+        {
+          "kind": "endIf"
+        }
+      ]
+    },
+    {
+      "id": "nd_t2vv61n2",
+      "kind": "dialogue",
+      "name": "Festival_Street_Paws",
+      "layout": {
+        "x": 1528.79,
+        "y": 2086.94
+      },
+      "script": {
+        "primaryLocale": "ko-KR",
+        "sourceRevision": 1,
+        "sourceContentHash": "345E245089730A69BE01A1855915C592B1C67B2C504C25C9F51FA3151EE27363",
+        "lines": [
+          {
+            "id": "ln_m208n5x2",
+            "revision": 3
+          },
+          {
+            "id": "ln_2wwvdc98",
+            "revision": 2
+          }
+        ],
+        "locales": [
+          {
+            "locale": "ko-KR",
+            "entries": {
+              "ln_m208n5x2": {
+                "speaker": "마루",
+                "text": "남은 발자국은 낮은 데다 붙였어. 꼬마 눈높이에 딱 맞지?"
+              },
+              "ln_2wwvdc98": {
+                "speaker": "서리",
+                "text": "그래서 저렇게 깡충깡충 뛰어가는구나!"
+              }
+            }
+          }
+        ]
+      },
+      "branchCard": true,
+      "lines": [
+        {
+          "lineId": "ln_m208n5x2",
+          "condition": {
+            "kind": "beginIf",
+            "condition": "요령 3 이상"
+          }
+        }
+      ],
+      "trailing": [
+        {
+          "kind": "endIf"
+        }
+      ]
+    },
+    {
+      "id": "nd_8dxcia1w",
+      "kind": "dialogue",
+      "name": "Festival_Street_Map",
+      "layout": {
+        "x": 1281.34,
+        "y": 2291.33
+      },
+      "script": {
+        "primaryLocale": "ko-KR",
+        "sourceRevision": 1,
+        "sourceContentHash": "E4891AB37B957D5242E147FB348E8C4603EFBBD96FB5E133E757221F578BF1CD",
+        "lines": [
+          {
+            "id": "ln_pq4uwryp",
+            "revision": 3
+          },
+          {
+            "id": "ln_i48ixbjx",
+            "revision": 2
+          }
+        ],
+        "locales": [
+          {
+            "locale": "ko-KR",
+            "entries": {
+              "ln_pq4uwryp": {
+                "speaker": "다인",
+                "text": "네가 그린 작은 지도를 접어서 주머니에 쏙 넣었어."
+              },
+              "ln_i48ixbjx": {
+                "speaker": "서리",
+                "text": "돌아가는 길도 그려 놓길 잘했네."
+              }
+            }
+          }
+        ]
+      },
+      "branchCard": true,
+      "lines": [
+        {
+          "lineId": "ln_pq4uwryp",
+          "condition": {
+            "kind": "beginIf",
+            "condition": "성실 3 이상 · 요령 3 미만"
+          }
+        }
+      ],
+      "trailing": [
+        {
+          "kind": "endIf"
+        }
+      ]
+    },
+    {
+      "id": "nd_q1q036hx",
+      "kind": "dialogue",
+      "name": "Festival_Street_Pass",
+      "layout": {
+        "x": 1206.69,
+        "y": 2643.34
+      },
+      "script": {
+        "primaryLocale": "ko-KR",
+        "sourceRevision": 1,
+        "sourceContentHash": "24100638515AB79C5CBE4EABF38033255B0C8A3994BEF75D0D03942D6F702F8C",
+        "lines": [
+          {
+            "id": "ln_as37pa6a",
+            "revision": 3
+          }
+        ],
+        "locales": [
+          {
+            "locale": "ko-KR",
+            "entries": {
+              "ln_as37pa6a": {
+                "speaker": "다인",
+                "text": "간판을 따라 한 번도 안 멈추고 가는데?"
+              }
+            }
+          }
+        ]
+      },
+      "branchCard": true,
+      "lines": [
+        {
+          "lineId": "ln_as37pa6a",
+          "condition": {
+            "kind": "beginIf",
+            "condition": "성실 3 미만 · 요령 3 미만"
+          }
+        }
+      ],
+      "trailing": [
+        {
+          "kind": "endIf"
+        }
+      ]
+    }
+  ]
+}

@@ -34,7 +34,7 @@ public sealed partial class LauncherSession
 
     public LibraryList<LibraryItem> LibraryContents() => LibraryContents(null);
 
-    private LibraryList<LibraryItem> LibraryContents(Dictionary<string, List<string>>? contents)
+    private LibraryList<LibraryItem> LibraryContents(Dictionary<string, Dictionary<string, string>>? contents)
     {
         List<LibraryItem> items = [];
         List<string> problems = [];
@@ -48,7 +48,7 @@ public sealed partial class LauncherSession
                 {
                     ContentUnit.RejectLink(file);
                     using var input = File.OpenRead(file);
-                    List<string>? paths = contents == null ? null : [];
+                    Dictionary<string, string>? paths = contents == null ? null : [];
                     var item = ContentPackage.Read(input, verify: false, paths: paths);
                     if (Path.GetFileName(file) != item.FileName)
                         throw new InvalidDataException("파일 이름이 바뀌었습니다. 패키지 열기로 다시 등록하세요.");

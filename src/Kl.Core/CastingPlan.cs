@@ -4,20 +4,24 @@ using System.Text.Json;
 
 namespace Kl.Core;
 
+public enum DraftState { None, Pending, Applied, Changed, Unknown }
 public enum CastingKind { Portrait, Background, Music }
 
 public sealed record CastingField(CastingKind Kind, string Key, string Label, string Detail);
-public sealed record CastingOption(CastingKind Kind, string Path, string Label, LibraryItem? Package = null)
+public sealed record CastingOption(CastingKind Kind, string Path, string Label, LibraryItem? Package = null, bool SeparateCopy = false)
 {
-    public override string ToString() => Package == null ? Label : $"{Label}  ·  창고 {Package.Id[..6]}";
+    public string? ImportTarget => Package == null ? null : SeparateCopy ? CastingLibrary.Alternate(Package).Target : Package.Unit.Target;
+    public override string ToString() => Package == null ? Label :
+        SeparateCopy ? $"{Label}  ·  별도 복사" : $"{Label}  ·  창고 {Package.Id[..6]}";
 }
 
 public sealed record CastingPlan(string Project, string Story, string Revision, IReadOnlyList<CastingField> Fields,
     IReadOnlyList<CastingOption> Options, IReadOnlyDictionary<string, string> Saved, IReadOnlyList<string> Warnings,
-    bool HasDialogue, bool CanCompose, bool HasDraft);
+    bool HasDialogue, bool CanCompose, bool HasDraft, bool NeedsReview = false, DraftState State = DraftState.None, string? DraftProblem = null);
 
 public sealed record CastingResult(string? Problem, int Copied = 0, int Scenes = 0);
-internal sealed record CastingFile(string Format, Dictionary<string, string> Bindings, Dictionary<string, string> Outputs)
+internal sealed record CastingFile(string Format, Dictionary<string, string> Bindings, Dictionary<string, string> Outputs,
+    Dictionary<string, string>? SpeakerIds = null, Dictionary<string, string>? AppliedBindings = null)
 {
     internal const string Version = "ked-casting/1";
     private static readonly JsonSerializerOptions Json = new()
@@ -34,13 +38,69 @@ internal sealed record CastingFile(string Format, Dictionary<string, string> Bin
         return saved;
     }
 
+    // 화자명은 Yarn을 위한 키다. 이전/현재 원고 양쪽에서 유일한 캐릭터 키만 이름을 넘어 연결한다.
+    internal Dictionary<string, string> Restore(List<CastingField> fields, List<string> warnings, out bool review)
+    {
+        review = false;
+        Dictionary<string, string> restored = new();
+        var roles = fields.Where(f => f.Kind == CastingKind.Portrait).ToList();
+        if (SpeakerIds == null && Bindings.Keys.Any(k => k.StartsWith("speaker/", StringComparison.Ordinal)))
+            warnings.Add("이전 배정표는 이름으로 연결합니다. 이름을 바꿨다면 배역을 확인하고 저장하세요.");
+
+        foreach (var (key, path) in Bindings)
+        {
+            string target = key;
+            if (key.StartsWith("speaker/", StringComparison.Ordinal) && SpeakerIds != null)
+            {
+                string? id = SpeakerIds.GetValueOrDefault(key);
+                var matches = roles.Where(f => f.Detail == id).ToList();
+                if (!string.IsNullOrWhiteSpace(id) && matches.Count == 1 && SpeakerIds.Values.Count(v => v == id) == 1)
+                {
+                    target = matches[0].Key;
+                    if (target != key) warnings.Add($"배역 이름 변경 · {key[8..]} → {matches[0].Label} ({id})");
+                }
+                else if (id == null || !roles.Any(f => f.Key == key && f.Detail == id)
+                    || !SpeakerIds.Where(p => p.Value == id).Select(p => p.Key).ToHashSet().SetEquals(matches.Select(f => f.Key)))
+                {
+                    review = true;
+                    warnings.Add($"캐릭터 키 확인 필요 · {key[8..]} ({id}) → {path}");
+                    continue;
+                }
+            }
+            if (!fields.Any(f => f.Key == target) || !restored.TryAdd(target, path))
+            {
+                review = true;
+                warnings.Add($"새 원고에 연결하지 못한 배정 · {key} → {path}");
+            }
+        }
+        return restored;
+    }
+
+    internal DraftState Status(CastingSource source, Dictionary<string, string> restored)
+    {
+        if (Outputs.Count == 0) return restored.Count == 0 ? DraftState.None : DraftState.Pending;
+        if (AppliedBindings == null) return DraftState.Unknown;
+        if (AppliedBindings.Count != restored.Count || restored.Any(p => AppliedBindings.GetValueOrDefault(p.Key) != p.Value))
+            return DraftState.Pending;
+        foreach (var field in source.Fields().Where(f => f.Kind == CastingKind.Background))
+        {
+            string name = field.Key["background/".Length..];
+            string stage = ContentUnit.Resolve(source.Folder, "staging/" + name);
+            string game = ContentUnit.Resolve(source.Project, $"game/story/{source.Story}/{name}");
+            if (CastingBatch.Fingerprint(stage) != Outputs.GetValueOrDefault("staging/" + name) ||
+                CastingBatch.Fingerprint(game) != Outputs.GetValueOrDefault("game/" + name))
+                return DraftState.Changed;
+        }
+        return DraftState.Applied;
+    }
+
     internal byte[] Write() => JsonSerializer.SerializeToUtf8Bytes(this, Json);
     internal static string Hash(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
 }
 
-internal sealed record CastingSource(string Project, string Story, byte[] Manuscript, byte[]? Previous, CastingFile Saved)
+internal sealed record CastingSource(string Project, string Story, byte[] Manuscript, byte[]? Previous, CastingFile Saved, CastingPages Pages)
 {
-    internal string Revision => CastingFile.Hash(Manuscript) + "/" + (Previous == null ? "-" : CastingFile.Hash(Previous));
+    internal string Revision => CastingFile.Hash(Manuscript) + Pages.Revision + Pages.Problem + "/" + (Previous == null ? "-" : CastingFile.Hash(Previous));
     internal string Folder => ContentUnit.Resolve(Project, $"stories/{Story}");
     internal string Settings => ContentUnit.Resolve(Folder, "casting.json");
 
@@ -54,7 +114,8 @@ internal sealed record CastingSource(string Project, string Story, byte[] Manusc
         ContentUnit.RejectLink(file);
         string path = ContentUnit.Resolve(folder, "casting.json");
         byte[]? previous = File.Exists(path) ? File.ReadAllBytes(path) : null;
-        return new(root, name, File.ReadAllBytes(file), previous, CastingFile.Read(previous));
+        byte[] manifest = File.ReadAllBytes(file);
+        return new(root, name, manifest, previous, CastingFile.Read(previous), CastingPages.Read(folder, manifest));
     }
 
     // Story Director의 장면 파일 이름 규칙. 충돌한 이름으로 두 장면을 잘못 연결하지 않는다.

@@ -40,7 +40,11 @@ public sealed class CastingTests : IDisposable
     {
         string path = Path.Combine(root, file);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, text);
+        if (text is "png" or "wav")
+            File.WriteAllBytes(path, Convert.FromBase64String(text == "png"
+                ? "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+                : "UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQIAAAAAAA=="));
+        else File.WriteAllText(path, text);
     }
 
     private CastingPlan Plan() => _session.LoadCasting(_project, "festival").Plan!;
@@ -181,5 +185,151 @@ public sealed class CastingTests : IDisposable
         Put(_folder, "casting.json", "{broken");
         Assert.NotNull(_session.LoadCasting(_project, "festival").Problem);
         Assert.Equal("{broken", File.ReadAllText(Path.Combine(_folder, "casting.json")));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void 원고_자동_갱신만_재현해서_인계한다(bool handEdited)
+    {
+        void Refresh(string stage)
+        {
+            Compose(stage);
+            if (File.ReadAllText(Path.Combine(stage, "../exported/yarn", Scene)).Contains("잘 지내"))
+            {
+                string game = Path.GetFullPath(Path.Combine(stage, "../../../game/story/festival"));
+                Put(game, Scene, File.ReadAllText(Path.Combine(stage, Scene)).Replace("안녕", "잘 지내"));
+                Put(stage, ".composed.json", """{"files":{"updated":true}}""");
+            }
+        }
+        var plan = Plan();
+        Assert.Null(_session.WriteCasting(plan, Pick(plan), Refresh).Problem);
+        Put(_folder, "exported/yarn/" + Scene, Dialogue.Replace("안녕", "잘 지내"));
+        Refresh(Path.Combine(_folder, "staging"));
+        string file = Path.Combine(_game, Scene);
+        if (handEdited) File.WriteAllText(file, File.ReadAllText(file).Replace("0fr>>", "12fr>>"));
+        string old = File.ReadAllText(file);
+        var next = Plan();
+        var selections = Pick(next);
+        selections.Remove("music/" + Scene);
+        var result = _session.WriteCasting(next, selections, Refresh);
+        if (handEdited)
+        {
+            Assert.NotNull(result.Problem);
+            Assert.Equal(old, File.ReadAllText(file));
+            return;
+        }
+        Assert.Null(result.Problem);
+        Assert.Contains("잘 지내", File.ReadAllText(file));
+        Assert.DoesNotContain("bgm", File.ReadAllText(file));
+    }
+
+    [Fact]
+    public void 이름을_맞바꿔도_고유한_캐릭터_키로_복원한다()
+    {
+        Put(_project, "assets/portraits/snow/b/03.png", "png");
+        var plan = Plan();
+        var picks = Pick(plan);
+        picks["speaker/하린"] = plan.Options.Single(o => o.Path == Face);
+        Assert.Null(_session.SaveCasting(plan, picks, false).Problem);
+        Put(_folder, "festival.vnproject.json", Manifest.Replace("하린", "임시").Replace("시구레", "하린").Replace("임시", "시구레"));
+        var next = Plan();
+        Assert.False(next.NeedsReview);
+        Assert.Equal(Face, next.Saved["speaker/시구레"]);
+        Assert.NotEqual(Face, next.Saved["speaker/하린"]);
+        Assert.Equal(2, next.Warnings.Count);
+    }
+
+    [Fact]
+    public void 키가_겹치면_확인없이_배정을_버리지_않는다()
+    {
+        var plan = Plan();
+        Assert.Null(_session.SaveCasting(plan, Pick(plan), false).Problem);
+        Put(_folder, "festival.vnproject.json", Manifest.Replace("sigure", "harin"));
+        var next = Plan();
+        Assert.True(next.NeedsReview);
+        Assert.DoesNotContain("speaker/하린", next.Saved.Keys);
+        Assert.NotNull(_session.SaveCasting(next, Pick(next), false).Problem);
+        Assert.Null(_session.SaveCasting(next, Pick(next), false, confirmReview: true).Problem);
+    }
+
+    [Fact]
+    public void 배정만_저장과_초안_적용과_외부_편집을_구분한다()
+    {
+        var plan = Plan();
+        Assert.Equal(DraftState.None, plan.State);
+        Assert.Null(_session.WriteCasting(plan, Pick(plan), Compose).Problem);
+        var next = Plan();
+        Assert.Equal(DraftState.Applied, next.State);
+        var picks = Pick(next);
+        picks.Remove("music/" + Scene);
+        Assert.Null(_session.SaveCasting(next, picks, false).Problem);
+        Assert.Equal(DraftState.Pending, Plan().State);
+        Assert.Contains("bgm", File.ReadAllText(Path.Combine(_game, Scene)));
+        Assert.Null(_session.WriteCasting(Plan(), picks, Compose).Problem);
+        Assert.Equal(DraftState.Applied, Plan().State);
+        Put(_game, Scene, "직접 수정");
+        Assert.Equal(DraftState.Changed, Plan().State);
+    }
+
+    [Theory]
+    [InlineData("assets/backgrounds/night.png")]
+    [InlineData("assets/audio/jazz.wav")]
+    [InlineData(Face)]
+    public void 동명_버전은_별도_복사하고_원본과_다른_배정을_보존한다(string path)
+    {
+        var first = Plan();
+        Assert.Null(_session.WriteCasting(first, Pick(first), Compose).Problem);
+        var other = FakeProject.Make(_temp.Root, "second");
+        Put(other, path, path.EndsWith(".wav") ? "wav" : "png");
+        File.AppendAllText(Path.Combine(other, path), "new");
+        string target = path == Face ? "assets/portraits/leaf" : path;
+        var item = _session.StoreContent(other, new(target)).Item!;
+        var plan = Plan();
+        var next = plan.Options.Single(o => o.Package == item);
+        Assert.True(next.SeparateCopy);
+        var picks = plan.Fields.ToDictionary(f => f.Key, f => plan.Options.Single(o => o.Path == plan.Saved[f.Key] && o.Package == null));
+        string field = plan.Fields.First(f => f.Kind == next.Kind).Key;
+        picks[field] = next;
+        var original = File.ReadAllBytes(Path.Combine(_project, path));
+        Assert.Null(_session.WriteCasting(plan, picks, Compose).Problem);
+        Assert.Equal(original, File.ReadAllBytes(Path.Combine(_project, path)));
+        Assert.Equal(File.ReadAllBytes(Path.Combine(other, path)), File.ReadAllBytes(Path.Combine(_project, next.Path)));
+        var reopened = Plan();
+        Assert.DoesNotContain(reopened.Options, o => o.Package == item);
+        Assert.Equal(next.Path, reopened.Saved[field]);
+        Assert.Contains(item.Id[..8], File.ReadAllText(Path.Combine(_game, Scene)));
+        if (path == Face) Assert.Equal(Face, reopened.Saved["speaker/시구레"]);
+    }
+
+    [Fact]
+    public void 잘못된_창고_이름을_알리고_손상된_선택은_설치하지_않는다()
+    {
+        var other = FakeProject.Make(_temp.Root, "invalid");
+        Put(other, "assets/backgrounds/학교 앞.png", "png");
+        Assert.Null(_session.StoreContent(other, new("assets/backgrounds/학교 앞.png")).Problem);
+        var plan = Plan();
+        Assert.Contains(plan.Warnings, w => w.Contains("학교 앞.png"));
+        Put(_project, "assets/audio/jazz.wav", "broken");
+        Assert.Contains("파일 형식", _session.SaveCasting(plan, Pick(plan), false).Problem);
+        Assert.False(File.Exists(Path.Combine(_project, Face)));
+    }
+
+    [Fact]
+    public void 원고_본문_누락과_이전_내보내기를_구분한다()
+    {
+        Put(_folder, "festival.vnproject.json", Manifest.Insert(1, "\"files\":[{\"path\":\"story/a.vnstory.json\"}],"));
+        var missing = Plan();
+        Assert.Contains("누락", missing.DraftProblem);
+        Assert.NotNull(_session.WriteCasting(missing, Pick(missing), Compose).Problem);
+        Put(_folder, "story/a.vnstory.json", """
+            {"nodes":[{"script":{"primaryLocale":"ko","lines":[{"id":"ln_1"}],
+                "locales":[{"locale":"ko","entries":{"ln_1":{"speaker":"하린","text":"수정된 대사"}}}]}}]}
+            """);
+        var stale = Plan();
+        Assert.NotEqual(missing.Revision, stale.Revision);
+        Assert.Contains("ln_1", stale.DraftProblem);
+        Assert.NotNull(_session.WriteCasting(stale, Pick(stale), Compose).Problem);
+        Assert.False(File.Exists(Path.Combine(_project, Face)));
     }
 }

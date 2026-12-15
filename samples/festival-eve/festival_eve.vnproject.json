@@ -1,0 +1,195 @@
+{
+  "formatVersion": 5,
+  "title": "축제 전날",
+  "startNode": "nd_ushhar34",
+  "files": [
+    {
+      "id": "sf_tw95x0hn",
+      "name": "festival_eve",
+      "path": "story/sf_tw95x0hn.vnstory.json"
+    }
+  ],
+  "chapters": [
+    {
+      "chapterId": "festival_eve",
+      "displayName": "축제 전날",
+      "episodes": [
+        {
+          "episodeId": "Festival_Tent",
+          "x": 148.93,
+          "y": 0,
+          "title": "사라진 화살표",
+          "sceneId": "천막 안"
+        },
+        {
+          "episodeId": "Festival_Remake",
+          "x": 0,
+          "y": 212.25,
+          "title": "붓끝으로 한 걸음씩",
+          "sceneId": "천막 안"
+        },
+        {
+          "episodeId": "Festival_Shortcut",
+          "x": 254.38,
+          "y": 211.54,
+          "title": "발자국 스티커",
+          "sceneId": "천막 안"
+        },
+        {
+          "episodeId": "Festival_Wrapup",
+          "x": 208.05,
+          "y": 427.45,
+          "title": "첫 손님을 찾아서",
+          "sceneId": "천막 안"
+        },
+        {
+          "episodeId": "Festival_Street",
+          "x": 339.08,
+          "y": 753.06,
+          "title": "길 끝의 붕어빵",
+          "sceneId": "장터 거리"
+        }
+      ],
+      "edges": [
+        {
+          "from": "Festival_Tent",
+          "to": "Festival_Remake",
+          "optionLabel": "붓으로 길을 다시 그린다",
+          "statChanges": [
+            {
+              "key": "성실",
+              "amount": 2
+            }
+          ]
+        },
+        {
+          "from": "Festival_Tent",
+          "to": "Festival_Shortcut",
+          "optionLabel": "발자국 스티커를 붙인다",
+          "statChanges": [
+            {
+              "key": "요령",
+              "amount": 2
+            }
+          ]
+        },
+        {
+          "from": "Festival_Remake",
+          "to": "Festival_Wrapup",
+          "auto": true
+        },
+        {
+          "from": "Festival_Shortcut",
+          "to": "Festival_Wrapup",
+          "auto": true
+        },
+        {
+          "from": "Festival_Wrapup",
+          "to": "Festival_Street",
+          "optionLabel": "입구에 간판을 세운다"
+        },
+        {
+          "from": "Festival_Wrapup",
+          "to": "Festival_Street",
+          "optionLabel": "작은 지도를 한 장 더 그린다",
+          "visibleConditionLabel": "성실 2 이상",
+          "statChanges": [
+            {
+              "key": "성실",
+              "amount": 1
+            }
+          ]
+        },
+        {
+          "from": "Festival_Wrapup",
+          "to": "Festival_Street",
+          "optionLabel": "마루에게 남은 스티커를 맡긴다",
+          "conditionLabel": "요령 2 이상",
+          "lockedMessage": "발자국 스티커를 골라야 해요.",
+          "statChanges": [
+            {
+              "key": "요령",
+              "amount": 1
+            }
+          ]
+        }
+      ],
+      "conditions": [
+        {
+          "label": "성실 2 이상",
+          "expression": "성실 >= 2"
+        },
+        {
+          "label": "요령 2 이상",
+          "expression": "요령 >= 2"
+        },
+        {
+          "label": "성실 2 미만",
+          "expression": "성실 < 2"
+        },
+        {
+          "label": "요령 3 이상",
+          "expression": "요령 >= 3"
+        },
+        {
+          "label": "성실 3 이상 · 요령 3 미만",
+          "expression": "성실 >= 3; 요령 < 3"
+        },
+        {
+          "label": "성실 3 미만 · 요령 3 미만",
+          "expression": "성실 < 3; 요령 < 3"
+        }
+      ],
+      "stats": [
+        {
+          "key": "성실",
+          "initial": 0,
+          "minimum": 0,
+          "maximum": 5
+        },
+        {
+          "key": "요령",
+          "initial": 0,
+          "minimum": 0,
+          "maximum": 5
+        }
+      ],
+      "choiceOptions": [
+        {
+          "text": "붓으로 길을 다시 그린다",
+          "index": "10"
+        },
+        {
+          "text": "발자국 스티커를 붙인다",
+          "index": "20"
+        },
+        {
+          "text": "입구에 간판을 세운다",
+          "index": "30"
+        },
+        {
+          "text": "작은 지도를 한 장 더 그린다",
+          "index": "40"
+        },
+        {
+          "text": "마루에게 남은 스티커를 맡긴다",
+          "index": "50"
+        }
+      ]
+    }
+  ],
+  "speakers": [
+    {
+      "name": "서리",
+      "characterId": "seori"
+    },
+    {
+      "name": "다인",
+      "characterId": "dain"
+    },
+    {
+      "name": "마루",
+      "characterId": "maru"
+    }
+  ]
+}
