@@ -35,6 +35,8 @@ public sealed record ReleaseManifest(
     IReadOnlyList<string> Reads,
     IReadOnlyList<string> Writes)
 {
+    public bool CanCreateStory { get; init; }
+
     public const string FormatFamily = "ked-release/";
 
     public const int FormatVersion = 1;
@@ -171,7 +173,10 @@ public sealed record ReleaseManifest(
             }
 
             return new ManifestRead(
-                new ReleaseManifest(expectedTool, name, Text(root, "summary"), version, packages, pins, reads, writes),
+                new ReleaseManifest(expectedTool, name, Text(root, "summary"), version, packages, pins, reads, writes)
+                {
+                    CanCreateStory = Strings(root, "capabilities").Contains("create-story/1"),
+                },
                 ManifestProblem.None,
                 null);
         }

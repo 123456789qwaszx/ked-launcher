@@ -205,8 +205,8 @@ public sealed partial class MainWindow
         string hint = current switch
         {
             null when bench.Missing => bench.Play.Sub,
-            null => "「쓰기」에서 새 원고를 만들어 이야기를 시작하세요.",
-            { Manuscripts.Count: 0 } => "원고가 없습니다. 「쓰기」에서 이 이야기 폴더에 원고를 만드세요.",
+            null => "「쓰기」를 누르면 첫 이야기를 만들 수 있습니다.",
+            { Manuscripts.Count: 0 } => "「쓰기」를 누르면 이 이야기에 원고를 만듭니다.",
             { Manuscripts.Count: > 1 } => $"원고 {current.Manuscripts.Count}개 · 「쓰기」에서 열 파일을 선택하세요.",
             { CanStage: false } => "연출을 시작하려면 「쓰기」에서 대사를 내보내세요.",
             { HasStaging: false } => "「연출 시작」에서 내보낸 대사를 연결하세요.",
@@ -365,10 +365,15 @@ public sealed partial class MainWindow
         StackPanel heading = Across(10);
         heading.Children.Add(Look.Label("이야기", Look.SectionTitle, Look.Text, FontWeight.SemiBold));
         heading.Children.Add(Look.Label(bench.Project.Stories.Count.ToString(), 14, Look.Dim));
+        if (bench.Tools.FirstOrDefault(t => t.Role == ToolsFile.WriterRole) is { } writer)
+        {
+            heading.Children.Add(_workbenchHead.AddButton(bench.Project.Stories.Count == 0 ? "첫 이야기 만들기" : "＋ 새 이야기",
+                () => PrepareTool(bench, writer, create: true), bench.Project.Stories.Count == 0 ? ButtonKind.Primary : ButtonKind.Outline));
+        }
         section.Children.Add(heading);
         if (bench.Project.Stories.Count == 0)
         {
-            TextBlock empty = _workbenchHead.AddLine("아직 이야기가 없습니다. 원고를 저장한 뒤 F5로 새로 고치세요.", 14, Look.Soft);
+            TextBlock empty = _workbenchHead.AddLine("아직 이야기가 없습니다. 이름을 정하면 Story Director에서 첫 대사 카드를 엽니다.", 14, Look.Soft);
             empty.Margin = new Thickness(20, 24);
             section.Children.Add(new Border { Background = Look.Panel, Child = empty });
             return section;
@@ -507,6 +512,7 @@ public sealed partial class MainWindow
             SetStatus("이야기를 찾을 수 없습니다. 목록에서 다시 선택하세요.");
             return false;
         }
+        _creating = null;
         if (bench.Current != story)
         {
             Rebuild();
@@ -534,11 +540,14 @@ public sealed partial class MainWindow
             SetStatus($"{tool.Title} — {problem}");
             return;
         }
+        if (tool.Role == ToolsFile.WriterRole && bench.Current?.Manuscripts.Count is null or 0)
+        {
+            PrepareTool(bench, tool, create: true, existing: bench.Current?.Name);
+            return;
+        }
         if (!tool.Installed)
         {
-            _focusTool = tool.Tool;
-            Go(Screen.Tools);
-            SetStatus($"{tool.Title} — 깔려 있지 않다. 여기서 받는다");
+            PrepareTool(bench, tool, create: false, file: file);
             return;
         }
         if (file is null && anchor is not null && files.Count > 1)

@@ -68,9 +68,9 @@ public sealed record WorkbenchView(ProjectView Project, IReadOnlyList<WorkbenchT
         {
             ToolsFile.WriterRole or ToolsFile.StagerRole when focus is null && project.Stories.Count > 0
                 => (null, project.Name, "작업할 이야기를 다시 선택한다"),
-            ToolsFile.WriterRole when focus is null => (project.Folder, project.Name, null),
+            ToolsFile.WriterRole when focus is null => (null, project.Name, null),
             ToolsFile.WriterRole when focus.Manuscripts.Count > 1 => (null, focus.Name, "열 원고를 선택한다"),
-            ToolsFile.WriterRole => (focus.Manuscript ?? focus.Folder, focus.Name, null),
+            ToolsFile.WriterRole => (focus.Manuscript, focus.Name, null),
             ToolsFile.StagerRole when focus is null => (null, project.Name, "연출할 이야기가 아직 없다 — 「쓰기」에서 이야기를 만든다"),
             ToolsFile.StagerRole when !focus.CanStage => (null, focus.Name, "「쓰기」에서 대사를 먼저 내보낸다"),
             ToolsFile.StagerRole => (focus.Folder, focus.Name, null),

@@ -28,7 +28,11 @@ public sealed partial class MainWindow
     /// <summary>받는 중인 툴 — 시험이 본다.</summary>
     internal IReadOnlyCollection<string> Downloading => _downloads.Keys;
 
-    internal async Task RefreshAsync()
+    private Task _refreshTask = Task.CompletedTask;
+
+    internal Task RefreshAsync() => _refreshing ? _refreshTask : _refreshTask = RefreshCoreAsync();
+
+    private async Task RefreshCoreAsync()
     {
         if (_session is null || !CanChange)
         {
