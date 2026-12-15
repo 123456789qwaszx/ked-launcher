@@ -105,7 +105,7 @@ public sealed partial class MainWindow
         page.Children.Add(ActionBar(head.AddLine("마켓", Look.PageTitle, Look.Text, FontWeight.Bold), actions));
         bool sample = session.HasMarketSample;
         var intro = head.AddLine("이 PC에서만 공유됩니다. 그림, 소리 또는 원고 파일을 끌어 놓아 등록할 수 있습니다.", Look.BodySize, Look.Dim);
-        if (!empty && sample && !market.Items.Any(o => o.Info.Creator == "KED 견본" && o.Item.Unit.Kind == "원고"))
+        if (!empty && sample && !LauncherSession.HasAllSampleTargets(market.Items))
             page.Children.Add(ActionBar(intro, SampleButton(head, ButtonKind.Text)));
         else page.Children.Add(intro);
         if (_marketNote != null) page.Children.Add(head.AddLine(_marketNote, Look.Detail, Look.Soft));

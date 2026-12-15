@@ -507,6 +507,26 @@ public sealed class ProjectWindowTests
                 Assert.Contains("마켓 등록", Assert.Single(window.LibraryRows).Buttons);
                 Assert.True(window.LibraryHead.IsEnabled("새 작품 만들기"));
                 Assert.Null(session.Project()?.Project);
+                window.Nav.Click("마켓");
+                window.MarketHead.Click("마켓 등록");
+                Dispatcher.UIThread.RunJobs();
+                dialog = Assert.IsType<ContentRegistration>(Assert.Single(window.OwnedWindows));
+                var menu = Assert.IsType<MenuFlyout>(FindButton(dialog, "보관함에서 선택").Flyout);
+                Assert.IsType<MenuItem>(Assert.Single(menu.Items)).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+                Dispatcher.UIThread.RunJobs();
+                foreach (var text in dialog.GetVisualDescendants().OfType<TextBox>())
+                {
+                    if (AutomationProperties.GetName(text) == "창작자") text.Text = "유진";
+                    if (AutomationProperties.GetName(text) == "이용 조건과 표시 방법") text.Text = "연습용";
+                }
+                Dispatcher.UIThread.RunJobs();
+                Press(dialog, "이 PC에 등록");
+                HeadlessUi.Pump(window.MarketTask);
+                Assert.Equal("festival", Assert.Single(session.MarketContents().Items).Info.Title);
+                window.Nav.Click("보관함");
+                var row = Assert.Single(window.LibraryRows);
+                Assert.DoesNotContain("마켓 등록", row.Buttons);
+                Assert.Contains("마켓 등록됨", row.Lines);
             }
             finally { window.Close(); }
         });

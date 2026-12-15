@@ -164,6 +164,7 @@ public sealed partial class MainWindow
         LibrarySearch = CollectionSearch("이름 · 종류 · 창작자 검색", _libraryQuery);
         page.Children.Add(ActionBar(tabs, LibrarySearch));
         AddLibraryMessages(page, head, problems);
+        HashSet<string> listed = _fromProject ? [] : session.MarketContents().Items.Select(o => o.Item.Id).ToHashSet();
         var noResults = SearchPrompt(LibrarySearch);
         StackPanel list = new();
         page.Children.Add(Look.Frame(list, Look.Panel));
@@ -182,7 +183,7 @@ public sealed partial class MainWindow
             summary.Margin = Look.HeaderPadding;
             list.Children.Add(new Border { Background = Look.PanelHead, Child = summary });
             foreach (var (unit, item) in matches)
-                list.Children.Add(LibraryRow(project, unit, item));
+                list.Children.Add(LibraryRow(project, unit, item, item != null && listed.Contains(item.Id)));
         }
         LibrarySearch.TextChanged += (sender, _) =>
         {
@@ -274,7 +275,7 @@ public sealed partial class MainWindow
         return new DockPanel { Children = { right, left } };
     }
 
-    private Control LibraryRow(ProjectView? project, ContentUnit unit, LibraryItem? item)
+    private Control LibraryRow(ProjectView? project, ContentUnit unit, LibraryItem? item, bool listed)
     {
         CardView view = new(unit.Target);
         _libraryRows.Add(view);
@@ -312,7 +313,13 @@ public sealed partial class MainWindow
         action.IsEnabled = problem == null && !_libraryBusy;
         action.MinWidth = 100;
         var buttons = Across(6);
-        if (item != null && !_received.ContainsKey(item.Id))
+        if (listed && item != null && source == null)
+        {
+            var state = view.AddLine("마켓 등록됨", Look.Caption, Look.OkText);
+            state.Margin = new Thickness(8, 0);
+            buttons.Children.Add(state);
+        }
+        else if (item != null && source == null)
         {
             var publish = view.AddButton("마켓 등록", () => OpenRegistration(true, item), ButtonKind.Text);
             publish.IsEnabled = !_libraryBusy && !_marketBusy;

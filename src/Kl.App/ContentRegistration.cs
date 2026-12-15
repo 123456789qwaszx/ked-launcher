@@ -18,6 +18,7 @@ internal sealed class ContentRegistration : Window
     private readonly StackPanel _page = new() { Spacing = 10, Margin = new Thickness(24, 20) };
     private readonly StackPanel _fileFields = new() { Spacing = 8, IsVisible = false };
     private readonly TextBlock _file = Look.Label("선택한 파일 없음", Look.BodySize, Look.Text, FontWeight.SemiBold);
+    private readonly TextBlock _origin = Look.Label("PNG · WAV · .vnproject.json", Look.Caption, Look.Soft);
     private readonly TextBlock _hint = Look.Label("", Look.Caption, Look.Dim);
     private readonly TextBlock _feedback = Look.Label("", Look.Detail, Look.Blocked);
     private readonly CardView _controls = new("registration");
@@ -27,7 +28,7 @@ internal sealed class ContentRegistration : Window
     private readonly TextBox _title = Field("표시할 제목", 80);
     private readonly TextBox _author = Field("창작자", 60);
     private readonly TextBox _terms = Field("이용 조건과 표시 방법", 300);
-    private readonly LibraryItem? _existing;
+    private LibraryItem? _existing;
     private string? _path;
     private bool _saving;
 
@@ -57,12 +58,37 @@ internal sealed class ContentRegistration : Window
         if (existing == null)
         {
             var pick = _controls.AddButton("파일 선택…", Pick);
-            DockPanel.SetDock(pick, Dock.Right);
+            var sources = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
+            sources.Children.Add(pick);
+            DockPanel.SetDock(sources, Dock.Right);
             var details = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0,0,10,0) };
             details.Children.Add(_file);
-            details.Children.Add(Look.Label("PNG · WAV · .vnproject.json", Look.Caption, Look.Soft));
+            _origin.TextTrimming = TextTrimming.CharacterEllipsis;
+            details.Children.Add(_origin);
+            if (publish)
+            {
+                var listed = session.MarketContents().Items.Select(o => o.Item.Id).ToHashSet();
+                var menu = new MenuFlyout();
+                foreach (var part in session.StudioContents().Items.Where(p => p.Source == null && !listed.Contains(p.Item.Id)))
+                {
+                    var item = part.Item;
+                    var label = $"{item.Unit.Kind} · {item.Unit.Name} · {item.Id[..8]}";
+                    _controls.AddMenuItem(menu, label, () =>
+                    {
+                        _existing = item;
+                        _path = null;
+                        _fileFields.IsVisible = false;
+                        _file.Text = _title.Text = item.Unit.Name;
+                        _origin.Text = $"보관함 · {item.Unit.Kind} · {item.Id[..8]}";
+                        ToolTip.SetTip(_file, item.Unit.Target);
+                        Update();
+                    });
+                }
+                if (menu.Items.Count > 0)
+                    sources.Children.Add(Look.Paint(new Button { Content = "보관함에서 선택", Flyout = menu, MinHeight = Look.RowButton }, ButtonKind.Outline));
+            }
             _file.Text = "파일을 여기에 끌어 놓으세요";
-            var box = Look.Frame(new DockPanel { Children = { pick, details } }, Look.Panel);
+            var box = Look.Frame(new DockPanel { Children = { sources, details } }, Look.Panel);
             box.Padding = new Thickness(14);
             _page.Children.Add(box);
             AutomationProperties.SetName(_kind, "종류");
@@ -95,15 +121,8 @@ internal sealed class ContentRegistration : Window
             foreach (var field in new[] { _title, _author, _terms }) field.TextChanged += (_, _) => Update();
         }
         _feedback.TextWrapping = TextWrapping.Wrap;
-        _page.Children.Add(_feedback);
-        _submit = _controls.AddButton(publish ? "이 PC에 등록" : "보관함에 담기", () =>
-        {
-            if (!_saving && _submit!.IsEnabled)
-            {
-                var task = SaveAsync();
-                Started?.Invoke(task);
-            }
-        }, ButtonKind.Primary);
+        _feedback.Margin = new Thickness(24, 0, 24, 4);
+        _submit = _controls.AddButton(publish ? "이 PC에 등록" : "보관함에 담기", Submit, ButtonKind.Primary);
         var buttons = new StackPanel
         {
             Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right,
@@ -111,7 +130,10 @@ internal sealed class ContentRegistration : Window
             Children = { _controls.AddButton("취소", Close), _submit },
         };
         DockPanel.SetDock(buttons, Dock.Bottom);
-        Content = new DockPanel { Children = { buttons, new ScrollViewer { Content = _page } } };
+        DockPanel.SetDock(_feedback, Dock.Bottom);
+        _feedback.MaxHeight = 64;
+        _feedback.TextTrimming = TextTrimming.CharacterEllipsis;
+        Content = new DockPanel { Children = { buttons, _feedback, new ScrollViewer { Content = _page } } };
         Closing += (_, e) => e.Cancel = _saving;
         Update();
     }
@@ -161,9 +183,11 @@ internal sealed class ContentRegistration : Window
 
     internal void SelectFile(string path)
     {
+        _existing = null;
         var kinds = ContentImport.Kinds(path);
         _path = kinds.Count == 0 ? null : path;
         _file.Text = Path.GetFileName(path);
+        _origin.Text = "PNG · WAV · .vnproject.json";
         ToolTip.SetTip(_file, path);
         _fileFields.IsVisible = _path != null;
         _kind.ItemsSource = kinds;
@@ -181,6 +205,7 @@ internal sealed class ContentRegistration : Window
     private void ShowError(string? error)
     {
         _feedback.Text = error;
+        ToolTip.SetTip(_feedback, error);
         _feedback.IsVisible = !string.IsNullOrEmpty(error);
     }
 
@@ -200,6 +225,13 @@ internal sealed class ContentRegistration : Window
         ShowError(error);
         _submit.IsEnabled = (_existing != null || file != null) && error == null &&
             (!_publish || new[] { _title, _author, _terms }.All(f => !string.IsNullOrWhiteSpace(f.Text)));
+    }
+
+    private void Submit()
+    {
+        if (_saving || !_submit.IsEnabled) return;
+        var task = SaveAsync();
+        Started?.Invoke(task);
     }
 
     private async Task SaveAsync()

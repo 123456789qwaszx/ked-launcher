@@ -14,6 +14,9 @@ public sealed partial class LauncherSession
 
     public bool HasMarketSample => BundledSample(out _) != null;
 
+    public static bool HasAllSampleTargets(IReadOnlyList<MarketOffer> offers) =>
+        SampleOffers.All(sample => offers.Any(o => o.Item.Unit.Target == sample.Target));
+
     // 사용자가 편집한 samples 사본이나 현재 프로젝트를 마켓에 올리지 않는다.
     public LibraryList<MarketOffer> AddMarketSample()
     {
