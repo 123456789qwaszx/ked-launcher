@@ -103,7 +103,11 @@ public sealed partial class MainWindow
             Navigate(Screen.Library);
         }, ButtonKind.Text);
         page.Children.Add(ActionBar(head.AddLine("마켓", Look.PageTitle, Look.Text, FontWeight.Bold), actions));
-        page.Children.Add(head.AddLine("이 PC에서만 공유됩니다. 그림, 소리 또는 원고 파일을 끌어 놓아 등록할 수 있습니다.", Look.BodySize, Look.Dim));
+        bool sample = session.HasMarketSample;
+        var intro = head.AddLine("이 PC에서만 공유됩니다. 그림, 소리 또는 원고 파일을 끌어 놓아 등록할 수 있습니다.", Look.BodySize, Look.Dim);
+        if (!empty && sample && !market.Items.Any(o => o.Info.Creator == "KED 견본" && o.Item.Unit.Kind == "원고"))
+            page.Children.Add(ActionBar(intro, SampleButton(head, ButtonKind.Text)));
+        else page.Children.Add(intro);
         if (_marketNote != null) page.Children.Add(head.AddLine(_marketNote, Look.Detail, Look.Soft));
         if (market.Problems.Count > 0) page.Children.Add(head.AddLine($"확인 필요 {market.Problems.Count}건 · {market.Problems[0]}", Look.Detail, Look.TodoText));
         if (empty)
@@ -114,10 +118,15 @@ public sealed partial class MainWindow
             var buttons = Across(8);
             actions.Children.Add(openLibrary);
             buttons.Children.Add(RegistrationButton(head, true, true));
+            if (sample) buttons.Children.Add(SampleButton(head, ButtonKind.Outline));
             if (!canList) buttons.Children.Add(SourceButton(head, session.Project()?.Project));
             page.Children.Add(CollectionPrompt("첫 콘텐츠를 등록해 보세요",
-                canList ? "파일을 직접 등록하거나 보관함의 항목에서 ‘마켓 등록’을 누르세요."
+                sample ? "직접 만든 파일을 등록하거나 「모래 시장」의 원고, 인물, 배경과 음악을 추가하세요."
+                    : canList ? "파일을 직접 등록하거나 보관함의 항목에서 ‘마켓 등록’을 누르세요."
                     : "프로젝트가 없어도 PNG 그림, WAV 소리, Story Director 원고를 등록할 수 있습니다.", buttons));
+            if (!sample && session.PlayerTool is { } player)
+                page.Children.Add(ActionBar(head.AddLine("Player를 설치하면 「모래 시장」 견본을 마켓에 추가할 수 있습니다.", Look.Detail, Look.Dim),
+                    head.AddButton("도구 관리에서 확인", () => { _focusTool = player; Navigate(Screen.Tools); }, ButtonKind.Link)));
             return Page(page, top: 24);
         }
         actions.Children.Add(openLibrary);
@@ -180,6 +189,37 @@ public sealed partial class MainWindow
             scroll.Loaded += (_, _) => scroll.Offset = offset;
         }
         return scroll;
+    }
+
+    private Button SampleButton(CardView head, ButtonKind kind)
+    {
+        var button = head.AddButton("견본 추가", () =>
+        {
+            if (!_marketBusy) MarketTask = AddSampleAsync();
+        }, kind);
+        button.IsEnabled = !_marketBusy;
+        return button;
+    }
+
+    private async Task AddSampleAsync()
+    {
+        _marketQuery = "";
+        _marketBusy = true;
+        _marketNote = "Player 견본을 확인하고 있습니다…";
+        Rebuild();
+        try
+        {
+            var result = await Task.Run(_session!.AddMarketSample);
+            _marketNote = result.Problems.Count > 0
+                ? $"견본 {result.Items.Count}개 추가 · 확인 필요 {result.Problems.Count}건 · {result.Problems[0]}"
+                : result.Items.Count == 0 ? "이미 추가된 견본입니다."
+                : $"견본 {result.Items.Count}개를 추가했습니다. 원고를 보관함에 담으면 새 작품을 만들 수 있습니다.";
+        }
+        finally
+        {
+            _marketBusy = false;
+            if (_screen == Screen.Market) Rebuild();
+        }
     }
 
     private async Task MarketChange(Func<LibraryResult> perform, string success)

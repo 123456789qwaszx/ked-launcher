@@ -127,22 +127,29 @@ public sealed partial class LauncherSession
             if (File.Exists(Receipt(item.Id))) return new(null, "마켓에서 받은 자료는 다시 등록할 수 없습니다.");
             using var input = File.OpenRead(ContentUnit.Resolve(_paths.LibraryDirectory, item.FileName));
             ContentPackage.Read(input, true, expected: item);
-            var target = ContentUnit.Resolve(Market, item.Id);
-            if (Path.Exists(target)) return new(null, "이미 등록한 패키지입니다.");
-            var tmp = Path.Combine(Market, "." + Guid.NewGuid().ToString("N"));
-            Directory.CreateDirectory(tmp);
-            try
-            {
-                input.Position = 0;
-                using (var output = File.Open(Path.Combine(tmp, "content.kedpack"), FileMode.CreateNew, FileAccess.Write))
-                    input.CopyTo(output);
-                File.WriteAllBytes(Path.Combine(tmp, "listing.json"), CreditBytes(new(item, info)));
-                Directory.Move(tmp, target);
-            }
-            finally { if (Directory.Exists(tmp)) Directory.Delete(tmp, true); }
+            if (!SaveListing(input, item, info)) return new(null, "이미 등록한 패키지입니다.");
             return new(item, null);
         }
         catch (Exception e) when (ContentError(e)) { return new(null, e.Message); }
+    }
+
+    // 완성한 폴더만 노출하고 먼저 등록한 항목의 이용 조건을 보존한다.
+    private bool SaveListing(Stream input, LibraryItem item, Listing info)
+    {
+        var target = ContentUnit.Resolve(Market, item.Id);
+        if (Path.Exists(target)) return false;
+        var tmp = Path.Combine(Market, "." + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tmp);
+        try
+        {
+            input.Position = 0;
+            using (var output = File.Open(Path.Combine(tmp, "content.kedpack"), FileMode.CreateNew, FileAccess.Write))
+                input.CopyTo(output);
+            File.WriteAllBytes(Path.Combine(tmp, "listing.json"), CreditBytes(new(item, info)));
+            Directory.Move(tmp, target);
+            return true;
+        }
+        finally { if (Directory.Exists(tmp)) Directory.Delete(tmp, true); }
     }
 
     public LibraryResult Collect(MarketOffer offer) => Register(output =>

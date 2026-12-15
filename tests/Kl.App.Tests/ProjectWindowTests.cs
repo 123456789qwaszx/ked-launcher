@@ -360,6 +360,49 @@ public sealed class ProjectWindowTests
         });
     }
 
+    [Fact]
+    public async Task 설치한_Player_견본만_추가하고_받을_때까지_보관함은_비워_둔다()
+    {
+        using Bench bench = new();
+        var session = bench.Open();
+        Assert.NotEmpty(session.AddMarketSample().Problems);
+        await bench.InstallAsync(session, Player, "Player");
+        Bundle(bench, "0.1.0", "dune_bazaar");
+        var bundled = Path.Combine(bench.Paths.VersionDirectory(Player, new ToolVersion(0, 1, 0)), LauncherSession.SampleFolderName);
+        File.WriteAllText(Path.Combine(bundled, "stories/dune_bazaar/dune_bazaar.vnproject.json"), """{"files":[]}""");
+        foreach (string path in new[] { "portraits/maru/a/01.png", "portraits/seori/b/02.png",
+            "backgrounds/bazaar_street_day.png", "backgrounds/tent_inside_day.png", "audio/bazaar_theme.wav" })
+        {
+            var file = Path.Combine(bundled, "assets", path);
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            File.WriteAllText(file, "sample");
+        }
+        var original = FakeProject.Make(bench.Work, "personal", "내 작품");
+        session.OpenProject(original);
+        HeadlessUi.Run(() =>
+        {
+            var window = new MainWindow(session, null, refreshOnOpen: false);
+            window.Show();
+            try
+            {
+                window.Nav.Click("마켓");
+                RenderShots.Save(window, "sample-offer");
+                window.MarketHead.Click("견본 추가");
+                HeadlessUi.Pump(window.MarketTask);
+                Assert.Equal(6, window.MarketRows.Count);
+                Assert.Empty(session.LibraryContents().Items);
+                Assert.Equal(original, session.Project()!.Project!.Folder);
+                Assert.Empty(session.AddMarketSample().Items);
+                Assert.Empty(Directory.GetFiles(Path.Combine(bench.Paths.Root, "market")));
+                Assert.Single(window.MarketRows, r => r.Lines.Contains("모래 시장")).Click("보관함에 담기");
+                HeadlessUi.Pump(window.MarketTask);
+                Assert.Equal("KED 견본", Assert.Single(session.StudioContents().Items).Source!.Creator);
+                Assert.Contains("새 작품 만들기", window.MarketHead.Buttons);
+            }
+            finally { window.Close(); }
+        });
+    }
+
     private static Button FindButton(Window dialog, string label) =>
         Assert.Single(dialog.GetVisualDescendants().OfType<Button>(), b => b.Content as string == label);
 
