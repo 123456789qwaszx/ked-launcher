@@ -861,13 +861,22 @@ public sealed class ProjectWindowTests
         }
     }
 
-    [Fact]
-    public async Task 첫_이야기는_설치한_뒤_같은_작품에서_바로_열고_중복은_거부한다()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task 첫_이야기는_설치한_뒤_같은_작품에서_바로_열고_중복은_거부한다(bool upgrade)
     {
         using Bench bench = new();
         string project = FakeProject.Make(bench.Work, "작품 하나", "작품");
         LauncherSession session = bench.Open();
         session.OpenProject(project);
+        if (upgrade)
+        {
+            Fake.Release(bench.Source, Writer, "0.9.0", Fake.Manifest(Writer, "0.9.0"));
+            await session.RefreshAsync(CancellationToken.None);
+            Assert.True((await session.InstallAsync(Writer, null, CancellationToken.None)).Ok);
+            Assert.False(session.SupportsStoryCreation(Writer));
+        }
         string manifest = Fake.Manifest(Writer, "1.0.0").Replace("\"formats\"", "\"capabilities\": [\"create-story/1\"], \"formats\"");
         Fake.Release(bench.Source, Writer, "1.0.0", manifest);
         await session.RefreshAsync(CancellationToken.None);
@@ -880,7 +889,7 @@ public sealed class ProjectWindowTests
             {
                 window.WorkbenchHead.Click("첫 이야기 만들기");
                 Window dialog = Assert.Single(window.OwnedWindows);
-                Assert.Contains(dialog.GetVisualDescendants().OfType<Button>(), b => b.Content as string == "설치 후 열기");
+                Assert.Contains(dialog.GetVisualDescendants().OfType<Button>(), b => b.Content as string == (upgrade ? "업데이트 후 열기" : "설치 후 열기"));
                 dialog.Close(true);
                 for (int i = 0; i < 500 && bench.Starter.Started.Count == 0; i++)
                 {
@@ -889,7 +898,15 @@ public sealed class ProjectWindowTests
                 }
                 Assert.Equal(new[] { "--create-story", Path.Combine(project, "stories", "MainStory") }, Assert.Single(bench.Starter.Arguments).ToArray());
                 Assert.Equal(Screen.Workbench, window.Screen);
+                window.SelectCreatedStory();
+                Assert.Null(session.Workbench()!.Current);
+                FakeProject.AddStory(project, "A");
                 FakeProject.AddStory(project, "MainStory");
+                window.SelectCreatedStory();
+                Assert.Equal("MainStory", bench.Open().Workbench()!.Current?.Name);
+                Assert.True(session.SelectStory(project, "A"));
+                window.SelectCreatedStory();
+                Assert.Equal("A", session.Workbench()!.Current?.Name);
                 foreach (string bad in new[] { "mainstory", "MainStory", "", "CON", "a/b", "..", "A B" })
                 {
                     Assert.False(session.CreateStory(project, bad).Ok);

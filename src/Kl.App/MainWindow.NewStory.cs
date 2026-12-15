@@ -11,21 +11,26 @@ public sealed partial class MainWindow
     private (string Folder, string Name)? _creating;
 
     // 편집기 프로세스가 뜬 시점에는 원고가 아직 없다. 돌아왔을 때 실제 저장된 원고만 선택한다.
-    private void SelectCreatedStory()
+    internal void SelectCreatedStory()
     {
         if (_creating is not { } pending || _session?.Project()?.Project is not { } project)
         {
             return;
         }
-        _creating = null;
-        if (project.Folder == pending.Folder &&
-            project.Stories.Any(s => s.Name == pending.Name && s.Manuscripts.Count == 1))
+        if (project.Folder != pending.Folder)
         {
-            if (_session.SelectStory(project.Folder, pending.Name))
-            {
-                Rebuild();
-                SetStatus($"작업 중 · {pending.Name}");
-            }
+            _creating = null;
+            return;
+        }
+
+        // 설치 대화상자가 닫히거나 편집기가 켜지는 동안에도 창이 활성화될 수 있다.
+        // 다른 이야기를 직접 고르기 전까지 다음 활성화에서 다시 확인한다.
+        if (project.Stories.Any(s => s.Name == pending.Name && s.Manuscripts.Count == 1) &&
+            _session.SelectStory(project.Folder, pending.Name))
+        {
+            _creating = null;
+            Rebuild();
+            SetStatus($"작업 중 · {pending.Name}");
         }
     }
 

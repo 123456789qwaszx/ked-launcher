@@ -512,6 +512,7 @@ public sealed partial class MainWindow
             SetStatus("이야기를 찾을 수 없습니다. 목록에서 다시 선택하세요.");
             return false;
         }
+        _creating = null;
         if (bench.Current != story)
         {
             Rebuild();
