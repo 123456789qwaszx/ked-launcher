@@ -376,6 +376,8 @@ public sealed partial class MainWindow
             heading.Children.Add(_workbenchHead.AddButton(bench.Project.Stories.Count == 0 ? "첫 이야기 만들기" : "＋ 새 이야기",
                 () => PrepareTool(bench, writer, create: true), bench.Project.Stories.Count == 0 ? ButtonKind.Primary : ButtonKind.Outline));
         }
+        if (bench.Current?.Manuscript != null)
+            heading.Children.Add(_workbenchHead.AddButton("제작 점검", () => OpenProduction(bench)));
         section.Children.Add(heading);
         if (bench.Project.Stories.Count == 0)
         {

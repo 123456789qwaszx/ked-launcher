@@ -116,7 +116,15 @@ public sealed class ProjectWindowTests
             try
             {
                 RenderShots.Save(window, "casting-workbench");
-                Assert.True(window.OnKey(Key.D5, KeyModifiers.Control));
+                window.WorkbenchHead.Click("제작 점검");
+                HeadlessUi.Pump(window.CheckingProduction);
+                var check = Assert.IsType<ProductionDialog>(window.Production);
+                Assert.Contains(check.Actions.Lines, l => l.Contains("내보내기 필요"));
+                Assert.Contains(check.Actions.Lines, l => l.Contains("배역 · 하린"));
+                Assert.False(check.Actions.IsEnabled("재생"));
+                RenderShots.Save(check, "production-check");
+                check.Actions.Click("배정");
+                Dispatcher.UIThread.RunJobs();
                 HeadlessUi.Pump(window.LoadingCasting);
                 var dialog = Assert.IsType<CastingDialog>(window.Casting);
                 dialog.Actions.Click("캐릭터 키로 채우기");
@@ -135,7 +143,7 @@ public sealed class ProjectWindowTests
                 HeadlessUi.Pump(dialog.Saving);
                 Assert.True(File.Exists(Path.Combine(project, "assets/portraits/harin/a/01.png")));
                 Assert.True(File.Exists(Path.Combine(folder, "casting.json")));
-                window.ToolRow.Click("배정");
+                Assert.True(window.OnKey(Key.D5, KeyModifiers.Control));
                 HeadlessUi.Pump(window.LoadingCasting);
                 var again = Assert.IsType<CastingDialog>(window.Casting);
                 Assert.Contains("미반영", again.StateLabel.Text);
@@ -145,7 +153,16 @@ public sealed class ProjectWindowTests
                 again.Picks["background/festival_eve_교실.yarn"].SelectedIndex = 1;
                 Assert.Contains("변경 1개", again.StateLabel.Text);
                 RenderShots.Save(again, "casting-replace");
-                again.Actions.Click("취소");
+                again.Actions.Click("배정만 저장");
+                HeadlessUi.Pump(again.Saving);
+                window.ToolRow.Click("배정");
+                HeadlessUi.Pump(window.LoadingCasting);
+                var undo = Assert.IsType<CastingDialog>(window.Casting);
+                undo.Actions.Click("이전 배정 불러오기");
+                Assert.Equal(2, undo.Picks["background/festival_eve_교실.yarn"].SelectedIndex);
+                Assert.Contains("변경 1개", undo.StateLabel.Text);
+                undo.Actions.Click("취소");
+                Assert.Contains("hallway", session.LoadCasting(project, "festival_eve").Plan!.Saved["background/festival_eve_교실.yarn"]);
             }
             finally { window.Close(); }
         });

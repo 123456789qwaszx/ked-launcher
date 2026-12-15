@@ -126,7 +126,7 @@ public sealed partial class MainWindow
         _chosen.Clear();
         _projectTitle = "";
         if (_screen == Screen.Studio)
-            ShowProject(_session!.OpenProject(project.Folder), "쓰기에서 원고를 저장한 다음 배정 → 연출 초안 적용 → 재생 순으로 진행하세요.");
+            ShowProject(_session!.OpenProject(project.Folder), "작품을 만들었습니다. 「제작 점검」에서 원고와 배정 상태, 다음 작업을 확인하세요.");
         else
         {
             Rebuild();

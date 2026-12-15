@@ -100,4 +100,23 @@ public sealed class MarketTests : IDisposable
         Assert.NotNull(session.Assemble(temp.Root, "../escape", [story]).Problem);
         Assert.NotNull(session.ListLocally(story.Item, info with { Creator = " " }).Problem);
     }
+
+    [Fact]
+    public void LaterImportsKeepOriginalTermsWhenListingDisappears()
+    {
+        var offer = Prepare();
+        Assert.Null(session.Collect(offer).Problem);
+        Directory.Delete(Path.Combine(paths.Root, "market"), true);
+        var target = FakeProject.Make(temp.Root, "later");
+        Assert.Null(session.ApplyContent(target, offer.Item).Problem);
+        Directory.CreateDirectory(Path.Combine(original, "assets/audio"));
+        File.WriteAllText(Path.Combine(original, "assets/audio/sound.wav"), "clip");
+        var audio = session.StoreContent(original, new("assets/audio/sound.wav")).Item!;
+        Assert.Null(session.ApplyContent(target, audio).Problem);
+        using var json = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(target, "ked-sources.json")));
+        var rows = json.RootElement.GetProperty("credits");
+        Assert.Equal(2, rows.GetArrayLength());
+        Assert.Equal(info.Terms, rows[0].GetProperty("source").GetProperty("terms").GetString());
+        Assert.Equal(audio.Id, rows[1].GetProperty("id").GetString());
+    }
 }

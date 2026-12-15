@@ -137,35 +137,32 @@ public sealed partial class LauncherSession
         catch (Exception e) when (ContentError(e)) { return (e.Message, false); }
     }
 
-    // 같은 볼륨의 임시 자리에 전부 검증한 뒤 한 번만 옮긴다. 기존 폴더와 섞지 않는다.
+    // 창고에서 직접 꺼낼 때도 재료와 출처 정보를 함께 확정한다.
     public LibraryResult ApplyContent(string project, LibraryItem item)
     {
         try
         {
             EnsureProject(project);
-            string target = Destination(project, item.Unit, out bool exists);
-            if (exists) return new(null, ExistingContent);
-            string parent = Path.GetDirectoryName(target)!;
-            ContentUnit.RejectLink(_paths.LibraryDirectory);
-            string package = ContentUnit.Resolve(_paths.LibraryDirectory, item.FileName);
-            using var input = File.OpenRead(package);
-            Directory.CreateDirectory(parent);
-            string stage = Path.Combine(parent, $".ked-{Guid.NewGuid():N}");
-            try
-            {
-                ContentPackage.Read(input, verify: true, stage, item);
-                Destination(project, item.Unit, out exists);
-                if (exists) return new(null, ExistingContent);
-                if (item.Unit.IsFolder) Directory.Move(stage, target);
-                else File.Move(stage, target);
-                return new(item, null);
-            }
-            finally
-            {
-                if (Directory.Exists(stage)) Directory.Delete(stage, recursive: true);
-                else File.Delete(stage);
-            }
+            using var batch = new CastingBatch(project);
+            StageContent(project, item, batch);
+            TrackImports(project, batch, new Dictionary<string, LibraryItem> { { item.Unit.Target, item } });
+            batch.Commit();
+            return new(item, null);
         }
         catch (Exception e) when (ContentError(e)) { return new(null, e.Message); }
+    }
+
+    private void StageContent(string project, LibraryItem item, CastingBatch batch)
+    {
+        string target = Destination(project, item.Unit, out bool exists);
+        if (exists) throw new InvalidDataException(ExistingContent);
+        ContentUnit.RejectLink(_paths.LibraryDirectory);
+        using var input = File.OpenRead(ContentUnit.Resolve(_paths.LibraryDirectory, item.FileName));
+        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+        string stage = Path.Combine(batch.Root, Guid.NewGuid().ToString("N"));
+        ContentPackage.Read(input, verify: true, stage, item);
+        Destination(project, item.Unit, out exists);
+        if (exists) throw new InvalidDataException(ExistingContent);
+        batch.Add(stage, target);
     }
 }

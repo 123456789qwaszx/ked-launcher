@@ -27,6 +27,11 @@ public sealed partial class LauncherSession
             var fields = source.Fields();
             List<CastingOption> options = [];
             List<string> warnings = [];
+            ProjectSource[] sources = [];
+            Dictionary<string, Listing> offers = [];
+            string? sourceProblem = null;
+            try { sources = ReadSources(project, out _); }
+            catch (Exception ex) when (ContentError(ex)) { sourceProblem = "출처를 확인하지 못했습니다 · " + ex.Message; }
             var local = ProjectContents(project);
             warnings.AddRange(local.Problems);
             foreach (var unit in local.Items.Where(Useful))
@@ -53,6 +58,8 @@ public sealed partial class LauncherSession
                 try
                 {
                     var files = contents[item.Id];
+                    var receipt = Receipt(item.Id);
+                    if (File.Exists(receipt)) offers[item.Id] = ReadCredit(receipt, item.Id);
                     Destination(project, item.Unit, out bool exists);
                     if (exists && CastingLibrary.Matches(project, files, hashes)) continue;
                     var unit = exists ? CastingLibrary.Alternate(item) : item.Unit;
@@ -81,11 +88,15 @@ public sealed partial class LauncherSession
             string dialogue = ContentUnit.Resolve(source.Folder, "exported/yarn");
             bool exported = Directory.Exists(dialogue) && Directory.EnumerateFiles(dialogue, "*.yarn").Any();
             string? problem = source.Pages.Compare(dialogue);
+            if (problem == null && exported && !fields.Where(f => f.Kind == CastingKind.Background)
+                .Select(f => f.Key["background/".Length..]).ToHashSet().SetEquals(Directory.EnumerateFiles(dialogue, "*.yarn").Select(f => Path.GetFileName(f)!)))
+                problem = "원고와 내보낸 장면이 다릅니다. 쓰기에서 다시 저장하세요.";
             if (problem == null && exported && !HasProgression(source))
                 problem = "진행 파일이 없습니다. 쓰기에서 다시 저장하세요.";
             if (problem != null) warnings.Add(problem);
             return (new(project, story, source.Revision, fields, options, restored, warnings, exported, Composer() != null,
-                source.Saved.Outputs.Count > 0, review, source.Saved.Status(source, restored), problem), null);
+                source.Saved.Outputs.Count > 0, review, source.Saved.Status(source, restored), problem)
+            { Sources = sources, SourceProblem = sourceProblem, Offers = offers, Previous = review ? null : source.Saved.Previous(fields, options, warnings) }, null);
         }
         catch (Exception e) when (CastingError(e)) { return (null, e.Message); }
 
@@ -106,7 +117,7 @@ public sealed partial class LauncherSession
                 throw new InvalidDataException("원고 또는 배정표가 바뀌었습니다. 다시 열어 주세요.");
             if (source.Pages.Problem != null) throw new InvalidDataException(source.Pages.Problem);
             var current = source.Fields();
-            source.Saved.Restore(current, [], out bool review);
+            var restored = source.Saved.Restore(current, [], out bool review);
             if (review && !confirmReview) throw new InvalidDataException("연결하지 못한 이전 배정을 확인하세요.");
             var fields = current.ToDictionary(f => f.Key);
             var bindings = new Dictionary<string, string>();
@@ -131,6 +142,9 @@ public sealed partial class LauncherSession
             using var batch = new CastingBatch(plan.Project);
             foreach (var (relative, package) in packages)
             {
+                var receipt = Receipt(package.Id);
+                if ((File.Exists(receipt) ? ReadCredit(receipt, package.Id) : null) != plan.Offers.GetValueOrDefault(package.Id))
+                    throw new InvalidDataException("재료의 이용 조건이 바뀌었습니다. 배정 창을 다시 열어 주세요.");
                 string target = Destination(plan.Project, new ContentUnit(relative), out bool exists);
                 if (exists) throw new InvalidDataException(ExistingContent);
                 ContentUnit.RejectLink(_paths.LibraryDirectory);
@@ -142,12 +156,16 @@ public sealed partial class LauncherSession
             foreach (var option in selections.Values.Distinct())
                 CastingMedia.Check(option.Package == null ? plan.Project : batch.Root, option);
 
+            TrackImports(plan.Project, batch, packages);
             var outputs = new Dictionary<string, string>(source.Saved.Outputs);
             int scenes = compose == null ? 0 : PrepareDraft(source, batch, bindings, outputs, compose);
             string settings = Path.Combine(batch.Root, "casting.json");
             var ids = current.Where(f => f.Kind == CastingKind.Portrait).ToDictionary(f => f.Key, f => f.Detail);
             var applied = compose == null ? source.Saved.AppliedBindings : bindings;
-            File.WriteAllBytes(settings, new CastingFile(CastingFile.Version, bindings, outputs, ids, applied).Write());
+            // 같은 배정을 다시 합성해도 직전 변경 기록은 남긴다.
+            bool changed = restored.Count != bindings.Count || restored.Any(p => bindings.GetValueOrDefault(p.Key) != p.Value);
+            var previous = source.Previous == null || review ? null : changed ? restored : plan.Previous?.ToDictionary();
+            File.WriteAllBytes(settings, new CastingFile(CastingFile.Version, bindings, outputs, ids, applied, previous).Write());
             batch.Add(settings, source.Settings, source.Previous == null ? null : CastingFile.Hash(source.Previous));
             if (CastingSource.Read(plan.Project, plan.Story).Revision != source.Revision)
                 throw new InvalidDataException("작업 중 원고 또는 배정표가 바뀌었습니다.");

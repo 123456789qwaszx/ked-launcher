@@ -17,16 +17,31 @@ public sealed record CastingOption(CastingKind Kind, string Path, string Label, 
 
 public sealed record CastingPlan(string Project, string Story, string Revision, IReadOnlyList<CastingField> Fields,
     IReadOnlyList<CastingOption> Options, IReadOnlyDictionary<string, string> Saved, IReadOnlyList<string> Warnings,
-    bool HasDialogue, bool CanCompose, bool HasDraft, bool NeedsReview = false, DraftState State = DraftState.None, string? DraftProblem = null);
+    bool HasDialogue, bool CanCompose, bool HasDraft, bool NeedsReview = false, DraftState State = DraftState.None, string? DraftProblem = null)
+{
+    public IReadOnlyDictionary<string, string>? Previous { get; init; }
+    public IReadOnlyList<ProjectSource> Sources { get; init; } = [];
+    public string? SourceProblem { get; init; }
+    public IReadOnlyDictionary<string, Listing> Offers { get; init; } = new Dictionary<string, Listing>();
+    public string Describe(CastingOption option)
+    {
+        var credit = option.Package is { } item ? new ProjectSource(item.Id, item.Unit.Target, Offers.GetValueOrDefault(item.Id)) :
+            Sources.FirstOrDefault(c => c.Includes(option.Path));
+        return credit == null ? option.Label : option.Label + " · " + credit.Id[..8] +
+            (credit.Source == null ? "" : $" · {credit.Source.Creator} ({credit.Source.Terms})");
+    }
+}
 
 public sealed record CastingResult(string? Problem, int Copied = 0, int Scenes = 0);
 internal sealed record CastingFile(string Format, Dictionary<string, string> Bindings, Dictionary<string, string> Outputs,
-    Dictionary<string, string>? SpeakerIds = null, Dictionary<string, string>? AppliedBindings = null)
+    Dictionary<string, string>? SpeakerIds = null, Dictionary<string, string>? AppliedBindings = null, Dictionary<string, string>? PreviousBindings = null)
 {
     internal const string Version = "ked-casting/1";
     private static readonly JsonSerializerOptions Json = new()
     {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase, WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        WriteIndented = true,
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };
 
     internal static CastingFile Read(byte[]? bytes)
@@ -74,6 +89,17 @@ internal sealed record CastingFile(string Format, Dictionary<string, string> Bin
             }
         }
         return restored;
+    }
+
+    internal Dictionary<string, string>? Previous(List<CastingField> fields, List<CastingOption> options, List<string> warnings)
+    {
+        if (PreviousBindings == null) return null;
+        var saved = this with { Bindings = PreviousBindings };
+        var prior = saved.Restore(fields, [], out var review);
+        if (!review && prior.All(p => options.Any(o => o.Package == null && o.Path == p.Value && fields.Any(f => f.Key == p.Key && f.Kind == o.Kind))))
+            return prior;
+        warnings.Add("이전 배정에 연결할 수 없는 항목이 있어 불러오기를 생략합니다.");
+        return null;
     }
 
     internal DraftState Status(CastingSource source, Dictionary<string, string> restored)

@@ -298,6 +298,8 @@ public sealed class CastingTests : IDisposable
         var reopened = Plan();
         Assert.DoesNotContain(reopened.Options, o => o.Package == item);
         Assert.Equal(next.Path, reopened.Saved[field]);
+        var sources = _session.CheckProduction(_project, "festival").Report!.Sources;
+        Assert.Contains(sources, s => s.Id == item.Id && s.Target == next.ImportTarget);
         Assert.Contains(item.Id[..8], File.ReadAllText(Path.Combine(_game, Scene)));
         if (path == Face) Assert.Equal(Face, reopened.Saved["speaker/시구레"]);
     }
@@ -331,5 +333,75 @@ public sealed class CastingTests : IDisposable
         Assert.Contains("ln_1", stale.DraftProblem);
         Assert.NotNull(_session.WriteCasting(stale, Pick(stale), Compose).Problem);
         Assert.False(File.Exists(Path.Combine(_project, Face)));
+    }
+
+    [Fact]
+    public void 재시작_후_배정과_초안과_누락된_재료를_다시_확인한다()
+    {
+        var plan = Plan();
+        Assert.Null(_session.SaveCasting(plan, Pick(plan), false).Problem);
+        var other = new LauncherSession(_paths, new ToolsFile("fake", [Fake.Tool]), new FolderReleaseSource(_temp.Sub("feed")), new FakeStarter(), new(0, 5, 0));
+        ProductionReport Read() => other.CheckProduction(_project, "festival").Report!;
+        var saved = Read();
+        Assert.Equal(DraftState.Pending, saved.Plan.State);
+        Assert.True(saved.Exported);
+        Assert.Single(saved.Sources);
+        Assert.Equal(2, saved.Materials.Count(m => m.Credit != null));
+        var selected = saved.Plan.Fields.ToDictionary(f => f.Key, f => saved.Plan.Options.Single(o => o.Path == saved.Plan.Saved[f.Key]));
+        Assert.Null(other.WriteCasting(saved.Plan, selected, Compose).Problem);
+        var complete = Read();
+        Assert.Equal(DraftState.Applied, complete.Plan.State);
+        Assert.True(complete.HasGameFiles);
+        Assert.NotNull(complete.PlayerProblem);
+        Assert.False(complete.ReadyToPreview);
+        File.Delete(Path.Combine(_project, Face));
+        Assert.Equal(2, Read().Materials.Count(m => m.State == MaterialState.Missing));
+        Put(_project, Face, "broken");
+        Assert.Equal(2, Read().Materials.Count(m => m.State == MaterialState.Invalid));
+        File.Delete(Path.Combine(_game, Scene));
+        Assert.False(Read().HasGameFiles);
+        Assert.Equal(DraftState.Changed, Read().Plan.State);
+    }
+
+    [Fact]
+    public void 일부_장면만_내보낸_원고는_미완성이다()
+    {
+        Put(_folder, "festival.vnproject.json", Manifest.Replace("학교 앞", "학교 뒤"));
+        var check = _session.CheckProduction(_project, "festival").Report!;
+        Assert.False(check.Exported);
+        Assert.Contains("내보낸 장면", check.Next);
+        Assert.All(check.Materials, m => Assert.Equal(MaterialState.Unassigned, m.State));
+    }
+
+    [Fact]
+    public void 출처_파일_오류가_있으면_기존_목록과_배정_대상을_보호한다()
+    {
+        Put(_project, "ked-sources.json", "{}");
+        var plan = Plan();
+        Assert.NotNull(_session.SaveCasting(plan, Pick(plan), false).Problem);
+        Assert.False(File.Exists(Path.Combine(_project, Face)));
+        Assert.False(File.Exists(Path.Combine(_folder, "casting.json")));
+        Assert.NotNull(_session.CheckProduction(_project, "festival").Report!.SourceProblem);
+        Assert.Equal("{}", File.ReadAllText(Path.Combine(_project, "ked-sources.json")));
+    }
+
+    [Fact]
+    public void 이전_배정은_같은_초안을_재적용해도_유지하고_사라진_그림은_제안하지_않는다()
+    {
+        var first = Plan();
+        Assert.Null(_session.WriteCasting(first, Pick(first), Compose).Problem);
+        var next = Plan();
+        var picks = Pick(next);
+        picks.Remove("speaker/하린");
+        picks.Remove("speaker/시구레");
+        Assert.Null(_session.SaveCasting(next, picks, false).Problem);
+        var changed = Plan();
+        Assert.Equal(Face, changed.Previous!["speaker/하린"]);
+        Assert.Null(_session.WriteCasting(changed, picks, Compose).Problem);
+        Assert.Equal(Face, Plan().Previous!["speaker/하린"]);
+        File.Delete(Path.Combine(_project, Face));
+        var missing = Plan();
+        Assert.Null(missing.Previous);
+        Assert.Contains(missing.Warnings, text => text.Contains("불러오기"));
     }
 }

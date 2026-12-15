@@ -112,6 +112,12 @@ internal sealed class CastingDialog : Window
         page.Children.Add(footer);
 
         StackPanel list = new() { Spacing = 14 };
+        if (plan.Previous != null)
+        {
+            var previous = Actions.AddButton("이전 배정 불러오기", LoadPrevious, ButtonKind.Link);
+            ToolTip.SetTip(previous, "저장 전 선택을 직전 배정으로 바꿉니다. 저장하거나 적용하기 전에는 파일을 바꾸지 않습니다.");
+            list.Children.Add(previous);
+        }
         var speakers = plan.Fields.Where(f => f.Kind == CastingKind.Portrait).ToList();
         if (speakers.Count > 0)
         {
@@ -214,6 +220,18 @@ internal sealed class CastingDialog : Window
         return box;
     }
 
+    private void LoadPrevious()
+    {
+        if (_plan.Previous is not { } previous) return;
+        foreach (var (key, picker) in _picks)
+        {
+            if (previous.TryGetValue(key, out string? path))
+                picker.SelectedItem = picker.Items.OfType<CastingOption>().First(o => o.Package == null && o.Path == path);
+            else picker.SelectedIndex = 0;
+        }
+        UpdateSummary();
+    }
+
     private void FillSpeakers()
     {
         foreach (var role in _plan.Fields.Where(f => f.Kind == CastingKind.Portrait && f.Detail != ""))
@@ -247,13 +265,14 @@ internal sealed class CastingDialog : Window
         var replacements = new List<string>();
         foreach (var field in _plan.Fields)
         {
-            if (!_plan.Saved.TryGetValue(field.Key, out string? path)) continue;
+            _plan.Saved.TryGetValue(field.Key, out string? path);
             var next = selected.GetValueOrDefault(field.Key);
-            if (path == next?.Path || next == null && _picks[field.Key].SelectedIndex != 0) continue;
-            string old = CastingSourceLabel(path);
+            if (path == next?.Path || next == null && _picks[field.Key].SelectedIndex != 0 || path == null && next?.Package == null) continue;
+            string old = path == null ? "미배정" : CastingSourceLabel(path);
             string label = field.Kind == CastingKind.Music ? "음악" : field.Kind == CastingKind.Background ? "배경" : "배역";
-            replacements.Add($"{field.Label} {label}   {old} → {next?.Label ?? "배정 해제"}");
+            replacements.Add($"{field.Label} {label}   {old} → {(next == null ? "배정 해제" : _plan.Describe(next))}");
         }
+        if (_plan.SourceProblem != null) replacements.Add(_plan.SourceProblem);
         _changeList.IsVisible = replacements.Count > 0;
         _changes.Text = string.Join("\n", replacements);
         bool missing = _picks.Values.Any(p => p.SelectedIndex > 0 && p.SelectedItem is not CastingOption);
@@ -268,8 +287,7 @@ internal sealed class CastingDialog : Window
         _status.Foreground = blocked == null ? Look.Dim : Look.TodoText;
         _apply.IsEnabled = blocked == null && _plan.HasDialogue && _plan.CanCompose && (selected.Count > 0 || _plan.HasDraft);
 
-        string CastingSourceLabel(string path) => _plan.Options.FirstOrDefault(o => o.Path == path && o.Package == null)?.Label
-            ?? $"누락 · {System.IO.Path.GetFileName(path)}";
+        string CastingSourceLabel(string path) => _plan.Options.FirstOrDefault(o => o.Path == path && o.Package == null) is { } old ? _plan.Describe(old) : $"누락 · {System.IO.Path.GetFileName(path)}";
     }
 
     private async Task Save(bool compose)

@@ -198,11 +198,13 @@ public sealed partial class LauncherSession
             try
             {
                 if (KedProject.Create(stage, player) is { } problem) throw new InvalidDataException(problem);
-                foreach (var part in parts)
-                    if (ApplyContent(stage, part.Item).Problem is { } error) throw new InvalidDataException(error);
-                var credits = parts.Select(p => new { p.Item.Id, p.Item.Unit.Target, p.Source }).ToArray();
-                File.WriteAllBytes(Path.Combine(stage, "ked-sources.json"),
-                    JsonSerializer.SerializeToUtf8Bytes(new { format = "ked-sources/1", credits }, MarketJson));
+                using (var batch = new CastingBatch(stage))
+                {
+                    foreach (var part in parts) StageContent(stage, part.Item, batch);
+                    batch.Commit();
+                }
+                var credits = parts.Select(p => new ProjectSource(p.Item.Id, p.Item.Unit.Target, p.Source));
+                File.WriteAllBytes(Path.Combine(stage, "ked-sources.json"), SourceBytes(credits));
                 if (KedProject.Read(stage).Project?.Stories.SingleOrDefault()?.Manuscript == null)
                     throw new InvalidDataException("원고를 열 수 없습니다.");
                 Directory.Move(stage, dest);
