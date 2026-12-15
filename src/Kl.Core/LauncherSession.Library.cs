@@ -79,12 +79,13 @@ public sealed partial class LauncherSession
         input.CopyTo(output);
     });
 
-    private LibraryResult Register(Action<Stream> write, MarketOffer? offer = null)
+    private LibraryResult Register(Action<Stream> write, MarketOffer? offer = null, Listing? listing = null)
     {
         string folder = _paths.LibraryDirectory;
         string temp = Path.Combine(folder, $".{Guid.NewGuid():N}.part");
         try
         {
+            if (listing != null) ValidateListing(listing);
             ContentUnit.RejectLink(folder);
             Directory.CreateDirectory(folder);
             var output = File.Open(temp, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None);
@@ -98,6 +99,15 @@ public sealed partial class LauncherSession
                     item = ContentPackage.Read(output, verify: true, expected: offer?.Item);
                 }
                 string target = Path.Combine(folder, item.FileName);
+                if (listing != null)
+                {
+                    // 이미 보관한 파일은 출처와 내용을 다시 검사한 뒤 그대로 사용한다.
+                    if (Path.Exists(target)) return ListLocally(item, listing);
+                    if (File.Exists(Receipt(item.Id))) return new(null, "이전에 마켓에서 받은 콘텐츠는 다시 등록할 수 없습니다.");
+                    File.Move(temp, target);
+                    var result = ListLocally(item, listing);
+                    return result.Problem == null ? result : new(item, $"보관함에 저장했지만 마켓 등록에 실패했습니다. {result.Problem}");
+                }
                 if (Path.Exists(target)) return new(null, "같은 내용의 패키지가 이미 보관함에 있습니다.");
                 if (offer == null) File.Move(temp, target);
                 else SaveCollected(temp, target, offer);

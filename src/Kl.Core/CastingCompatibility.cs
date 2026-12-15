@@ -131,14 +131,19 @@ internal static class CastingMedia
     internal static void Check(string root, CastingOption option)
     {
         using var input = File.OpenRead(ContentUnit.Resolve(root, option.Path));
+        CheckHeader(input, option.Kind == CastingKind.Music, option.Path);
+    }
+
+    internal static void CheckHeader(Stream input, bool audio, string name)
+    {
         Span<byte> header = stackalloc byte[24];
         bool valid = input.ReadAtLeast(header, header.Length, throwOnEndOfStream: false) == header.Length &&
-            (option.Kind == CastingKind.Music
+            (audio
                 ? header[..4].SequenceEqual("RIFF"u8) && header[8..12].SequenceEqual("WAVE"u8) && input.Length >= 44
                 : header[..8].SequenceEqual(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 })
                     && header[12..16].SequenceEqual("IHDR"u8)
                     && System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(header[16..]) > 0
                     && System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(header[20..]) > 0);
-        if (!valid) throw new InvalidDataException($"에셋의 파일 형식을 확인하세요 · {option.Path}");
+        if (!valid) throw new InvalidDataException($"에셋의 파일 형식을 확인하세요 · {name}");
     }
 }

@@ -59,7 +59,13 @@ internal static class ContentPackage
             PackPlayer(PlayerTemplate.Read(root, unit), output);
             return;
         }
-        string[] paths = unit.SourceFiles(root).Take(MaxFiles + 1).Order(StringComparer.Ordinal).ToArray();
+        PackFiles(unit, unit.SourceFiles(root), path => File.OpenRead(ContentUnit.Resolve(root, path)), output);
+    }
+
+    internal static void PackFiles(ContentUnit unit, IEnumerable<string> source, Func<string, FileStream> open, Stream output)
+    {
+        unit.Validate();
+        string[] paths = source.Take(MaxFiles + 1).Order(StringComparer.Ordinal).ToArray();
         if (paths.Length > MaxFiles) throw new InvalidDataException("한 패키지에는 파일을 4,096개까지 담을 수 있습니다.");
         unit.CheckFiles(paths);
         using var zip = new ZipArchive(output, ZipArchiveMode.Create, leaveOpen: true);
@@ -67,7 +73,7 @@ internal static class ContentPackage
         long remaining = MaxBytes;
         foreach (string path in paths)
         {
-            using var input = File.OpenRead(ContentUnit.Resolve(root, path));
+            using var input = open(path);
             long size = input.Length;
             if (size > remaining) throw new InvalidDataException("한 패키지에는 1 GiB까지 담을 수 있습니다.");
             remaining -= size;
