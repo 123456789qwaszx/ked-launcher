@@ -299,8 +299,8 @@ public sealed partial class MainWindow : Window
         {
             Screen.Workbench => BuildWorkbench(),
             Screen.Tools => BuildTools(),
-            Screen.Library => BuildLibrary(),
-            Screen.Market => BuildMarket(),
+            Screen.Library => AcceptContent(BuildLibrary(), false),
+            Screen.Market => AcceptContent(BuildMarket(), true),
             Screen.Studio => BuildStudio(),
             _ => BuildProjects(),
         };

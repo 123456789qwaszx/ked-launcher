@@ -101,9 +101,9 @@ public sealed partial class MainWindow
             _fromProject = false;
             _libraryQuery = "";
             Navigate(Screen.Library);
-        }, empty && canList ? ButtonKind.Primary : ButtonKind.Text);
+        }, ButtonKind.Text);
         page.Children.Add(ActionBar(head.AddLine("마켓", Look.PageTitle, Look.Text, FontWeight.Bold), actions));
-        page.Children.Add(head.AddLine("이 PC에서 무료로 공유하는 원고와 에셋입니다.", Look.BodySize, Look.Dim));
+        page.Children.Add(head.AddLine("이 PC에서만 공유됩니다. 그림, 소리 또는 원고 파일을 끌어 놓아 등록할 수 있습니다.", Look.BodySize, Look.Dim));
         if (_marketNote != null) page.Children.Add(head.AddLine(_marketNote, Look.Detail, Look.Soft));
         if (market.Problems.Count > 0) page.Children.Add(head.AddLine($"확인 필요 {market.Problems.Count}건 · {market.Problems[0]}", Look.Detail, Look.TodoText));
         if (empty)
@@ -112,15 +112,18 @@ public sealed partial class MainWindow
             MarketSearch = new();
             _marketQuery = "";
             var buttons = Across(8);
+            actions.Children.Add(openLibrary);
+            buttons.Children.Add(RegistrationButton(head, true, true));
             if (!canList) buttons.Children.Add(SourceButton(head, session.Project()?.Project));
-            buttons.Children.Add(openLibrary);
-            page.Children.Add(CollectionPrompt("등록된 항목이 없습니다",
-                canList ? "보관함에서 직접 만든 항목의 ‘마켓 등록’을 누르세요."
-                    : "직접 만든 원고나 에셋을 보관함에 담은 뒤 마켓에 등록하세요.", buttons));
+            page.Children.Add(CollectionPrompt("첫 콘텐츠를 등록해 보세요",
+                canList ? "파일을 직접 등록하거나 보관함의 항목에서 ‘마켓 등록’을 누르세요."
+                    : "프로젝트가 없어도 PNG 그림, WAV 소리, Story Director 원고를 등록할 수 있습니다.", buttons));
             return Page(page, top: 24);
         }
         actions.Children.Add(openLibrary);
-        if (library.Items.Any(part => part.Item.Unit.Kind == "원고"))
+        bool canCreate = library.Items.Any(part => part.Item.Unit.Kind == "원고");
+        actions.Children.Add(RegistrationButton(head, true, !canCreate));
+        if (canCreate)
             actions.Children.Add(head.AddButton("새 작품 만들기", () => Navigate(Screen.Studio), ButtonKind.Primary));
         MarketSearch = CollectionSearch("제목 · 창작자 · 종류 검색", _marketQuery);
         var count = head.AddLine("", Look.Detail, Look.LinkText);
@@ -195,44 +198,5 @@ public sealed partial class MainWindow
             _marketBusy = false;
             if (_screen is Screen.Market or Screen.Library or Screen.Studio) Rebuild();
         }
-    }
-
-    private async void EditListing(LibraryItem item)
-    {
-        if (_marketBusy || _libraryBusy) return;
-        Window dialog = new()
-        {
-            Title = "로컬 마켓 등록",
-            Width = 480,
-            Height = 460,
-            CanResize = false,
-            Background = Look.Body,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner
-        };
-        StackPanel page = new() { Margin = new Thickness(24), Spacing = 12 };
-        CardView controls = new("listing");
-        page.Children.Add(controls.AddLine("무료 항목 등록", Look.SectionTitle, Look.Text, FontWeight.Bold));
-        page.Children.Add(controls.AddLine("직접 배포할 수 있는 자료만 등록하세요. 이 PC의 마켓 폴더에 복사하며 외부로 전송하지 않습니다.", Look.Detail, Look.Dim));
-        TextBox Field(string caption, int max, string initial = "")
-        {
-            page.Children.Add(controls.AddLine(caption, Look.Detail, Look.Soft));
-            var field = Look.PaintBox(new TextBox { MaxLength = max, Text = initial, Height = 36 });
-            page.Children.Add(field);
-            return field;
-        }
-        var name = Field("표시할 제목", 80, item.Unit.Name);
-        var author = Field("창작자", 60);
-        var terms = Field("이용 조건과 표시 방법", 300);
-        var buttons = Across(10);
-        buttons.Children.Add(controls.AddButton("취소", () => dialog.Close()));
-        var submit = controls.AddButton("이 PC에 등록", () => dialog.Close(new Listing(name.Text!.Trim(), author.Text!.Trim(), terms.Text!.Trim())), ButtonKind.Primary);
-        buttons.Children.Add(submit);
-        void Ready() => submit.IsEnabled = new[] { name, author, terms }.All(t => !string.IsNullOrWhiteSpace(t.Text));
-        foreach (var field in new[] { name, author, terms }) field.TextChanged += (_, _) => Ready();
-        Ready();
-        page.Children.Add(buttons);
-        dialog.Content = new ScrollViewer { Content = page };
-        if (await dialog.ShowDialog<Listing?>(this) is { } info)
-            await (MarketTask = MarketChange(() => _session!.ListLocally(item, info), $"{info.Title} · 로컬 마켓에 등록했습니다."));
     }
 }

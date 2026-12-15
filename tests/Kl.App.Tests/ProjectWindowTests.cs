@@ -360,6 +360,115 @@ public sealed class ProjectWindowTests
         });
     }
 
+    private static Button FindButton(Window dialog, string label) =>
+        Assert.Single(dialog.GetVisualDescendants().OfType<Button>(), b => b.Content as string == label);
+
+    private static void Press(Window dialog, string label)
+    {
+        var button = FindButton(dialog, label);
+        Assert.True(button.IsEnabled);
+        button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    [Fact]
+    public void 프로젝트_없이_마켓에_그림을_등록하고_파일_오류를_수정한다()
+    {
+        using Bench bench = new();
+        var session = bench.Open();
+        string image = Path.Combine(bench.Work, "여름 바다.png");
+        File.WriteAllText(image, "incomplete");
+        HeadlessUi.Run(() =>
+        {
+            var window = new MainWindow(session, null, refreshOnOpen: false);
+            window.Show();
+            try
+            {
+                window.Nav.Click("마켓");
+                window.MarketHead.Click("마켓 등록");
+                Dispatcher.UIThread.RunJobs();
+                var dialog = Assert.IsType<ContentRegistration>(Assert.Single(window.OwnedWindows));
+                Assert.False(FindButton(dialog, "이 PC에 등록").IsEnabled);
+                dialog.SelectFile(image);
+                Dispatcher.UIThread.RunJobs();
+                TextBox Field(string name) => dialog.GetVisualDescendants().OfType<TextBox>().Single(t => AutomationProperties.GetName(t) == name);
+                Assert.Equal("여름_바다", Field("저장 이름").Text);
+                Assert.Equal("여름 바다", Field("표시할 제목").Text);
+                Field("창작자").Text = "연우";
+                Field("이용 조건과 표시 방법").Text = "개인 연습용";
+                Field("저장 이름").Text = "../invalid";
+                Dispatcher.UIThread.RunJobs();
+                Assert.False(FindButton(dialog, "이 PC에 등록").IsEnabled);
+                Field("저장 이름").Text = "summer_sea";
+                Dispatcher.UIThread.RunJobs();
+                Press(dialog, "이 PC에 등록");
+                HeadlessUi.Pump(window.MarketTask);
+                Assert.Same(dialog, Assert.Single(window.OwnedWindows));
+                Assert.Contains("파일 형식", dialog.Error);
+                Assert.Equal("연우", Field("창작자").Text);
+                Assert.Empty(session.LibraryContents().Items);
+                File.WriteAllBytes(image, Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="));
+                Field("표시할 제목").Text = "여름 바다 · 오후";
+                Dispatcher.UIThread.RunJobs();
+                RenderShots.Save(dialog, "direct-register");
+                Press(dialog, "이 PC에 등록");
+                HeadlessUi.Pump(window.MarketTask);
+                Assert.Empty(window.OwnedWindows);
+                var offer = Assert.Single(session.MarketContents().Items);
+                Assert.Equal("assets/backgrounds/summer_sea.png", offer.Item.Unit.Target);
+                Assert.Equal("여름 바다 · 오후", offer.Info.Title);
+                Assert.Equal(offer.Item, Assert.Single(session.LibraryContents().Items));
+                Assert.False(Assert.Single(window.MarketRows).IsEnabled("보유 중"));
+            }
+            finally { window.Close(); }
+        });
+    }
+
+    [Fact]
+    public void 보관함에서_단일_인물_가져오기를_취소하고_원고를_보관한다()
+    {
+        using Bench bench = new();
+        var session = bench.Open();
+        string story = Path.Combine(bench.Work, "festival.vnproject.json");
+        File.WriteAllText(story, """{"files":[]}""");
+        HeadlessUi.Run(() =>
+        {
+            var window = new MainWindow(session, null, refreshOnOpen: false);
+            window.Show();
+            try
+            {
+                window.Nav.Click("보관함");
+                window.LibraryHead.Click("파일 가져오기");
+                Dispatcher.UIThread.RunJobs();
+                var dialog = Assert.IsType<ContentRegistration>(Assert.Single(window.OwnedWindows));
+                dialog.SelectFile("face.png");
+                var choice = dialog.GetVisualDescendants().OfType<ComboBox>().Single();
+                choice.SelectedItem = "인물";
+                Dispatcher.UIThread.RunJobs();
+                Assert.True(FindButton(dialog, "보관함에 담기").IsEnabled);
+                dialog.SelectFile("wrong.jpg");
+                Assert.False(FindButton(dialog, "보관함에 담기").IsEnabled);
+                Press(dialog, "취소");
+                Assert.Empty(session.LibraryContents().Items);
+                window.OpenRegistration(false, path: story);
+                Dispatcher.UIThread.RunJobs();
+                dialog = Assert.IsType<ContentRegistration>(Assert.Single(window.OwnedWindows));
+                var fields = dialog.GetVisualDescendants().OfType<TextBox>().Select(AutomationProperties.GetName).ToList();
+                Assert.Contains("저장 이름", fields);
+                Assert.DoesNotContain("창작자", fields);
+                Assert.DoesNotContain("이용 조건과 표시 방법", fields);
+                RenderShots.Save(dialog, "direct-import");
+                Press(dialog, "보관함에 담기");
+                HeadlessUi.Pump(window.LibraryTask);
+                Assert.Empty(session.MarketContents().Items);
+                Assert.Contains("마켓 등록", Assert.Single(window.LibraryRows).Buttons);
+                Assert.True(window.LibraryHead.IsEnabled("새 작품 만들기"));
+                Assert.Null(session.Project()?.Project);
+            }
+            finally { window.Close(); }
+        });
+    }
+
     private static void ClearMissingSearch(MainWindow window, TextBox search)
     {
         search.Text = "검색결과없음";

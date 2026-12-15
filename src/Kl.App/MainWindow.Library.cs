@@ -46,7 +46,8 @@ public sealed partial class MainWindow
         var library = session.StudioContents();
         bool empty = !_fromProject && library.Items.Count == 0;
         bool canCreate = library.Items.Any(part => part.Item.Unit.Kind == "원고");
-        if (!empty) actions.Children.Add(import);
+        actions.Children.Add(import);
+        if (!empty) actions.Children.Add(RegistrationButton(head, false, !canCreate));
         if (canCreate) actions.Children.Add(head.AddButton("새 작품 만들기", () => Navigate(Screen.Studio), ButtonKind.Primary));
         page.Children.Add(ActionBar(head.AddLine("보관함", Look.PageTitle, Look.Text, FontWeight.Bold), actions));
 
@@ -58,13 +59,12 @@ public sealed partial class MainWindow
                 actions.Children.Insert(0, head.AddButton("프로젝트 편집", () => Navigate(Screen.Workbench), ButtonKind.Text));
             AddLibraryMessages(page, head, library.Problems);
             var buttons = Across(8);
+            buttons.Children.Add(RegistrationButton(head, false, true));
             buttons.Children.Add(SourceButton(head, project));
-            buttons.Children.Add(import);
             if (session.MarketContents().Items.Count > 0)
                 buttons.Children.Add(head.AddButton("마켓 둘러보기", () => { _marketQuery = ""; Navigate(Screen.Market); }, ButtonKind.Text));
             page.Children.Add(CollectionPrompt("보관함이 비어 있습니다",
-                project == null ? "프로젝트에서 원고와 에셋을 가져오거나 패키지 파일을 여세요."
-                    : $"‘{project.Name}’에서 원고와 에셋을 가져오거나 패키지 파일을 여세요.", buttons));
+                "PNG 그림, WAV 소리 또는 Story Director 원고를 여기에 끌어 놓으세요.", buttons));
             return Page(page, top: 24);
         }
         if (!canCreate && !_fromProject)
@@ -214,8 +214,8 @@ public sealed partial class MainWindow
     private Button SourceButton(CardView head, ProjectView? project)
     {
         var button = project == null
-            ? head.AddButton("프로젝트 폴더 선택…", PickLibrarySource, ButtonKind.Primary)
-            : head.AddButton("프로젝트에서 담기", () => ShowSource(project), ButtonKind.Primary);
+            ? head.AddButton("프로젝트 폴더 선택…", PickLibrarySource, ButtonKind.Outline)
+            : head.AddButton("프로젝트에서 담기", () => ShowSource(project), ButtonKind.Outline);
         button.IsEnabled = !_libraryBusy;
         return button;
     }
@@ -314,7 +314,7 @@ public sealed partial class MainWindow
         var buttons = Across(6);
         if (item != null && !_received.ContainsKey(item.Id))
         {
-            var publish = view.AddButton("마켓 등록", () => EditListing(item), ButtonKind.Text);
+            var publish = view.AddButton("마켓 등록", () => OpenRegistration(true, item), ButtonKind.Text);
             publish.IsEnabled = !_libraryBusy && !_marketBusy;
             buttons.Children.Add(publish);
         }
