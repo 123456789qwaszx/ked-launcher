@@ -1,0 +1,103 @@
+namespace Kl.Core.Tests;
+
+public sealed class MarketTests : IDisposable
+{
+    private readonly TempFolder temp = new();
+    private readonly LauncherPaths paths;
+    private readonly LauncherSession session;
+    private readonly string original;
+    private readonly Listing info = new("달빛 아래", "나래", "개인 시험만 허용");
+    private readonly LibraryItem manuscript;
+    public MarketTests()
+    {
+        paths = new(temp.Sub("launcher"));
+        session = new(paths, new ToolsFile("fake", [Fake.Tool]), new FolderReleaseSource(temp.Sub("source")), new FakeStarter(), new(0, 5, 0));
+        original = FakeProject.Make(temp.Root, "draft");
+        var story = FakeProject.AddStory(original, "moon");
+        File.WriteAllText(Path.Combine(story, "moon.vnproject.json"), """{"files":[]}""");
+        manuscript = session.StoreContent(original, new("stories/moon")).Item!;
+    }
+
+    public void Dispose() => temp.Dispose();
+
+    private MarketOffer Prepare()
+    {
+        Assert.Null(session.ListLocally(manuscript, info).Problem);
+        Assert.NotNull(session.ListLocally(manuscript, info).Problem);
+        File.Delete(Path.Combine(paths.LibraryDirectory, manuscript.FileName));
+        return Assert.Single(session.MarketContents().Items);
+    }
+
+    [Fact]
+    public void CollectSurvivesRemovalAndPersistsSources()
+    {
+        var offer = Prepare();
+        Assert.Null(session.Collect(offer).Problem);
+        Assert.NotNull(session.Collect(offer).Problem);
+        Directory.Delete(Path.Combine(paths.Root, "market"), true);
+        Assert.NotNull(session.ListLocally(offer.Item, info).Problem);
+        var parts = session.StudioContents().Items;
+        Assert.Equal(info, Assert.Single(parts).Source);
+        var project = session.Assemble(temp.Root, "새로운 밤", parts).Project!;
+        Assert.Equal("새로운 밤", project.Name);
+        Assert.NotNull(Assert.Single(project.Stories).Manuscript);
+        var json = File.ReadAllText(Path.Combine(project.Folder, "ked-sources.json"));
+        Assert.Contains(manuscript.Id, json);
+        Assert.DoesNotContain(temp.Root, json);
+        Assert.NotNull(session.Assemble(temp.Root, "새로운 밤", parts).Problem);
+    }
+
+    [Fact]
+    public void RejectsChangedTermsOrPackage()
+    {
+        var offer = Prepare();
+        Assert.NotNull(session.Collect(offer with { Info = info with { Terms = "변경" } }).Problem);
+        var file = Path.Combine(paths.Root, "market", offer.Item.Id, "content.kedpack");
+        File.WriteAllText(file, "broken");
+        Assert.NotNull(session.Collect(offer).Problem);
+        Assert.Single(session.MarketContents().Problems);
+        Assert.Empty(Directory.GetFiles(paths.LibraryDirectory));
+    }
+
+    [Fact]
+    public void DamagedAssetLeavesNoPartialProject()
+    {
+        string path = Path.Combine(original, "assets/audio");
+        Directory.CreateDirectory(path);
+        File.WriteAllText(Path.Combine(path, "rain.wav"), "rain");
+        var audio = session.StoreContent(original, new("assets/audio/rain.wav")).Item!;
+        var parts = session.StudioContents().Items.OrderByDescending(p => p.Item == manuscript).ToArray();
+        using (var zip = System.IO.Compression.ZipFile.Open(Path.Combine(paths.LibraryDirectory, audio.FileName), System.IO.Compression.ZipArchiveMode.Update))
+        using (var stream = zip.GetEntry("assets/audio/rain.wav")!.Open()) stream.WriteByte(42);
+        Assert.Equal(2, session.StudioContents().Items.Count);
+        Assert.NotNull(session.Assemble(temp.Root, "취소", parts).Problem);
+        Assert.False(Directory.Exists(Path.Combine(temp.Root, "취소")));
+        Assert.Empty(Directory.GetDirectories(temp.Root, ".ked-*"));
+    }
+
+    [Fact]
+    public void PreviewChecksThePictureBeforeAndAfterCollection()
+    {
+        string folder = Path.Combine(original, "assets/backgrounds");
+        Directory.CreateDirectory(folder);
+        var png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=");
+        File.WriteAllBytes(Path.Combine(folder, "moon.png"), png);
+        var item = session.StoreContent(original, new("assets/backgrounds/moon.png")).Item!;
+        Assert.Null(session.ListLocally(item, info).Problem);
+        Assert.Equal(png, session.PreviewPicture(item, true));
+        Assert.Equal(png, session.PreviewPicture(item, false));
+        File.WriteAllText(Path.Combine(paths.LibraryDirectory, item.FileName), "changed");
+        Assert.Null(session.PreviewPicture(item, false));
+    }
+
+    [Fact]
+    public void RejectsMissingStoryDuplicateVersionNestedOrUnsafeName()
+    {
+        var story = Assert.Single(session.StudioContents().Items);
+        Assert.NotNull(session.Assemble(temp.Root, "empty", []).Problem);
+        Assert.NotNull(session.Assemble(temp.Root, "twice", [story, story]).Problem);
+        Assert.NotNull(session.Assemble(original, "nested", [story]).Problem);
+        Assert.NotNull(session.Assemble(temp.Root, "../escape", [story]).Problem);
+        Assert.NotNull(session.ListLocally(story.Item, info with { Creator = " " }).Problem);
+    }
+}

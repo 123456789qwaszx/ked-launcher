@@ -259,3 +259,7 @@
 | Character Rig | [그림 설명서](https://github.com/123456789qwaszx/ked-motion-tool-characterRig/blob/main/docs/guide/README.md) | [쓰는 법](https://github.com/123456789qwaszx/ked-motion-tool-characterRig/blob/main/docs/USER-GUIDE.md) |
 | Story Assets | — | [쓰는 법 · 재료의 자리](https://github.com/123456789qwaszx/ked-story-assets/blob/main/README.md) |
 | 플레이어 | 이 문서 | 켜는 법 · 프로젝트 폴더의 약속 — 런타임의 [README](https://github.com/123456789qwaszx/ked-presentation-runtime/blob/dev/README.md) |
+
+## 마켓에서 첫 작품 만들기
+
+마켓에서 자료의 이용 조건을 확인하고 창고에 담으세요. 새 작품 조합에서 원고 한 편과 필요한 인물·배경·음악을 선택한 뒤 작품 이름과 저장할 위치를 지정합니다. 작업대의 쓰기에서 저장한 다음 배정 → 연출 초안 적용 → 재생 순으로 확인합니다. [처음부터 따라 하기](PLATFORM.md)

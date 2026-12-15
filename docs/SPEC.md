@@ -549,3 +549,11 @@ L5는 사람이 한다 — 진짜 characterRig v0.1.0을 받아 실행하고, �
 - `release.yml` — `v*` 태그 → 빌드 · 시험 → `win-x64` self-contained 단일 exe → `tools.json`과 함께 zip → `release.json` · 릴리스 노트(`docs/releases/<태그>.md`).
 - zip의 이름 `ked-launcher-v<판>-win-x64.zip`.
 - `main`은 릴리스한 판, 일은 `dev`에서.
+
+## 8.8 로컬 마켓과 새 작품 조합
+
+- 런처 옆 market/{id}에 content.kedpack과 listing.json 한 쌍을 보관한다. id는 콘텐츠 목차 SHA-256의 소문자 16진수 64자리다. listing.json은 ked-listing/1의 format, id, info로 구성한다. info는 title 80자, creator 60자, terms 300자까지이며 모두 필수다. 표시 문구는 창작자가 입력한다.
+- 목록에서는 목차와 ID를 대조한다. 미리보기는 첫 PNG의 크기와 해시를 검사한다. 담기 직전에 조건을 다시 읽고 선택한 항목과 모든 파일 지문을 대조한다. 등록 정보를 library/{id}.source.json으로 함께 보존한다. 기존 .kedpack의 형식은 그대로다.
+- 원고 한 편과 재료를 선택하면 새 폴더 안에 사본과 ked-sources.json을 만든다. ked-sources/1의 credits는 각 항목의 id, target, source를 갖는다. 개인 창고에서 직접 넣은 패키지는 source가 null이다. 이 파일은 최초 조합 시점의 목록이다. 이후의 개별 복사·교체·편집, 권리 행사 이력은 추적하지 않는다.
+- 현재 설치한 기본 Player의 호환 버전을 프로젝트에 기록한다. 설치가 안 되어 있으면 생략한다. 선택한 대상 경로가 중복되면 버전을 하나만 고르도록 안내한다. 전체 추출과 검사 후 같은 볼륨에서 새 폴더로 이동한다.
+- 시험판은 계정, 네트워크 마켓, 결제, 권한 인증을 제공하지 않는다. 내용 해시는 저작권이나 신원 확인 수단으로 사용하지 않는다. 등록 폴더와 출처 사본은 로컬 사용자가 변경할 수 있다.

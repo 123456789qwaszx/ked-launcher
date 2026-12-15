@@ -23,6 +23,70 @@ public sealed class ProjectWindowTests
     private const string Assets = "ked-fake-assets";
 
     [Fact]
+    public void 마켓에서_담고_원고와_재료를_골라_새_작품을_연다()
+    {
+        using Bench bench = new();
+        var session = bench.Open();
+        string draft = FakeProject.Make(bench.Work, "draft");
+        var story = FakeProject.AddStory(draft, "festival");
+        File.WriteAllText(Path.Combine(story, "festival.vnproject.json"), """{"files":[]}""");
+        foreach (string asset in new[] { "audio/theme.wav", "portraits/maru/a/02.png", "backgrounds/street.png" })
+        {
+            string path = Path.Combine(draft, "assets", asset);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, "sample");
+        }
+        foreach (var unit in session.ProjectContents(draft).Items)
+        {
+            var item = session.StoreContent(draft, unit).Item!;
+            var title = unit.Kind switch { "인물" => "마루", "소리" => "장터의 오후", "원고" => "축제 전날", _ => "장터 거리" };
+            Assert.Null(session.ListLocally(item, new(title, "KED 시연", "개인 제작 연습용")).Problem);
+            File.Delete(Path.Combine(bench.Paths.LibraryDirectory, item.FileName));
+        }
+        HeadlessUi.Run(() =>
+        {
+            MainWindow window = new(session, null, refreshOnOpen: false);
+            window.Show();
+            try
+            {
+                window.Nav.Click("마켓");
+                Assert.Equal(4, window.MarketRows.Count);
+                RenderShots.Save(window, "platform-market");
+                window.MarketSearch.Text = "마루";
+                Dispatcher.UIThread.RunJobs();
+                Assert.Single(window.MarketRows);
+                window.MarketSearch.Text = "";
+                Dispatcher.UIThread.RunJobs();
+                for (int i = 0; i < 4; i++)
+                {
+                    window.MarketRows[i].Click("창고에 담기");
+                    HeadlessUi.Pump(window.MarketTask);
+                    Assert.False(window.MarketRows[i].IsEnabled("보유 중"));
+                }
+                window.MarketHead.Click("내 창고");
+                Assert.Equal(4, window.LibraryRows.Count);
+                window.LibraryHead.Click("새 작품 조합");
+                Assert.False(window.MarketHead.IsEnabled("저장 위치 선택…"));
+                for (int i = 0; i < 4; i++) window.MarketRows[i].Click("선택");
+                window.StudioName.Text = "첫 번째 이야기";
+                Dispatcher.UIThread.RunJobs();
+                Assert.True(window.MarketHead.IsEnabled("저장 위치 선택…"));
+                RenderShots.Save(window, "platform-studio");
+                window.Width = 820;
+                Dispatcher.UIThread.RunJobs();
+                RenderShots.Save(window, "platform-narrow");
+                window.StartStudio(bench.Work);
+                HeadlessUi.Pump(window.MarketTask);
+                Assert.Equal(Screen.Workbench, window.Screen);
+                var project = session.Project()!.Project!;
+                Assert.Equal("첫 번째 이야기", project.Name);
+                Assert.Equal(4, session.ProjectContents(project.Folder).Items.Count);
+            }
+            finally { window.Close(); }
+        });
+    }
+
+    [Fact]
     public void 배정_창에서_창고와_작품의_재료를_섞어_저장하고_다시_연다()
     {
         using Bench bench = new();

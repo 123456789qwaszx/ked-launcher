@@ -8,7 +8,7 @@ using Kl.Core;
 
 namespace Kl.App;
 
-/// <summary>런처의 화면 넷(docs/SPEC.md §8) — 길잡이의 「프로젝트」가 목록과 작업대를, 「툴」이 툴 화면을 연다.</summary>
+/// <summary>런처의 화면(docs/SPEC.md §8) — 길잡이의 「프로젝트」가 목록과 작업대를, 「툴」이 툴 화면을 연다.</summary>
 internal enum Screen
 {
     /// <summary>프로젝트 목록 — 고르고 · 만들고 · 더하는 곳.</summary>
@@ -18,6 +18,8 @@ internal enum Screen
     Workbench,
 
     Library,
+    Market,
+    Studio,
 
     /// <summary>툴 — 깔고 · 판을 고르고 · 지우는 곳.</summary>
     Tools,
@@ -200,6 +202,7 @@ public sealed partial class MainWindow : Window
         StackPanel top = new() { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center };
         top.Children.Add(new TextBlock { Text = "ked", FontSize = 18, FontWeight = FontWeight.Bold, Foreground = Look.Text, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 16) });
         top.Children.Add(NavButton("프로젝트", Look.FolderIcon, () => Navigate(Screen.Projects)));
+        top.Children.Add(NavButton("마켓", "M3 10l2 -6h14l2 6v2h-18z M5 12v8h14v-8 M10 20v-5h4v5", () => Navigate(Screen.Market)));
         top.Children.Add(NavButton("창고", "M3 4h18v5H3z M5 9v11h14V9 M10 13h4", () => Navigate(Screen.Library)));
         top.Children.Add(NavButton("툴", Look.ToolsIcon, () => Navigate(Screen.Tools), _toolsDot));
 
@@ -271,7 +274,8 @@ public sealed partial class MainWindow : Window
             bool current = label switch
             {
                 "툴" => _screen == Screen.Tools,
-                "창고" => _screen == Screen.Library,
+                "마켓" => _screen == Screen.Market,
+                "창고" => _screen is Screen.Library or Screen.Studio,
                 _ => _screen is Screen.Projects or Screen.Workbench,
             };
             button.Resources["ButtonBackground"] = current ? Look.Selected : Look.Transparent;
@@ -303,6 +307,8 @@ public sealed partial class MainWindow : Window
             Screen.Workbench => BuildWorkbench(),
             Screen.Tools => BuildTools(),
             Screen.Library => BuildLibrary(),
+            Screen.Market => BuildMarket(),
+            Screen.Studio => BuildStudio(),
             _ => BuildProjects(),
         };
 
@@ -394,6 +400,8 @@ public sealed partial class MainWindow : Window
             Screen.Projects => _projectRows.Count > 0
                 ? $"프로젝트 {_rows.Count} · 두 번 누르거나 Enter로 연다 · Ctrl+N 새 프로젝트 · Ctrl+O 폴더 추가"
                 : "Ctrl+N 새 프로젝트 · Ctrl+O 폴더 추가",
+            Screen.Market => "이 PC의 무료 자료만 표시합니다 · 창작자가 입력한 이용 조건을 확인하세요.",
+            Screen.Studio => "원고 한 편과 필요한 재료를 선택하세요. 창고에 있는 원본은 유지됩니다.",
             Screen.Library => "창고의 패키지는 다른 프로젝트에 복사해도 그대로 남습니다 · F5 새로 고침",
             Screen.Workbench => "Ctrl+1 ~ 4 툴 · Ctrl+5 배정 · Ctrl+R 재생 · Alt+← 프로젝트 목록",
             _ => "F5 새로 고침 · 사용 버전에서 이전 버전으로 전환할 수 있습니다",

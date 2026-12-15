@@ -122,6 +122,30 @@ internal static class ContentPackage
         return item;
     }
 
+    // 그림 한 장만 읽고 실제 바이트, 목차 지문, PNG 크기를 확인한다.
+    internal static byte[]? Preview(Stream input, LibraryItem item)
+    {
+        Dictionary<string, string> paths = [];
+        Read(input, false, expected: item, paths: paths);
+        string? name = paths.Keys.Where(k => k.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
+            .Order(StringComparer.Ordinal).FirstOrDefault();
+        if (name == null) return null;
+        input.Position = 0;
+        using var archive = new ZipArchive(input, ZipArchiveMode.Read, leaveOpen: true);
+        var entry = archive.GetEntry(name)!;
+        if (entry.Length is < 33 or > 8388608) return null;
+        using var source = entry.Open();
+        using var buffer = new MemoryStream((int)entry.Length);
+        if (Copy(source, buffer, entry.Length) != paths[name]) return null;
+        var bytes = buffer.GetBuffer().AsSpan(0, (int)entry.Length);
+        if (!bytes[..8].SequenceEqual(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }) ||
+            !bytes[12..16].SequenceEqual("IHDR"u8)) return null;
+        int width = System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(bytes[16..20]);
+        int height = System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(bytes[20..24]);
+        return width is > 0 and <= 4096 && height is > 0 and <= 4096 && width * height <= 10000000
+            ? buffer.GetBuffer() : null;
+    }
+
     private static Stream CreatePart(string stage, ContentUnit unit, string path)
     {
         string file = unit.IsFolder ? Path.Combine(stage, path[(unit.Target.Length + 1)..]) : stage;

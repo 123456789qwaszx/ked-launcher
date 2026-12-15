@@ -79,7 +79,7 @@ public sealed partial class LauncherSession
         input.CopyTo(output);
     });
 
-    private LibraryResult Register(Action<Stream> write)
+    private LibraryResult Register(Action<Stream> write, MarketOffer? offer = null)
     {
         string folder = _paths.LibraryDirectory;
         string temp = Path.Combine(folder, $".{Guid.NewGuid():N}.part");
@@ -95,11 +95,12 @@ public sealed partial class LauncherSession
                 {
                     write(output);
                     output.Position = 0;
-                    item = ContentPackage.Read(output, verify: true);
+                    item = ContentPackage.Read(output, verify: true, expected: offer?.Item);
                 }
                 string target = Path.Combine(folder, item.FileName);
                 if (Path.Exists(target)) return new(null, "같은 내용의 패키지가 이미 창고에 있습니다.");
-                File.Move(temp, target);
+                if (offer == null) File.Move(temp, target);
+                else SaveCollected(temp, target, offer);
                 return new(item, null);
             }
             finally
