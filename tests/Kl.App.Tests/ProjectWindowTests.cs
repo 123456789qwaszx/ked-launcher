@@ -23,6 +23,61 @@ public sealed class ProjectWindowTests
     private const string Assets = "ked-fake-assets";
 
     [Fact]
+    public void 배정_창에서_창고와_작품의_재료를_섞어_저장하고_다시_연다()
+    {
+        using Bench bench = new();
+        var session = bench.Open();
+        string project = FakeProject.Make(bench.Work, "sample", "축제 전날");
+        string other = FakeProject.Make(bench.Work, "other");
+        var folder = FakeProject.AddStory(project, "festival_eve");
+        File.WriteAllText(Path.Combine(folder, "festival_eve.vnproject.json"), """
+            {"speakers":[{"name":"하린","characterId":"harin"},{"name":"시구레","characterId":"sigure"},{"name":"카스미","characterId":"kasmi"}],
+            "chapters":[{"chapterId":"festival_eve","episodes":[{"sceneId":"교실"},{"sceneId":"교무실 앞"}]}]}
+            """);
+        foreach (var path in new[] { "portraits/harin/a/01.png", "portraits/sigure/b/03.png", "portraits/kasmi/a/02.png",
+            "backgrounds/school_sunset.png", "backgrounds/hallway.png", "audio/piano.wav", "audio/spring.wav" })
+        {
+            var dest = Path.Combine(path.Contains("harin") ? other : project, "assets", path);
+            Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
+            File.WriteAllText(dest, "sample");
+        }
+        Assert.Null(session.StoreContent(other, new ContentUnit("assets/portraits/harin")).Problem);
+        session.OpenProject(project);
+        HeadlessUi.Run(() =>
+        {
+            MainWindow window = new(session, null, refreshOnOpen: false);
+            window.Show();
+            try
+            {
+                RenderShots.Save(window, "casting-workbench");
+                Assert.True(window.OnKey(Key.D5, KeyModifiers.Control));
+                var dialog = Assert.IsType<CastingDialog>(window.Casting);
+                dialog.Actions.Click("캐릭터 키로 채우기");
+                Assert.Equal(7, dialog.Picks.Count);
+                Assert.NotNull(Assert.IsType<CastingOption>(dialog.Picks["speaker/하린"].SelectedItem).Package);
+                foreach (var (key, picker) in dialog.Picks.Where(p => !p.Key.StartsWith("speaker/")))
+                    picker.SelectedIndex = key.Contains("교실") ? 2 : 1;
+                Assert.False(dialog.Actions.IsEnabled("연출 초안 적용"));
+                RenderShots.Save(dialog, "casting");
+                dialog.Width = 620;
+                dialog.Height = 480;
+                Dispatcher.UIThread.RunJobs();
+                RenderShots.Save(dialog, "casting-small");
+                dialog.Actions.Click("배정만 저장");
+                HeadlessUi.Pump(dialog.Saving);
+                Assert.True(File.Exists(Path.Combine(project, "assets/portraits/harin/a/01.png")));
+                Assert.True(File.Exists(Path.Combine(folder, "casting.json")));
+                window.ToolRow.Click("배정");
+                var again = Assert.IsType<CastingDialog>(window.Casting);
+                Assert.All(again.Picks.Values, pick => Assert.IsType<CastingOption>(pick.SelectedItem));
+                Assert.Null(Assert.IsType<CastingOption>(again.Picks["speaker/하린"].SelectedItem).Package);
+                again.Actions.Click("취소");
+            }
+            finally { window.Close(); }
+        });
+    }
+
+    [Fact]
     public void 창고에서_원고와_재료를_찾고_다른_작품으로_복사한다()
     {
         using Bench bench = new();
@@ -388,7 +443,7 @@ public sealed class ProjectWindowTests
             {
                 // 쓰기 · 재료 · 연출 · 몸짓 — 툴의 이름과 깐 판을 작게. 깔리지 않은 툴(재료)은 받으러 가라고 말한다.
                 CardView row = window.ToolRow;
-                Assert.Equal(new[] { "쓰기", "연출", "▶ 재생", "재료", "몸짓" }, row.Buttons.ToArray());
+                Assert.Equal(new[] { "쓰기", "배정", "연출", "▶ 재생", "재료", "몸짓" }, row.Buttons.ToArray());
                 Assert.Equal(
                     new[] { "a_tale", $"{Assets} · 받기 필요", "Character Rig · 0.1.0" },
                     row.Lines.ToArray());
@@ -462,7 +517,7 @@ public sealed class ProjectWindowTests
                 Assert.Equal(new[] { "--create-story", Path.Combine(empty, "stories", "MainStory") }, bench.Starter.Arguments[^1].ToArray());
 
                 row.Click("몸짓");
-                Assert.Empty(bench.Starter.Arguments[^1]);
+                Assert.Equal(new[] { "--project=" + empty }, bench.Starter.Arguments[^1].ToArray());
                 Assert.Equal("Character Rig — 열었다: 새 저작본 — motions 폴더에 저장한다", window.StatusText);
             }
             finally
@@ -790,7 +845,7 @@ public sealed class ProjectWindowTests
                     Button[] buttons = toolbar.GetVisualDescendants().OfType<Button>().ToArray();
                     Button picker = Assert.Single(buttons, button => button.Flyout is not null);
                     Button[] actions = buttons.Where(button => button != picker).ToArray();
-                    Assert.Equal(new[] { "Ctrl+1", "Ctrl+3", "Ctrl+R" }, actions.Select(AutomationProperties.GetAcceleratorKey));
+                    Assert.Equal(new[] { "Ctrl+1", "Ctrl+5", "Ctrl+3", "Ctrl+R" }, actions.Select(AutomationProperties.GetAcceleratorKey));
                     double right = picker.TranslatePoint(new Point(picker.Bounds.Width, 0), toolbar)!.Value.X;
                     double top = actions[0].TranslatePoint(default, toolbar)!.Value.Y;
                     foreach (Button button in actions)
@@ -874,7 +929,7 @@ public sealed class ProjectWindowTests
                 Dispatcher.UIThread.RunJobs();
                 Assert.True(window.IsNarrow);
                 Assert.False(window.ToolSubsVisible);
-                Assert.Equal(new[] { "쓰기", "연출", "▶ 재생", "재료", "몸짓" }, window.ToolRow.Buttons.ToArray());
+                Assert.Equal(new[] { "쓰기", "배정", "연출", "▶ 재생", "재료", "몸짓" }, window.ToolRow.Buttons.ToArray());
                 RenderShots.Save(window, "workbench-narrow");
 
                 window.Width = 1200;

@@ -72,7 +72,7 @@ internal static class ContentPackage
     }
 
     // 목록에서는 목차만 확인한다. 등록과 설치는 모든 파일을 다시 읽어 지문을 맞춘다.
-    internal static LibraryItem Read(Stream input, bool verify, string? stage = null, LibraryItem? expected = null)
+    internal static LibraryItem Read(Stream input, bool verify, string? stage = null, LibraryItem? expected = null, List<string>? paths = null)
     {
         if (input.Length > MaxArchive) throw new InvalidDataException("패키지가 너무 큽니다.");
         using var zip = new ZipArchive(input, ZipArchiveMode.Read, leaveOpen: true);
@@ -112,6 +112,7 @@ internal static class ContentPackage
             if (Copy(source, destination, file.Size) != file.Sha256)
                 throw new InvalidDataException($"파일 지문이 다릅니다. {file.Path}");
         }
+        paths?.AddRange(files.Select(f => f.Path));
         return item;
     }
 

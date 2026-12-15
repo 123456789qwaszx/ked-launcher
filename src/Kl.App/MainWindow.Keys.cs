@@ -23,6 +23,7 @@ public sealed partial class MainWindow
         new("Ctrl+F", "찾기 칸으로", "프로젝트 목록"),
         new("Esc", "찾기 칸 비우기 · 지우기를 그만두기", "프로젝트 목록 · 툴"),
         new("Ctrl+1 ~ 4", "쓰기 · 재료 · 연출 · 몸짓", "작업대"),
+        new("Ctrl+5", "배역 · 장면 배정", "작업대"),
         new("Ctrl+R", "▶ 재생", "작업대"),
     ];
 
@@ -121,6 +122,12 @@ public sealed partial class MainWindow
         if (!ctrl)
         {
             return false;
+        }
+
+        if (key is Key.D5 or Key.NumPad5 && _toolRow.Buttons.Contains("배정") && _toolRow.IsEnabled("배정"))
+        {
+            _toolRow.Click("배정");
+            return true;
         }
 
         int slot = key switch

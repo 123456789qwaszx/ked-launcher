@@ -32,7 +32,9 @@ public sealed partial class LauncherSession
         catch (Exception e) when (ContentError(e)) { return new(items, [e.Message]); }
     }
 
-    public LibraryList<LibraryItem> LibraryContents()
+    public LibraryList<LibraryItem> LibraryContents() => LibraryContents(null);
+
+    private LibraryList<LibraryItem> LibraryContents(Dictionary<string, List<string>>? contents)
     {
         List<LibraryItem> items = [];
         List<string> problems = [];
@@ -46,9 +48,11 @@ public sealed partial class LauncherSession
                 {
                     ContentUnit.RejectLink(file);
                     using var input = File.OpenRead(file);
-                    var item = ContentPackage.Read(input, verify: false);
+                    List<string>? paths = contents == null ? null : [];
+                    var item = ContentPackage.Read(input, verify: false, paths: paths);
                     if (Path.GetFileName(file) != item.FileName)
                         throw new InvalidDataException("파일 이름이 바뀌었습니다. 패키지 열기로 다시 등록하세요.");
+                    contents?.Add(item.Id, paths!);
                     items.Add(item);
                 }
                 catch (Exception e) when (ContentError(e))

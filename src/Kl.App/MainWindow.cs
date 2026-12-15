@@ -395,7 +395,7 @@ public sealed partial class MainWindow : Window
                 ? $"프로젝트 {_rows.Count} · 두 번 누르거나 Enter로 연다 · Ctrl+N 새 프로젝트 · Ctrl+O 폴더 추가"
                 : "Ctrl+N 새 프로젝트 · Ctrl+O 폴더 추가",
             Screen.Library => "창고의 패키지는 다른 프로젝트에 복사해도 그대로 남습니다 · F5 새로 고침",
-            Screen.Workbench => "Ctrl+1 ~ 4 툴 · Ctrl+R 재생 · Alt+← 프로젝트 목록",
+            Screen.Workbench => "Ctrl+1 ~ 4 툴 · Ctrl+5 배정 · Ctrl+R 재생 · Alt+← 프로젝트 목록",
             _ => "F5 새로 고침 · 사용 버전에서 이전 버전으로 전환할 수 있습니다",
         };
 

@@ -219,6 +219,12 @@ public sealed partial class MainWindow
         StackPanel actions = Across(8);
         foreach (WorkbenchTool tool in bench.Tools.Where(t => t.Role is ToolsFile.WriterRole or ToolsFile.StagerRole))
         {
+            if (tool.Role == ToolsFile.StagerRole)
+            {
+                Button cast = StoryAction(Look.RigIcon, "배정", "Ctrl+5", current?.Manuscript != null);
+                ToolTip.SetTip(cast, current?.Manuscript != null ? "배역 · 장면 배정 · Ctrl+5" : "원고 한 개가 있는 이야기를 선택하세요.");
+                actions.Children.Add(_toolRow.Track("배정", cast, () => OpenCasting(bench)));
+            }
             var (icon, key) = ToolLook(tool.Role);
             bool choose = bench.Choices(tool.Role).Count > 1;
             string label = tool.Role == ToolsFile.StagerRole && current is { HasStaging: false, CanStage: true } ? "연출 시작" : tool.Label;

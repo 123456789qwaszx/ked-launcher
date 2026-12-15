@@ -111,7 +111,8 @@ public sealed class ConfigTests
         // 자리를 적어 주는 실행 파일 — 이름은 툴이 읽는 자리 파일의 이름이다(player.txt · st.txt — 런타임 docs/PLAN_player.md §5.5).
         Assert.Equal(new ProgramFile(player, "KedPlayer.exe"), tools.Programs!["player"]);
         Assert.Equal(new ProgramFile(authoring[1], "st.exe"), tools.Programs["st"]);
-        Assert.Equal(2, tools.Programs.Count);
+        Assert.Equal(new ProgramFile(authoring[2], "Mt.App.exe"), tools.Programs["rigger"]);
+        Assert.Equal(3, tools.Programs.Count);
     }
 
     [Fact]
