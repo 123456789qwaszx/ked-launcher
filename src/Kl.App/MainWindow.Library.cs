@@ -221,7 +221,7 @@ public sealed partial class MainWindow
             if (project == null || problem != null || _libraryBusy) return;
             LibraryTask = item == null
                 ? Transfer(() => _session!.StoreContent(project.Folder, unit), "창고에 담았습니다", project.Folder)
-                : Transfer(() => _session!.ApplyContent(project.Folder, item), $"‘{project.Name}’에 복사했습니다", project.Folder);
+                : Transfer(() => _session!.ApplyContent(project.Folder, item), unit.IsPlayer ? "작업대 → Player 템플릿에서 사용할 Player를 선택하세요" : $"‘{project.Name}’에 복사했습니다", project.Folder);
         });
         action.IsEnabled = problem == null && !_libraryBusy;
         action.MinWidth = 100;

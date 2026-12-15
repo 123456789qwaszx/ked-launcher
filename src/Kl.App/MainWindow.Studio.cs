@@ -34,10 +34,12 @@ public sealed partial class MainWindow
         void Update()
         {
             int stories = _chosen.Count(p => p.Item.Unit.Kind == "원고");
+            var selected = _chosen.FirstOrDefault(p => p.Item.Player != null)?.Item.Player;
+            string? issue = selected == null ? null : _session.PlayerProblem(selected);
             bool conflict = _chosen.DistinctBy(p => p.Item.Unit.Target, StringComparer.OrdinalIgnoreCase).Count() != _chosen.Count;
             summary.Text = _marketBusy ? "선택한 자료를 확인 중입니다…" : conflict ? "이름이 겹치는 자료는 한 버전만 선택하세요." :
-                $"원고 {stories} / 1    ·    재료 {_chosen.Count - stories}개    ·    기본 Player";
-            create.IsEnabled = !_marketBusy && stories == 1 && !conflict && !string.IsNullOrWhiteSpace(title.Text);
+                issue ?? $"원고 {stories} / 1    ·    재료 {_chosen.Count - stories - (selected == null ? 0 : 1)}개    ·    {selected?.Label ?? "기본 Player"}";
+            create.IsEnabled = !_marketBusy && issue == null && stories == 1 && !conflict && !string.IsNullOrWhiteSpace(title.Text);
             reset.IsEnabled = !_marketBusy && _chosen.Count > 0;
         }
         title.TextChanged += (_, _) => { if (title == StudioName) { _projectTitle = title.Text ?? ""; Update(); } };
@@ -46,16 +48,21 @@ public sealed partial class MainWindow
         page.Children.Add(LibraryBar(summary, reset));
         if (changed || library.Problems.Count > 0)
             page.Children.Add(head.AddLine(library.Problems.FirstOrDefault() ?? "변경된 패키지를 선택에서 제외했습니다.", Look.Detail, Look.TodoText));
-        foreach (bool story in new[] { true, false })
+        foreach (var (category, story, player) in new[]
         {
-            var rows = library.Items.Where(p => (p.Item.Unit.Kind == "원고") == story).ToArray();
+            ("01    시나리오", true, false),
+            ("02    그림 · 소리 · 모션", false, false),
+            ("03    Player 템플릿 · 선택하지 않으면 런처 기본값", false, true)
+        })
+        {
+            var rows = library.Items.Where(p => (p.Item.Unit.Kind == "원고") == story && p.Item.Unit.IsPlayer == player).ToArray();
             var group = new StackPanel { Spacing = 0 };
-            var label = head.AddLine(story ? "01    시나리오" : "02    그림 · 소리 · 모션", Look.BodySize, Look.Soft, FontWeight.SemiBold);
+            var label = head.AddLine(category, Look.BodySize, Look.Soft, FontWeight.SemiBold);
             label.Margin = Look.HeaderPadding;
             group.Children.Add(new Border { Background = Look.PanelHead, Child = label });
             if (rows.Length == 0)
             {
-                var empty = head.AddLine(story ? "마켓이나 내 프로젝트에서 원고를 먼저 담아 주세요." : "재료는 작품을 만든 뒤에도 추가할 수 있습니다.", Look.Detail, Look.Dim);
+                var empty = head.AddLine(player ? "작업대에서도 Player를 선택할 수 있습니다." : story ? "마켓이나 내 프로젝트에서 원고를 먼저 담아 주세요." : "재료는 작품을 만든 뒤에도 추가할 수 있습니다.", Look.Detail, Look.Dim);
                 empty.Margin = Look.RowPadding;
                 group.Children.Add(empty);
             }
@@ -68,6 +75,8 @@ public sealed partial class MainWindow
                 desc.Children.Add(Trim(row.AddLine($"{item.Unit.Kind}    {part.Source?.Title ?? item.Unit.Name}", Look.BodySize, Look.Text, FontWeight.SemiBold)));
                 desc.Children.Add(Trim(row.AddLine($"{part.Source?.Creator ?? "직접 등록"}  ·  {item.Unit.Target}  ·  {item.Id[..8]}", Look.Caption, Look.Dim)));
                 if (part.Source != null) desc.Children.Add(row.AddLine(part.Source.Terms, Look.Caption, Look.Soft));
+                string? problem = item.Player == null ? null : _session.PlayerProblem(item.Player);
+                if (problem != null) desc.Children.Add(row.AddLine(problem, Look.Detail, Look.TodoText));
                 bool chosen = _chosen.Contains(part);
                 var toggle = row.AddButton(chosen ? "선택 취소" : "선택", () =>
                 {
@@ -75,11 +84,20 @@ public sealed partial class MainWindow
                     if (!_chosen.Remove(part))
                     {
                         if (story) _chosen.RemoveWhere(p => p.Item.Unit.Kind == "원고");
+                        if (player) _chosen.RemoveWhere(p => p.Item.Unit.IsPlayer);
                         _chosen.Add(part);
                     }
                     Rebuild();
                 }, chosen ? ButtonKind.Outline : ButtonKind.Text);
-                toggle.IsEnabled = !_marketBusy;
+                toggle.IsEnabled = !_marketBusy && (chosen || problem == null);
+                Control actions = toggle;
+                if (item.Player is { Id: not PlayerTemplate.BuiltIn } template)
+                {
+                    var pair = Across(6);
+                    pair.Children.Add(row.AddButton("파일 연결", () => ConnectTemplate(template), ButtonKind.Text));
+                    pair.Children.Add(toggle);
+                    actions = pair;
+                }
                 toggle.MinWidth = 98;
                 row.Root = new Border
                 {
@@ -87,7 +105,7 @@ public sealed partial class MainWindow
                     Background = chosen ? Look.Selected : Look.Panel,
                     BorderThickness = new Thickness(0, 1, 0, 0),
                     BorderBrush = Look.Line,
-                    Child = LibraryBar(WithCover(desc, item, false), toggle)
+                    Child = LibraryBar(WithCover(desc, item, false), actions)
                 };
                 group.Children.Add(row.Root);
             }

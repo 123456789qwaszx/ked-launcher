@@ -462,7 +462,7 @@ public sealed partial class LauncherSession
         => Directory.Exists(folder) ? _starter.Open(folder) : $"폴더가 없다 — {folder}";
 
     /// <summary>
-    /// 지금 프로젝트의 이야기를 플레이어에서 처음부터 튼다(<see cref="PlayerLink"/>). 플레이어는 런처가 깐 것(고른 판)이고,
+    /// 지금 프로젝트의 이야기를 플레이어에서 처음부터 튼다(<see cref="PlayerLink"/>). 작품이 지정한 Player가 우선이다. 기본값이면 런처가 고른 판을 쓰고,
     /// 깔지 않았으면 PC의 자리 파일이 가리키는 것이다(소스에서 지은 플레이어를 한 번 켠 PC).
     /// </summary>
     public PlayResult Play(string story, string? folder = null)
@@ -472,13 +472,16 @@ public sealed partial class LauncherSession
             return new PlayResult(PlayOutcome.Failed, "연 프로젝트가 없다");
         }
 
+        var project = Project()?.Project;
         if ((folder is not null && folder != _state.Projects[0])
-            || Project()?.Project?.Stories.Any(item => item.Name == story && item.HasGame) != true)
+            || project?.Stories.Any(item => item.Name == story && item.HasGame) != true)
         {
             return new PlayResult(PlayOutcome.Failed, $"{story} — 재생 데이터를 찾을 수 없다");
         }
 
-        PlayResult result = _player.PlayStory(_state.Projects[0], story, PlayerExecutable());
+        var choice = SelectionOf(project, true, out var executable);
+        if (choice.Problem != null) return new PlayResult(PlayOutcome.Failed, choice.Problem);
+        PlayResult result = _player.PlayStory(project.Folder, story, executable ?? PlayerExecutable(), choice.Template != null);
 
         if (result.Ok)
         {
@@ -580,18 +583,20 @@ public sealed partial class LauncherSession
 
         WorkbenchPlay play = focus is null && project.Stories.Count > 0
             ? new WorkbenchPlay(null, false, $"선택한 이야기 ‘{selected}’을 찾을 수 없다")
-            : PlayOf(focus);
+            : PlayOf(project, focus);
         return new WorkbenchView(project, tools, focus, play);
     }
 
-    private WorkbenchPlay PlayOf(ProjectStory? focus)
+    private WorkbenchPlay PlayOf(ProjectView project, ProjectStory? focus)
     {
-        string player = InstalledPlayer is { } version ? $"플레이어 {version}" : PlayerExecutable() is not null ? "플레이어" : "플레이어가 없다";
+        var choice = SelectedPlayer(project);
+        string player = choice.Template?.Label ?? (InstalledPlayer is { } version ? $"플레이어 {version}" : PlayerExecutable() is not null ? "플레이어" : "플레이어가 없다");
 
         return focus switch
         {
             null => new WorkbenchPlay(null, false, "이야기가 아직 없다"),
             { HasGame: false } => new WorkbenchPlay(focus.Name, false, $"{focus.Name} — 재생 데이터가 없다"),
+            _ when choice.Problem != null => new WorkbenchPlay(focus.Name, false, choice.Problem),
             _ => new WorkbenchPlay(focus.Name, true, $"{player} · {focus.Name}"),
         };
     }
@@ -697,7 +702,12 @@ public sealed partial class LauncherSession
     /// 프로젝트가 맞춘 플레이어의 판(<c>player</c> 칸)과 깐 플레이어를 견준 한 줄 — "맞음"이거나 "새 판이 필요함". 칸이 없으면 <c>null</c>.
     /// </summary>
     public PlayerMatch? MatchPlayer(ProjectView project)
-        => project.Player is { } wanted ? PlayerMatch.Of(wanted, InstalledPlayer) : null;
+    {
+        var choice = SelectedPlayer(project);
+        if (choice.Problem != null) return new(false, choice.Problem, "Player 확인 필요") { Label = "Player 확인 필요" };
+        if (choice.Template is { } template) return new(true, template.Label, template.Label);
+        return project.Player is { } wanted ? PlayerMatch.Of(wanted, InstalledPlayer) : null;
+    }
 
     /// <summary>
     /// 「견본 열기」(docs/SPEC.md §8.5) — 견본은 런처가 정한 한 자리(<c>samples\sample-project</c>)에 둔다. 있으면 그것을 열고,

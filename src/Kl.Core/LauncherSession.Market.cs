@@ -190,11 +190,15 @@ public sealed partial class LauncherSession
                 throw new InvalidDataException("시작할 원고 한 편을 선택하세요.");
             if (parts.DistinctBy(p => p.Item.Unit.Target, StringComparer.OrdinalIgnoreCase).Count() != parts.Length)
                 throw new InvalidDataException("같은 이름의 재료는 한 버전만 선택하세요.");
+            if (parts.Count(p => p.Item.Unit.IsPlayer) > 1)
+                throw new InvalidDataException("작품을 재생할 Player는 하나만 선택하세요.");
             var owned = StudioContents().Items.ToHashSet();
             if (!parts.All(owned.Contains)) throw new InvalidDataException("창고나 이용 조건이 바뀌었습니다. 다시 선택하세요.");
             string scratch = Path.Combine(parent, ".ked-" + Guid.NewGuid().ToString("N"));
             string stage = Path.Combine(scratch, name);
-            string? player = InstalledPlayer is { } version ? PlayerMatch.Short(version) : null;
+            var template = parts.FirstOrDefault(p => p.Item.Unit.IsPlayer)?.Item.Player;
+            if (template != null) ResolvePlayer(template, null, true);
+            string? player = template?.ProjectVersion ?? (InstalledPlayer is { } version ? PlayerMatch.Short(version) : null);
             try
             {
                 if (KedProject.Create(stage, player) is { } problem) throw new InvalidDataException(problem);
@@ -203,6 +207,8 @@ public sealed partial class LauncherSession
                     foreach (var part in parts) StageContent(stage, part.Item, batch);
                     batch.Commit();
                 }
+                if (template != null)
+                    File.WriteAllBytes(Path.Combine(stage, SelectionFile), SelectionBytes(template));
                 var credits = parts.Select(p => new ProjectSource(p.Item.Id, p.Item.Unit.Target, p.Source));
                 File.WriteAllBytes(Path.Combine(stage, "ked-sources.json"), SourceBytes(credits));
                 if (KedProject.Read(stage).Project?.Stories.SingleOrDefault()?.Manuscript == null)

@@ -59,8 +59,17 @@ public sealed class PlayerLink(IProcessStarter starter)
     private static readonly UTF8Encoding Utf8 = new(encoderShouldEmitUTF8Identifier: false);
 
     // 마지막으로 켠 플레이어와 그 프로젝트 — 켜지는 중인지 안다.
-    private IStartedProcess? _started;
-    private string? _startedProject;
+    private readonly Dictionary<string, (IStartedProcess Process, string Exe)> _started = new(StringComparer.OrdinalIgnoreCase);
+
+    private bool Starting(string project)
+    {
+        if (!_started.TryGetValue(project, out var entry)) return false;
+        if (!entry.Process.HasExited) return true;
+        _started.Remove(project);
+        return false;
+    }
+
+    internal bool Busy(string project) => IsRunning(project) || Starting(Path.GetFullPath(project));
 
     /// <summary>
     /// 그 프로젝트의 플레이어가 켜져 있는가 — 잠금 파일을 누가 쥐고 있는가. 있는 파일을 쓰기로 열어 보고 곧바로 닫는다:
@@ -88,12 +97,14 @@ public sealed class PlayerLink(IProcessStarter starter)
 
     /// <summary>그 이야기(<c>game/story/&lt;이야기&gt;</c>)의 첫 챕터를 처음부터 튼다.</summary>
     /// <param name="executable">플레이어의 실행 파일 — 모르면 <c>null</c>(켜져 있으면 그래도 보낸다).</param>
-    public PlayResult PlayStory(string project, string story, string? executable)
+    public PlayResult PlayStory(string project, string story, string? executable, bool pinned = false)
     {
         project = Path.GetFullPath(project);
 
         if (IsRunning(project))
         {
+            if (pinned && (!Starting(project) || !string.Equals(_started[project].Exe, executable, StringComparison.OrdinalIgnoreCase)))
+                return new PlayResult(PlayOutcome.Failed, "실행 중인 Player를 확인할 수 없습니다. 닫은 뒤 다시 재생하세요.");
             try
             {
                 string path = Path.Combine(project, RequestFileName);
@@ -109,7 +120,7 @@ public sealed class PlayerLink(IProcessStarter starter)
             return new PlayResult(PlayOutcome.Requested, $"플레이어에 보냈다 — {story}의 처음부터 튼다");
         }
 
-        if (_started is { HasExited: false } && _startedProject == project)
+        if (Starting(project))
         {
             return new PlayResult(
                 PlayOutcome.Starting,
@@ -131,8 +142,7 @@ public sealed class PlayerLink(IProcessStarter starter)
             return new PlayResult(PlayOutcome.Failed, $"플레이어를 켜지 못했다 — {problem}");
         }
 
-        _started = started.Process;
-        _startedProject = project;
+        if (started.Process != null) _started[project] = (started.Process, executable);
         return new PlayResult(PlayOutcome.Started, $"플레이어를 켰다 — {story}의 처음부터 튼다");
     }
 }

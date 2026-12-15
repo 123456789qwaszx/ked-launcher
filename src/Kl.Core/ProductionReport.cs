@@ -70,7 +70,9 @@ public sealed partial class LauncherSession
             var scenes = plan.Fields.Where(f => f.Kind == CastingKind.Background).ToArray();
             bool game = scenes.Length > 0 && scenes.All(f =>
                 new FileInfo(ContentUnit.Resolve(root, $"game/story/{story}/" + f.Key["background/".Length..])) is { Exists: true, Length: > 0 });
-            string? player = PlayerExecutable() == null ? "툴에서 Player를 설치하거나 실행 파일을 확인하세요." :
+            var choice = KedProject.Read(root).Project is { } view ? SelectionOf(view, true, out _) : null;
+            string? player = choice?.Template != null || choice?.Problem != null ? choice.Problem :
+                PlayerExecutable() == null ? "툴에서 Player를 설치하거나 실행 파일을 확인하세요." :
                 !HasExternalPlayer && KedProject.Read(root).Project is { } project && MatchPlayer(project) is { Ok: false } match ? match.Line : null;
             return (new(plan, materials, sources, plan.SourceProblem, game, player), null);
         }

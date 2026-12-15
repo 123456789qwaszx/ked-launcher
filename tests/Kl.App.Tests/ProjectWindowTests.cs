@@ -23,6 +23,83 @@ public sealed class ProjectWindowTests
     private const string Assets = "ked-fake-assets";
 
     [Fact]
+    public void 조합에서_Player를_바꾸면_마지막_선택만_저장된다()
+    {
+        using Bench bench = new();
+        var session = bench.Open();
+        var draft = FakeProject.Make(bench.Work, "draft");
+        var story = FakeProject.AddStory(draft, "moon");
+        File.WriteAllText(Path.Combine(story, "moon.vnproject.json"), """{"files":[]}""");
+        Assert.Null(session.StoreContent(draft, new("stories/moon")).Problem);
+        var exe = Path.Combine(bench.Work, "player.exe");
+        File.WriteAllText(exe, "sample");
+        Assert.Null(session.RegisterPlayer("first", "1.0.0", "0.6", exe).Problem);
+        Assert.Null(session.RegisterPlayer("second", "2.0.0", "0.7", exe).Problem);
+        HeadlessUi.Run(() =>
+        {
+            var window = new MainWindow(session, null, refreshOnOpen: false);
+            window.Show();
+            try
+            {
+                window.Nav.Click("마켓");
+                window.MarketHead.Click("내 창고");
+                window.LibraryHead.Click("새 작품 조합");
+                window.MarketRows.Single(r => r.Tool == "stories/moon").Click("선택");
+                window.MarketRows.Single(r => r.Tool.Contains("first@")).Click("선택");
+                window.MarketRows.Single(r => r.Tool.Contains("second@")).Click("선택");
+                Assert.Contains("선택", window.MarketRows.Single(r => r.Tool.Contains("first@")).Buttons);
+                window.StudioName.Text = "선택 시험";
+                Dispatcher.UIThread.RunJobs();
+                window.StartStudio(bench.Work);
+                HeadlessUi.Pump(window.MarketTask);
+                var view = session.Project()!.Project!;
+                Assert.Equal("second", session.SelectedPlayer(view).Template!.Id);
+                Assert.Equal("0.7", view.Player);
+                Assert.Single(session.ProjectPlayers(view).Items);
+            }
+            finally { window.Close(); }
+        });
+    }
+
+    [Fact]
+    public async Task 작품별로_Player를_고정하고_기본값으로_돌린다()
+    {
+        using Bench bench = new();
+        var session = bench.Open();
+        var root = FakeProject.Make(bench.Work, "sample", player: "0.1");
+        FakeProject.AddStory(root, "scene", game: true);
+        await bench.InstallAsync(session, Player, "Player", "0.1.0");
+        await bench.InstallAsync(session, Player, "Player", "0.2.0");
+        HeadlessUi.Run(() =>
+        {
+            var window = new MainWindow(session, null, refreshOnOpen: false);
+            window.Show();
+            try
+            {
+                window.OpenProjectFolder(root);
+                window.WorkbenchHead.Click("Player 템플릿");
+                var dialog = Assert.IsType<PlayerDialog>(window.Players);
+                RenderShots.Save(dialog, "player-selection");
+                Assert.Equal(2, dialog.Rows.Count);
+                var older = dialog.Rows.Single(r => r.Tool.Contains("@0.1.0"));
+                older.Click("창고에 담기");
+                Assert.Equal("0.1.0", Assert.Single(session.LibraryContents().Items).Player!.Version);
+                older.Click("사용");
+                Dispatcher.UIThread.RunJobs();
+                Assert.Equal("0.1.0", session.SelectedPlayer(session.Project()!.Project!).Template!.Version);
+                Assert.True(session.Play("scene").Ok);
+                Assert.Contains("0.1.0", Assert.Single(bench.Starter.Started).File);
+                bench.Starter.ExitsAtOnce = true;
+                window.WorkbenchHead.Click("Player 템플릿");
+                window.Players!.Actions.Click("런처 기본값 사용");
+                Dispatcher.UIThread.RunJobs();
+                Assert.Null(session.SelectedPlayer(session.Project()!.Project!).Template);
+            }
+            finally { window.Close(); }
+        });
+    }
+
+    [Fact]
     public void 마켓에서_담고_원고와_재료를_골라_새_작품을_연다()
     {
         using Bench bench = new();

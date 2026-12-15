@@ -5,6 +5,7 @@ namespace Kl.Core;
 /// <summary>한 번에 복사할 파일 또는 폴더. 이름과 종류는 프로젝트 안의 자리에서만 얻는다.</summary>
 public sealed record ContentUnit(string Target)
 {
+    public bool IsPlayer => Target.StartsWith("players/", StringComparison.Ordinal);
     internal bool IsStory => Target.StartsWith("stories/", StringComparison.Ordinal);
     internal bool IsPortrait => Target.StartsWith("assets/portraits/", StringComparison.Ordinal);
     internal bool IsFolder => IsStory || IsPortrait;
@@ -15,6 +16,7 @@ public sealed record ContentUnit(string Target)
 
     public string Kind => Target.Split('/') switch
     {
+        ["players", _] => "Player 템플릿",
         ["stories", _] => "원고",
         ["motions", _] => "모션",
         ["assets", "portraits", _] => "인물",
@@ -31,6 +33,7 @@ public sealed record ContentUnit(string Target)
 
     private static bool Supported(string target) => target.Split('/') switch
     {
+        ["players", var name] => PlayerTemplate.ValidKey(name),
         ["stories", _] or ["assets", "portraits", _] => true,
         ["motions", var file] => HasSuffix(file, KedProject.MotionAuthoringSuffix),
         ["assets", "backgrounds" or "cutin-panels" or "popups" or "emojis", var file] => HasSuffix(file, ".png"),
@@ -134,9 +137,9 @@ public sealed record ContentUnit(string Target)
     {
         foreach (var story in project.Stories.Where(s => s.Manuscript != null))
             yield return new($"stories/{story.Name}");
-        foreach (string kind in KedProject.AssetKindFolderNames.Append("motions"))
+        foreach (string kind in KedProject.AssetKindFolderNames.Append("motions").Append("players"))
         {
-            string folder = kind == "motions" ? kind : $"assets/{kind}";
+            string folder = kind is "motions" or "players" ? kind : $"assets/{kind}";
             string path = Resolve(project.Folder, folder);
             if (!Directory.Exists(path)) continue;
             var entries = kind == "portraits" ? Directory.EnumerateDirectories(path) : Directory.EnumerateFiles(path);

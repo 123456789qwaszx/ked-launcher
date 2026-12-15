@@ -111,18 +111,22 @@ public sealed partial class MainWindow
         StackPanel left = new() { Spacing = 4, Children = { heading, path } };
         StackPanel right = Across(12);
         PlayerMatch? match = _session.MatchPlayer(project);
-        bool external = _session.HasExternalPlayer;
+        var choice = _session.SelectedPlayer(project);
+        bool automatic = choice.Template == null && choice.Problem == null;
+        bool external = automatic && _session.HasExternalPlayer;
         string player = external
             ? "외부 플레이어" + (project.Player is null ? "" : $" · 요구 {project.Player}")
             : match?.Label ?? (_session.InstalledPlayer is { } v ? $"플레이어 {v}" : "플레이어 받기");
-        bool warn = !external && (match?.Ok == false || _session.InstalledPlayer is null);
+        bool warn = !external && (match?.Ok == false || automatic && _session.InstalledPlayer is null);
         StackPanel status = Across(8);
         status.Children.Add(Look.Dot(warn ? Look.Todo : Look.Ok, 7));
         string detail = external ? player : match?.Line ?? player;
         TextBlock info = Trim(view.AddLine(player, 12, warn ? Look.TodoText : Look.Soft), detail);
         info.MaxWidth = _narrow ? 260 : 356;
         status.Children.Add(info);
-        if (_session.PlayerTool is { } tool)
+        if (!automatic)
+            right.Children.Add(view.Track("Player 선택", Look.Paint(new Button { Content = status }, ButtonKind.Text), () => OpenPlayers(project)));
+        else if (_session.PlayerTool is { } tool)
         {
             Button versions = view.Track("툴에서 확인", Look.Paint(new Button { Content = status, Padding = new Thickness(7) }, ButtonKind.Text),
                 () => { _focusTool = tool; Go(Screen.Tools); });
@@ -378,6 +382,7 @@ public sealed partial class MainWindow
         }
         if (bench.Current?.Manuscript != null)
             heading.Children.Add(_workbenchHead.AddButton("제작 점검", () => OpenProduction(bench)));
+        heading.Children.Add(_workbenchHead.AddButton("Player 템플릿", () => OpenPlayers(bench.Project)));
         section.Children.Add(heading);
         if (bench.Project.Stories.Count == 0)
         {

@@ -27,7 +27,7 @@ public sealed partial class MainWindow
         bool portrait = item.Unit.Kind is "인물";
         bool picture = item.Unit.Kind is "인물" or "배경" or "컷인" or "팝업" or "이모지";
         int height = market ? 86 : 66;
-        var initial = Look.Label(item.Unit.Kind switch { "원고" => "Aa", "소리" => "♫", "모션" => "▷", _ => "◇" },
+        var initial = Look.Label(item.Unit.Kind switch { "원고" => "Aa", "소리" => "♫", "모션" => "▷", "Player 템플릿" => "▶", _ => "◇" },
             24, Look.LinkText, FontWeight.SemiBold);
         initial.HorizontalAlignment = HorizontalAlignment.Center;
         initial.VerticalAlignment = VerticalAlignment.Center;
@@ -129,6 +129,8 @@ public sealed partial class MainWindow
                 lines.Children.Add(title);
                 lines.Children.Add(Trim(row.AddLine($"{info.Creator}   ·   {item.Unit.Name}   ·   {item.Count}개 파일", Look.Detail, Look.Dim)));
                 lines.Children.Add(row.AddLine("이용 조건   " + info.Terms, Look.Detail, Look.Soft));
+                if (item.Player is { } player)
+                    lines.Children.Add(row.AddLine($"프로젝트 {player.ProjectVersion} 호환 · 명세만 제공 · 실행 파일 별도", Look.Caption, Look.LinkText));
                 bool have = owned.Contains(item.Id);
                 var get = row.AddButton(have ? "보유 중" : "창고에 담기", () =>
                 {
