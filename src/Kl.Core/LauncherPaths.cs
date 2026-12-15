@@ -1,7 +1,7 @@
 namespace Kl.Core;
 
 /// <summary>
-/// 런처의 폴더(docs/SPEC.md §2). 런처가 쓰는 것은 모두 이 안이다 — 폴더째 옮기면 깐 툴도 함께 간다.
+/// 런처의 폴더(docs/SPEC.md §2). 창고와 툴은 이 안에 둔다 — 폴더째 옮기면 깐 툴도 함께 간다.
 /// </summary>
 public sealed class LauncherPaths
 {
@@ -23,6 +23,8 @@ public sealed class LauncherPaths
     public string StateFile => Path.Combine(Root, "state.json");
 
     public string CacheDirectory => Path.Combine(Root, "cache");
+
+    public string LibraryDirectory => Path.Combine(Root, "library");
 
     public string DownloadsDirectory => Path.Combine(Root, "downloads");
 

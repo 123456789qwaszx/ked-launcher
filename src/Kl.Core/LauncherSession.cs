@@ -4,7 +4,7 @@ namespace Kl.Core;
 /// 런처의 한 번 — 화면이 부르는 것은 이것 하나다. 아는 툴 · 깔린 판 · 받을 판 · 고른 판을 쥐고,
 /// 새로 고침 · 받기 · 고르기 · 지우기 · 실행을 한다. 어느 것도 던지지 않고 결과로 답한다.
 /// </summary>
-public sealed class LauncherSession
+public sealed partial class LauncherSession
 {
     public const string SelfTool = "ked-launcher";
 

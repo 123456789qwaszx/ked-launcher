@@ -60,6 +60,7 @@ public sealed partial class MainWindow
         {
             Screen.Projects => OnProjectsKey(key, ctrl, none),
             Screen.Workbench => OnWorkbenchKey(key, ctrl),
+            Screen.Library => false,
             _ => OnToolsKey(key, none),
         };
     }

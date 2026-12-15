@@ -23,6 +23,65 @@ public sealed class ProjectWindowTests
     private const string Assets = "ked-fake-assets";
 
     [Fact]
+    public void 창고에서_원고와_재료를_찾고_다른_작품으로_복사한다()
+    {
+        using Bench bench = new();
+        string source = FakeProject.Make(bench.Work, "summer", "여름의 기록");
+        string target = FakeProject.Make(bench.Work, "night", "별이 내리는 밤");
+        string story = FakeProject.AddStory(source, "chapter_01");
+        File.WriteAllText(Path.Combine(story, "chapter_01.vnproject.json"), """{"files":[]}""");
+        foreach (string file in new[] { "assets/backgrounds/school_sunset.png", "assets/audio/piano.wav",
+            "assets/portraits/서리/a/01.png", "assets/portraits/서리/b/02.png", "motions/nod.motion-authoring.json" })
+        {
+            string path = Path.Combine(source, file);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, "sample");
+        }
+        LauncherSession session = bench.Open();
+        HeadlessUi.Run(() =>
+        {
+            MainWindow window = new(session, null, refreshOnOpen: false);
+            window.Show();
+            try
+            {
+                window.Nav.Click("창고");
+                Assert.False(window.LibraryHead.IsEnabled("프로젝트에서 담기"));
+                window.OpenProjectFolder(target);
+                window.OpenProjectFolder(source);
+                window.Nav.Click("창고");
+                window.LibraryHead.Click("프로젝트에서 담기");
+                Assert.Equal(5, window.LibraryRows.Count);
+                RenderShots.Save(window, "library-source");
+                window.LibrarySearch.Text = "인물";
+                Dispatcher.UIThread.RunJobs();
+                Assert.Single(window.LibraryRows).Click("창고에 담기");
+                HeadlessUi.Pump(window.LibraryTask);
+                Assert.Contains("담았습니다", window.StatusText);
+                foreach (var unit in session.ProjectContents(source).Items.Where(u => u.Kind != "인물"))
+                    Assert.Null(session.StoreContent(source, unit).Problem);
+                window.LibraryHead.Click("보관함");
+                Assert.All(window.LibraryRows, row => Assert.False(row.IsEnabled("같은 이름 있음")));
+                window.LibraryHead.Click("별이 내리는 밤");
+                Assert.Equal(5, window.LibraryRows.Count);
+                RenderShots.Save(window, "library");
+                window.Width = 820;
+                window.Height = 610;
+                Dispatcher.UIThread.RunJobs();
+                RenderShots.Save(window, "library-820");
+                window.LibraryRows.Single(r => r.Tool.EndsWith("/서리")).Click("꺼내기");
+                HeadlessUi.Pump(window.LibraryTask);
+                Assert.Contains("별이 내리는 밤", window.StatusText);
+                Assert.True(File.Exists(Path.Combine(target, "assets/portraits/서리/a/01.png")));
+                Assert.False(window.LibraryRows.Single(r => r.Tool.EndsWith("/서리")).IsEnabled("같은 이름 있음"));
+                window.LibraryHead.Click("작업대");
+                Assert.Equal(Screen.Workbench, window.Screen);
+                Assert.Equal(target, session.Project()!.Project!.Folder);
+            }
+            finally { window.Close(); }
+        });
+    }
+
+    [Fact]
     public async Task 폴더를_놓고_이야기로_찾고_고정하고_경로를_복사한다()
     {
         using Bench bench = new();

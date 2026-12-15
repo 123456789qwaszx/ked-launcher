@@ -30,7 +30,7 @@ public sealed record ProjectRead(ProjectView? Project, string? Problem)
 /// <summary>
 /// <b>프로젝트 폴더</b>(런타임 docs/PLAN_player.md §4) — 뿌리에 <c>ked-project.json</c>이 있는 폴더. 이야기는 <c>stories/&lt;이야기&gt;/</c>에,
 /// 플레이어가 읽는 것은 <c>game/</c>에 있다. 이야기의 목록은 어디에도 적지 않는다 — <c>stories/</c> 아래의 폴더가 곧 목록이다.
-/// 런처는 읽기만 한다 — 프로젝트의 틀을 새로 세울 때(<see cref="Create"/>)와 견본을 복사할 때(<see cref="CopySample"/>)만 쓴다.
+/// 이 클래스는 틀과 견본을 만든다. 창고에서 꺼내는 일은 LauncherSession이 맡는다.
 /// </summary>
 public static class KedProject
 {

@@ -8,7 +8,7 @@ using Kl.Core;
 
 namespace Kl.App;
 
-/// <summary>런처의 화면 셋(docs/SPEC.md §8) — 길잡이의 「프로젝트」가 목록과 작업대를, 「툴」이 툴 화면을 연다.</summary>
+/// <summary>런처의 화면 넷(docs/SPEC.md §8) — 길잡이의 「프로젝트」가 목록과 작업대를, 「툴」이 툴 화면을 연다.</summary>
 internal enum Screen
 {
     /// <summary>프로젝트 목록 — 고르고 · 만들고 · 더하는 곳.</summary>
@@ -17,12 +17,14 @@ internal enum Screen
     /// <summary>작업대 — 프로젝트 하나. 툴은 여기서 그 프로젝트로 연다.</summary>
     Workbench,
 
+    Library,
+
     /// <summary>툴 — 깔고 · 판을 고르고 · 지우는 곳.</summary>
     Tools,
 }
 
 /// <summary>
-/// 런처의 창 하나(docs/SPEC.md §8) — 왼쪽 길잡이 · 본문(프로젝트 목록 · 작업대 · 툴) · 바닥의 알림 줄.
+/// 런처의 창 하나(docs/SPEC.md §8) — 왼쪽 길잡이 · 본문(프로젝트 목록 · 작업대 · 창고 · 툴) · 바닥의 알림 줄.
 /// 화면은 <see cref="LauncherSession"/>이 말하는 것을 그리고, 누른 것을 그대로 건넨다. 일이 있을 때마다 지금 화면을 통째로 다시 짓는다.
 /// 화면마다 <c>MainWindow.Projects.cs</c> · <c>MainWindow.Workbench.cs</c> · <c>MainWindow.Tools.cs</c>, 누른 뒤의 일은 <c>MainWindow.Actions.cs</c>.
 /// </summary>
@@ -198,6 +200,7 @@ public sealed partial class MainWindow : Window
         StackPanel top = new() { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center };
         top.Children.Add(new TextBlock { Text = "ked", FontSize = 18, FontWeight = FontWeight.Bold, Foreground = Look.Text, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 16) });
         top.Children.Add(NavButton("프로젝트", Look.FolderIcon, () => Navigate(Screen.Projects)));
+        top.Children.Add(NavButton("창고", "M3 4h18v5H3z M5 9v11h14V9 M10 13h4", () => Navigate(Screen.Library)));
         top.Children.Add(NavButton("툴", Look.ToolsIcon, () => Navigate(Screen.Tools), _toolsDot));
 
         StackPanel bottom = new() { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom };
@@ -265,7 +268,12 @@ public sealed partial class MainWindow : Window
     {
         foreach ((string label, Button button) in _navButtons)
         {
-            bool current = label == "툴" ? _screen == Screen.Tools : _screen != Screen.Tools;
+            bool current = label switch
+            {
+                "툴" => _screen == Screen.Tools,
+                "창고" => _screen == Screen.Library,
+                _ => _screen is Screen.Projects or Screen.Workbench,
+            };
             button.Resources["ButtonBackground"] = current ? Look.Selected : Look.Transparent;
             button.Resources["ButtonForeground"] = current ? Look.Text : Look.Soft;
         }
@@ -294,6 +302,7 @@ public sealed partial class MainWindow : Window
         {
             Screen.Workbench => BuildWorkbench(),
             Screen.Tools => BuildTools(),
+            Screen.Library => BuildLibrary(),
             _ => BuildProjects(),
         };
 
@@ -317,6 +326,7 @@ public sealed partial class MainWindow : Window
         ClearProjectHandles();
         ClearWorkbenchHandles();
         ClearToolHandles();
+        _libraryRows.Clear();
     }
 
     /// <summary>지금 화면에 그려질 것의 지문 — 창으로 돌아왔을 때 달라진 것이 있는지 견준다.</summary>
@@ -384,6 +394,7 @@ public sealed partial class MainWindow : Window
             Screen.Projects => _projectRows.Count > 0
                 ? $"프로젝트 {_rows.Count} · 두 번 누르거나 Enter로 연다 · Ctrl+N 새 프로젝트 · Ctrl+O 폴더 추가"
                 : "Ctrl+N 새 프로젝트 · Ctrl+O 폴더 추가",
+            Screen.Library => "창고의 패키지는 다른 프로젝트에 복사해도 그대로 남습니다 · F5 새로 고침",
             Screen.Workbench => "Ctrl+1 ~ 4 툴 · Ctrl+R 재생 · Alt+← 프로젝트 목록",
             _ => "F5 새로 고침 · 사용 버전에서 이전 버전으로 전환할 수 있습니다",
         };
