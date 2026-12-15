@@ -472,7 +472,7 @@ public sealed partial class MainWindow
             };
             root.PointerEntered += (_, _) => { if (_selectedRow != view) root.Background = Look.Panel; };
             root.PointerExited += (_, _) => { if (_selectedRow != view) root.Background = Look.Transparent; };
-            ToolTip.SetTip(root, "두 번 누르거나 Enter로 연다");
+            ToolTip.SetTip(root, "두 번 클릭해 프로젝트 열기");
         }
 
         view.Root = root;

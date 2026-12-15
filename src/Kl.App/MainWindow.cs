@@ -42,7 +42,8 @@ public sealed partial class MainWindow : Window
     private Button _guide = new() { IsVisible = false };
     private Screen _screen;
     private string _signature = string.Empty;
-    private string? _message;
+    private readonly Border _statusBar = new() { Height = 32, Padding = new Thickness(16, 0), Background = Look.Nav,
+        BorderThickness = new Thickness(0, 1, 0, 0), BorderBrush = Look.Line, IsVisible = false };
     private bool _narrow;
     private PixelPoint _normalPosition;
     private Size _normalSize;
@@ -142,10 +143,10 @@ public sealed partial class MainWindow : Window
         Rebuild();
     }
 
-    /// <summary>사람이 옮겨 가는 것(길잡이 · 「← 프로젝트」 · Alt+←) — 지난 일의 알림을 걷고 그 화면의 안내를 보인다.</summary>
+    /// <summary>사람이 옮겨 가는 것(길잡이 · 「← 프로젝트」 · Alt+←) — 이전 알림을 지운다.</summary>
     internal void Navigate(Screen screen)
     {
-        _message = null;
+        _status.Text = string.Empty;
         Go(screen);
     }
 
@@ -175,22 +176,14 @@ public sealed partial class MainWindow : Window
         statusRow.Children.Add(_selfNotice);
         statusRow.Children.Add(_status);
 
-        Border statusBar = new()
-        {
-            Height = 32,
-            Padding = new Thickness(16, 0),
-            Background = Look.Nav,
-            BorderThickness = new Thickness(0, 1, 0, 0),
-            BorderBrush = Look.Line,
-            Child = statusRow,
-        };
+        _statusBar.Child = statusRow;
 
         Control nav = BuildNav();
 
         DockPanel shell = new();
-        DockPanel.SetDock(statusBar, Dock.Bottom);
+        DockPanel.SetDock(_statusBar, Dock.Bottom);
         DockPanel.SetDock(nav, Dock.Left);
-        shell.Children.Add(statusBar);
+        shell.Children.Add(_statusBar);
         shell.Children.Add(nav);
         shell.Children.Add(_body);
         return shell;
@@ -314,7 +307,6 @@ public sealed partial class MainWindow : Window
 
         _signature = Signature();
         PaintNav();
-        ShowStatus();
 
         if (_session.NewerLauncher is { } newer && _session.SelfPage is not null)
         {
@@ -325,6 +317,7 @@ public sealed partial class MainWindow : Window
         {
             _selfNotice.IsVisible = false;
         }
+        ShowStatus();
     }
 
     private void ClearHandles()
@@ -385,29 +378,12 @@ public sealed partial class MainWindow : Window
     /// <summary>알림 줄에 일의 결과를 적는다 — 다음 일이나 사람이 화면을 옮길 때까지 남는다.</summary>
     private void SetStatus(string text)
     {
-        _message = text;
+        _status.Text = text;
         ShowStatus();
     }
 
-    /// <summary>알림 줄 — 일의 결과가 없으면 그 화면의 안내(흐리게).</summary>
     private void ShowStatus()
-    {
-        _status.Text = _message ?? Hint();
-        _status.Foreground = _message is null ? Look.Faint : Look.Dim;
-    }
-
-    private string Hint()
-        => _session is null ? string.Empty : _screen switch
-        {
-            Screen.Projects => _projectRows.Count > 0
-                ? $"프로젝트 {_rows.Count} · 두 번 누르거나 Enter로 연다 · Ctrl+N 새 프로젝트 · Ctrl+O 폴더 추가"
-                : "Ctrl+N 새 프로젝트 · Ctrl+O 폴더 추가",
-            Screen.Market => "이 PC의 무료 자료만 표시합니다 · 창작자가 입력한 이용 조건을 확인하세요.",
-            Screen.Studio => "원고 한 편과 필요한 재료를 선택하세요. 창고에 있는 원본은 유지됩니다.",
-            Screen.Library => "창고의 패키지는 다른 프로젝트에 복사해도 그대로 남습니다 · F5 새로 고침",
-            Screen.Workbench => "Ctrl+1 ~ 4 툴 · Ctrl+5 배정 · Ctrl+R 재생 · Alt+← 프로젝트 목록",
-            _ => "F5 새로 고침 · 사용 버전에서 이전 버전으로 전환할 수 있습니다",
-        };
+        => _statusBar.IsVisible = _selfNotice.IsVisible || !string.IsNullOrEmpty(_status.Text);
 
     // ── 창의 자리와 크기 ────────────────────────────────────────────────────
 

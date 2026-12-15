@@ -1,7 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Kl.Core;
 
 namespace Kl.App;
 
@@ -22,9 +21,6 @@ public sealed partial class MainWindow
         new("Enter", "고른 줄 열기(찾기 칸에서는 맞는 첫 줄)", "프로젝트 목록"),
         new("Ctrl+F", "찾기 칸으로", "프로젝트 목록"),
         new("Esc", "찾기 칸 비우기 · 지우기를 그만두기", "프로젝트 목록 · 툴"),
-        new("Ctrl+1 ~ 4", "쓰기 · 재료 · 연출 · 몸짓", "작업대"),
-        new("Ctrl+5", "배역 · 장면 배정", "작업대"),
-        new("Ctrl+R", "▶ 재생", "작업대"),
     ];
 
     private void WireKeys() => AddHandler(KeyDownEvent, (_, e) => e.Handled = OnKey(e.Key, e.KeyModifiers), RoutingStrategies.Tunnel);
@@ -60,9 +56,8 @@ public sealed partial class MainWindow
         return _screen switch
         {
             Screen.Projects => OnProjectsKey(key, ctrl, none),
-            Screen.Workbench => OnWorkbenchKey(key, ctrl),
-            Screen.Library or Screen.Market or Screen.Studio => false,
-            _ => OnToolsKey(key, none),
+            Screen.Tools => OnToolsKey(key, none),
+            _ => false,
         };
     }
 
@@ -115,57 +110,6 @@ public sealed partial class MainWindow
         int index = _selectedRow is null ? (step > 0 ? 0 : openable.Count - 1) : Math.Clamp(openable.IndexOf(_selectedRow) + step, 0, openable.Count - 1);
         SelectRow(openable[index]);
         return true;
-    }
-
-    private bool OnWorkbenchKey(Key key, bool ctrl)
-    {
-        if (!ctrl)
-        {
-            return false;
-        }
-
-        if (key is Key.D5 or Key.NumPad5 && _toolRow.Buttons.Contains("배정") && _toolRow.IsEnabled("배정"))
-        {
-            _toolRow.Click("배정");
-            return true;
-        }
-
-        int slot = key switch
-        {
-            Key.D1 or Key.NumPad1 => 0,
-            Key.D2 or Key.NumPad2 => 1,
-            Key.D3 or Key.NumPad3 => 2,
-            Key.D4 or Key.NumPad4 => 3,
-            _ => -1,
-        };
-
-        if (slot >= 0 && slot < WorkbenchView.Order.Count)
-        {
-            string label = WorkbenchView.Order[slot].Label;
-
-            if (_toolRow.Buttons.Contains(label))
-            {
-                _toolRow.Click(label);
-            }
-
-            return true;
-        }
-
-        if (key == Key.R && _toolRow.Buttons.Contains("▶ 재생"))
-        {
-            if (_toolRow.IsEnabled("▶ 재생"))
-            {
-                _toolRow.Click("▶ 재생");
-            }
-            else
-            {
-                SetStatus($"재생할 수 없다 — {_session!.Workbench()?.Play.Sub}");
-            }
-
-            return true;
-        }
-
-        return false;
     }
 
     private bool OnToolsKey(Key key, bool none)

@@ -54,7 +54,7 @@ public sealed partial class MainWindow
 
             Button refresh = _toolsHead.AddButton(_refreshing ? "확인 중…" : "새로 고침", async () => await RefreshAsync());
             refresh.IsEnabled = CanChange;
-            ToolTip.SetTip(refresh, "릴리스 다시 확인 · F5");
+            ToolTip.SetTip(refresh, "업데이트 확인");
             right.Children.Add(refresh);
             if (updates.Count > 0)
             {

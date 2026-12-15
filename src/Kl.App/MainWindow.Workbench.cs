@@ -159,12 +159,12 @@ public sealed partial class MainWindow
         return view.Root;
     }
 
-    private static (string Icon, string Key) ToolLook(string role) => role switch
+    private static string ToolIcon(string role) => role switch
     {
-        ToolsFile.WriterRole => (Look.WriteIcon, "Ctrl+1"),
-        ToolsFile.AssetsRole => (Look.AssetsIcon, "Ctrl+2"),
-        ToolsFile.StagerRole => (Look.StageIcon, "Ctrl+3"),
-        _ => (Look.RigIcon, "Ctrl+4"),
+        ToolsFile.WriterRole => Look.WriteIcon,
+        ToolsFile.AssetsRole => Look.AssetsIcon,
+        ToolsFile.StagerRole => Look.StageIcon,
+        _ => Look.RigIcon,
     };
 
     private Control StoryPicker(WorkbenchView bench)
@@ -225,21 +225,21 @@ public sealed partial class MainWindow
         {
             if (tool.Role == ToolsFile.StagerRole)
             {
-                Button cast = StoryAction(Look.RigIcon, "배정", "Ctrl+5", current?.Manuscript != null);
-                ToolTip.SetTip(cast, current?.Manuscript != null ? "배역 · 장면 배정 · Ctrl+5" : "원고 한 개가 있는 이야기를 선택하세요.");
+                Button cast = StoryAction(Look.RigIcon, "배정", current?.Manuscript != null);
+                ToolTip.SetTip(cast, current?.Manuscript != null ? "배역 · 장면 배정" : "원고 한 개가 있는 이야기를 선택하세요.");
                 actions.Children.Add(_toolRow.Track("배정", cast, () => OpenCasting(bench)));
             }
-            var (icon, key) = ToolLook(tool.Role);
+            string icon = ToolIcon(tool.Role);
             bool choose = bench.Choices(tool.Role).Count > 1;
             string label = tool.Role == ToolsFile.StagerRole && current is { HasStaging: false, CanStage: true } ? "연출 시작" : tool.Label;
             label += tool.Problem is not null && !choose ? "" : !tool.Installed ? " 받기" : choose ? " ▾" : "";
-            Button button = StoryAction(icon, label, key, tool.Problem is null || choose);
-            ToolTip.SetTip(button, $"{(choose ? tool.Sub : tool.Problem ?? tool.Sub)} · {key}");
+            Button button = StoryAction(icon, label, tool.Problem is null || choose);
+            ToolTip.SetTip(button, choose ? tool.Sub : tool.Problem ?? tool.Sub);
             actions.Children.Add(_toolRow.Track(tool.Label, button, () => OpenTool(bench, tool, button)));
         }
 
-        Button play = StoryAction(Look.PlayIcon, "재생", "Ctrl+R", bench.Play.CanPlay, primary: true);
-        ToolTip.SetTip(play, $"{bench.Play.Sub} · Ctrl+R");
+        Button play = StoryAction(Look.PlayIcon, "재생", bench.Play.CanPlay, primary: true);
+        ToolTip.SetTip(play, bench.Play.Sub);
         actions.Children.Add(_toolRow.Track("▶ 재생", play, () => PlayStory(bench, current)));
         Grid toolbar = new() { ColumnDefinitions = new("*,16,Auto"), RowDefinitions = new("Auto,Auto") };
         Grid.SetColumn(actions, 2);
@@ -266,21 +266,16 @@ public sealed partial class MainWindow
         return _toolRow.Root;
     }
 
-    private Button StoryAction(string icon, string label, string key, bool enabled, bool primary = false)
+    private Button StoryAction(string icon, string label, bool enabled, bool primary = false)
     {
         StackPanel content = Across(8);
         IBrush foreground = !enabled ? Look.Faint : primary ? Look.OnAccent : Look.Text;
         content.Children.Add(Look.Icon(icon, foreground, Look.IconSize, fill: primary));
         content.Children.Add(Look.Label(label, 14, foreground, FontWeight.SemiBold));
-        if (!_narrow)
-        {
-            content.Children.Add(Look.Label(key, 12, primary && enabled ? Look.OnAccentSoft : Look.Dim));
-        }
         Button button = Look.Paint(new Button
         {
             Content = content, Height = Look.CommandHeight, Padding = new Thickness(_narrow ? 8 : 12, 0), IsEnabled = enabled,
         }, primary ? ButtonKind.Primary : ButtonKind.Outline);
-        AutomationProperties.SetAcceleratorKey(button, key);
         ToolTip.SetShowOnDisabled(button, true);
         if (!primary || !enabled)
         {
@@ -299,8 +294,8 @@ public sealed partial class MainWindow
         int index = 0;
         foreach (WorkbenchTool tool in bench.Tools.Where(t => t.Role is ToolsFile.AssetsRole or ToolsFile.RiggerRole))
         {
-            var (icon, key) = ToolLook(tool.Role);
-            Grid content = new() { ColumnDefinitions = new("34,*,Auto") };
+            string icon = ToolIcon(tool.Role);
+            Grid content = new() { ColumnDefinitions = new("34,*") };
             Control symbol = Look.Icon(icon, Look.Soft, 20);
             content.Children.Add(symbol);
             TextBlock sub = Trim(_toolRow.AddLine(tool.Sub, Look.Caption, Look.Dim));
@@ -311,9 +306,6 @@ public sealed partial class MainWindow
             StackPanel text = new() { Spacing = 4, Children = { Look.Label(label, Look.BodySize, Look.Text, FontWeight.SemiBold), sub } };
             Grid.SetColumn(text, 1);
             content.Children.Add(text);
-            TextBlock shortcut = Look.Label(key, Look.Caption, Look.Dim);
-            Grid.SetColumn(shortcut, 2);
-            content.Children.Add(shortcut);
             Button button = Look.Paint(new Button
             {
                 Content = content, Padding = new Thickness(16, _narrow ? 8 : 12), HorizontalAlignment = HorizontalAlignment.Stretch,
@@ -474,7 +466,7 @@ public sealed partial class MainWindow
         StackPanel actions = Across(2);
         foreach (WorkbenchTool tool in bench.Tools.Where(t => t.Role is ToolsFile.WriterRole or ToolsFile.StagerRole))
         {
-            var (icon, _) = ToolLook(tool.Role);
+            string icon = ToolIcon(tool.Role);
             bool enabled = tool.Role != ToolsFile.StagerRole || story.CanStage;
             Button action = RowAction(icon, enabled ? $"{story.Name} · {tool.Label}" : "「쓰기」에서 대사를 먼저 내보내세요.", enabled);
             actions.Children.Add(view.Track(tool.Label, action, () =>

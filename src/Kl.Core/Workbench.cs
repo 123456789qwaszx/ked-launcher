@@ -39,7 +39,7 @@ public sealed record WorkbenchView(ProjectView Project, IReadOnlyList<WorkbenchT
         _ => [],
     };
 
-    /// <summary>단축키 Ctrl+1 ~ 4의 차례와 이름. 화면에서는 이야기와 프로젝트로 나누어 배치한다.</summary>
+    /// <summary>제작 도구의 표시 순서와 이름. 화면에서는 이야기와 프로젝트로 나누어 배치한다.</summary>
     public static readonly IReadOnlyList<(string Role, string Label)> Order =
     [
         (ToolsFile.WriterRole, "쓰기"),

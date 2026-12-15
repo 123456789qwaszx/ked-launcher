@@ -260,7 +260,7 @@ public sealed class ProjectWindowTests
                 HeadlessUi.Pump(dialog.Saving);
                 Assert.True(File.Exists(Path.Combine(project, "assets/portraits/harin/a/01.png")));
                 Assert.True(File.Exists(Path.Combine(folder, "casting.json")));
-                Assert.True(window.OnKey(Key.D5, KeyModifiers.Control));
+                window.ToolRow.Click("배정");
                 HeadlessUi.Pump(window.LoadingCasting);
                 var again = Assert.IsType<CastingDialog>(window.Casting);
                 Assert.Contains("미반영", again.StateLabel.Text);
@@ -626,7 +626,7 @@ public sealed class ProjectWindowTests
     }
 
     [Fact]
-    public async Task 작업할_이야기와_비교_재생을_구분하고_단축키도_선택을_따른다()
+    public async Task 작업할_이야기와_비교_재생을_구분하고_상단_버튼은_선택을_따른다()
     {
         using Bench bench = new();
         string project = FakeProject.Make(bench.Work, "모래-시장", "모래 시장", player: "0.1");
@@ -672,7 +672,7 @@ public sealed class ProjectWindowTests
                 window.StoryViews[0].Click("▶ 재생");
                 Assert.Equal(new[] { "--project", project, "--story", "a_tale" }, bench.Starter.Arguments[^1].ToArray());
                 Assert.Equal("b_tale", window.ToolRow.Lines[0]);
-                window.OnKey(Key.D1, KeyModifiers.Control);
+                window.ToolRow.Click("쓰기");
                 Assert.Equal(new[] { Path.Combine(second, "b_tale.vnproject.json") }, bench.Starter.Arguments[^1].ToArray());
             }
             finally
@@ -693,7 +693,7 @@ public sealed class ProjectWindowTests
             try
             {
                 Assert.Equal("b_tale", window.ToolRow.Lines[0]);
-                window.OnKey(Key.R, KeyModifiers.Control);
+                window.ToolRow.Click("▶ 재생");
                 Assert.Equal(new[] { "--project", project, "--story", "b_tale" }, bench.Starter.Arguments[^1].ToArray());
 
                 // 이야기가 없는 프로젝트 — 「연출」은 열지 않고 까닭을, 「쓰기」는 첫 이야기 만들기를, 「몸짓」은 인자 없이(빈 문서), 재생은 꺼져 있다.
@@ -719,7 +719,7 @@ public sealed class ProjectWindowTests
                 dialog.Close(false);
                 Dispatcher.UIThread.RunJobs();
                 Assert.Equal(started, bench.Starter.Started.Count);
-                window.OnKey(Key.D1, KeyModifiers.Control);
+                window.ToolRow.Click("쓰기");
                 Assert.Single(window.OwnedWindows).Close(true);
                 Dispatcher.UIThread.RunJobs();
                 Assert.Equal(new[] { "--create-story", Path.Combine(empty, "stories", "MainStory") }, bench.Starter.Arguments[^1].ToArray());
@@ -901,7 +901,7 @@ public sealed class ProjectWindowTests
     }
 
     [Fact]
-    public async Task 키보드로_고르고_열고_툴을_열고_재생하고_목록으로_돌아온다()
+    public async Task 목록은_키보드로_탐색하고_제작_단축키는_처리하지_않는다()
     {
         using Bench bench = new();
         string moon = FakeProject.Make(bench.Work, "moon", "달 시장");
@@ -923,7 +923,7 @@ public sealed class ProjectWindowTests
             {
                 Assert.True(window.OnKey(Key.Left, KeyModifiers.Alt));
                 Assert.Equal(Screen.Projects, window.Screen);
-                Assert.StartsWith("프로젝트 2 · 두 번 누르거나 Enter로 연다", window.StatusText);   // 일이 없으면 화면의 안내
+                Assert.Empty(window.StatusText);
 
                 // ↓ ↓ Enter — 둘째 줄(모래 시장)을 연다.
                 Assert.True(window.OnKey(Key.Down, KeyModifiers.None));
@@ -932,10 +932,14 @@ public sealed class ProjectWindowTests
                 Assert.Equal(Screen.Workbench, window.Screen);
                 Assert.Equal("모래 시장", window.WorkbenchHead.Lines[0]);
 
-                // Ctrl+3 연출 · Ctrl+R 재생.
-                Assert.True(window.OnKey(Key.D3, KeyModifiers.Control));
+                foreach (Key key in new[] { Key.D1, Key.D2, Key.D3, Key.D4, Key.D5, Key.NumPad1, Key.NumPad2, Key.NumPad3, Key.NumPad4, Key.NumPad5, Key.R })
+                {
+                    Assert.False(window.OnKey(key, KeyModifiers.Control));
+                }
+                Assert.Empty(bench.Starter.Started);
+                window.ToolRow.Click("연출");
                 Assert.Equal(new[] { tale }, bench.Starter.Arguments[^1].ToArray());
-                Assert.True(window.OnKey(Key.R, KeyModifiers.Control));
+                window.ToolRow.Click("▶ 재생");
                 Assert.Equal(new[] { "--project", sand, "--story", "tale" }, bench.Starter.Arguments[^1].ToArray());
 
                 // 찾기 — Ctrl+F로 칸에, 글을 치고 Enter면 맞는 첫 줄. Esc는 칸을 비운다.
@@ -954,7 +958,6 @@ public sealed class ProjectWindowTests
                 Assert.True(window.OnKey(Key.Enter, KeyModifiers.None));
                 Assert.Equal("달 시장", window.WorkbenchHead.Lines[0]);
 
-                // 작업대가 아닌 곳의 Ctrl+R · 아무 일도 없는 키는 단축키가 아니다.
                 Assert.False(window.OnKey(Key.Q, KeyModifiers.Control));
             }
             finally
@@ -995,16 +998,16 @@ public sealed class ProjectWindowTests
                 RenderShots.Save(window, "workbench");
                 window.StoryViews[1].Open();
                 Assert.False(window.ToolRow.IsEnabled("▶ 재생"));
-                window.OnKey(Key.R, KeyModifiers.Control);
+                Assert.False(window.OnKey(Key.R, KeyModifiers.Control));
                 Assert.Empty(bench.Starter.Started);
-                window.OnKey(Key.D3, KeyModifiers.Control);
+                window.ToolRow.Click("연출");
                 Assert.Equal(new[] { draft }, bench.Starter.Arguments[^1].ToArray());
                 window.StoryViews[2].Click("쓰기");
                 Assert.Single(bench.Starter.Started);
                 Dispatcher.UIThread.RunJobs();
                 window.Choices.Click(Path.GetFileName(extra));
                 Assert.Equal(new[] { extra }, bench.Starter.Arguments[^1].ToArray());
-                window.OnKey(Key.D4, KeyModifiers.Control);
+                window.ToolRow.Click("몸짓");
                 window.Choices.Click(Path.GetFileName(wave));
                 Assert.Equal(new[] { wave }, bench.Starter.Arguments[^1].ToArray());
                 Assert.Equal("03. 오래된 편지", window.ToolRow.Lines[0]);
@@ -1053,7 +1056,9 @@ public sealed class ProjectWindowTests
                     Button[] buttons = toolbar.GetVisualDescendants().OfType<Button>().ToArray();
                     Button picker = Assert.Single(buttons, button => button.Flyout is not null);
                     Button[] actions = buttons.Where(button => button != picker).ToArray();
-                    Assert.Equal(new[] { "Ctrl+1", "Ctrl+5", "Ctrl+3", "Ctrl+R" }, actions.Select(AutomationProperties.GetAcceleratorKey));
+                    Assert.Equal(4, actions.Length);
+                    Assert.All(actions, button => Assert.True(string.IsNullOrEmpty(AutomationProperties.GetAcceleratorKey(button))));
+                    Assert.DoesNotContain(toolbar.GetVisualDescendants().OfType<TextBlock>(), t => t.Text?.Contains("Ctrl+") == true);
                     double right = picker.TranslatePoint(new Point(picker.Bounds.Width, 0), toolbar)!.Value.X;
                     double top = actions[0].TranslatePoint(default, toolbar)!.Value.Y;
                     foreach (Button button in actions)
