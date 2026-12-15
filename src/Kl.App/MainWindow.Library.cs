@@ -69,7 +69,11 @@ public sealed partial class MainWindow
                 ToolTip.SetTip(option, row.Folder);
             }
             head.AddMenuItem(menu, "프로젝트 목록으로", () => Navigate(Screen.Projects));
-            choose = Look.Paint(new Button { Content = "프로젝트 선택 ▾", Flyout = menu, MinHeight = Look.RowButton }, ButtonKind.Outline);
+            StackPanel label = Across(6);
+            label.Children.Add(Look.Label("프로젝트 선택", Look.Detail, Look.Text));
+            label.Children.Add(Look.Icon(Look.DownIcon, Look.Soft, 14));
+            choose = Look.Paint(new Button { Content = label, Flyout = menu, MinHeight = Look.RowButton }, ButtonKind.Outline);
+            Avalonia.Automation.AutomationProperties.SetName(choose, "프로젝트 선택");
         }
         else
         {

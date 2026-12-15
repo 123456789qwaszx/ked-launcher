@@ -27,8 +27,15 @@ public sealed partial class MainWindow
         bool portrait = item.Unit.Kind is "인물";
         bool picture = item.Unit.Kind is "인물" or "배경" or "컷인" or "팝업" or "이모지";
         int height = market ? 86 : 66;
-        var initial = Look.Label(item.Unit.Kind switch { "원고" => "Aa", "소리" => "♫", "모션" => "▷", "Player 템플릿" => "▶", _ => "◇" },
-            24, Look.LinkText, FontWeight.SemiBold);
+        string icon = item.Unit.Kind switch
+        {
+            "원고" => Look.SampleIcon,
+            "소리" => Look.AudioIcon,
+            "모션" => Look.RigIcon,
+            "Player 템플릿" => Look.PlayIcon,
+            _ => Look.AssetsIcon,
+        };
+        var initial = Look.Icon(icon, Look.Soft, 26, fill: item.Unit.IsPlayer);
         initial.HorizontalAlignment = HorizontalAlignment.Center;
         initial.VerticalAlignment = VerticalAlignment.Center;
         var cover = new Border
@@ -99,6 +106,7 @@ public sealed partial class MainWindow
         MarketSearch = Look.PaintBox(new TextBox
         {
             PlaceholderText = "제목 · 창작자 · 종류 검색",
+            InnerLeftContent = new Border { Padding = new Thickness(10, 0, 0, 0), Child = Look.Icon(Look.SearchIcon, Look.Faint, 16, 2) },
             Text = _marketQuery,
             Height = Look.CommandHeight,
             Width = _narrow ? 220 : 300,

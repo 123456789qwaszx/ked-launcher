@@ -412,7 +412,7 @@ public sealed class ProjectWindowTests
             {
                 Assert.Equal(Screen.Projects, window.Screen);
                 CardView empty = window.ProjectsEmpty!;
-                Assert.Equal(new[] { "도구 관리 열기", "＋ 새 프로젝트", "견본 열기", "폴더 추가" }, empty.Buttons.ToArray());
+                Assert.Equal(new[] { "도구 관리 열기", "새 프로젝트", "견본 열기", "폴더 추가" }, empty.Buttons.ToArray());
                 Assert.Contains("아직 프로젝트가 없습니다", empty.Lines);
                 Assert.Empty(window.ProjectRows);
 
@@ -446,7 +446,7 @@ public sealed class ProjectWindowTests
 
             try
             {
-                Assert.Equal(new[] { "＋ 새 프로젝트", "견본 열기", "폴더 추가" }, window.ProjectsEmpty!.Buttons.ToArray());
+                Assert.Equal(new[] { "새 프로젝트", "견본 열기", "폴더 추가" }, window.ProjectsEmpty!.Buttons.ToArray());
             }
             finally
             {
@@ -613,7 +613,7 @@ public sealed class ProjectWindowTests
                 Assert.Equal(Screen.Tools, window.Screen);
                 Assert.Equal(5, window.CardViews.Count);
 
-                // 「← 프로젝트」는 목록으로.
+                // 「프로젝트 목록」는 목록으로.
                 window.Nav.Click("프로젝트");
                 Assert.Equal(Screen.Projects, window.Screen);
                 Assert.Equal(project, Assert.Single(window.ProjectRows).Tool);
@@ -996,6 +996,16 @@ public sealed class ProjectWindowTests
             try
             {
                 RenderShots.Save(window, "workbench");
+                Assert.Equal(new[] { "시나리오 편집", "캐릭터·배경 설정", "연출 편집", "미리보기" },
+                    window.ToolRow.Root.GetVisualDescendants().OfType<Button>()
+                        .Where(button => button.Flyout is null).Select(AutomationProperties.GetName));
+                window.Nav.Click("도구");
+                RenderShots.Save(window, "tools-installed");
+                window.Nav.Click("마켓");
+                RenderShots.Save(window, "market-empty");
+                window.Nav.Click("보관함");
+                RenderShots.Save(window, "library-empty");
+                window.LibraryHead.Click("프로젝트 편집");
                 window.StoryViews[1].Open();
                 Assert.False(window.ToolRow.IsEnabled("미리보기"));
                 Assert.False(window.OnKey(Key.R, KeyModifiers.Control));

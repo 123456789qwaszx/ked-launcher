@@ -12,7 +12,7 @@ using Kl.Core;
 namespace Kl.App;
 
 // 프로젝트 목록(docs/SPEC.md §8.4) — 기억하는 프로젝트가 한 줄씩. 줄을 열면(두 번 누르기 · Enter) 그 프로젝트의 작업대로 간다.
-// 견본은 목록의 한 줄이다 — 새 견본이 있으면 그 줄 아래에 알림 줄과 「견본 새로 받기」. 주된 동작은 「＋ 새 프로젝트」.
+// 견본은 목록의 한 줄이다 — 새 견본이 있으면 그 줄 아래에 알림 줄과 「견본 새로 받기」. 주된 동작은 「새 프로젝트」.
 public sealed partial class MainWindow
 {
     private readonly List<CardView> _projectRows = [];
@@ -33,7 +33,7 @@ public sealed partial class MainWindow
     private IReadOnlyList<ProjectRow> _rows = [];
     private bool _searchWired;
 
-    /// <summary>목록의 머리 — 「폴더 추가」 · 「＋ 새 프로젝트」 · (견본이 목록에 없으면) 「견본 열기」.</summary>
+    /// <summary>목록의 머리 — 「폴더 추가」 · 「새 프로젝트」 · (견본이 목록에 없으면) 「견본 열기」.</summary>
     internal CardView ProjectsHead => _projectsHead;
 
     /// <summary>목록의 줄 — 마지막에 연 차례, 찾기 칸에 맞는 것만. <see cref="CardView.Tool"/>이 프로젝트 폴더다.</summary>
@@ -42,7 +42,7 @@ public sealed partial class MainWindow
     /// <summary>찾기 칸 — 이름이나 자리로 줄을 거른다.</summary>
     internal TextBox ProjectSearch => _search;
 
-    /// <summary>빈 상태(기억하는 프로젝트가 없다) — 「＋ 새 프로젝트」 · 「견본 열기」 · 「폴더 추가」. 그 밖에는 <c>null</c>.</summary>
+    /// <summary>빈 상태(기억하는 프로젝트가 없다) — 「새 프로젝트」 · 「견본 열기」 · 「폴더 추가」. 그 밖에는 <c>null</c>.</summary>
     internal CardView? ProjectsEmpty => _projectsEmpty;
 
     private void ClearProjectHandles()
@@ -128,13 +128,13 @@ public sealed partial class MainWindow
 
         (_search.Parent as Panel)?.Children.Remove(_search);
 
-        // 머리 — 제목 · 찾기 · 폴더 추가 · ＋ 새 프로젝트(주된 동작).
+        // 머리 — 제목 · 찾기 · 폴더 추가 · 새 프로젝트(주된 동작).
         DockPanel header = new();
         StackPanel actions = new() { Orientation = Orientation.Horizontal, Spacing = 12 };
         _search.Width = _narrow ? 204 : 268;
         actions.Children.Add(_search);
         actions.Children.Add(head.AddButton("폴더 추가", AddFolder));
-        actions.Children.Add(head.AddButton("＋ 새 프로젝트", PickNewProject, ButtonKind.Primary));
+        actions.Children.Add(head.AddButton("새 프로젝트", PickNewProject, ButtonKind.Primary));
         DockPanel.SetDock(actions, Dock.Right);
         header.Children.Add(actions);
         header.Children.Add(head.AddLine("프로젝트", Look.PageTitle, Look.Text, FontWeight.Bold));
@@ -208,7 +208,7 @@ public sealed partial class MainWindow
             text.Children.Add(view.AddLine("도구 관리에서 필요한 도구를 설치하세요. Player를 설치하면 견본을 열 수 있습니다.", 14, Look.Brush("#F3D3A6")));
 
             DockPanel line = new();
-            TextBlock go = view.AddLine("도구 관리 열기 →", 13, Look.TodoText, FontWeight.Bold);
+            TextBlock go = view.AddLine("도구 관리 열기", 13, Look.TodoText, FontWeight.Bold);
             DockPanel.SetDock(go, Dock.Right);
             line.Children.Add(go);
             line.Children.Add(text);
@@ -244,7 +244,7 @@ public sealed partial class MainWindow
         middle.Children.Add(words);
 
         Grid choices = new() { ColumnDefinitions = new ColumnDefinitions("*,12,*,12,*") };
-        choices.Children.Add(Choice(view, 0, "＋ 새 프로젝트", "빈 폴더에서 시작하기", null, PickNewProject, primary: true));
+        choices.Children.Add(Choice(view, 0, "새 프로젝트", "빈 폴더에서 시작하기", Look.AddIcon, PickNewProject, primary: true));
         choices.Children.Add(Choice(view, 2, "견본 열기", "모래 시장 예제 살펴보기", Look.SampleIcon, OpenSample));
         choices.Children.Add(Choice(view, 4, "폴더 추가", "기존 프로젝트 불러오기", Look.FolderAddIcon, AddFolder));
         middle.Children.Add(choices);
@@ -253,16 +253,14 @@ public sealed partial class MainWindow
         return Page(page);
     }
 
-    /// <summary>빈 상태의 큰 단추 하나 — 그림(또는 ＋) · 이름 · 한 줄.</summary>
-    private static Button Choice(CardView view, int column, string label, string line, string? icon, Action action, bool primary = false)
+    /// <summary>빈 상태의 큰 단추 하나 — 그림 · 이름 · 한 줄.</summary>
+    private static Button Choice(CardView view, int column, string label, string line, string icon, Action action, bool primary = false)
     {
         StackPanel words = new() { Spacing = 4, VerticalAlignment = VerticalAlignment.Bottom };
-        words.Children.Add(new TextBlock { Text = label.TrimStart('＋', ' '), FontSize = 16, FontWeight = FontWeight.Bold });
+        words.Children.Add(new TextBlock { Text = label, FontSize = 16, FontWeight = FontWeight.Bold });
         words.Children.Add(new TextBlock { Text = line, FontSize = 12, Foreground = primary ? Look.OnAccentSoft : Look.Dim, TextWrapping = TextWrapping.Wrap });
 
-        Control mark = icon is null
-            ? new TextBlock { Text = "＋", FontSize = 22, FontWeight = FontWeight.Bold }
-            : Look.Icon(icon, Look.Soft);
+        Control mark = Look.Icon(icon, primary ? Look.OnAccent : Look.Soft);
         mark.HorizontalAlignment = HorizontalAlignment.Left;
         mark.VerticalAlignment = VerticalAlignment.Top;
 
@@ -546,7 +544,7 @@ public sealed partial class MainWindow
     /// <summary>「폴더 추가」 — 이미 있는 프로젝트 폴더를 골라 목록에 더하고 연다.</summary>
     private void AddFolder() => PickAndRun("프로젝트 폴더(ked-project.json이 있는 폴더)를 고른다", OpenProjectFolder);
 
-    /// <summary>「＋ 새 프로젝트」 — 빈 폴더를 골라 틀을 세운다.</summary>
+    /// <summary>「새 프로젝트」 — 빈 폴더를 골라 틀을 세운다.</summary>
     private void PickNewProject() => PickAndRun("새 프로젝트가 될 빈 폴더를 고른다 — 폴더 이름이 프로젝트의 이름이 된다", NewProject);
 
     /// <summary>「다시 찾기…」 — 사라진 프로젝트의 옮긴 자리를 연다. 열었으면 옛 자리는 목록에서 빠진다.</summary>

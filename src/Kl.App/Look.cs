@@ -84,7 +84,13 @@ internal static class Look
     // 시안의 그림(24 × 24 칸의 선) — 그림 파일을 들이지 않고 경로 몇 줄로 그린다.
     public const string FolderIcon = "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z";
     public const string FolderAddIcon = FolderIcon + " M12 11v6 M9 14h6";
-    public const string ToolsIcon = "M4 7h16 M4 12h16 M4 17h10";
+    public const string MarketIcon = "M3 10l2 -6h14l2 6v2h-18z M5 12v8h14V12 M10 20v-5h4v5";
+    public const string LibraryIcon = "M3 4h18v5H3z M5 9v11h14V9 M10 13h4";
+    public const string ToolsIcon = "M3 6h4m4 0h10M3 12h11m4 0h3M3 18h4m4 0h10 M7 4h4v4H7z M14 10h4v4h-4z M7 16h4v4H7z";
+    public const string AddIcon = "M12 4v16 M4 12h16";
+    public const string DownIcon = "M6 9l6 6 6-6";
+    public const string AudioIcon = "M3 10v4h4l5 4V6l-5 4z M16 8a6 6 0 0 1 0 8 M19 5a10 10 0 0 1 0 14";
+    public const string ExternalIcon = "M5 19L19 5M6 5H19V18";
     public const string WriteIcon = "M4 20h4L19 9l-4-4L4 16z M14 6l4 4";
     public const string AssetsIcon = "M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z M3 15l5-5 5 5 3-3 5 5";
     public const string StageIcon = "M4 6h16 M4 12h10 M4 18h13 M17 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0";

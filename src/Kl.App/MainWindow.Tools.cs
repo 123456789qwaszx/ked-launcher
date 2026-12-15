@@ -165,7 +165,7 @@ public sealed partial class MainWindow
         {
             StackPanel link = Across(4);
             link.Children.Add(latest);
-            link.Children.Add(Look.Icon("M5 19L19 5M6 5H19V18", Look.LinkText, 12));
+            link.Children.Add(Look.Icon(Look.ExternalIcon, Look.LinkText, 12));
             Button release = Look.Paint(new Button { Content = link, Padding = new Thickness(0), VerticalAlignment = VerticalAlignment.Center }, ButtonKind.Link);
             AutomationProperties.SetName(release, $"{card.Title} {card.Latest} 릴리스 노트 열기");
             release.Click += (_, _) => OpenPage(notes);
@@ -300,10 +300,10 @@ public sealed partial class MainWindow
         return state;
     }
 
-    /// <summary>⋯ — 쓰는 법 ↗ · 릴리스 노트 ↗ · 짝 · 프로젝트 없이 열기 · 이 판 지우기…</summary>
+    /// <summary>⋯ — 사용 가이드 · 릴리스 노트 · 짝 · 프로젝트 없이 열기 · 이 판 지우기…</summary>
     private Control BuildToolMenu(ToolCard card, CardView view, Download? download, bool installed)
     {
-        (Button more, MenuFlyout menu) = CardView.MoreButton($"{card.Title}의 일");
+        (Button more, MenuFlyout menu) = CardView.MoreButton($"{card.Title} 추가 작업");
 
         // 머리 — 무엇의 차림표인가(툴 · 고른 판).
         string head = card.Picked is { } shown ? $"{card.Title} · {shown}" : card.Title;
@@ -316,7 +316,7 @@ public sealed partial class MainWindow
 
         if (card.NotesUrl is { } notes)
         {
-            view.AddMenuItem(menu, "릴리스 노트 ↗", () => OpenPage(notes));
+            view.AddMenuItem(menu, "릴리스 노트", () => OpenPage(notes));
         }
 
         if (card.PinLine is { } pin)

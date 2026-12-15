@@ -115,10 +115,10 @@ public sealed partial class MainWindow : Window
     /// <summary>알림 줄의 글 — 시험이 본다.</summary>
     internal string StatusText => _status.Text ?? string.Empty;
 
-    /// <summary>길잡이 — 「프로젝트」 · 「툴」 · 「처음이면 읽기 ↗」. 시험이 누른다.</summary>
+    /// <summary>길잡이 — 「프로젝트」 · 「툴」 · 「사용 가이드」. 시험이 누른다.</summary>
     internal CardView Nav => _nav;
 
-    /// <summary>길잡이의 「처음이면 읽기 ↗」 — <c>tools.json</c>에 안내가 없으면 감춰져 있다.</summary>
+    /// <summary>길잡이의 「사용 가이드」 — <c>tools.json</c>에 안내가 없으면 감춰져 있다.</summary>
     internal Button GuideButton => _guide;
 
     /// <summary>길잡이의 「툴」에 붙은 점 — 새 판이 있거나(파랑) 깔린 툴이 하나도 없으면(주황) 선다.</summary>
@@ -143,7 +143,7 @@ public sealed partial class MainWindow : Window
         Rebuild();
     }
 
-    /// <summary>사람이 옮겨 가는 것(길잡이 · 「← 프로젝트」 · Alt+←) — 이전 알림을 지운다.</summary>
+    /// <summary>사람이 옮겨 가는 것(길잡이 · 「프로젝트 목록」 · Alt+←) — 이전 알림을 지운다.</summary>
     internal void Navigate(Screen screen)
     {
         _status.Text = string.Empty;
@@ -189,14 +189,14 @@ public sealed partial class MainWindow : Window
         return shell;
     }
 
-    /// <summary>왼쪽 길잡이 — 이름 · 「프로젝트」 · 「툴」, 아래에 「처음이면 읽기 ↗」와 런처의 판.</summary>
+    /// <summary>왼쪽 길잡이 — 이름 · 「프로젝트」 · 「툴」, 아래에 「사용 가이드」와 런처의 판.</summary>
     private Control BuildNav()
     {
         StackPanel top = new() { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center };
         top.Children.Add(new TextBlock { Text = "KED", FontSize = 18, FontWeight = FontWeight.Bold, Foreground = Look.Text, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 16) });
         top.Children.Add(NavButton("프로젝트", Look.FolderIcon, () => Navigate(Screen.Projects)));
-        top.Children.Add(NavButton("마켓", "M3 10l2 -6h14l2 6v2h-18z M5 12v8h14v-8 M10 20v-5h4v5", () => Navigate(Screen.Market)));
-        top.Children.Add(NavButton("보관함", "M3 4h18v5H3z M5 9v11h14V9 M10 13h4", () => Navigate(Screen.Library)));
+        top.Children.Add(NavButton("마켓", Look.MarketIcon, () => Navigate(Screen.Market)));
+        top.Children.Add(NavButton("보관함", Look.LibraryIcon, () => Navigate(Screen.Library)));
         top.Children.Add(NavButton("도구", Look.ToolsIcon, () => Navigate(Screen.Tools), _toolsDot));
 
         StackPanel bottom = new() { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom };
@@ -310,7 +310,7 @@ public sealed partial class MainWindow : Window
 
         if (_session.NewerLauncher is { } newer && _session.SelfPage is not null)
         {
-            _selfNotice.Content = $"런처 업데이트 {newer} ↗";
+            _selfNotice.Content = $"런처 업데이트 {newer}";
             _selfNotice.IsVisible = true;
         }
         else

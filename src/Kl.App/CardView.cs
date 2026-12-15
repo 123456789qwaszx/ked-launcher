@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -127,6 +128,7 @@ internal sealed class CardView(string tool)
             Flyout = menu,
         }, ButtonKind.Text);
 
+        AutomationProperties.SetName(button, tip);
         ToolTip.SetTip(button, tip);
         return (button, menu);
     }
