@@ -144,6 +144,37 @@ public static class KedProject
         }
     }
 
+    public static string? StoryProblem(ProjectView project, string name, bool existingFolder = false)
+    {
+        if (name.Length == 0 || !name.All(c => char.IsAsciiLetterOrDigit(c) || c == '_') ||
+            name.ToUpperInvariant() is "CON" or "PRN" or "AUX" or "NUL" or
+                ['C', 'O', 'M', >= '1' and <= '9'] or ['L', 'P', 'T', >= '1' and <= '9'])
+        {
+            return "영문, 숫자, 밑줄(_)로 사용 가능한 이야기 이름을 입력하세요.";
+        }
+        if (existingFolder)
+        {
+            if (project.Stories.FirstOrDefault(story => story.Name == name) is not { } story ||
+                Path.Exists(Path.Combine(project.Folder, GameFolderName, GameStoryFolderName, name)))
+            {
+                return "이야기가 사라졌거나 이미 재생 데이터가 있습니다. 다른 이름으로 새 이야기를 만드세요.";
+            }
+            try
+            {
+                return Directory.EnumerateFileSystemEntries(story.Folder).Any()
+                    ? "기존 파일을 보호하기 위해 비어 있는 이야기 폴더에만 원고를 만듭니다. 다른 이름으로 새 이야기를 만드세요." : null;
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                return error.Message;
+            }
+        }
+        return project.Stories.Any(story => string.Equals(story.Name, name, StringComparison.OrdinalIgnoreCase))
+            || Path.Exists(Path.Combine(project.Folder, StoriesFolderName, name))
+            || Path.Exists(Path.Combine(project.Folder, GameFolderName, GameStoryFolderName, name))
+            ? "이미 사용 중인 이름입니다. 다른 이름을 입력하세요." : null;
+    }
+
     private static List<ProjectStory> ReadStories(string project)
     {
         string stories = Path.Combine(project, StoriesFolderName);

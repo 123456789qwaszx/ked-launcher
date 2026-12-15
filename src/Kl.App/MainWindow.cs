@@ -93,6 +93,7 @@ public sealed partial class MainWindow : Window
         // 창으로 돌아오면 프로젝트 폴더를 다시 읽는다 — 툴에서 이야기를 더했거나 저장했을 수 있다. 달라진 것이 있을 때만 다시 짓는다.
         Activated += (_, _) =>
         {
+            SelectCreatedStory();
             if (_session is not null && _screen != Screen.Tools && Signature() != _signature)
             {
                 Rebuild();

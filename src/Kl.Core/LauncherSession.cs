@@ -492,6 +492,43 @@ public sealed class LauncherSession
     public string? PlayerTool => _tools.ToolOf(ToolsFile.PlayerRole);
     public bool HasExternalPlayer => InstalledPlayer is null && _locations?.Read(PlayerLocationName) is not null;
 
+    public bool SupportsStoryCreation(string tool, bool available = false)
+    {
+        if (!available)
+        {
+            return ToolCard.Pick(_installed.List(tool), _state.Picked(tool))?.Manifest.CanCreateStory == true;
+        }
+        lock (_gate)
+        {
+            return _releases.GetValueOrDefault(tool)?.Latest?.CanCreateStory == true;
+        }
+    }
+
+    /// <summary>폴더와 원고는 편집기가 만든다. 설치나 입력을 기다리는 동안 바뀐 대상은 열지 않는다.</summary>
+    public RunResult CreateStory(string projectFolder, string name, bool existingFolder = false)
+    {
+        if (Project()?.Project is not { } project || project.Folder != projectFolder)
+        {
+            return new(false, "작업 중인 프로젝트가 바뀌었습니다.");
+        }
+        if (KedProject.StoryProblem(project, name, existingFolder) is { } problem)
+        {
+            return new(false, problem);
+        }
+        if (_tools.ToolOf(ToolsFile.WriterRole) is not { } writer ||
+            ToolCard.Pick(_installed.List(writer), _state.Picked(writer)) is not { Manifest.CanCreateStory: true } picked)
+        {
+            return new(false, "새 이야기 만들기를 지원하는 Story Director가 필요합니다.");
+        }
+        string path = Path.Combine(project.Folder, KedProject.StoriesFolderName, name);
+        RunResult result = _runner.Run(picked, existingFolder ? "--init-story" : "--create-story", path);
+        if (result.Ok)
+        {
+            _state.RecordUse(project.Folder, Now);
+        }
+        return result;
+    }
+
     public bool SelectStory(string folder, string name)
     {
         if (Project()?.Project is not { } project || project.Folder != folder || !project.Stories.Any(item => item.Name == name))
@@ -599,6 +636,11 @@ public sealed class LauncherSession
         if (button.Path is { } path)
         {
             return Record(OpenWith(role, path));
+        }
+
+        if (role == ToolsFile.WriterRole)
+        {
+            return new(false, "새 이야기의 이름을 먼저 정하세요.");
         }
 
         return ToolCard.Pick(_installed.List(button.Tool), _state.Picked(button.Tool)) is { } picked

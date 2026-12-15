@@ -237,7 +237,7 @@ public sealed class ProjectWindowTests
                 Assert.Equal(new[] { "쓰기", "연출", "▶ 재생" }, first.Buttons.ToArray());
                 Assert.True(first.IsEnabled("▶ 재생"));
 
-                // 원고도 틀 것도 아직 없는 이야기 — 재생은 꺼져 있고, 「쓰기」는 폴더를 넘긴다.
+                // 원고도 틀 것도 아직 없는 이야기 — 재생은 꺼져 있고, 「쓰기」는 빈 폴더에 원고를 만들지 묻는다.
                 CardView second = window.StoryViews[1];
                 Assert.Equal(new[] { "new_tale", "—", "대사 내보내기 필요", "—" }, second.Lines.ToArray());
                 Assert.False(second.IsEnabled("▶ 재생"));
@@ -261,7 +261,11 @@ public sealed class ProjectWindowTests
                 Assert.Contains(Stager, bench.Starter.Started[2].File);
 
                 second.Click("쓰기");
-                Assert.Equal(new[] { draft }, bench.Starter.Arguments[3].ToArray());
+                Window create = Assert.Single(window.OwnedWindows);
+                Assert.True(create.GetVisualDescendants().OfType<TextBox>().Single().IsReadOnly);
+                create.Close(true);
+                Dispatcher.UIThread.RunJobs();
+                Assert.Equal(new[] { "--init-story", draft }, bench.Starter.Arguments[3].ToArray());
 
                 CardView rig = Assert.Single(window.MotionViews);
                 Assert.Equal("cards.motion-authoring.json", rig.Tool);
@@ -370,7 +374,7 @@ public sealed class ProjectWindowTests
                 window.OnKey(Key.R, KeyModifiers.Control);
                 Assert.Equal(new[] { "--project", project, "--story", "b_tale" }, bench.Starter.Arguments[^1].ToArray());
 
-                // 이야기가 없는 프로젝트 — 「연출」은 열지 않고 까닭을, 「쓰기」는 프로젝트 폴더를, 「몸짓」은 인자 없이(빈 문서), 재생은 꺼져 있다.
+                // 이야기가 없는 프로젝트 — 「연출」은 열지 않고 까닭을, 「쓰기」는 첫 이야기 만들기를, 「몸짓」은 인자 없이(빈 문서), 재생은 꺼져 있다.
                 window.OpenProjectFolder(empty);
                 CardView row = window.ToolRow;
                 Assert.False(row.IsEnabled("▶ 재생"));
@@ -382,7 +386,21 @@ public sealed class ProjectWindowTests
                 Assert.Equal(started, bench.Starter.Started.Count);
 
                 row.Click("쓰기");
-                Assert.Equal(new[] { empty }, bench.Starter.Arguments[^1].ToArray());
+                Window dialog = Assert.Single(window.OwnedWindows);
+                Assert.Equal("첫 이야기 만들기", dialog.Title);
+                TextBox input = dialog.GetVisualDescendants().OfType<TextBox>().Single();
+                Assert.Equal("MainStory", input.Text);
+                RenderShots.Save(dialog, "first-story");
+                input.Text = "../escape";
+                Dispatcher.UIThread.RunJobs();
+                Assert.False(dialog.GetVisualDescendants().OfType<Button>().Single(b => b.IsDefault).IsEnabled);
+                dialog.Close(false);
+                Dispatcher.UIThread.RunJobs();
+                Assert.Equal(started, bench.Starter.Started.Count);
+                window.OnKey(Key.D1, KeyModifiers.Control);
+                Assert.Single(window.OwnedWindows).Close(true);
+                Dispatcher.UIThread.RunJobs();
+                Assert.Equal(new[] { "--create-story", Path.Combine(empty, "stories", "MainStory") }, bench.Starter.Arguments[^1].ToArray());
 
                 row.Click("몸짓");
                 Assert.Empty(bench.Starter.Arguments[^1]);
@@ -843,6 +861,48 @@ public sealed class ProjectWindowTests
         }
     }
 
+    [Fact]
+    public async Task 첫_이야기는_설치한_뒤_같은_작품에서_바로_열고_중복은_거부한다()
+    {
+        using Bench bench = new();
+        string project = FakeProject.Make(bench.Work, "작품 하나", "작품");
+        LauncherSession session = bench.Open();
+        session.OpenProject(project);
+        string manifest = Fake.Manifest(Writer, "1.0.0").Replace("\"formats\"", "\"capabilities\": [\"create-story/1\"], \"formats\"");
+        Fake.Release(bench.Source, Writer, "1.0.0", manifest);
+        await session.RefreshAsync(CancellationToken.None);
+        Assert.False(session.CreateStory(project, "MainStory").Ok);
+        HeadlessUi.Run(() =>
+        {
+            MainWindow window = new(session, null, refreshOnOpen: false);
+            window.Show();
+            try
+            {
+                window.WorkbenchHead.Click("첫 이야기 만들기");
+                Window dialog = Assert.Single(window.OwnedWindows);
+                Assert.Contains(dialog.GetVisualDescendants().OfType<Button>(), b => b.Content as string == "설치 후 열기");
+                dialog.Close(true);
+                for (int i = 0; i < 500 && bench.Starter.Started.Count == 0; i++)
+                {
+                    Dispatcher.UIThread.RunJobs();
+                    Thread.Sleep(10);
+                }
+                Assert.Equal(new[] { "--create-story", Path.Combine(project, "stories", "MainStory") }, Assert.Single(bench.Starter.Arguments).ToArray());
+                Assert.Equal(Screen.Workbench, window.Screen);
+                FakeProject.AddStory(project, "MainStory");
+                foreach (string bad in new[] { "mainstory", "MainStory", "", "CON", "a/b", "..", "A B" })
+                {
+                    Assert.False(session.CreateStory(project, bad).Ok);
+                }
+                Assert.Single(bench.Starter.Started);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
     private static string RepoRoot()
     {
         for (DirectoryInfo? d = new(AppContext.BaseDirectory); d is not null; d = d.Parent)
@@ -909,7 +969,12 @@ public sealed class ProjectWindowTests
         /// <summary>지어낸 릴리스를 내고 깐다.</summary>
         public async Task InstallAsync(LauncherSession session, string tool, string name, string version = "0.1.0")
         {
-            Fake.Release(Source, tool, version, name: name, commit: null);
+            string manifest = Fake.Manifest(tool, version, name, commit: null);
+            if (tool == Writer)
+            {
+                manifest = manifest.Replace("\"formats\"", "\"capabilities\": [\"create-story/1\"], \"formats\"");
+            }
+            Fake.Release(Source, tool, version, manifest);
             await session.RefreshAsync(CancellationToken.None);
             Assert.True((await session.InstallAsync(tool, null, CancellationToken.None)).Ok);
         }

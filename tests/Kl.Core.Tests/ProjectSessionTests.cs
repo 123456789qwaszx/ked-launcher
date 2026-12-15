@@ -358,10 +358,10 @@ public sealed class ProjectSessionTests
         Assert.Same(written, WorkbenchView.FocusStory(full, "사라진-이야기"));
         Assert.Null(WorkbenchView.FocusStory(none, null));
 
-        // 쓰기 — 원고가 꼭 하나면 그것, 아니면 이야기 폴더, 이야기가 없으면 프로젝트 폴더.
+        // 쓰기 — 원고가 없으면 경로로 열지 않고 새 이야기 만들기로 안내한다.
         Assert.Equal(written.Manuscript, WorkbenchView.Target(ToolsFile.WriterRole, full, written).Path);
-        Assert.Equal(draft.Folder, WorkbenchView.Target(ToolsFile.WriterRole, full, draft).Path);
-        Assert.Equal(none.Folder, WorkbenchView.Target(ToolsFile.WriterRole, none, null).Path);
+        Assert.Null(WorkbenchView.Target(ToolsFile.WriterRole, full, draft).Path);
+        Assert.Null(WorkbenchView.Target(ToolsFile.WriterRole, none, null).Path);
 
         // 연출 — 이야기 폴더. 이야기가 없으면 열지 않고 까닭을.
         Assert.Equal(written.Folder, WorkbenchView.Target(ToolsFile.StagerRole, full, written).Path);
