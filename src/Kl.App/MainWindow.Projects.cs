@@ -139,7 +139,7 @@ public sealed partial class MainWindow
         header.Children.Add(actions);
         header.Children.Add(head.AddLine("프로젝트", Look.PageTitle, Look.Text, FontWeight.Bold));
         page.Children.Add(header);
-        page.Children.Add(Look.Label("폴더를 끌어 놓아 추가할 수 있습니다. 프로젝트 이름을 두 번 누르면 작업대가 열립니다.", Look.Detail, Look.Dim));
+        page.Children.Add(Look.Label("폴더를 끌어 놓아 추가할 수 있습니다. 프로젝트 이름을 두 번 누르면 편집 화면이 열립니다.", Look.Detail, Look.Dim));
 
         // 견본은 처음 목록을 열 때도 찾을 수 있게 한다.
         if (!_rows.Any(row => row.IsSample))

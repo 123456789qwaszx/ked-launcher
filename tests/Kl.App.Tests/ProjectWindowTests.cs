@@ -287,6 +287,79 @@ public sealed class ProjectWindowTests
         });
     }
 
+    [Fact]
+    public async Task 빈_마켓에서_원고를_담아_등록하고_그_원고로_새_작품을_만든다()
+    {
+        using Bench bench = new();
+        var session = bench.Open();
+        await bench.InstallAsync(session, Writer, "Story Director");
+        await bench.InstallAsync(session, Stager, "Story Tools");
+        await bench.InstallAsync(session, Rigger, "Character Rig");
+        await bench.InstallAsync(session, Player, "Player");
+        await bench.InstallAsync(session, Assets, "Story Assets");
+        var source = FakeProject.Make(bench.Work, "draft", "여름의 기록");
+        var story = FakeProject.AddStory(source, "festival", staging: true, game: true);
+        var manuscript = Path.Combine(story, "festival.vnproject.json");
+        File.WriteAllText(manuscript, """{"files":[]}""");
+        session.OpenProject(source);
+        HeadlessUi.Run(() =>
+        {
+            MainWindow window = new(session, null, refreshOnOpen: false);
+            window.Show();
+            try
+            {
+                Assert.Empty(window.StoryViews);
+                RenderShots.Save(window, "single-project");
+                window.Nav.Click("마켓");
+                window.MarketHead.Click("프로젝트에서 담기");
+                Assert.Equal(Screen.Library, window.Screen);
+                var row = Assert.Single(window.LibraryRows, r => r.Tool.Contains("festival"));
+                row.Click("보관함에 담기");
+                HeadlessUi.Pump(window.LibraryTask);
+                window.Nav.Click("마켓");
+                Assert.DoesNotContain("프로젝트에서 담기", window.MarketHead.Buttons);
+                window.MarketHead.Click("보관함");
+                Assert.Single(window.LibraryRows).Click("마켓 등록");
+                Dispatcher.UIThread.RunJobs();
+                var listing = Assert.Single(window.OwnedWindows);
+                var fields = listing.GetVisualDescendants().OfType<TextBox>().ToArray();
+                Assert.Equal(3, fields.Length);
+                var submit = Assert.Single(listing.GetVisualDescendants().OfType<Button>(), b => b.Content as string == "이 PC에 등록");
+                Assert.False(submit.IsEnabled);
+                fields[0].Text = "축제 전날";
+                fields[1].Text = "시나리오 작가";
+                fields[2].Text = "   ";
+                Dispatcher.UIThread.RunJobs();
+                Assert.False(submit.IsEnabled);
+                fields[2].Text = "개인 연습용";
+                Dispatcher.UIThread.RunJobs();
+                Assert.True(submit.IsEnabled);
+                RenderShots.Save(listing, "listing");
+                submit.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                Dispatcher.UIThread.RunJobs();
+                HeadlessUi.Pump(window.MarketTask);
+                window.Nav.Click("마켓");
+                var offer = Assert.Single(window.MarketRows);
+                Assert.Contains("축제 전날", offer.Lines);
+                Assert.False(offer.IsEnabled("보유 중"));
+                window.MarketHead.Click("새 작품 만들기");
+                Assert.Single(window.MarketRows).Click("선택");
+                window.StudioName.Text = "여름 축제";
+                Dispatcher.UIThread.RunJobs();
+                Assert.True(window.MarketHead.IsEnabled("저장 위치 선택…"));
+                window.StartStudio(bench.Work);
+                HeadlessUi.Pump(window.MarketTask);
+                Assert.Equal(Screen.Workbench, window.Screen);
+                var project = session.Project()!.Project!;
+                Assert.Equal("여름 축제", project.Name);
+                Assert.NotEqual(source, project.Folder);
+                Assert.Equal("원고", Assert.Single(session.ProjectContents(project.Folder).Items).Kind);
+                Assert.Equal("""{"files":[]}""", File.ReadAllText(manuscript));
+            }
+            finally { window.Close(); }
+        });
+    }
+
     private static void ClearMissingSearch(MainWindow window, TextBox search)
     {
         search.Text = "검색결과없음";
