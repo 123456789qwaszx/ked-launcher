@@ -11,7 +11,7 @@ using Kl.Core.Tests;
 namespace Kl.App.Tests;
 
 /// <summary>
-/// 프로젝트 목록과 작업대 — 목록에서 고르면 작업대로 가고, 작업대의 「▶ 재생」 · 「쓰기」 · 「연출」 · 「몸짓」 · 「재료」가 맡은 툴을 열 것과 함께 연다.
+/// 프로젝트 선택, 이야기 편집과 비교 재생, 도구 실행 경로를 확인한다.
 /// 프로젝트 · 릴리스는 지어낸 폴더, 프로세스는 가짜다. <c>KL_RENDER_DIR</c>이 있으면 장면을 그림으로 낸다.
 /// </summary>
 public sealed class ProjectWindowTests
@@ -549,50 +549,43 @@ public sealed class ProjectWindowTests
                 Assert.Equal(Screen.Workbench, window.Screen);
                 Assert.Equal("견본 작품 — 열기 완료", window.StatusText);
                 Assert.Equal("견본 작품", window.WorkbenchHead.Lines[0]);
-                Assert.Contains(ProjectRow.ShortPath(project, 72), window.WorkbenchHead.Lines);
+                Assert.DoesNotContain(ProjectRow.ShortPath(project, 72), window.WorkbenchHead.Lines);
                 Assert.Contains("플레이어 0.1.0 · 호환", window.WorkbenchHead.Lines);
 
-                Assert.Equal(new[] { "dune_bazaar", "new_tale" }, window.StoryViews.Select(view => view.Tool).ToArray());
+                Assert.Equal("dune_bazaar", window.ToolRow.Lines[0]);
+                CardView second = Assert.Single(window.StoryViews);
+                Assert.Equal(new[] { "new_tale", "없음", "대사 필요", "없음" }, second.Lines);
+                Assert.Equal(new[] { "비교 재생" }, second.Buttons);
+                Assert.False(second.IsEnabled("비교 재생"));
 
-                CardView first = window.StoryViews[0];
-                Assert.Equal(new[] { "dune_bazaar", "dune_bazaar.vnproject.json", "설정됨", "있음" }, first.Lines.ToArray());
-                Assert.Equal(new[] { "시나리오 편집", "연출 편집", "미리보기" }, first.Buttons.ToArray());
-                Assert.True(first.IsEnabled("미리보기"));
-
-                // 원고도 틀 것도 아직 없는 이야기 — 재생은 꺼져 있고, 「쓰기」는 빈 폴더에 원고를 만들지 묻는다.
-                CardView second = window.StoryViews[1];
-                Assert.Equal(new[] { "new_tale", "—", "대사 필요", "없음" }, second.Lines.ToArray());
-                Assert.False(second.IsEnabled("미리보기"));
-
-                first.Click("미리보기");
+                window.ToolRow.Click("미리보기");
                 Assert.Equal("플레이어를 켰다 — dune_bazaar의 처음부터 튼다", window.StatusText);
                 Assert.Equal(new[] { "--project", project, "--story", "dune_bazaar" }, bench.Starter.Arguments[0].ToArray());
 
-                first.Click("미리보기");
+                window.ToolRow.Click("미리보기");
                 Assert.StartsWith("플레이어가 켜지는 중이다", window.StatusText);
                 Assert.Single(bench.Starter.Started);
 
-                first.Click("시나리오 편집");
+                window.ToolRow.Click("시나리오 편집");
                 Assert.Equal("Story Director · 열기 완료 · dune_bazaar", window.StatusText);
                 Assert.Equal(new[] { Path.Combine(staged, "dune_bazaar.vnproject.json") }, bench.Starter.Arguments[1].ToArray());
                 Assert.Contains(Writer, bench.Starter.Started[1].File);
 
-                first.Click("연출 편집");
+                window.ToolRow.Click("연출 편집");
                 Assert.Equal("Story Tools · 열기 완료 · dune_bazaar", window.StatusText);
                 Assert.Equal(new[] { staged }, bench.Starter.Arguments[2].ToArray());
                 Assert.Contains(Stager, bench.Starter.Started[2].File);
 
-                second.Click("시나리오 편집");
+                second.Open();
+                window.ToolRow.Click("시나리오 편집");
                 Window create = Assert.Single(window.OwnedWindows);
                 Assert.True(create.GetVisualDescendants().OfType<TextBox>().Single().IsReadOnly);
                 create.Close(true);
                 Dispatcher.UIThread.RunJobs();
                 Assert.Equal(new[] { "--init-story", draft }, bench.Starter.Arguments[3].ToArray());
 
-                CardView rig = Assert.Single(window.MotionViews);
-                Assert.Equal("cards.motion-authoring.json", rig.Tool);
-                rig.Click("모션 편집에서 열기");
-                Assert.Equal("Character Rig · 열기 완료 · cards.motion-authoring.json", window.StatusText);
+                window.ToolRow.Click("모션 편집");
+                Assert.Contains("cards.motion-authoring.json", window.StatusText);
                 Assert.Equal(new[] { motions }, bench.Starter.Arguments[4].ToArray());
                 Assert.Contains(Rigger, bench.Starter.Started[4].File);
 
@@ -667,9 +660,10 @@ public sealed class ProjectWindowTests
                 Assert.Equal(new[] { motions }, bench.Starter.Arguments[^1].ToArray());
 
                 // 둘째 이야기에서 연출을 시작하고 첫째를 비교 재생해도 쓰기는 둘째로 이어진다.
-                window.StoryViews[1].Click("연출 편집");
+                window.StoryViews.Single(v => v.Tool == "b_tale").Open();
+                window.ToolRow.Click("연출 편집");
                 Assert.Equal(new[] { second }, bench.Starter.Arguments[^1].ToArray());
-                window.StoryViews[0].Click("미리보기");
+                window.StoryViews.Single(v => v.Tool == "a_tale").Click("비교 재생");
                 Assert.Equal(new[] { "--project", project, "--story", "a_tale" }, bench.Starter.Arguments[^1].ToArray());
                 Assert.Equal("b_tale", window.ToolRow.Lines[0]);
                 window.ToolRow.Click("시나리오 편집");
@@ -696,18 +690,13 @@ public sealed class ProjectWindowTests
                 window.ToolRow.Click("미리보기");
                 Assert.Equal(new[] { "--project", project, "--story", "b_tale" }, bench.Starter.Arguments[^1].ToArray());
 
-                // 이야기가 없는 프로젝트 — 「연출」은 열지 않고 까닭을, 「쓰기」는 첫 이야기 만들기를, 「몸짓」은 인자 없이(빈 문서), 재생은 꺼져 있다.
+                // 빈 프로젝트에서는 첫 이야기 만들기만 제공한다. 공용 도구는 그대로 쓴다.
                 window.OpenProjectFolder(empty);
-                CardView row = window.ToolRow;
-                Assert.False(row.IsEnabled("미리보기"));
-                Assert.Equal("첫 이야기 만들기", row.Lines[0]);
-
+                Assert.Equal(new[] { "에셋 관리", "모션 편집" }, window.ToolRow.Buttons);
+                Assert.Empty(window.StoryViews);
+                RenderShots.Save(window, "workbench-empty");
                 int started = bench.Starter.Started.Count;
-                row.Click("연출 편집");
-                Assert.Equal("Story Tools — 시나리오 편집에서 이야기를 먼저 만드세요.", window.StatusText);
-                Assert.Equal(started, bench.Starter.Started.Count);
-
-                row.Click("시나리오 편집");
+                window.WorkbenchHead.Click("첫 이야기 만들기");
                 Window dialog = Assert.Single(window.OwnedWindows);
                 Assert.Equal("첫 이야기 만들기", dialog.Title);
                 TextBox input = dialog.GetVisualDescendants().OfType<TextBox>().Single();
@@ -719,12 +708,12 @@ public sealed class ProjectWindowTests
                 dialog.Close(false);
                 Dispatcher.UIThread.RunJobs();
                 Assert.Equal(started, bench.Starter.Started.Count);
-                window.ToolRow.Click("시나리오 편집");
+                window.WorkbenchHead.Click("첫 이야기 만들기");
                 Assert.Single(window.OwnedWindows).Close(true);
                 Dispatcher.UIThread.RunJobs();
                 Assert.Equal(new[] { "--create-story", Path.Combine(empty, "stories", "MainStory") }, bench.Starter.Arguments[^1].ToArray());
 
-                row.Click("모션 편집");
+                window.ToolRow.Click("모션 편집");
                 Assert.Equal(new[] { "--project=" + empty }, bench.Starter.Arguments[^1].ToArray());
                 Assert.Equal("Character Rig · 열기 완료 · 새 모션 파일을 motions 폴더에 저장하세요", window.StatusText);
             }
@@ -753,7 +742,8 @@ public sealed class ProjectWindowTests
                 window.OpenProjectFolder(project);
                 Assert.Contains("플레이어 설치 · 0.2 필요", window.WorkbenchHead.Lines);
 
-                CardView story = Assert.Single(window.StoryViews);
+                Assert.Empty(window.StoryViews);
+                CardView story = window.ToolRow;
                 story.Click("미리보기");
                 Assert.Contains("플레이어가 설치되지 않았습니다", window.StatusText);
 
@@ -818,7 +808,9 @@ public sealed class ProjectWindowTests
                 Assert.Equal(Screen.Workbench, window.Screen);
                 Assert.StartsWith("견본 작품 — 견본을 열었습니다", window.StatusText);
                 Assert.Equal(new[] { "견본 작품", "견본" }, window.WorkbenchHead.Lines.Take(2).ToArray());
-                Assert.Equal("dune_bazaar", Assert.Single(window.StoryViews).Tool);
+                Assert.Equal("dune_bazaar", window.ToolRow.Lines[0]);
+                Assert.Empty(window.StoryViews);
+                RenderShots.Save(window, "workbench-single");
 
                 window.NewProject(fresh);
                 Assert.Equal("첫-작품 — 새 프로젝트를 만들었습니다", window.StatusText);
@@ -885,7 +877,7 @@ public sealed class ProjectWindowTests
 
                 Assert.Equal(Screen.Workbench, window.Screen);
                 Assert.StartsWith("견본 작품 — 새 견본을 받았다 — 옛 견본은 samples\\sample-project (옛것 ", window.StatusText);
-                Assert.Equal(new[] { "dune_bazaar", "moon_market" }, window.StoryViews.Select(view => view.Tool).ToArray());
+                Assert.Equal("moon_market", Assert.Single(window.StoryViews).Tool);
                 Assert.Contains(
                     Directory.GetDirectories(bench.Paths.SamplesDirectory),
                     folder => File.Exists(Path.Combine(folder, "고친-것.txt")));
@@ -1006,13 +998,14 @@ public sealed class ProjectWindowTests
                 window.Nav.Click("보관함");
                 RenderShots.Save(window, "library-empty");
                 window.LibraryHead.Click("프로젝트 편집");
-                window.StoryViews[1].Open();
+                window.StoryViews.Single(v => v.Tool == "02. 호숫가에서").Open();
                 Assert.False(window.ToolRow.IsEnabled("미리보기"));
                 Assert.False(window.OnKey(Key.R, KeyModifiers.Control));
                 Assert.Empty(bench.Starter.Started);
                 window.ToolRow.Click("연출 편집");
                 Assert.Equal(new[] { draft }, bench.Starter.Arguments[^1].ToArray());
-                window.StoryViews[2].Click("시나리오 편집");
+                window.StoryViews.Single(v => v.Tool == "03. 오래된 편지").Open();
+                window.ToolRow.Click("시나리오 편집");
                 Assert.Single(bench.Starter.Started);
                 Dispatcher.UIThread.RunJobs();
                 window.Choices.Click(Path.GetFileName(extra));
@@ -1023,9 +1016,9 @@ public sealed class ProjectWindowTests
                 Assert.Equal("03. 오래된 편지", window.ToolRow.Lines[0]);
                 Directory.Delete(third, true);
                 HeadlessUi.Pump(window.RefreshAsync());
-                Assert.False(window.ToolRow.IsEnabled("시나리오 편집"));
-                Assert.False(window.ToolRow.IsEnabled("미리보기"));
-                window.Choices.Click("02. 호숫가에서");
+                Assert.DoesNotContain("시나리오 편집", window.ToolRow.Buttons);
+                Assert.DoesNotContain("미리보기", window.ToolRow.Buttons);
+                window.StoryViews.Single(v => v.Tool == "02. 호숫가에서").Open();
                 window.Width = 820;
                 window.Height = 520;
                 Dispatcher.UIThread.RunJobs();
@@ -1063,9 +1056,8 @@ public sealed class ProjectWindowTests
                     window.Width = width;
                     Dispatcher.UIThread.RunJobs();
                     Control toolbar = window.ToolRow.Root;
-                    Button[] buttons = toolbar.GetVisualDescendants().OfType<Button>().ToArray();
-                    Button picker = Assert.Single(buttons, button => button.Flyout is not null);
-                    Button[] actions = buttons.Where(button => button != picker).ToArray();
+                    Button[] actions = toolbar.GetVisualDescendants().OfType<Button>().ToArray();
+                    var picker = Assert.Single(toolbar.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == window.ToolRow.Lines[0]);
                     Assert.Equal(4, actions.Length);
                     Assert.All(actions, button => Assert.True(string.IsNullOrEmpty(AutomationProperties.GetAcceleratorKey(button))));
                     Assert.DoesNotContain(toolbar.GetVisualDescendants().OfType<TextBlock>(), t => t.Text?.Contains("Ctrl+") == true);
@@ -1114,12 +1106,14 @@ public sealed class ProjectWindowTests
                 var scroll = window.StoryViews[0].Root.FindAncestorOfType<Avalonia.Controls.ScrollViewer>()!;
                 scroll.Offset = new Avalonia.Vector(0, 520);
                 Dispatcher.UIThread.RunJobs();
+                string chosen = window.StoryViews[10].Tool;
                 window.StoryViews[10].Open();
                 Dispatcher.UIThread.RunJobs();
                 Assert.Equal(520, window.StoryViews[10].Root.FindAncestorOfType<Avalonia.Controls.ScrollViewer>()!.Offset.Y);
                 HeadlessUi.Pump(window.RefreshAsync());
                 Assert.Equal(520, window.StoryViews[10].Root.FindAncestorOfType<Avalonia.Controls.ScrollViewer>()!.Offset.Y);
-                Assert.Equal(window.StoryViews[10].Tool, window.ToolRow.Lines[0]);
+                Assert.Equal(chosen, window.ToolRow.Lines[0]);
+                Assert.DoesNotContain(window.StoryViews, v => v.Tool == chosen);
             }
             finally
             {

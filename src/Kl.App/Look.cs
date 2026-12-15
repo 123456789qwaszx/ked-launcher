@@ -91,9 +91,7 @@ internal static class Look
     public const string DownIcon = "M6 9l6 6 6-6";
     public const string AudioIcon = "M3 10v4h4l5 4V6l-5 4z M16 8a6 6 0 0 1 0 8 M19 5a10 10 0 0 1 0 14";
     public const string ExternalIcon = "M5 19L19 5M6 5H19V18";
-    public const string WriteIcon = "M4 20h4L19 9l-4-4L4 16z M14 6l4 4";
     public const string AssetsIcon = "M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z M3 15l5-5 5 5 3-3 5 5";
-    public const string StageIcon = "M4 6h16 M4 12h10 M4 18h13 M17 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0";
     public const string RigIcon = "M9.5 6a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0 M12 9v6 M8 21l4-6 4 6 M6 12h12";
     public const string PlayIcon = "M7 4.5v15l12-7.5z";
     public const string BackIcon = "M15 18l-6-6 6-6";
