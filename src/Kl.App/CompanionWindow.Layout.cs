@@ -20,7 +20,7 @@ internal sealed partial class CompanionWindow
     private void ConfigurePlans()
     {
         var button = Add("배치 ˅", () => { });
-        button.Click += (_, _) => _plans.Open(button);
+        button.Click += (_, _) => { LoadPlans(); _plans.Open(button); };
         _plans.Opened += (_, _) => _menuOpen = true;
         _plans.Closed += (_, _) => { _menuOpen = false; _lastHover = Environment.TickCount64; };
         PlanOption("게임 앞으로", () => ArrangeTools(Game));
@@ -80,8 +80,11 @@ internal sealed partial class CompanionWindow
     {
         var sent = new Dictionary<string, IStartedProcess>();
         var before = new Dictionary<string, (IStartedProcess, Frame)>();
-        foreach (var (role, target) in targets)
+        var screens = Areas();
+        foreach (var (role, frame) in targets.ToArray())
         {
+            var target = RelativeFrame.Capture(frame, screens).Resolve(role,screens);
+            targets[role] = target;
             if (Child(role) is not { } child || WorkspaceWindows.Read(child) is not { } old) continue;
             if (!WorkspaceWindows.Move(child, target)) continue;
             before.Add(role, (child, old));

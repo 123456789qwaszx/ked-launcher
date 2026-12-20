@@ -63,7 +63,7 @@ internal sealed partial class CompanionWindow : Window
         {
             _session.ObservePlayer(true);
             if (manage) { Refresh(); Manage(); }
-            else Play(true);
+            else { Play(true); _restoreFolder = _folder; }
             PositionBar(true);
             _timer.Start();
         };

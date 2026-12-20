@@ -97,6 +97,7 @@ internal sealed partial class CompanionWindow
             }
         }
         nint foreground = OperatingSystem.IsWindows() ? GetForegroundWindow() : 0;
+        TrackFocus(foreground);
         bool ked = IsActive || foreground != 0 && OwnedProcesses().Any(p => p.Handle == foreground);
         Topmost = !_menuOpen && _manager?.IsActive != true && (_pin == Pin.Always || _pin == Pin.Ked && ked);
         if (_menuOpen || IsPointerOver ) _lastHover = Environment.TickCount64;

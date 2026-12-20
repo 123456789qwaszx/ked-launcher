@@ -85,12 +85,13 @@ internal sealed class WorkspaceWire(string session, string role, string target)
 
     internal async Task Serve(string[] features, Func<WorkspaceCall, Task<string>> run, CancellationToken stop)
     {
+        // 대기 소켓을 유지해 직전 응답 직후 도착한 다음 연결을 잃지 않는다.
+        using var pipe = new NamedPipeServerStream(Pipe, PipeDirection.InOut, 1, PipeTransmissionMode.Byte,
+            PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
         while (!stop.IsCancellationRequested)
         {
             try
             {
-                using var pipe = new NamedPipeServerStream(Pipe, PipeDirection.InOut, 1, PipeTransmissionMode.Byte,
-                    PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
                 await pipe.WaitForConnectionAsync(stop).ConfigureAwait(false);
                 using var limit = CancellationTokenSource.CreateLinkedTokenSource(stop);
                 limit.CancelAfter(10000);
@@ -108,6 +109,11 @@ internal sealed class WorkspaceWire(string session, string role, string target)
             catch (Exception e) when (Recoverable(e))
             {
                 if (!stop.IsCancellationRequested) await Task.Delay(50).ConfigureAwait(false);
+            }
+            finally
+            {
+                try { pipe.Disconnect(); }
+                catch (Exception e) when (Recoverable(e)) { }
             }
         }
     }
