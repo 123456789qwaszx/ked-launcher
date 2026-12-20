@@ -221,4 +221,14 @@ public sealed class DistributionTests : IDisposable
         Assert.Empty(Directory.GetFiles(temp.Root, "*.part"));
         Assert.False(File.Exists(Path.Combine(temp.Root, "실패.zip")));
     }
+
+    [Fact]
+    public void RegistrationWarningIsSpecificToTheAffectedBuild()
+    {
+        const string name = "Player/KedPlayer_Data/Managed/Assembly-CSharp.dll";
+        const string old = "dbccfa3faae05fe53fe7feb6381f8fb58e00e424707dba0624b6cfd97c404053";
+        Assert.True(LauncherSession.ChangesPlayerRegistration(name, old));
+        Assert.False(LauncherSession.ChangesPlayerRegistration(name, new string('0', 64)));
+        Assert.False(LauncherSession.ChangesPlayerRegistration("Content/example", old));
+    }
 }

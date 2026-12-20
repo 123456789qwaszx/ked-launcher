@@ -12,6 +12,13 @@ public sealed record DistributionReview(string Project, string Story, bool AllAs
 
 public sealed partial class LauncherSession
 {
+    // 배포된 0.6.0은 시작 프로그램의 등록 생략 요청을 읽지 않는다.
+    // 같은 버전의 수정 빌드와 구분하기 위해 확인된 관리 어셈블리만 식별한다.
+    internal static bool ChangesPlayerRegistration(string name, string digest) =>
+        name.StartsWith("Player/", StringComparison.Ordinal) &&
+        name.EndsWith("_Data/Managed/Assembly-CSharp.dll", StringComparison.OrdinalIgnoreCase) &&
+        digest.Equals("dbccfa3faae05fe53fe7feb6381f8fb58e00e424707dba0624b6cfd97c404053", StringComparison.OrdinalIgnoreCase);
+
     private sealed record ExportFile(string Source, string Name, string Hash, long Size);
     private sealed record ExportPlan(DistributionReview Review, PlayerTemplate Player, string Run, ExportFile[] Files);
 
@@ -81,6 +88,8 @@ public sealed partial class LauncherSession
             throw new InvalidDataException("Windows에서 이름이 겹치는 파일이 있습니다.");
         if (player.ExeSha256 != null && files.Single(f => f.Name == "Player/" + run).Hash != player.ExeSha256)
             throw new InvalidDataException("Player가 바뀌었습니다.");
+        if (files.Any(f => ChangesPlayerRegistration(f.Name, f.Hash)))
+            data.Warnings.Add("Player 0.6.0 · 수신자 PC의 공용 Player 경로가 바뀔 수 있습니다. 배포 전 등록 생략을 지원하는 빌드로 교체하세요.");
         string revision = CastingFile.Hash(JsonSerializer.SerializeToUtf8Bytes(new
         {
             view.Name,
