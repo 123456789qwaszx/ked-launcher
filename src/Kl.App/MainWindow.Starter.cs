@@ -26,7 +26,7 @@ public sealed partial class MainWindow
         var problem = session.PlayerProblem(template);
         var picker = Look.PaintCombo(new ComboBox
         {
-            ItemsSource = new[] { "기본 비주얼 노벨  ·  별이 그려진 편지" },
+            ItemsSource = new[] { "정통 비주얼 노벨  ·  별이 그려진 편지" },
             SelectedIndex = 0, HorizontalAlignment = HorizontalAlignment.Stretch, IsEnabled = problem == null
         });
         var play = new CheckBox { Content = "만든 뒤 바로 실행", Foreground = Look.Text, IsChecked = true };

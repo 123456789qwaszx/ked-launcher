@@ -102,10 +102,12 @@ public sealed partial class LauncherSession
             foreach (string name in new[] { "UnityCrashHandler64.exe", "GameAssembly.dll", "baselib.dll", "WinPixEventRuntime.dll" })
                 if (File.Exists(ContentUnit.Resolve(folder, name))) files.Add(name);
             if (!requiredOnly)
-            foreach (string directory in new[] { data, "MonoBleedingEdge", "D3D12" })
-                foreach (var path in DistributionStory.Walk(folder, directory))
-                    if (!path.EndsWith(".pdb", StringComparison.OrdinalIgnoreCase) &&
-                        !path.EndsWith(".log", StringComparison.OrdinalIgnoreCase)) files.Add(path);
+            {
+                foreach (string directory in new[] { data, "MonoBleedingEdge", "D3D12" })
+                    foreach (var path in DistributionStory.Walk(folder, directory))
+                        if (!path.EndsWith(".pdb", StringComparison.OrdinalIgnoreCase) &&
+                            !path.EndsWith(".log", StringComparison.OrdinalIgnoreCase)) files.Add(path);
+            }
             if (!files.Contains("GameAssembly.dll"))
             {
                 files.Add("MonoBleedingEdge/EmbedRuntime/mono-2.0-bdwgc.dll");

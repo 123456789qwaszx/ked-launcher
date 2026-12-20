@@ -18,7 +18,7 @@ public sealed partial class MainWindow
         string folder = bench.Project.Folder;
         var button = Look.Paint(new Button
         {
-            Height = 44, MinWidth = 160, Padding = new Thickness(22, 0),
+            Name = "GameCommand", Height = 44, MinWidth = 160, Padding = new Thickness(22, 0),
             FontSize = 15, FontWeight = FontWeight.Bold,
             HorizontalContentAlignment = HorizontalAlignment.Center
         }, ButtonKind.Primary);
@@ -34,8 +34,8 @@ public sealed partial class MainWindow
             showing = busy;
             button.Content = busy ? "게임 창 보기" : "게임 실행";
             button.IsEnabled = busy || bench.Play.CanPlay;
-            note.Text = busy ? "게임이 열려 있습니다. 작업하던 이야기로 돌아가려면 스토리 탭을 선택하세요."
-                : bench.Play.CanPlay ? "별도 창에서 시작합니다. 선택한 이야기로 바로 가려면 미리보기를 누르세요."
+            note.Text = busy ? "게임 창 보기는 현재 화면을 유지합니다. 미리보기는 선택한 이야기를 처음부터 재생합니다."
+                : bench.Play.CanPlay ? "게임 실행은 별도 창에서 타이틀을 엽니다. 미리보기는 선택한 이야기부터 시작합니다."
                 : bench.Play.Sub;
         }
         _refreshGame = Refresh;

@@ -90,7 +90,7 @@ public sealed partial class MainWindow
         _trialRow.IsVisible = _editing != null;
         _applyText.IsEnabled = _editing == current && current.CanReplace;
         _tryText.IsVisible = _editing == null && current.CanReplace;
-        _openReading.Content = current.Line == null ? "스토리 열기" : "스토리에서 보기";
+        _openReading.Content = current.Line == null ? "스토리 열기" : "스토리에서 고치기";
         _where.Foreground = current.Line == null ? Look.Dim : Look.Text;
         _where.Text = _editing != null && _editing != current
             ? "표시된 줄이 바뀌었습니다. 이전 문구를 새 줄에 적용할 수 없습니다."

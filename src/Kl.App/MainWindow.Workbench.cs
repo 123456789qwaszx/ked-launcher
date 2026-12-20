@@ -40,17 +40,24 @@ public sealed partial class MainWindow
         var header = new StackPanel
         {
             Spacing = _narrow ? 12 : Look.SectionGap, Margin = new Thickness(40, _narrow ? 8 : 18, 40, 0),
-            Children = { BuildWorkbenchHead(bench), BuildStoryToolbar(bench) },
+            Children = { BuildWorkbenchHead(bench) },
         };
-        // 긴 목록에서도 전환한 이야기와 실행 버튼이 바로 보이도록 상단을 고정한다.
+        var toolbar = BuildStoryToolbar(bench);
         var page = new StackPanel { Spacing = Look.SectionGap };
 #if K05_MODULES
         if (bench.Current != null)
         {
-            var toolbar = header.Children[1];
-            header.Children.RemoveAt(1);
             page.Children.Add(GameTemplates(bench));
             page.Children.Add(toolbar);
+        }
+        else
+#endif
+            header.Children.Add(toolbar);
+#if K05_MODULES
+        if (_session.IsStudioBundle && bench.Current != null)
+        {
+            if (hasOthers) page.Children.Add(BuildStories(bench));
+            return WorkbenchPage(bench, header, page);
         }
 #endif
         Control tools = BuildProjectTools(bench);
@@ -90,6 +97,11 @@ public sealed partial class MainWindow
             page.Children.Add(columns);
         }
 
+        return WorkbenchPage(bench, header, page);
+    }
+
+    private Control WorkbenchPage(WorkbenchView bench, StackPanel header, StackPanel page)
+    {
         ScrollViewer scroll = Page(page, top: _narrow ? 12 : Look.SectionGap);
         scroll.Tag = bench.Project.Folder;
         if (_body.Child is DockPanel previous && previous.Children.LastOrDefault() is ScrollViewer old && Equals(old.Tag, scroll.Tag))
@@ -149,40 +161,49 @@ public sealed partial class MainWindow
             ? "외부 플레이어" + (project.Player is null ? "" : $" · 요구 {project.Player}")
             : match?.Label ?? (_session.InstalledPlayer is { } v ? $"플레이어 {v}" : "플레이어 설치");
 #if K05_MODULES
-        player = _session.PlaybackStatus(project).Problem == null ? "사용 가능" : "확인 필요";
-#endif
+        bool warn = _session.PlaybackStatus(project).Problem != null;
+        player = warn ? "확인 필요" : "사용 가능";
+#else
         bool warn = !external && (match?.Ok == false || automatic && _session.InstalledPlayer is null);
+#endif
         StackPanel status = Across(8);
         status.Children.Add(Look.Dot(warn ? Look.Todo : Look.Ok, 7));
         string detail = external ? player : match?.Line ?? player;
         TextBlock info = Trim(view.AddLine(player, 12, warn ? Look.TodoText : Look.Soft), detail);
         info.MaxWidth = _narrow ? 158 : 220;
         status.Children.Add(info);
-        // 템플릿 선택은 한 곳에 둔다. 기본 Player에 문제가 있을 때만 설치 경로도 제공한다.
-        Button template = view.AddButton("Player 템플릿", () => OpenPlayers(project));
-        if (warn && automatic && _session.PlayerTool is { } tool)
-        {
-            Button versions = view.Track("도구 관리에서 확인", Look.Paint(new Button { Content = status, Padding = new Thickness(7) }, ButtonKind.Text),
-                () => { _focusTool = tool; Go(Screen.Tools); });
-            AutomationProperties.SetName(versions, $"{player} · 도구 관리에서 확인");
-            ToolTip.SetTip(versions, $"{detail} · 도구 관리에서 확인");
-            right.Children.Add(versions);
-        }
-        else
-        {
-            var label = Across(8);
+        // 묶음에서는 선택 카드에 상세 설정이 있다. 연결 문제와 외부 경로에는 별도 진입점을 남긴다.
 #if K05_MODULES
-            label.Children.Add(Look.Label("상세 설정", Look.Detail, Look.Text));
-#else
-            label.Children.Add(Look.Label("Player 템플릿", Look.Detail, Look.Text));
+        if (_session.IsStudioBundle && bench.Current != null && !warn && !external)
+            right.Children.Add(status);
+        else
 #endif
-            if (!_narrow) label.Children.Add(status);
-            else label.Children.Add(Look.Dot(warn ? Look.Todo : Look.Ok, 7));
-            template.Content = label;
-            ToolTip.SetTip(template, detail);
-            AutomationProperties.SetName(template, $"Player 템플릿 · {player}");
+        {
+            Button template = view.AddButton("Player 템플릿", () => OpenPlayers(project));
+            if (warn && automatic && _session.PlayerTool is { } tool)
+            {
+                Button versions = view.Track("도구 관리에서 확인", Look.Paint(new Button { Content = status, Padding = new Thickness(7) }, ButtonKind.Text),
+                    () => { _focusTool = tool; Go(Screen.Tools); });
+                AutomationProperties.SetName(versions, $"{player} · 도구 관리에서 확인");
+                ToolTip.SetTip(versions, $"{detail} · 도구 관리에서 확인");
+                right.Children.Add(versions);
+            }
+            else
+            {
+                var label = Across(8);
+#if K05_MODULES
+                label.Children.Add(Look.Label("상세 설정", Look.Detail, Look.Text));
+#else
+                label.Children.Add(Look.Label("Player 템플릿", Look.Detail, Look.Text));
+#endif
+                if (!_narrow) label.Children.Add(status);
+                else label.Children.Add(Look.Dot(warn ? Look.Todo : Look.Ok, 7));
+                template.Content = label;
+                ToolTip.SetTip(template, detail);
+                AutomationProperties.SetName(template, $"Player 템플릿 · {player}");
+            }
+            right.Children.Add(template);
         }
-        right.Children.Add(template);
         Button folder = view.AddButton("탐색기에서 보기", () => ShowFolder(project.Folder));
         StackPanel folderLabel = Across(7);
         folderLabel.Children.Add(Look.Icon(Look.FolderIcon, Look.Soft, 17));
@@ -250,21 +271,18 @@ public sealed partial class MainWindow
         };
 
         StackPanel actions = Across(8);
-        foreach (WorkbenchTool tool in bench.Tools.Where(t => t.Role is ToolsFile.WriterRole or ToolsFile.StagerRole))
+#if K05_MODULES
+        if (_session!.IsStudioBundle)
         {
-            if (tool.Role == ToolsFile.StagerRole)
-            {
-                Button cast = StoryAction("캐릭터·배경 설정", current.Manuscript != null);
-                ToolTip.SetTip(cast, current.Manuscript != null ? "대사에 캐릭터를 연결하고 장면별 배경과 음악을 설정합니다." : "원고 한 개가 있는 이야기를 선택하세요.");
-                actions.Children.Add(_toolRow.Track("캐릭터·배경 설정", cast, () => OpenCasting(bench)));
-            }
-            bool choose = bench.Choices(tool.Role).Count > 1;
-            string label = tool.Role == ToolsFile.StagerRole && current is { HasStaging: false, CanStage: true } ? "연출 시작" : tool.Label;
-            if (!tool.Installed && (tool.Problem == null || choose))
-                label = tool.Role == ToolsFile.WriterRole ? "시나리오 도구 설치" : "연출 도구 설치";
-            Button button = StoryAction(label, tool.Problem is null || choose, dropdown: choose && tool.Installed);
-            ToolTip.SetTip(button, choose ? tool.Sub : tool.Problem ?? tool.Sub);
-            actions.Children.Add(_toolRow.Track(tool.Label, button, () => OpenTool(bench, tool, button)));
+            foreach (var (tabName, screen) in new[] { ("스토리", Screen.ModuleDirector), ("리소스", Screen.ModuleAssets), ("연출", Screen.ModuleTools) })
+                actions.Children.Add(_toolRow.Track(tabName, StoryAction(tabName, true), () => Navigate(screen)));
+            var cast = StoryAction("캐릭터·배경 설정", current.Manuscript != null);
+            actions.Children.Add(_toolRow.Track("캐릭터·배경 설정", cast, () => OpenCasting(bench)));
+        }
+        else
+#endif
+        {
+            AddIndependentActions(bench, current, actions);
         }
 
         Button play = StoryAction("미리보기", bench.Play.CanPlay, primary: true);
@@ -284,6 +302,26 @@ public sealed partial class MainWindow
             Background = Look.Tile, Padding = new Thickness(_narrow ? 16 : 20, 14),
             BorderBrush = Look.TileLine, BorderThickness = new Thickness(0, 1), Child = panel,
         };
+    }
+
+    private void AddIndependentActions(WorkbenchView bench, ProjectStory current, StackPanel actions)
+    {
+        foreach (WorkbenchTool tool in bench.Tools.Where(t => t.Role is ToolsFile.WriterRole or ToolsFile.StagerRole))
+        {
+            if (tool.Role == ToolsFile.StagerRole)
+            {
+                Button cast = StoryAction("캐릭터·배경 설정", current.Manuscript != null);
+                ToolTip.SetTip(cast, current.Manuscript != null ? "대사에 캐릭터를 연결하고 장면별 배경과 음악을 설정합니다." : "원고 한 개가 있는 이야기를 선택하세요.");
+                actions.Children.Add(_toolRow.Track("캐릭터·배경 설정", cast, () => OpenCasting(bench)));
+            }
+            bool choose = bench.Choices(tool.Role).Count > 1;
+            string label = tool.Role == ToolsFile.StagerRole && current is { HasStaging: false, CanStage: true } ? "연출 시작" : tool.Label;
+            if (!tool.Installed && (tool.Problem == null || choose))
+                label = tool.Role == ToolsFile.WriterRole ? "시나리오 도구 설치" : "연출 도구 설치";
+            Button button = StoryAction(label, tool.Problem is null || choose, dropdown: choose && tool.Installed);
+            ToolTip.SetTip(button, choose ? tool.Sub : tool.Problem ?? tool.Sub);
+            actions.Children.Add(_toolRow.Track(tool.Label, button, () => OpenTool(bench, tool, button)));
+        }
     }
 
     private Button StoryAction(string label, bool enabled, bool primary = false, bool dropdown = false)

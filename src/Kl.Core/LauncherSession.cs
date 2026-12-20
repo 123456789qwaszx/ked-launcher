@@ -760,7 +760,7 @@ public sealed partial class LauncherSession
         ? Path.GetRelativePath(_paths.Root, Path.Combine(_paths.VersionDirectory(player, version), SampleFolderName))
         : null;
 
-    private bool IsStudioBundle => File.Exists(Path.Combine(_paths.Root, "studio", "first-sample"));
+    public bool IsStudioBundle => File.Exists(Path.Combine(_paths.Root, "studio", "first-sample"));
 
     /// <summary>기본 묶음의 첫 실행에서만 작업 사본을 준비한다. 상태를 읽지 못한 경우에도 기존 선택을 존중한다.</summary>
     public ProjectRead? OpenInitialSample()

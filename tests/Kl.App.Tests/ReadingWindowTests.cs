@@ -66,7 +66,7 @@ public sealed partial class ProjectWindowTests
                 }
 
                 Send(1, ticket[2]);
-                Assert.True(Find("스토리에서 보기").IsEffectivelyVisible);
+                Assert.True(Find("스토리에서 고치기").IsEffectivelyVisible);
                 Find("문구 시험").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 Update();
                 var box = window.GetVisualDescendants().OfType<TextBox>().Single(b => b.PlaceholderText?.StartsWith("화면에서만") == true);

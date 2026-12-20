@@ -76,7 +76,7 @@ public sealed class PlayerLink(IProcessStarter starter)
         return false;
     }
 
-    internal bool Busy(string project) => IsRunning(project) || Starting(Path.GetFullPath(project));
+    internal bool Busy(string project) => Starting(Path.GetFullPath(project)) || IsRunning(project);
 
     /// <summary>
     /// 그 프로젝트의 플레이어가 켜져 있는가 — 잠금 파일을 누가 쥐고 있는가. 있는 파일을 쓰기로 열어 보고 곧바로 닫는다:
