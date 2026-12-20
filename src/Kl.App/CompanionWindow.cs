@@ -1,0 +1,139 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Threading;
+using Kl.Core;
+
+namespace Kl.App;
+
+internal sealed partial class CompanionWindow : Window
+{
+    private readonly LauncherSession _session;
+    private MainWindow? _manager;
+    private readonly TextBlock _note = Look.Label("", 12, Look.Dim);
+    private readonly Button _game, _project;
+    private readonly StackPanel _commands = new() { Orientation = Orientation.Horizontal, Spacing = 5 };
+    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(650) };
+    private GameState _state;
+    private string? _folder;
+    private bool _folded;
+
+    internal CompanionWindow(LauncherSession session, bool manage = false)
+    {
+        _session = session;
+        Title = "KED Studio";
+        Background = Look.Nav;
+        CanResize = false;
+        SizeToContent = SizeToContent.WidthAndHeight;
+        WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        _project = Add("작품", Manage);
+        _project.MaxWidth = 174;
+        _game = Add("게임 열기", () => Play(), true);
+        Add("관리", Manage);
+        var settings = Add("•••", () => { });
+        var menu = new ContextMenu();
+        foreach (var (title, mode) in new[] { ("시작 시 게임 실행", "game"), ("관리로 시작", "manage"), ("기존 방식으로 시작", "classic") })
+        {
+            var item = new MenuItem { Header = title };
+            item.Click += (_, _) => SaveStart(mode, title);
+            menu.Items.Add(item);
+        }
+        settings.Click += (_, _) => menu.Open(settings);
+        _toggle = Add("접기", Fold);
+        Add("종료", Close);
+        _note.MaxWidth = 420;
+        _note.TextTrimming = TextTrimming.CharacterEllipsis;
+        Content = new StackPanel { Margin = new Thickness(9, 7), Spacing = 5, Children = { _commands, _note } };
+        Opened += (_, _) =>
+        {
+            _session.ObservePlayer(true);
+            if (manage) { Refresh(); Manage(); }
+            else Play(true);
+            _timer.Start();
+        };
+        _timer.Tick += (_, _) => Refresh();
+        Closed += (_, _) => { _timer.Stop(); _session.ObservePlayer(false); _manager?.Close(); };
+    }
+
+    protected override Type StyleKeyOverride => typeof(Window);
+
+    private Button Add(string label, Action run, bool primary = false)
+    {
+        var button = Look.Paint(new Button { Content = label, Padding = new Thickness(10, 5), MinHeight = 31 },
+            primary ? ButtonKind.Primary : ButtonKind.Text);
+        button.Click += (_, _) => run();
+        _commands.Children.Add(button);
+        return button;
+    }
+
+    private void Note(string text)
+    {
+        _note.Text = text;
+        ToolTip.SetTip(_note, text);
+    }
+
+    private void Play(bool initial = false)
+    {
+        var result = _session.EnterGame(initial);
+        Refresh();
+        Note(result.Note);
+    }
+
+    private void Refresh()
+    {
+        var project = _session.Project()?.Project;
+        var state = project == null ? GameState.Closed : _session.InspectGame(project.Folder);
+        if (_folder == project?.Folder && _state == state && _note.Text?.Length > 0) return;
+        _folder = project?.Folder;
+        _project.Content = (project?.Name ?? "작품 선택") + " ▾";
+        _game.Content = state == GameState.Closed ? "게임 열기" : "게임으로";
+        Note(state switch
+        {
+            GameState.Starting => "실행 요청 중", GameState.Running => "실행 중",
+            GameState.Unknown => "외부 게임 확인 필요 · Alt+Tab으로 전환",
+            _ => project == null ? "관리에서 작품을 선택하세요." : "게임 종료 · 다시 열 수 있습니다."
+        });
+        _state = state;
+    }
+
+    private void Manage()
+    {
+        if (_manager == null)
+        {
+            _manager = new MainWindow(_session, null, false, companion: true);
+            _manager.Closed += (_, _) => { _manager = null; Refresh(); };
+            _manager.Show();
+        }
+        _manager.Activate();
+    }
+
+    private void Fold()
+    {
+        _folded = !_folded;
+        foreach (var control in _commands.Children) control.IsVisible = !_folded || control == _toggle;
+        _toggle.Content = _folded ? "KED  펼치기" : "접기";
+        _note.IsVisible = !_folded;
+    }
+    private readonly Button _toggle;
+
+    private void SaveStart(string mode, string title)
+    {
+        try
+        {
+            Directory.CreateDirectory(WorkspaceStart.Local);
+            File.WriteAllText(WorkspaceStart.ModeFile, mode);
+            Note("다음 실행 · " + title);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Note("시작 설정을 저장하지 못했습니다."); }
+    }
+
+    internal void ReturnToGame()
+    {
+        if (_folded) Fold();
+        WindowState = WindowState.Normal;
+        Activate();
+        if (_folder != null && _session.InspectGame(_folder) == GameState.Running)
+            Note(_session.ShowGame(_folder));
+    }
+}

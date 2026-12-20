@@ -49,3 +49,7 @@ dotnet test KedLauncher.sln -c Release --no-build
 - [`docs/GUIDE.md`](docs/GUIDE.md) — 처음 쓰는 사람의 안내(런처 · 프로젝트 · 플레이어)
 - [`docs/PLAN.md`](docs/PLAN.md) — 무엇을 왜 · 정한 것 · 단계와 지금
 - [`docs/SPEC.md`](docs/SPEC.md) — 릴리스의 약속(`release.json`) · 런처의 폴더 · 동작 · 화면 · 시험
+
+### 게임 우선 시작
+
+`KedLauncher --workspace`는 선택한 작품의 타이틀과 작은 도구 모음을 엽니다. 최초 Studio 묶음에서는 작업용 견본 사본을 사용합니다. **게임으로**는 이미 연 게임 창으로 돌아갑니다. 대상 창을 확인하지 못하면 Alt+Tab으로 전환하세요. **관리**에서 작품과 Player를 확인할 수 있습니다. **•••**에서 다음 실행 방식을 정합니다. 명령줄의 `--manage`와 `--classic`은 각각 관리와 기존 화면으로 시작합니다. 설정을 바꾸기 전에는 기존 시작 방식을 유지합니다.

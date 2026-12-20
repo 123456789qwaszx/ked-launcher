@@ -38,6 +38,7 @@ internal enum Screen
 public sealed partial class MainWindow : Window
 {
     private readonly LauncherSession? _session;
+    private readonly bool _companion;
     private readonly bool _refreshOnOpen;
     private readonly Border _body = new();
     private readonly TextBlock _status = new() { FontSize = 12, Foreground = Look.Dim, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
@@ -63,11 +64,12 @@ public sealed partial class MainWindow : Window
     {
     }
 
-    internal MainWindow(LauncherSession? session, string? startProblem, bool refreshOnOpen)
+    internal MainWindow(LauncherSession? session, string? startProblem, bool refreshOnOpen, bool companion = false)
     {
         _session = session;
+        _companion = companion;
 #if K05_MODULES
-        startProblem ??= session?.OpenInitialSample()?.Problem;
+        if (!companion) startProblem ??= session?.OpenInitialSample()?.Problem;
 #endif
         _refreshOnOpen = refreshOnOpen && startProblem == null;
 
@@ -165,7 +167,7 @@ public sealed partial class MainWindow : Window
         Go(screen);
     }
 
-    private static LauncherSession? OpenSession(out string? problem)
+    internal static LauncherSession? OpenSession(out string? problem)
     {
         try
         {
@@ -202,7 +204,7 @@ public sealed partial class MainWindow : Window
         shell.Children.Add(nav);
 #if K05_MODULES
         if (_session != null) shell.Children.Add(ProjectBar());
-        BuildReadingBar(shell);
+        if (!_companion) BuildReadingBar(shell);
 #endif
         shell.Children.Add(_body);
         return shell;
@@ -351,7 +353,7 @@ public sealed partial class MainWindow : Window
 
 #if K05_MODULES
         RefreshProjectBar();
-        RefreshReading();
+        if (!_companion) RefreshReading();
 #endif
         _signature = Signature();
         PaintNav();

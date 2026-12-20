@@ -156,6 +156,12 @@ public sealed partial class MainWindow
 
     private bool ShowModule()
     {
+        if (_companion)
+        {
+            foreach (var name in new[] { "리소스", "스토리", "연출" }) _navButtons[name].IsEnabled = false;
+            if (_screen is Screen.ModuleDirector or Screen.ModuleTools or Screen.ModuleAssets) _screen = Screen.Workbench;
+            return false;
+        }
         var bench = _session!.Workbench();
         foreach (var name in new[] { "리소스", "스토리", "연출" }) _navButtons[name].IsEnabled = bench != null;
         var project = bench == null ? null : new Project(bench.Project.Folder, bench.Current?.Name);

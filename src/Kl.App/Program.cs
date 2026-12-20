@@ -14,6 +14,8 @@ internal static class Program
 
         try
         {
+            using var claim = WorkspaceStart.Claim(out bool first);
+            if (!first) { WorkspaceStart.Return(); return 0; }
             BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
             return 0;
         }
