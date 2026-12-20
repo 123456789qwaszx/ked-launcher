@@ -110,6 +110,43 @@ public sealed partial class ProjectWindowTests
     }
 
     [Fact]
+    public async Task 게임을_실행하는_동안_다른_판을_고르다_닫아도_선택과_세이브를_지킨다()
+    {
+        using Bench bench = new();
+        var session = bench.Open();
+        string folder = FakeProject.Make(bench.Work, player: "0.1");
+        FakeProject.AddStory(folder, "intro", game: true);
+        await bench.InstallAsync(session, Player, "Player", "0.1.0");
+        await bench.InstallAsync(session, Player, "Player", "0.2.0");
+        var project = session.OpenProject(folder).Project!;
+        var template = session.ProjectPlayers(project).Items.Single(c => c.Template.Version == "0.2.0").Template;
+        Assert.Null(session.SelectPlayer(project, session.SelectedPlayer(project), template));
+        var before = session.SelectedPlayer(project);
+        string save = Path.Combine(folder, "save.json");
+        File.WriteAllText(save, "keep");
+        Assert.True(session.Play("intro").Ok);
+        HeadlessUi.Run(() =>
+        {
+            var window = new MainWindow(session, null, false);
+            window.Show();
+            try
+            {
+                window.WorkbenchHead.Click("Player 템플릿");
+                var dialog = window.Players!;
+                dialog.Rows.Single(r => r.Tool.Contains("@0.1.0")).Click("사용");
+                Assert.True(dialog.IsVisible);
+                dialog.Actions.Click("닫기");
+                Dispatcher.UIThread.RunJobs();
+                Assert.Equal(before, session.SelectedPlayer(project));
+                Assert.Equal(folder, session.Project()!.Project!.Folder);
+                Assert.Equal("keep", File.ReadAllText(save));
+                Assert.Single(bench.Starter.Started);
+            }
+            finally { window.Close(); }
+        });
+    }
+
+    [Fact]
     public async Task 작품별로_Player를_고정하고_기본값으로_돌린다()
     {
         using Bench bench = new();
@@ -704,7 +741,11 @@ public sealed partial class ProjectWindowTests
                 Assert.Equal("견본 작품 — 열기 완료", window.StatusText);
                 Assert.Equal("견본 작품", window.WorkbenchHead.Lines[0]);
                 Assert.DoesNotContain(ProjectRow.ShortPath(project, 72), window.WorkbenchHead.Lines);
+#if K05_MODULES
+                Assert.Contains("사용 가능", window.WorkbenchHead.Lines);
+#else
                 Assert.Contains("플레이어 0.1.0 · 호환", window.WorkbenchHead.Lines);
+#endif
 
                 Assert.Equal("dune_bazaar", window.ToolRow.Lines[0]);
                 CardView second = Assert.Single(window.StoryViews);
@@ -889,7 +930,11 @@ public sealed partial class ProjectWindowTests
             try
             {
                 window.OpenProjectFolder(project);
+#if K05_MODULES
+                Assert.Contains("확인 필요", window.WorkbenchHead.Lines);
+#else
                 Assert.Contains("플레이어 설치 · 0.2 필요", window.WorkbenchHead.Lines);
+#endif
 
                 Assert.Empty(window.StoryViews);
                 CardView story = window.ToolRow;
@@ -922,7 +967,11 @@ public sealed partial class ProjectWindowTests
                 // 다시 켜면 마지막 작업대다.
                 Assert.Equal(Screen.Workbench, window.Screen);
                 Assert.Equal("지어낸 작품", window.WorkbenchHead.Lines[0]);
+#if K05_MODULES
+                Assert.Contains("확인 필요", window.WorkbenchHead.Lines);
+#else
                 Assert.Contains("플레이어 0.1.0 · 0.2 필요", window.WorkbenchHead.Lines);
+#endif
                 RenderShots.Save(window, "workbench-player-old");
                 window.WorkbenchHead.Click("도구 관리에서 확인");
                 Assert.Equal(Screen.Tools, window.Screen);
@@ -1005,7 +1054,11 @@ public sealed partial class ProjectWindowTests
                 Assert.Empty(window.StoryViews);
                 Assert.Contains(window.WorkbenchHead.Lines, line => line.StartsWith("아직 이야기가 없습니다"));
                 Assert.DoesNotContain("견본", window.WorkbenchHead.Lines);
+#if K05_MODULES
+                Assert.Contains("사용 가능", window.WorkbenchHead.Lines);
+#else
                 Assert.Contains("플레이어 0.1.0 · 호환", window.WorkbenchHead.Lines);
+#endif
 
                 // 목록 — 마지막에 연 것이 맨 앞. 견본 줄에는 딱지가 붙고, 견본이 목록에 있으면 「견본 열기」는 서지 않는다.
                 window.Go(Screen.Projects);

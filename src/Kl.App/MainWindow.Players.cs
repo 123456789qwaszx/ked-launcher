@@ -11,10 +11,10 @@ public sealed partial class MainWindow
 {
     internal PlayerDialog? Players { get; private set; }
 
-    private async void OpenPlayers(ProjectView project)
+    private async void OpenPlayers(ProjectView project, PlayerTemplate? focus = null)
     {
         if (Players != null || _session == null) return;
-        Players = new PlayerDialog(_session, project);
+        Players = new PlayerDialog(_session, project, focus);
         var message = await Players.ShowDialog<string?>(this);
         Players = null;
         if (IsVisible && _screen == Screen.Workbench)
@@ -63,7 +63,7 @@ internal sealed class PlayerDialog : Window
         }
     }
 
-    internal PlayerDialog(LauncherSession session, ProjectView project)
+    internal PlayerDialog(LauncherSession session, ProjectView project, PlayerTemplate? focus = null)
     {
         _session = session;
         _project = project;
@@ -91,7 +91,7 @@ internal sealed class PlayerDialog : Window
         page.Children.Add(bottom);
         page.Children.Add(new ScrollViewer { Content = _list });
         _list.Children.Add(Actions.AddButton("런처 기본값 사용", () => Choose(null)));
-        LoadChoices();
+        LoadChoices(focus);
         AddRegistration();
     }
 
@@ -101,26 +101,32 @@ internal sealed class PlayerDialog : Window
         else Close($"{template?.Label ?? "기본 Player"}로 재생합니다.");
     }
 
-    private void LoadChoices()
+    internal static string Features(PlayerTemplate template)
+    {
+        var status = new PlayerStatus(template, template.Label, null);
+        string Info(PlayerFeature feature) => status.Support(feature) switch
+        {
+            FeatureSupport.Supported => "지원",
+            FeatureSupport.Unsupported => "미지원",
+            _ => "미확인"
+        };
+        return $"인물 확인 {Info(PlayerFeature.Stand)}  ·  줄 미리보기 {Info(PlayerFeature.PreviewLine)}";
+    }
+
+    private void LoadChoices(PlayerTemplate? focus)
     {
         var choices = _session.ProjectPlayers(_project);
         foreach (var problem in choices.Problems) _list.Children.Add(Actions.AddLine(problem, Look.Detail, Look.TodoText));
         if (choices.Items.Count == 0)
             _list.Children.Add(Actions.AddLine("도구 관리에서 Player를 설치하거나 보관함에서 Player 명세를 작품에 꺼내세요.", Look.Detail, Look.Soft));
-        foreach (var (template, problem) in choices.Items)
+        foreach (var (template, problem) in choices.Items.OrderByDescending(item => item.Template == focus))
         {
             var row = new CardView(template.Unit.Target);
             Rows.Add(row);
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
             var line = row.AddLine(problem ?? $"프로젝트 {template.ProjectVersion} 호환", Look.Detail, problem == null ? Look.Soft : Look.TodoText);
-            var status = new PlayerStatus(template, template.Label, problem);
-            string Info(PlayerFeature feature) => status.Support(feature) switch
-            {
-                FeatureSupport.Supported => "지원",
-                FeatureSupport.Unsupported => "미지원",
-                _ => "미확인"
-            };
-            string features = $"인물 확인 {Info(PlayerFeature.Stand)}  ·  줄 미리보기 {Info(PlayerFeature.PreviewLine)}";
+            string features = Features(template);
+            bool active = _session.PlaybackStatus(_project).Template == template;
             var apply = row.AddButton("사용", () => Choose(template), ButtonKind.Primary);
             apply.IsEnabled = problem == null;
             if (template.Id == PlayerTemplate.BuiltIn)
@@ -140,7 +146,7 @@ internal sealed class PlayerDialog : Window
             {
                 Margin = new Thickness(12),
                 Children = { buttons, new StackPanel { Spacing = 4, Children = {
-                    row.AddLine(template.Label, Look.BodySize, Look.Text, FontWeight.SemiBold), line,
+                    row.AddLine((active ? "선택됨 · " : "") + template.Label, Look.BodySize, Look.Text, FontWeight.SemiBold), line,
                     row.AddLine(features, Look.Detail, Look.Soft) } } }
             }, Look.Panel);
             _list.Children.Add(row.Root);

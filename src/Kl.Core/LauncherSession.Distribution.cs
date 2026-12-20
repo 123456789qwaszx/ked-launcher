@@ -87,7 +87,7 @@ public sealed partial class LauncherSession
         return new(review, player, run, [.. files]);
     }
 
-    private static string[] RuntimeFiles(string folder, string run, PlayerTemplate player, SortedSet<string> warnings)
+    private static string[] RuntimeFiles(string folder, string run, PlayerTemplate player, SortedSet<string> warnings, bool requiredOnly = false)
     {
         ContentUnit.CheckPath(run);
         ContentUnit.RejectLink(folder);
@@ -101,6 +101,7 @@ public sealed partial class LauncherSession
             files.Add(data + "/globalgamemanagers");
             foreach (string name in new[] { "UnityCrashHandler64.exe", "GameAssembly.dll", "baselib.dll", "WinPixEventRuntime.dll" })
                 if (File.Exists(ContentUnit.Resolve(folder, name))) files.Add(name);
+            if (!requiredOnly)
             foreach (string directory in new[] { data, "MonoBleedingEdge", "D3D12" })
                 foreach (var path in DistributionStory.Walk(folder, directory))
                     if (!path.EndsWith(".pdb", StringComparison.OrdinalIgnoreCase) &&

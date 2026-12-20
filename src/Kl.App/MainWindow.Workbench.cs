@@ -41,6 +41,15 @@ public sealed partial class MainWindow
         };
         // 긴 목록에서도 전환한 이야기와 실행 버튼이 바로 보이도록 상단을 고정한다.
         var page = new StackPanel { Spacing = Look.SectionGap };
+#if K05_MODULES
+        if (bench.Current != null)
+        {
+            var toolbar = header.Children[1];
+            header.Children.RemoveAt(1);
+            page.Children.Add(GameTemplates(bench));
+            page.Children.Add(toolbar);
+        }
+#endif
         Control tools = BuildProjectTools(bench);
 #if K05_MODULES
         if (_narrow && hasOthers && bench.Tools.Any(t => t.Role == ToolsFile.AssetsRole))
@@ -136,6 +145,9 @@ public sealed partial class MainWindow
         string player = external
             ? "외부 플레이어" + (project.Player is null ? "" : $" · 요구 {project.Player}")
             : match?.Label ?? (_session.InstalledPlayer is { } v ? $"플레이어 {v}" : "플레이어 설치");
+#if K05_MODULES
+        player = _session.PlaybackStatus(project).Problem == null ? "사용 가능" : "확인 필요";
+#endif
         bool warn = !external && (match?.Ok == false || automatic && _session.InstalledPlayer is null);
         StackPanel status = Across(8);
         status.Children.Add(Look.Dot(warn ? Look.Todo : Look.Ok, 7));
@@ -156,7 +168,11 @@ public sealed partial class MainWindow
         else
         {
             var label = Across(8);
+#if K05_MODULES
+            label.Children.Add(Look.Label("상세 설정", Look.Detail, Look.Text));
+#else
             label.Children.Add(Look.Label("Player 템플릿", Look.Detail, Look.Text));
+#endif
             if (!_narrow) label.Children.Add(status);
             else label.Children.Add(Look.Dot(warn ? Look.Todo : Look.Ok, 7));
             template.Content = label;

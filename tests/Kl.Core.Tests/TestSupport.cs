@@ -97,6 +97,12 @@ internal static class Fake
                 Write(archive, Run, $"fake {version}");
             }
 
+            if (tool == "ked-fake-player")
+            {
+                Write(archive, "UnityPlayer.dll", "unity");
+                Write(archive, "Fake_Data/globalgamemanagers", "game");
+                Write(archive, "GameAssembly.dll", "assembly");
+            }
             Write(archive, "data/readme.txt", "곁의 파일");
 
             foreach (string entry in extraEntries)

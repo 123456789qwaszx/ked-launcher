@@ -5,6 +5,26 @@ namespace Kl.Core.Tests;
 
 public sealed partial class ProjectSessionTests
 {
+    [Theory]
+    [InlineData("UnityPlayer.dll")]
+    [InlineData("Fake_Data/globalgamemanagers")]
+    [InlineData("GameAssembly.dll")]
+    public async Task 필수_파일을_잃은_실행본은_선택과_실행을_막는다(string file)
+    {
+        using Bench bench = new();
+        var session = bench.Open();
+        var project = Game(bench, session);
+        await bench.InstallAsync(session, Player, "0.6.0");
+        var chosen = Assert.Single(session.ProjectPlayers(project).Items).Template;
+        Assert.Null(session.SelectPlayer(project, session.SelectedPlayer(project), chosen));
+        var before = session.SelectedPlayer(project);
+        File.Delete(Path.Combine(bench.Paths.VersionDirectory(Player, new(0, 6, 0)), file));
+        Assert.Contains("필수 파일", session.SelectPlayer(project, before, chosen));
+        Assert.Equal(before.Revision, session.SelectedPlayer(project).Revision);
+        Assert.False(session.Play(Tale).Ok);
+        Assert.Empty(bench.Starter.Started);
+    }
+
     private const string Tale = "비 오는 날";
     private static readonly StandTarget Figure = new("rain", "a", "02", "bridge", "sun");
 

@@ -128,6 +128,19 @@ public sealed partial class LauncherSession
     public IReadOnlyList<PlayerTemplate> InstalledTemplates() => PlayerTool is { } tool
         ? [.. _installed.List(tool).Select(i => PlayerTemplate.Standard(i.Version))] : [];
 
+    // 배포와 같은 필수 파일 목록을 쓴다. 재생 준비 중에는 전체 게임 폴더를 열거하지 않는다.
+    private static string CheckedRuntime(string path, PlayerTemplate template)
+    {
+        string folder = Path.GetDirectoryName(path)!;
+        foreach (var file in RuntimeFiles(folder, Path.GetFileName(path), template, new(StringComparer.Ordinal), requiredOnly: true))
+        {
+            var info = new FileInfo(ContentUnit.Resolve(folder, file));
+            if (!info.Exists || info.Length == 0)
+                throw new InvalidDataException($"Player 필수 파일이 없거나 비었습니다 · {file}");
+        }
+        return path;
+    }
+
     private string ResolvePlayer(PlayerTemplate template, string? wanted, bool verify)
     {
         template.Validate();
@@ -138,7 +151,7 @@ public sealed partial class LauncherSession
         {
             if (PlayerTool is { } tool && _installed.List(tool).FirstOrDefault(i => i.Version.ToString() == template.Version) is { } installed &&
                 ToolRunner.Executable(installed, out _) is { } path)
-                return path;
+                return CheckedRuntime(path, template);
             throw new InvalidDataException($"도구 관리에서 Player {template.Version}을 설치하세요.");
         }
         string link = LinkFile(template);
@@ -147,7 +160,7 @@ public sealed partial class LauncherSession
         if (file.Length > 32768 || JsonSerializer.Deserialize<LocalLink>(file, PlayerTemplate.Json) is not { } entry ||
             entry.Template != template || !File.Exists(entry.Executable) || verify && ExeHash(entry.Executable) != template.ExeSha256)
             throw new InvalidDataException("연결한 Player가 없거나 변경됐습니다. 실행 파일을 다시 확인하세요.");
-        return entry.Executable;
+        return CheckedRuntime(entry.Executable, template);
     }
 
     public string? PlayerProblem(PlayerTemplate template, string? wanted = null)
