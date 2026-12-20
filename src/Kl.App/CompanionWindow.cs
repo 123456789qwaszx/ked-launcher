@@ -12,7 +12,9 @@ internal sealed partial class CompanionWindow : Window
     private readonly LauncherSession _session;
     private MainWindow? _manager;
     private readonly TextBlock _note = Look.Label("", 12, Look.Dim);
-    private readonly Button _game, _project;
+    private readonly Button _game, _project, _locate;
+    private readonly TextBlock _position = Look.Label("", 12, Look.Soft);
+    private readonly TextBlock _save = Look.Label("", 12, Look.Soft);
     private readonly StackPanel _commands = new() { Orientation = Orientation.Horizontal, Spacing = 5 };
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(650) };
     private GameState _state;
@@ -23,10 +25,20 @@ internal sealed partial class CompanionWindow : Window
     {
         _session = session;
         session.Workspace = true;
-        session.SaveStatus += Note;
+        session.SaveStatus += ShowSave;
         session.ConfirmBackup = ConfirmBackup;
-        Closing += (_, e) => { if (_session.Saving) { e.Cancel = true; Note("저장 결과를 기다려 주세요."); } };
-        Closed += (_, _) => { session.ConfirmBackup = null; session.SaveStatus -= Note; session.StopWorkspaceSave(); };
+        Closing += (_, e) =>
+        {
+            if (_session.Saving || _session.OwnedEditor(ToolsFile.WriterRole) != null)
+            {
+                // 연결형 Director가 살아 있는 동안 저장 수신기도 유지한다.
+                e.Cancel = true;
+                if (!_folded) Fold();
+                _toggle!.Content = "KED  펼치기 · 저장 연결 유지";
+                Note("종료하려면 스토리에서 저장한 뒤 스토리 창을 닫으세요.");
+            }
+        };
+        Closed += (_, _) => { session.ConfirmBackup = null; session.SaveStatus -= ShowSave; session.StopWorkspaceSave(); };
         Title = "KED Studio";
         Background = Look.Nav;
         CanResize = false;
@@ -43,7 +55,7 @@ internal sealed partial class CompanionWindow : Window
         _project = Add("작품", Manage);
         _project.MaxWidth = 174;
         _game = Add("게임 열기", () => Play(), true);
-        Add("이 대사 고치기", Locate);
+        _locate = Add("이 대사 고치기", Locate);
         Add("스토리", () => OpenEditor(ToolsFile.WriterRole));
         Add("리소스", () => OpenEditor(ToolsFile.AssetsRole));
         Add("연출", () => OpenEditor(ToolsFile.StagerRole));
@@ -61,9 +73,12 @@ internal sealed partial class CompanionWindow : Window
         settings.Click += (_, _) => menu.Open(settings);
         _toggle = Add("접기", Fold);
         Add("종료", Close);
-        _note.MaxWidth = 420;
+        _save.IsVisible = false;
+        _save.MaxWidth = 640;
+        _save.TextWrapping = TextWrapping.Wrap;
+        _note.MaxWidth = 640;
         _note.TextTrimming = TextTrimming.CharacterEllipsis;
-        Content = new StackPanel { Margin = new Thickness(9, 7), Spacing = 5, Children = { _commands, _note } };
+        Content = new StackPanel { Margin = new Thickness(9, 7), Spacing = 5, Children = { _commands, _position, _save, _note } };
         Opened += (_, _) =>
         {
             _session.ObservePlayer(true);
@@ -85,6 +100,13 @@ internal sealed partial class CompanionWindow : Window
         button.Click += (_, _) => run();
         _commands.Children.Add(button);
         return button;
+    }
+
+    private void ShowSave(string text)
+    {
+        _save.Text = text;
+        _save.IsVisible = !_folded && text.Length > 0;
+        ToolTip.SetTip(_toggle, text);
     }
 
     private void Note(string text)
@@ -122,6 +144,12 @@ internal sealed partial class CompanionWindow : Window
     {
         var project = _session.Project()?.Project;
         var state = project == null ? GameState.Closed : _session.InspectGame(project.Folder);
+        var location = _session.PositionLabel(state);
+        _position.Text = location.Label;
+        _locate.IsEnabled = location.Available && !_locating;
+        ToolTip.SetShowOnDisabled(_locate, true);
+        ToolTip.SetTip(_locate, location.Available ? "현재 줄을 다시 확인하고 스토리에서 엽니다." : "스토리를 열고 직접 찾으세요.");
+        if (_folder != project?.Folder) ShowSave("");
         if (_folder == project?.Folder && _state == state && _note.Text?.Length > 0) return;
         _folder = project?.Folder;
         _project.Content = (project?.Name ?? "작품 선택") + " ˅";
@@ -204,6 +232,8 @@ internal sealed partial class CompanionWindow : Window
         _folded = !_folded;
         foreach (var control in _commands.Children) control.IsVisible = !_folded || control == _toggle || control == _commands.Children[0];
         _toggle.Content = _folded ? "KED  펼치기" : "접기";
+        _position.IsVisible = !_folded;
+        _save.IsVisible = !_folded && _save.Text?.Length > 0;
         _note.IsVisible = !_folded;
         Dispatcher.UIThread.Post(() => PositionBar(false));
     }

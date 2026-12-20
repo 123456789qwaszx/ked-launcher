@@ -62,6 +62,28 @@ public sealed partial class LauncherSession
         return valid;
     }
 
+    // 표시 갱신은 메모리만 읽는다. 파일과 줄은 명령 실행 때 다시 검증한다.
+    public (string Label, bool Available) PositionLabel(GameState state)
+    {
+        if (state != GameState.Running)
+            return (state switch
+            {
+                GameState.Starting => "게임 실행 요청 중",
+                GameState.Unknown => "외부 게임 · 위치 미확인",
+                _ => "게임 종료"
+            }, false);
+        if (_player.Channel is not { } channel || channel.Folder != _state.Projects.FirstOrDefault())
+            return ("게임 실행 중 · 위치 미지원 · 스토리에서 직접 찾기", false);
+        var current = channel.Read();
+        if (!current.Connected)
+            return ("게임 실행 중 · 위치 응답 없음 · 스토리에서 직접 찾기", false);
+        var report = current.Report;
+        if (report?.Line == null || report.Mode is "idle" or "error" ||
+            current.Request.Story is not { } story || _state.SelectedStory(channel.Folder) != story)
+            return ("게임 실행 중 · 현재 대사 미확인", false);
+        return ("게임 실행 중 · 위치 수신 · " + report.Line, true);
+    }
+
     public PlayerReading? CurrentReading(bool verify = false)
     {
         if (_player.Channel is not { } channel || _state.Projects.FirstOrDefault() != channel.Folder) return null;

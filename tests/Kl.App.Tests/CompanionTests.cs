@@ -49,4 +49,33 @@ public sealed partial class ProjectWindowTests
             finally { bar.Close(); }
         });
     }
+
+    [Fact]
+    public async Task ClosingToolbarKeepsDirectorSaveConnectionUntilWriterExits()
+    {
+        using Bench bench = new();
+        var session = bench.Open();
+        var root = FakeProject.Make(bench.Work);
+        FakeProject.AddStory(root, "day", staging: true, game: true);
+        session.OpenProject(root);
+        await bench.InstallAsync(session, Writer, "Story Director");
+        HeadlessUi.Run(() =>
+        {
+            var bar = new CompanionWindow(session);
+            bar.Show();
+            try
+            {
+                Assert.False(bar.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Content, "이 대사 고치기")).IsEnabled);
+                Assert.True(session.OpenTool(Kl.Core.ToolsFile.WriterRole).Ok);
+                bar.Close();
+                Assert.True(bar.IsVisible);
+                Assert.NotNull(session.OwnedEditor(Kl.Core.ToolsFile.WriterRole));
+                Assert.Contains(bar.GetVisualDescendants().OfType<Button>(), b => b.Content?.ToString()?.Contains("연결 유지") == true);
+                bar.ReturnToGame();
+                Assert.Single(bench.Starter.Started);
+            }
+            finally { bench.Starter.ExitsAtOnce = true; bar.Close(); }
+            Assert.False(bar.IsVisible);
+        });
+    }
 }

@@ -113,7 +113,11 @@ public sealed partial class LauncherSession
 
         var clock = Stopwatch.StartNew();
         if (OwnedEditor(ToolsFile.WriterRole) != editor.Process || OwnedGame(editor.Folder) == null ||
-            !PreviewLine(editor.Folder,story,line).Ok) return "previewFailed";
+            !PreviewLine(editor.Folder,story,line).Ok)
+        {
+            SaveStatus?.Invoke("저장·합성 완료 · 미리보기 요청 실패 · 게임 연결을 확인하세요.");
+            return "previewFailed";
+        }
         SaveStatus?.Invoke("저장·합성 완료 · 게임 응답 대기");
         var expected = CurrentReading()?.Request;
         while (clock.ElapsedMilliseconds < 6500 && Environment.TickCount64 < call.Deadline - 500)
