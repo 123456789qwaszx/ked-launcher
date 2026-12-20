@@ -20,6 +20,7 @@ public sealed partial class LauncherSession
     private RunResult LaunchEditor(WorkbenchView bench, WorkbenchTool button, string path)
     {
         string role = button.Role;
+        if (Saving) return new(false, "저장·합성을 마친 뒤 여세요.");
         if (OwnedEditor(role) is { } process && _editors[role].Path == path)
             return process.ShowWindow() ? new(true) : new(false, "이미 연 도구입니다. Alt+Tab으로 전환하세요.");
         if (_editors.ContainsKey(role)) return new(false, "다른 작품이나 원고가 열려 있습니다. 입력을 저장하고 먼저 닫아 주세요.");
@@ -29,10 +30,13 @@ public sealed partial class LauncherSession
         if (_starter is SystemProcessStarter && AlreadyOpen(exe))
             return new(false, "기존 도구의 작품을 확인할 수 없습니다. 작업을 저장하고 해당 창을 닫은 뒤 다시 시도하세요.");
         if (!Directory.Exists(path) && !File.Exists(path)) return new(false, "대상 파일을 다시 확인하세요.");
+        var sync = role == ToolsFile.WriterRole && bench.Current != null ?
+            new StorySync(bench.Project.Folder, bench.Current.Name) : null;
         string session = WorkspaceWire.NewId();
         var result = _starter.StartEditor(exe, picked.Directory, [path], session);
         if (result.Process == null || !result.Ok) return new(false, result.Problem ?? "도구를 실행할 수 없습니다.");
         _editors[role] = new(bench.Project.Folder, bench.Current?.Name, path, result.Process, new WorkspaceWire(session, role, path));
+        if (sync != null) ListenForSave(session,_editors[role],sync);
         return new(true);
     }
 

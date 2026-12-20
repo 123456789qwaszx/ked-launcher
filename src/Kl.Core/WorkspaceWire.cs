@@ -63,7 +63,7 @@ internal sealed class WorkspaceWire(string session, string role, string target)
 
     internal async Task<WorkspaceReply?> Send(WorkspaceCall call)
     {
-        if (call.Deadline <= Now || call.Deadline > Now + 10000) return null;
+        if (call.Deadline <= Now || call.Deadline > Now + (role == "save" ? 55000 : 10000)) return null;
         using var limit = new CancellationTokenSource(TimeSpan.FromMilliseconds(Math.Max(1, call.Deadline - Now)));
         try
         {
@@ -94,10 +94,10 @@ internal sealed class WorkspaceWire(string session, string role, string target)
             {
                 await pipe.WaitForConnectionAsync(stop).ConfigureAwait(false);
                 using var limit = CancellationTokenSource.CreateLinkedTokenSource(stop);
-                limit.CancelAfter(10000);
+                limit.CancelAfter(role == "save" ? 55000 : 10000);
                 var call = await Read<WorkspaceCall>(pipe, limit.Token).ConfigureAwait(false);
                 if (call.Version != 1 || call.Session != session || call.Role != role || call.Target != Identity(target)
-                    || !Guid.TryParseExact(call.Request, "N", out _) || call.Deadline <= Now || call.Deadline > Now + 10000
+                    || !Guid.TryParseExact(call.Request, "N", out _) || call.Deadline <= Now || call.Deadline > Now + (role == "save" ? 55000 : 10000)
                     || call.Value?.Length > 256 || call.Revision < 0) continue;
                 string result;
                 if (!_seen.Add(call.Request)) result = "duplicate";
