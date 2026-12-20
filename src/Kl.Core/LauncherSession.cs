@@ -384,6 +384,7 @@ public sealed partial class LauncherSession
 
         if (read.Project is not null)
         {
+            if (_player.Channel is { } channel && channel.Folder != project) _player.StopReading();
             _state.TouchProject(project, _clock());
         }
 
@@ -428,7 +429,11 @@ public sealed partial class LauncherSession
     public bool HasInstalledTools => _tools.Tools.Any(tool => _installed.List(tool).Count > 0);
 
     /// <summary>그 프로젝트를 목록에서 잊는다 — 폴더는 건드리지 않는다.</summary>
-    public void ForgetProject(string folder) => _state.ForgetProject(folder);
+    public void ForgetProject(string folder)
+    {
+        if (_player.Channel?.Folder == folder) _player.StopReading();
+        _state.ForgetProject(folder);
+    }
 
     public void PinProject(string folder, bool pin) => _state.PinProject(folder, pin);
 
@@ -486,7 +491,8 @@ public sealed partial class LauncherSession
 
         var target = TargetOf(project, true);
         if (target.Status.Problem is { } error) return Blocked(target, error);
-        PlayResult result = _player.PlayStory(project.Folder, story, target.Executable, pinned: true);
+        PlayResult result = _player.StudioStory(project.Folder, story, target.Executable!,
+            Track(project, target, story, null));
 
         if (result.Ok)
         {

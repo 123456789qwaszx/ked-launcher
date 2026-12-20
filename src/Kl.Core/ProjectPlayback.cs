@@ -90,7 +90,8 @@ public sealed partial class LauncherSession
             string raw = id.StartsWith("line:", StringComparison.Ordinal) ? id[5..] : id;
             if (string.IsNullOrWhiteSpace(raw) || !DistributionStory.HasUniqueLine(project, story, raw))
                 return new(PlayOutcome.Failed, "선택한 줄을 재생본에서 한 곳으로 확인할 수 없습니다. 대본 합성 상태를 확인하세요.");
-            return _player.PreviewLine(project.Folder, "line:" + raw, target.Executable!);
+            return _player.PreviewLine(project.Folder, "line:" + raw, target.Executable!,
+                Track(project, target, story, "line:" + raw));
         }
         catch (Exception e) when (ContentError(e)) { return new(PlayOutcome.Failed, e.Message); }
     }
@@ -101,6 +102,7 @@ public sealed partial class LauncherSession
             return new(PlayOutcome.Failed, "현재 작품이 바뀌었습니다.");
         var target = TargetOf(project, true);
         if (target.Status.Unavailable(PlayerFeature.Stand) is { } reason) return Blocked(target, reason);
-        return _player.ShowStand(project.Folder, figure, target.Executable!, expected);
+        return _player.ShowStand(project.Folder, figure, target.Executable!, expected,
+            Track(project, target, null, null));
     }
 }

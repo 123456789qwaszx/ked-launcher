@@ -24,6 +24,9 @@ public interface IProcessStarter
     StartResult StartPlayer(string fileName, string workingDirectory, IReadOnlyList<string> arguments)
         => Start(fileName, workingDirectory, arguments);
 
+    StartResult StartStudioPlayer(string fileName, string workingDirectory, IReadOnlyList<string> arguments, string? ticket)
+        => StartPlayer(fileName, workingDirectory, arguments);
+
     /// <summary>주소를 브라우저로 연다. 열지 못하면 까닭을 돌려준다.</summary>
     string? Open(string url);
 }
@@ -34,16 +37,19 @@ public sealed class SystemProcessStarter : IProcessStarter
         => Launch(fileName, workingDirectory, arguments, false);
 
     public StartResult StartPlayer(string fileName, string workingDirectory, IReadOnlyList<string> arguments)
+        => StartStudioPlayer(fileName, workingDirectory, arguments, null);
+
+    public StartResult StartStudioPlayer(string fileName, string workingDirectory, IReadOnlyList<string> arguments, string? ticket)
     {
         // 이전 Windows 빌드는 환경 신호를 모르고 잠금을 잡기 전에 player.txt를 교체한다.
         // 이미 있는 공용 파일의 읽기는 허용하고 시작 구간에만 교체를 막는다.
         if (!OperatingSystem.IsWindows() || arguments is not ["--project", var project, ..])
-            return Launch(fileName, workingDirectory, arguments, true);
+            return Launch(fileName, workingDirectory, arguments, true, ticket);
 
         var locations = new ProgramLocations(ProgramLocations.DefaultDirectory());
         string path = locations.FileOf(LauncherSession.PlayerLocationName);
         if (!File.Exists(path) || string.Equals(locations.Read(LauncherSession.PlayerLocationName), fileName,
-            StringComparison.OrdinalIgnoreCase)) return Launch(fileName, workingDirectory, arguments, true);
+            StringComparison.OrdinalIgnoreCase)) return Launch(fileName, workingDirectory, arguments, true, ticket);
 
         FileStream guard;
         try { guard = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read); }
@@ -51,7 +57,7 @@ public sealed class SystemProcessStarter : IProcessStarter
         {
             return new(null, $"공용 Player 설정 파일을 보호할 수 없습니다. {e.Message}");
         }
-        var started = Launch(fileName, workingDirectory, arguments, true);
+        var started = Launch(fileName, workingDirectory, arguments, true, ticket);
         if (started.Process is { } process) _ = ReleaseAfterStartup(guard, project, process);
         else guard.Dispose();
         return started;
@@ -66,9 +72,11 @@ public sealed class SystemProcessStarter : IProcessStarter
         }
     }
 
-    private static StartResult Launch(string fileName, string workingDirectory, IReadOnlyList<string> arguments, bool player)
+    private static StartResult Launch(string fileName, string workingDirectory, IReadOnlyList<string> arguments, bool player, string? ticket = null)
     {
         ProcessStartInfo info = new(fileName) { WorkingDirectory = workingDirectory, UseShellExecute = false };
+        if (ticket != null) info.Environment["KED_STUDIO_READING"] = ticket;
+        else info.Environment.Remove("KED_STUDIO_READING");
         if (player) info.Environment[GameStart.SkipRegistration] = "1";
 
         // 인자는 하나씩 넘긴다 — 빈칸이 든 경로를 따옴표로 싸는 일은 운영체제에 맞게 해 준다.

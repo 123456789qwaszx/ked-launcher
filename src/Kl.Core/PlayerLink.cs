@@ -103,10 +103,23 @@ public sealed class PlayerLink(IProcessStarter starter)
     public PlayResult PlayStory(string project, string story, string? executable, bool pinned = false)
         => Deliver(project, executable, ["--story", story], new { story }, story + "의 처음부터 튼다", pinned);
 
-    internal PlayResult PreviewLine(string project, string line, string executable)
-        => Deliver(project, executable, ["--preview-line", line], new { previewLine = line }, $"줄 미리보기 · {line}", true);
+    internal ReadingChannel? Channel { get; private set; }
 
-    internal PlayResult ShowStand(string project, StandTarget target, string executable, DateTime? expected)
+    internal void StopReading()
+    {
+        Channel?.Dispose();
+        Channel = null;
+    }
+
+    internal bool Alive(string project) => Starting(project);
+
+    internal PlayResult StudioStory(string project, string story, string executable, ReadingRequest? reading)
+        => Deliver(project, executable, ["--story", story], new { story }, story + "의 처음부터 튼다", true, reading: reading);
+
+    internal PlayResult PreviewLine(string project, string line, string executable, ReadingRequest? reading = null)
+        => Deliver(project, executable, ["--preview-line", line], new { previewLine = line }, $"줄 미리보기 · {line}", true, reading: reading);
+
+    internal PlayResult ShowStand(string project, StandTarget target, string executable, DateTime? expected, ReadingRequest? reading = null)
     {
         var (character, outfit, expression, background, companion) = target;
         string figure = expression != null ? $"{character}:{outfit}:{expression}" :
@@ -116,11 +129,11 @@ public sealed class PlayerLink(IProcessStarter starter)
         if (companion != null) args.AddRange(["--beside", companion]);
         var beside = companion == null ? null : new { character = companion };
         return Deliver(project, executable, args, new { stand = new { character, outfit, expression, background, beside } },
-            $"인물 확인 · {character}", true, expected);
+            $"인물 확인 · {character}", true, expected, reading);
     }
 
     private PlayResult Deliver(string project, string? executable, IReadOnlyList<string> args, object request,
-        string message, bool pinned, DateTime? expected = null)
+        string message, bool pinned, DateTime? expected = null, ReadingRequest? reading = null)
     {
         project = Path.GetFullPath(project);
 
@@ -134,12 +147,17 @@ public sealed class PlayerLink(IProcessStarter starter)
                 string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
                 try
                 {
-                    File.WriteAllText(temp, JsonSerializer.Serialize(request, Json) + "\n", Utf8);
+                    var payload = JsonSerializer.SerializeToNode(request, Json)!;
+                    var channel = Channel?.Folder == project ? Channel : null;
+                    if (reading != null && channel != null) payload["studioRequest"] = reading.Id;
+                    File.WriteAllText(temp, payload.ToJsonString(Json) + "\n", Utf8);
                     if (expected.HasValue && File.GetLastWriteTimeUtc(path) != expected)
                         return new(PlayOutcome.Failed, "다른 요청이 있어 실시간 연결을 중단했습니다.");
                     if (pinned && (!Starting(project) || !IsRunning(project)))
                         return new(PlayOutcome.Failed, "실행 중인 Player가 종료되었습니다.");
                     File.Move(temp, path, overwrite: true);
+                    if (reading != null) channel?.Begin(reading);
+                    else if (channel != null) StopReading();
                 }
                 finally { File.Delete(temp); }
             }
@@ -148,7 +166,7 @@ public sealed class PlayerLink(IProcessStarter starter)
                 return new PlayResult(PlayOutcome.Failed, $"플레이어에 보내지 못했다 — {exception.Message}");
             }
 
-            return new PlayResult(PlayOutcome.Requested, $"플레이어에 보냈다 — {message}");
+            return new PlayResult(PlayOutcome.Requested, reading == null ? $"플레이어에 보냈다 — {message}" : "재생 요청을 보냈습니다.");
         }
 
         if (expected.HasValue) return new(PlayOutcome.Failed, "Player 연결이 종료되었습니다.");
@@ -164,10 +182,17 @@ public sealed class PlayerLink(IProcessStarter starter)
             return new PlayResult(PlayOutcome.NoPlayer, "플레이어가 설치되지 않았습니다. 도구 관리에서 Player를 설치하세요.");
         }
 
-        StartResult started = starter.StartPlayer(
+        StopReading();
+        if (reading != null)
+        {
+            try { Channel = new ReadingChannel(project, reading); }
+            catch (System.Net.Sockets.SocketException) { /* 확인 연결 없이 기존 방식으로 재생한다. */ }
+        }
+        StartResult started = starter.StartStudioPlayer(
             executable,
             Path.GetDirectoryName(executable) ?? string.Empty,
-            ["--project", project, .. args]);
+            ["--project", project, .. args], Channel?.Ticket);
+        if (started.Process == null || !started.Ok) StopReading();
 
         if (started.Problem is { } problem)
         {
@@ -175,6 +200,6 @@ public sealed class PlayerLink(IProcessStarter starter)
         }
 
         if (started.Process != null) _started[project] = (started.Process, executable);
-        return new PlayResult(PlayOutcome.Started, $"플레이어를 켰다 — {message}");
+        return new PlayResult(PlayOutcome.Started, reading == null ? $"플레이어를 켰다 — {message}" : "재생 요청을 보냈습니다.");
     }
 }

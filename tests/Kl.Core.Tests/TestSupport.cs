@@ -179,6 +179,13 @@ internal static class FakeProject
 
 internal sealed class FakeStarter : IProcessStarter
 {
+    public string? StudioTicket { get; private set; }
+    public StartResult StartStudioPlayer(string fileName, string workingDirectory, IReadOnlyList<string> arguments, string? ticket)
+    {
+        StudioTicket = ticket;
+        return Start(fileName, workingDirectory, arguments);
+    }
+
     public List<(string File, string Directory)> Started { get; } = [];
 
     /// <summary>켤 때 넘긴 인자 — <see cref="Started"/>와 같은 차례.</summary>

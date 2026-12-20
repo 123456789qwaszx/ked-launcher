@@ -591,3 +591,11 @@ dotnet run --project src/Kl.App -c Release -p:K05Assets=true --no-build
 Studio 화면 계약 2는 Open에서 PlayerPort를 받는다. 도구는 현재 탭이 요청할 수 있는 동작의 지원 여부를 확인하고, 구조화된 요청만 넘긴다. 호스트가 작품·이야기·현재 뷰와 도구 역할을 다시 검사한다. 실행은 PlayerLink 한 곳에서 처리한다. 탭에서 공용 실행 경로나 명령줄을 지정하지 않는다.
 
 K05-2의 계약 1로 만든 ZIP은 이전 호스트와 함께 보관한다. 계약을 바꿀 때는 SDK와 세 화면 및 호스트를 별도 폴더에서 함께 다시 빌드한다. K05Modules 구성에서만 이 계약을 사용한다. K05Assets는 이전 직접 참조 실험에 한정한다. 일반판은 SDK 없이 빌드한다. 화면 계약 번호는 ked-player/1 명세와 별개다.
+
+## K06-2 · Studio 표시 응답 1
+
+- K05Modules 빌드에서만 창이 LauncherSession의 위치 확인을 켠다. 기존 실행 인자와 player-request.json을 유지한다. 새 프로세스에는 KED_STUDIO_READING으로 포트, 임의 세션 ID, 첫 요청 ID를 콜론으로 구분해 전달한다. 두 ID는 매번 새로 만드는 GUID의 N 형식이다. 다음 파일 요청에는 선택적 studioRequest ID만 더한다. 독립 도구의 기존 요청과 예전 Player는 이 연결 없이 동작한다.
+- 호스트는 IPv4 루프백의 임시 포트에서 자식 연결 하나를 45초간 기다린다. 양방향 프레임은 상위 바이트가 먼저인 2바이트 길이와 최대 4096바이트의 UTF-8 JSON이다. Player가 먼저 보고하고 Studio가 빈 객체 또는 본문 교체 하나로 답한다. 수신이 15초 끊기면 연결을 닫는다. 프로젝트 디스크에 연결 정보나 시험 문구를 적지 않는다.
+- 보고에는 v=1, session, project, request, story, line, mode, revision, editable, edit, result를 쓴다. project는 마지막 구분자를 뺀 프로젝트 절대 경로를 Windows에서만 대문자로 바꾸어 UTF-8 SHA-256을 대문자 16진수로 만든 값이다. line은 line:을 포함한 고유 ID다. mode는 play, preview, idle, error로 구분한다. 같은 줄도 새로 표시할 때마다 revision이 증가한다. 편집 번호 edit은 표시별로 0부터 시작한다. 첫 result는 null이고 편집 처리 후 applied 또는 rejected다.
+- 보고의 유효 시간은 2.5초다. 실행 중인 자식과 작품 잠금, 세션, 작품, 요청, 선택한 이야기, 모드, 표시 순서와 고유한 줄을 대조한다. 요청별로 작품·Player 설정과 게임 및 선택한 이야기의 JSON·Yarn 파일 지문을 로컬에 묶는다. 자동 표시의 같은 줄은 지문 대조를 최대 1초 재사용하며 이동과 편집 직전에 새로 검사한다. 다른 작품이나 이전 요청의 보고로 편집 위치를 옮기지 않는다. player-trace.json은 시각 진단용이다.
+- 본문 교체에는 현재 session, project, request, story, line, mode, revision, 다음 edit과 text만 넣는다. 확정 본문은 한 줄 400 UTF-16 코드 단위 이내다. 줄 변경 전까지 한 번에 하나만 보내며 같은 표시와 편집 번호의 applied가 돌아와야 화면 반영을 표시한다. 원고 저장, 연출 합성, 회차 시작과 구분한다. 미지원이면 일반 재생을 자동 호출하지 않는다. 저장·합성 후 Tools의 [이 줄 미리보기]를 수동으로 선택할 수 있으며 기존 재생은 끝난다.

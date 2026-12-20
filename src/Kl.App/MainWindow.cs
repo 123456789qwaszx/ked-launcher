@@ -197,6 +197,9 @@ public sealed partial class MainWindow : Window
         DockPanel.SetDock(nav, Dock.Left);
         shell.Children.Add(_statusBar);
         shell.Children.Add(nav);
+#if K05_MODULES
+        BuildReadingBar(shell);
+#endif
         shell.Children.Add(_body);
         return shell;
     }
@@ -342,6 +345,9 @@ public sealed partial class MainWindow : Window
             _ => BuildProjects(),
         };
 
+#if K05_MODULES
+        RefreshReading();
+#endif
         _signature = Signature();
         PaintNav();
 
