@@ -97,7 +97,13 @@ internal sealed class DistributionStory(string root, string story)
                     ? CastingKind.Music : CastingKind.Background, file, file));
             Files.Add(file);
         }
-        if (_assets.Count > 0) throw new InvalidDataException("참조한 파일이 없습니다 · " + string.Join(", ", _assets.Take(5)));
+        if (_assets.Count > 0)
+        {
+            var keys = _assets.Order(StringComparer.Ordinal).Take(5).ToArray();
+            var problem = new InvalidDataException("참조한 파일이 없습니다 · " + string.Join(", ", keys));
+            problem.Data["MissingAssets"] = keys;
+            throw problem;
+        }
         foreach (string name in _characters)
             if (!Files.Any(f => f.StartsWith($"assets/portraits/{name}/", StringComparison.OrdinalIgnoreCase)
                 && f.EndsWith(".png", StringComparison.OrdinalIgnoreCase)))

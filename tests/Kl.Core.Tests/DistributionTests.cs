@@ -169,4 +169,56 @@ public sealed class DistributionTests : IDisposable
         File.WriteAllText(info, File.ReadAllText(info).Replace("My Player.exe", "../Elsewhere.exe"));
         Assert.Throws<InvalidDataException>(() => GameStart.Prepare(folder));
     }
+
+    private sealed class StopAfterEntry(CancellationTokenSource source) : IProgress<int>
+    {
+        public void Report(int value) { if (value == 1) source.Cancel(); }
+    }
+
+    [Fact]
+    public void CancellingDuringZipCleansTemporaryOutputAndAllowsRetry()
+    {
+        var review = Inspect();
+        using var cancel = new CancellationTokenSource();
+        var result = session.ExportDistribution(review, temp.Root, "보관", cancel.Token, new StopAfterEntry(cancel));
+        Assert.Null(result.File);
+        Assert.Contains("취소", result.Problem);
+        Assert.Empty(Directory.GetFiles(temp.Root, "*.part"));
+        Assert.False(File.Exists(Path.Combine(temp.Root, "보관.zip")));
+        var zip = session.ExportDistribution(Inspect(), temp.Root, "보관").File!;
+        byte[] before = File.ReadAllBytes(zip);
+        Assert.Null(session.ExportDistribution(Inspect(), temp.Root, "보관").File);
+        Assert.Equal(before, File.ReadAllBytes(zip));
+    }
+
+    [Fact]
+    public void MissingWaveIsActionableAndLockedContentBlocksPublication()
+    {
+        File.WriteAllText(code, File.ReadAllText(code).Replace("안녕", "<<at start sfx bell>>\n안녕"));
+        var check = session.CheckDistribution(root, Story, false);
+        Assert.Null(check.Review);
+        Assert.Equal("assets/audio/bell.wav", Assert.Single(check.Missing));
+        var dir = Directory.CreateDirectory(Path.Combine(root, "assets", "audio"));
+        File.WriteAllBytes(Path.Combine(dir.FullName, "bell.wav"), [.. "RIFF0000WAVE"u8, .. new byte[32]]);
+        var review = Inspect();
+        using (File.Open(code, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            Assert.Null(session.ExportDistribution(review, temp.Root, "잠금").File);
+        Assert.Empty(Directory.GetFiles(temp.Root, "*.part"));
+        Assert.NotNull(session.ExportDistribution(Inspect(), temp.Root, "잠금").File);
+    }
+
+    private sealed class StorageFailure : IProgress<int>
+    {
+        public void Report(int value) => throw new IOException("저장 공간 부족 시험");
+    }
+
+    [Fact]
+    public void OutputIoFailureAfterWritingAnEntryDoesNotExposePartialArchives()
+    {
+        var result = session.ExportDistribution(Inspect(), temp.Root, "실패", progress: new StorageFailure());
+        Assert.Null(result.File);
+        Assert.Contains("공간 부족", result.Problem);
+        Assert.Empty(Directory.GetFiles(temp.Root, "*.part"));
+        Assert.False(File.Exists(Path.Combine(temp.Root, "실패.zip")));
+    }
 }

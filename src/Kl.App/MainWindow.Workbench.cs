@@ -293,6 +293,8 @@ public sealed partial class MainWindow
         var finish = Across(6);
         if (current.Manuscript != null)
             finish.Children.Add(_workbenchHead.AddButton("프로젝트 검사", () => OpenProduction(bench), ButtonKind.Text));
+        if (_companion)
+            finish.Children.Add(_workbenchHead.AddButton("내 작품으로 저장", ShowCopyDialog));
         finish.Children.Add(_workbenchHead.AddButton("작품 내보내기", () => OpenDistribution(bench)));
         var caption = Look.Label(hint ?? string.Empty, Look.Detail, Look.Soft);
         caption.TextWrapping = TextWrapping.Wrap;

@@ -1,6 +1,7 @@
 using Kl.Core;
 #if K05_MODULES
 using Ked.Studio.Contract;
+#endif
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -8,7 +9,6 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
-#endif
 
 namespace Kl.App;
 
@@ -40,7 +40,6 @@ public sealed partial class MainWindow
     private readonly Flyout _projectFlyout = new() { Placement = PlacementMode.BottomEdgeAlignedLeft };
     private Button _copyProject = null!;
     internal Window? ProjectPrompt { get; private set; }
-    internal Window? CopyDialog { get; private set; }
     internal CardView ProjectActions { get; private set; } = new("");
     internal string ProjectTitle => _projectLabel.Text ?? "";
     internal Button ProjectToggle => _menuToggle;
@@ -144,6 +143,9 @@ public sealed partial class MainWindow
         return list;
     }
 
+#endif
+    internal Window? CopyDialog { get; private set; }
+
     private static Window ProjectDialog(string title, StackPanel body) => new()
     {
         Title = title, Width = 540, SizeToContent = SizeToContent.Height, CanResize = false,
@@ -161,6 +163,7 @@ public sealed partial class MainWindow
         };
     }
 
+#if K05_MODULES
     private async void AskToFinish(Tab tab)
     {
         string tool = tab.View is IDialogueView ? "스토리" : "리소스";
@@ -186,16 +189,18 @@ public sealed partial class MainWindow
         }
     }
 
+#endif
     internal async void ShowCopyDialog()
     {
         if (CopyDialog != null || _session?.Workbench() is not { } bench || !CanChangeProject()) return;
         var project = bench.Project;
-        const string title = "내 프로젝트로 저장";
-        var body = DialogBody(title, "저장된 원고와 연출, 리소스를 새 폴더에 복사해 엽니다. 기존 작품과 게임 저장 기록은 그대로 남습니다.");
+        const string title = "내 작품으로 저장";
+        var body = DialogBody(title, "저장된 원고·연출·리소스를 새 폴더에 복사합니다. 편집 중인 내용은 먼저 저장하세요. 게임이나 편집기가 열려 있으면 사본만 만들고 현재 작품을 유지합니다.");
         var dialog = CopyDialog = ProjectDialog(title, body);
         var name = Look.PaintBox(new TextBox { Text = project.Name + " 사본", MaxLength = 80, Name = "CopyName" });
         var parent = Look.PaintBox(new TextBox { PlaceholderText = "상위 폴더를 선택하세요", Name = "CopyParent" });
-        var browse = ModuleButton("찾아보기", _ => PickAndRun("사본을 저장할 상위 폴더 선택", folder => parent.Text = folder, dialog));
+        var browse = Look.Paint(new Button { Content = "찾아보기" }, ButtonKind.Outline);
+        browse.Click += (_, _) => PickAndRun("사본을 저장할 상위 폴더 선택", folder => parent.Text = folder, dialog);
         browse.Margin = new Thickness(8, 0, 0, 0);
         DockPanel.SetDock(browse, Dock.Right);
         var path = Trim(Look.Label("", Look.Caption, Look.Dim));
@@ -214,9 +219,10 @@ public sealed partial class MainWindow
         body.Children.Add(status);
         var buttons = Across(8);
         buttons.HorizontalAlignment = HorizontalAlignment.Right;
-        var cancel = ModuleButton("취소", _ => dialog.Close());
+        var cancel = Look.Paint(new Button { Content = "취소" }, ButtonKind.Outline);
+        cancel.Click += (_, _) => dialog.Close();
         cancel.IsCancel = true;
-        var save = Look.Paint(new Button { Content = "저장하고 열기" }, ButtonKind.Primary);
+        var save = Look.Paint(new Button { Content = _session.Workspace && _session.WorkspaceInUse(project.Folder) ? "사본 저장" : "저장하고 열기" }, ButtonKind.Primary);
         buttons.Children.Add(cancel);
         buttons.Children.Add(save);
         body.Children.Add(buttons);
@@ -225,7 +231,7 @@ public sealed partial class MainWindow
         save.Click += async (_, _) =>
         {
             if (saving) return;
-            if (_session.Project()?.Project?.Folder != project.Folder)
+            if (_session.Saving || _session.Project()?.Project?.Folder != project.Folder)
             {
                 status.Text = "원본을 다시 확인하고 사본 저장을 시작하세요.";
                 return;
@@ -245,6 +251,12 @@ public sealed partial class MainWindow
                 return;
             }
             dialog.Close();
+            if (_session.Project()?.Project?.Folder != project.Folder ||
+                _session.Workspace && _session.WorkspaceInUse(project.Folder))
+            {
+                SetStatus($"사본 저장 완료 · 현재 작품 유지 · 게임과 편집기를 닫은 후 폴더 열기에서 {copy.Folder} 선택");
+                return;
+            }
             var read = _session.OpenProject(copy.Folder);
             if (read.Project != null && bench.Current != null) _session.SelectStory(copy.Folder, bench.Current.Name);
             ShowProject(read, "사본을 저장하고 열었습니다.");
@@ -253,5 +265,4 @@ public sealed partial class MainWindow
         await dialog.ShowDialog(this);
         CopyDialog = null;
     }
-#endif
 }

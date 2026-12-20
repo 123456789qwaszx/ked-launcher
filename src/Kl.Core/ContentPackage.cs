@@ -25,13 +25,14 @@ internal static class ContentPackage
     private sealed record Manifest(string Format, string Target, Part[] Files);
 
     // 한 번에 한 파일만 읽는다. ZIP에 적힌 길이와 실제로 풀리는 길이를 모두 제한한다.
-    internal static string Copy(Stream input, Stream output, long size)
+    internal static string Copy(Stream input, Stream output, long size, CancellationToken cancellation = default)
     {
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         byte[] buffer = new byte[65536];
         int read;
         while ((read = input.Read(buffer)) != 0)
         {
+            cancellation.ThrowIfCancellationRequested();
             size -= read;
             if (size < 0) throw new InvalidDataException("파일이 예상보다 큽니다.");
             hash.AppendData(buffer, 0, read);

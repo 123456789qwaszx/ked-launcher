@@ -9,6 +9,7 @@ namespace Kl.App;
 
 public sealed partial class MainWindow
 {
+    private readonly Dictionary<(string Folder, string Story), ExportDraft> _exportDrafts = [];
     internal DistributionDialog? Distribution { get; private set; }
 
 #if K05_MODULES
@@ -48,14 +49,32 @@ public sealed partial class MainWindow
 #if K05_MODULES
         if (PendingDialogue) { SetStatus("대사를 저장하거나 입력을 취소한 뒤 배포하세요."); return; }
 #endif
-        Distribution = new DistributionDialog(_session, bench.Project, bench.Current.Name);
+        if (_session.Saving) { SetStatus("저장·합성이 끝난 뒤 다시 검사하세요."); return; }
+        var key = (bench.Project.Folder, bench.Current.Name);
+        var active = Distribution = new DistributionDialog(_session, bench.Project, bench.Current.Name,
+            _exportDrafts.GetValueOrDefault(key));
         var dialog = Distribution.ShowDialog<string?>(this);
         Distribution.Inspect();
         var file = await dialog;
         Distribution = null;
-        if (file != null && IsVisible) SetStatus($"내보내기 완료 · {file}");
+        if (file != null)
+        {
+            _exportDrafts.Remove(key);
+            if (IsVisible) SetStatus($"내보내기 완료 · {file}");
+            return;
+        }
+        _exportDrafts[key] = active.Draft;
+        if (!IsVisible || !active.RepairAssets) return;
+        if (_session.Workbench() is not { } current || current.Project.Folder != key.Folder ||
+            current.Current?.Name != key.Name)
+        { SetStatus("작품이나 이야기가 바뀌었습니다. 다시 검사하세요."); return; }
+        if (current.Tools.FirstOrDefault(t => t.Role == ToolsFile.AssetsRole) is { } assets)
+            OpenTool(current, assets, null);
+        else SetStatus("리소스 도구 설치를 확인하세요.");
     }
 }
+
+internal sealed record ExportDraft(string Title, bool AllAssets);
 
 internal sealed class DistributionDialog : Window
 {
@@ -74,8 +93,12 @@ internal sealed class DistributionDialog : Window
     private readonly Button _refresh;
     private DistributionReview? _review;
     private bool _busy;
+    private readonly Button _cancel;
+    private CancellationTokenSource? _export;
+    internal ExportDraft Draft => new(_title.Text ?? "", _all.IsChecked == true);
+    internal bool RepairAssets { get; private set; }
 
-    internal DistributionDialog(LauncherSession session, ProjectView project, string story)
+    internal DistributionDialog(LauncherSession session, ProjectView project, string story, ExportDraft? draft = null)
     {
         _session = session;
         _project = project;
@@ -89,9 +112,10 @@ internal sealed class DistributionDialog : Window
         var top = new StackPanel { Spacing = 8, Margin = new Thickness(0, 0, 0, 12) };
         top.Children.Add(Actions.AddLine($"{Title} · {story}", Look.SectionTitle, Look.Text, FontWeight.Bold));
         top.Children.Add(Actions.AddLine("선택한 이야기 한 편과 Player를 Windows용 ZIP으로 묶습니다. 감상자는 압축을 풀고 작품 이름의 실행 파일을 엽니다.", Look.Detail, Look.Soft));
-        _title = Look.PaintBox(new TextBox { Text = project.Name, PlaceholderText = "작품 이름 · ZIP과 실행 파일에 사용", MaxLength = 80 });
+        _title = Look.PaintBox(new TextBox { Text = draft?.Title ?? project.Name, Name = "ExportTitle", PlaceholderText = "작품 이름 · ZIP과 실행 파일에 사용", MaxLength = 80 });
         top.Children.Add(_title);
         top.Children.Add(_all);
+        _all.IsChecked = draft?.AllAssets == true;
         _all.IsCheckedChanged += (_, _) => Inspect();
         DockPanel.SetDock(top, Dock.Top);
         page.Children.Add(top);
@@ -102,6 +126,13 @@ internal sealed class DistributionDialog : Window
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
         _refresh = Actions.AddButton("다시 검사", Inspect);
         _save = Actions.AddButton("ZIP 저장 위치…", PickDestination, ButtonKind.Primary);
+        _cancel = Actions.AddButton("압축 취소", () =>
+        {
+            _cancel!.IsEnabled = false;
+            _status.Text = "취소 요청 중 · 임시 파일을 정리하고 있습니다…";
+            _export?.Cancel();
+        });
+        buttons.Children.Add(_cancel);
         buttons.Children.Add(_refresh);
         buttons.Children.Add(Actions.AddButton("닫기", () => { if (!_busy) Close(); }));
         buttons.Children.Add(_save);
@@ -117,6 +148,8 @@ internal sealed class DistributionDialog : Window
 
     private void Update()
     {
+        _cancel.IsVisible = _export != null;
+        _cancel.IsEnabled = _export is { IsCancellationRequested: false };
         _refresh.IsEnabled = _all.IsEnabled = _title.IsEnabled = !_busy;
         Confirm.IsEnabled = !_busy && _review != null;
         _save.IsEnabled = Confirm.IsEnabled && Confirm.IsChecked == true && !string.IsNullOrWhiteSpace(_title.Text);
@@ -137,9 +170,24 @@ internal sealed class DistributionDialog : Window
         Update();
         try
         {
-            var (review, problem) = await Task.Run(() => _session.ReviewDistribution(_project.Folder, _story, all));
-            _status.Text = problem ?? "표시된 이용 조건은 가져올 때의 기록입니다. 배포 권한은 직접 확인하세요.";
-            if (review == null) return;
+            var (review, problem, missing) = await Task.Run(() => _session.CheckDistribution(_project.Folder, _story, all));
+            if (review == null)
+            {
+                _status.Text = "배포 차단 · 수정한 뒤 다시 검사하세요.";
+                _details.Children.Add(new TextBlock { Text = problem, Foreground = Look.Blocked, TextWrapping = TextWrapping.Wrap });
+                if (missing.Length > 0)
+                {
+                    _details.Children.Add(Actions.AddLine("아래 키를 복사해 리소스를 복구하세요. 작품 내보내기를 다시 열면 입력한 제목과 범위가 유지됩니다.",
+                        Look.Detail, Look.Soft));
+                    foreach (string item in missing)
+                        _details.Children.Add(Look.PaintBox(new TextBox { Text = item, IsReadOnly = true }));
+                    var fix = Look.Paint(new Button { Content = "리소스 열기" }, ButtonKind.Outline);
+                    fix.Click += (_, _) => { RepairAssets = true; Close(); };
+                    _details.Children.Add(fix);
+                }
+                return;
+            }
+            _status.Text = "표시된 이용 조건은 가져올 때의 기록입니다. 배포 권한은 직접 확인하세요.";
             _review = review;
             // 빈 줄과 파일 수가 많은 목록을 하나의 무제한 줄바꿈 문단으로 측정하지 않는다.
             void Line(string value, IBrush color)
@@ -155,6 +203,7 @@ internal sealed class DistributionDialog : Window
                     });
             }
             Line($"{review.Player}   ·   에피소드 {review.Episodes}개   ·   대사 ID {review.Lines}개   ·   압축 전 {review.Bytes / 1048576d:0.#} MiB", Look.LinkText);
+            Line(review.Warnings.Length == 0 ? "검사 통과" : $"확인 필요 · 경고 {review.Warnings.Length}건", Look.Text);
             if (review.Warnings.Length > 0) Line(string.Join("\n", review.Warnings), Look.TodoText);
             Line("크레디트와 이용 조건", Look.Text);
             Line(review.Credits, Look.Soft);
@@ -187,19 +236,33 @@ internal sealed class DistributionDialog : Window
 
     private async Task Export(DistributionReview review, string parent, string title)
     {
+        if (_session.Saving) { _status.Text = "저장·합성 후 다시 검사하세요."; _review = null; Confirm.IsChecked = false; Update(); return; }
+        using var operation = new CancellationTokenSource();
+        _export = operation;
         _busy = true;
         Update();
         _status.Text = "점검한 파일을 다시 대조하고 Player와 함께 압축하고 있습니다…";
         try
         {
-            var (file, problem) = await Task.Run(() => _session.ExportDistribution(review, parent, title));
-            if (file == null) _status.Text = problem;
+            var total = review.Content.Length + review.Runtime.Length + 1;
+            var progress = new Progress<int>(done =>
+            {
+                if (_export == operation && !operation.IsCancellationRequested)
+                    _status.Text = done < total ? $"압축 중 · {done}/{total}" : "원본 변경 여부를 확인하고 있습니다…";
+            });
+            var (file, problem) = await Task.Run(() => _session.ExportDistribution(review, parent, title, operation.Token, progress));
+            if (file == null)
+            {
+                _review = null;
+                Confirm.IsChecked = false;
+                _status.Text = problem + " · 다시 검사 후 저장하세요.";
+            }
             else
             {
                 _busy = false;
                 Close(file);
             }
         }
-        finally { _busy = false; Update(); }
+        finally { _export = null; _busy = false; Update(); }
     }
 }

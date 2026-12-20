@@ -5,6 +5,8 @@ using System.Text.Json;
 
 namespace Kl.Core;
 
+public sealed record DistributionCheck(DistributionReview? Review, string? Problem, string[] Missing);
+
 public sealed record DistributionReview(string Project, string Story, bool AllAssets, string Title, string Player,
     int Episodes, int Lines, long Bytes, string[] Content, string[] Runtime, string Credits, string[] Warnings, string Revision);
 
@@ -15,12 +17,21 @@ public sealed partial class LauncherSession
 
     public (DistributionReview? Review, string? Problem) ReviewDistribution(string project, string story, bool allAssets = false)
     {
-        try { return (PrepareDistribution(project, story, allAssets).Review, null); }
-        catch (Exception e) when (CastingError(e)) { return (null, e.Message); }
+        var check = CheckDistribution(project, story, allAssets);
+        return (check.Review, check.Problem);
     }
 
-    private ExportPlan PrepareDistribution(string project, string story, bool allAssets)
+    public DistributionCheck CheckDistribution(string project, string story, bool allAssets)
     {
+        try { return new(PrepareDistribution(project, story, allAssets).Review, null, []); }
+        catch (InvalidDataException e) when (e.Data["MissingAssets"] is string[] keys)
+        { return new(null, e.Message, keys); }
+        catch (Exception e) when (CastingError(e)) { return new(null, e.Message, []); }
+    }
+
+    private ExportPlan PrepareDistribution(string project, string story, bool allAssets, CancellationToken cancellation = default)
+    {
+        cancellation.ThrowIfCancellationRequested();
         EnsureProject(project);
         var view = KedProject.Read(project).Project ?? throw new InvalidDataException("작품을 다시 여세요.");
         if (!view.Stories.Any(s => s.Name == story && s.HasGame))
@@ -59,7 +70,8 @@ public sealed partial class LauncherSession
             using var input = File.OpenRead(file);
             if (input.Length == 0 && (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) || name.StartsWith("Content/", StringComparison.Ordinal)))
                 throw new InvalidDataException($"빈 파일입니다 · {relative}");
-            string hash = Convert.ToHexStringLower(SHA256.HashData(input));
+            cancellation.ThrowIfCancellationRequested();
+            string hash = ContentPackage.Copy(input, Stream.Null, input.Length, cancellation);
             files.Add(new(file, name, hash, input.Length));
         }
         Include(_paths.Root, "export/KedStart.exe", "start.exe");
@@ -160,7 +172,8 @@ public sealed partial class LauncherSession
         return text.ToString();
     }
 
-    public (string? File, string? Problem) ExportDistribution(DistributionReview reviewed, string parent, string title)
+    public (string? File, string? Problem) ExportDistribution(DistributionReview reviewed, string parent, string title,
+        CancellationToken cancellation = default, IProgress<int>? progress = null)
     {
         string? pending = null;
         bool created = false;
@@ -174,7 +187,7 @@ public sealed partial class LauncherSession
                 throw new InvalidDataException("프로젝트 밖의 저장 위치를 선택하세요.");
             string destination = ContentUnit.Resolve(parent, title + ".zip");
             if (Path.Exists(destination)) throw new InvalidDataException("같은 이름의 ZIP이 이미 있습니다. 이름이나 저장 위치를 바꾸세요.");
-            var plan = PrepareDistribution(reviewed.Project, reviewed.Story, reviewed.AllAssets);
+            var plan = PrepareDistribution(reviewed.Project, reviewed.Story, reviewed.AllAssets, cancellation);
             if (plan.Review.Revision != reviewed.Revision) throw new InvalidDataException("검토 후 파일이 바뀌었습니다. 다시 검사하세요.");
             string edition = Guid.NewGuid().ToString("N");
             string content = $"Content/{edition}/";
@@ -184,15 +197,18 @@ public sealed partial class LauncherSession
             using (var zip = new ZipArchive(output, ZipArchiveMode.Create, false, Encoding.UTF8))
             {
                 created = true;
+                int completed = 0;
                 foreach (var file in plan.Files)
                 {
+                    cancellation.ThrowIfCancellationRequested();
                     string name = file.Name == "start.exe" ? gameName :
                         file.Name.StartsWith("Content/", StringComparison.Ordinal) ? content + file.Name[8..] : file.Name;
                     ContentUnit.RejectLink(file.Source);
                     using var input = File.OpenRead(file.Source);
                     using var entry = zip.CreateEntry(name, CompressionLevel.Fastest).Open();
-                    if (ContentPackage.Copy(input, entry, file.Size) != file.Hash)
+                    if (ContentPackage.Copy(input, entry, file.Size, cancellation) != file.Hash)
                         throw new InvalidDataException($"복사 중 파일이 바뀌었습니다 · {file.Name}");
+                    progress?.Report(++completed);
                 }
                 void Add(string name, byte[] bytes)
                 {
@@ -221,11 +237,14 @@ public sealed partial class LauncherSession
                     "창작자와 이용 조건은 Credits.txt에서 확인하세요.\r\n";
                 Add("README.txt", Encoding.UTF8.GetBytes(readme));
             }
-            if (PrepareDistribution(reviewed.Project, reviewed.Story, reviewed.AllAssets).Review.Revision != reviewed.Revision)
+            if (PrepareDistribution(reviewed.Project, reviewed.Story, reviewed.AllAssets, cancellation).Review.Revision != reviewed.Revision)
                 throw new InvalidDataException("압축 중 작품이 바뀌었습니다. 다시 검사하세요.");
+            cancellation.ThrowIfCancellationRequested();
             File.Move(pending, destination);
             return (destination, null);
         }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        { return (null, "압축을 취소했습니다. 기존 ZIP은 그대로입니다."); }
         catch (Exception e) when (CastingError(e)) { return (null, e.Message); }
         finally
         {

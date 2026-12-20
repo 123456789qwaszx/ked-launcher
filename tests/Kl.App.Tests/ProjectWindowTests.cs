@@ -63,9 +63,34 @@ public sealed partial class ProjectWindowTests
                 dialog.Confirm.IsChecked = true;
                 Assert.True(dialog.Actions.IsEnabled("ZIP 저장 위치…"));
                 RenderShots.Save(dialog, "export-dialog");
+                var title = dialog.GetVisualDescendants().OfType<TextBox>().Single(t => t.Name == "ExportTitle");
+                title.Text = "별빛 시장";
+                var yarn = Path.Combine(game, "test.yarn");
+                var original = File.ReadAllText(yarn);
+                File.WriteAllText(yarn, original.Replace("안녕", "<<at start sfx bell>>\n안녕"));
+                dialog.Inspect();
+                HeadlessUi.Pump(dialog.Operation);
+                Assert.False(dialog.Confirm.IsEnabled);
+                Assert.Contains(dialog.GetVisualDescendants().OfType<TextBox>(), t => t.Text == "assets/audio/bell.wav");
+                dialog.UpdateLayout();
+                RenderShots.Save(dialog, "W12-missing");
+                dialog.Close();
+                HeadlessUi.Pump(Task.Delay(20));
+                File.WriteAllText(yarn, original);
+#if K05_MODULES
+                Press(window, "작품 내보내기");
+#else
+                window.WorkbenchHead.Click("작품 내보내기");
+#endif
+                dialog = Assert.IsType<DistributionDialog>(window.Distribution);
+                HeadlessUi.Pump(dialog.Operation);
+                Assert.Equal("별빛 시장", dialog.Draft.Title);
+                Assert.False(dialog.Confirm.IsChecked);
+                Assert.False(dialog.Actions.IsEnabled("ZIP 저장 위치…"));
+                dialog.Confirm.IsChecked = true;
                 dialog.StartExport(bench.Work);
                 HeadlessUi.Pump(dialog.Operation);
-                Assert.True(File.Exists(Path.Combine(bench.Work, "테스트 작품.zip")));
+                Assert.True(File.Exists(Path.Combine(bench.Work, "별빛 시장.zip")));
             }
             finally { window.Close(); }
         });

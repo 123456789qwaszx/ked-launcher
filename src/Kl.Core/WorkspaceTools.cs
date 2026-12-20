@@ -40,6 +40,8 @@ public sealed partial class LauncherSession
         return new(true);
     }
 
+    public bool WorkspaceInUse(string folder) => Saving || ActiveEditors || GameRunning(folder);
+
     internal bool ActiveEditors => _editors.Values.Any(e => !e.Process.HasExited);
 
     public async Task<string> ContactEditor(string role, string command, PlayerReading? reading = null)
