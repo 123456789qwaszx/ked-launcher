@@ -4,7 +4,7 @@ namespace Kl.Core.Tests;
 /// 화면이 부르는 프로젝트의 길 — 열기 · 기억하기 · 「재생」 · 툴을 열 것과 함께 열기 · 견본 열기 · 새 견본 받기 · 새 프로젝트.
 /// 릴리스와 프로젝트는 지어낸 폴더, 프로세스는 가짜다.
 /// </summary>
-public sealed class ProjectSessionTests
+public sealed partial class ProjectSessionTests
 {
     private const string Writer = "ked-fake-writer";
     private const string Stager = "ked-fake-stager";

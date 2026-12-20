@@ -142,6 +142,30 @@ internal sealed class DistributionStory(string root, string story)
         Episodes += graph.Count;
     }
 
+    private static string? LineId(string line)
+    {
+        int tag = line.LastIndexOf(" #line:", StringComparison.Ordinal);
+        return tag < 0 ? null : line[(tag + 7)..].Split(' ')[0];
+    }
+
+    // Player는 줄 ID만 받으므로 다른 이야기의 같은 ID에도 잘못 이동하지 않게 한다.
+    internal static bool HasUniqueLine(ProjectView project, string story, string id)
+    {
+        bool found = false;
+        foreach (string file in Walk(project.Folder, "game/story"))
+        {
+            if (!file.EndsWith(".yarn", StringComparison.OrdinalIgnoreCase)) continue;
+            foreach (var raw in File.ReadLines(ContentUnit.Resolve(project.Folder, file)))
+            {
+                var line = raw.Trim();
+                if (line.StartsWith("//", StringComparison.Ordinal) || LineId(line) != id) continue;
+                if (found || !file.StartsWith($"game/story/{story}/", StringComparison.Ordinal)) return false;
+                found = true;
+            }
+        }
+        return found;
+    }
+
     private void ReadYarn(string file)
     {
         Dictionary<string, (string Actor, string Pose)> slots = new();
@@ -159,9 +183,8 @@ internal sealed class DistributionStory(string root, string story)
                 inNode = true;
             }
             if (line == "===") inNode = false;
-            int tag = line.LastIndexOf(" #line:", StringComparison.Ordinal);
-            if (tag >= 0 && !_lines.Add(line[(tag + 7)..].Split(' ')[0]))
-                throw new InvalidDataException($"대사 ID가 중복됩니다 · {line[(tag + 7)..]}");
+            if (LineId(line) is { } id && !_lines.Add(id))
+                throw new InvalidDataException($"대사 ID가 중복됩니다 · {id}");
             if (!line.StartsWith("<<", StringComparison.Ordinal) || line.IndexOf(">>", StringComparison.Ordinal) is not > 2) continue;
             var args = line[2..line.IndexOf(">>", StringComparison.Ordinal)].Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
             if (args is ["at", _, var command, ..])

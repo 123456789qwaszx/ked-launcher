@@ -7,6 +7,7 @@ namespace Kl.Core;
 // 런처와 배포용 시작 프로그램이 함께 쓰는 실행 규약. 로컬 설치 기록이나 셸을 사용하지 않는다.
 internal static class GameStart
 {
+    internal const string SkipRegistration = "KED_PLAYER_SKIP_REGISTRATION";
     public const string FileName = "start.json";
     public const string Format = "ked-start/1";
 
@@ -46,6 +47,7 @@ internal static class GameStart
         {
             WorkingDirectory = player,
             UseShellExecute = false,
+            Environment = { [SkipRegistration] = "1" },
             ArgumentList = { "--project", project, "--story", story }
         };
     }

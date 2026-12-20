@@ -43,7 +43,7 @@ public sealed record PlayResult(PlayOutcome Outcome, string Message)
 ///
 /// <b>이 차례는 세 곳에 따로 있다</b> — ked-story-tools(<c>St.Authoring/Playing/PlayerLink</c>) · ked-story-director
 /// (<c>Vn.Authoring/Playing/PlayerLink</c>) · 여기. 저장소가 달라 코드를 나누지 못한다. 플레이어의 약속(파일의 이름 · 자리 · 내용)이
-/// 바뀌면 셋을 함께 고친다. 런처는 줄을 모른다 — 이야기의 처음부터 튼다(<c>story</c>).
+/// 바뀌면 셋을 함께 고친다. Studio는 이야기 시작, 저장 없는 줄 미리보기, 인물 확인만 보낸다.
 /// </summary>
 public sealed class PlayerLink(IProcessStarter starter)
 {
@@ -53,13 +53,16 @@ public sealed class PlayerLink(IProcessStarter starter)
     /// <summary>플레이어에게 보내는 요청.</summary>
     public const string RequestFileName = "player-request.json";
 
-    private const string TempSuffix = ".tmp";
-
-    private static readonly JsonSerializerOptions Json = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+    private static readonly JsonSerializerOptions Json = new()
+    {
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
+    };
     private static readonly UTF8Encoding Utf8 = new(encoderShouldEmitUTF8Identifier: false);
 
     // 마지막으로 켠 플레이어와 그 프로젝트 — 켜지는 중인지 안다.
-    private readonly Dictionary<string, (IStartedProcess Process, string Exe)> _started = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly StringComparer Paths = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+    private readonly Dictionary<string, (IStartedProcess Process, string Exe)> _started = new(Paths);
 
     private bool Starting(string project)
     {
@@ -98,28 +101,57 @@ public sealed class PlayerLink(IProcessStarter starter)
     /// <summary>그 이야기(<c>game/story/&lt;이야기&gt;</c>)의 첫 챕터를 처음부터 튼다.</summary>
     /// <param name="executable">플레이어의 실행 파일 — 모르면 <c>null</c>(켜져 있으면 그래도 보낸다).</param>
     public PlayResult PlayStory(string project, string story, string? executable, bool pinned = false)
+        => Deliver(project, executable, ["--story", story], new { story }, story + "의 처음부터 튼다", pinned);
+
+    internal PlayResult PreviewLine(string project, string line, string executable)
+        => Deliver(project, executable, ["--preview-line", line], new { previewLine = line }, $"줄 미리보기 · {line}", true);
+
+    internal PlayResult ShowStand(string project, StandTarget target, string executable, DateTime? expected)
+    {
+        var (character, outfit, expression, background, companion) = target;
+        string figure = expression != null ? $"{character}:{outfit}:{expression}" :
+            outfit != null ? $"{character}:{outfit}" : character;
+        List<string> args = ["--stand", figure];
+        if (background != null) args.AddRange(["--background", background]);
+        if (companion != null) args.AddRange(["--beside", companion]);
+        var beside = companion == null ? null : new { character = companion };
+        return Deliver(project, executable, args, new { stand = new { character, outfit, expression, background, beside } },
+            $"인물 확인 · {character}", true, expected);
+    }
+
+    private PlayResult Deliver(string project, string? executable, IReadOnlyList<string> args, object request,
+        string message, bool pinned, DateTime? expected = null)
     {
         project = Path.GetFullPath(project);
 
         if (IsRunning(project))
         {
-            if (pinned && (!Starting(project) || !string.Equals(_started[project].Exe, executable, StringComparison.OrdinalIgnoreCase)))
+            if (pinned && (!Starting(project) || !Paths.Equals(_started[project].Exe, executable)))
                 return new PlayResult(PlayOutcome.Failed, "실행 중인 Player를 확인할 수 없습니다. 닫은 뒤 다시 재생하세요.");
             try
             {
                 string path = Path.Combine(project, RequestFileName);
-                string temp = path + TempSuffix;
-                File.WriteAllText(temp, JsonSerializer.Serialize(new Dictionary<string, string> { ["story"] = story }, Json) + "\n", Utf8);
-                File.Move(temp, path, overwrite: true);
+                string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+                try
+                {
+                    File.WriteAllText(temp, JsonSerializer.Serialize(request, Json) + "\n", Utf8);
+                    if (expected.HasValue && File.GetLastWriteTimeUtc(path) != expected)
+                        return new(PlayOutcome.Failed, "다른 요청이 있어 실시간 연결을 중단했습니다.");
+                    if (pinned && (!Starting(project) || !IsRunning(project)))
+                        return new(PlayOutcome.Failed, "실행 중인 Player가 종료되었습니다.");
+                    File.Move(temp, path, overwrite: true);
+                }
+                finally { File.Delete(temp); }
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
                 return new PlayResult(PlayOutcome.Failed, $"플레이어에 보내지 못했다 — {exception.Message}");
             }
 
-            return new PlayResult(PlayOutcome.Requested, $"플레이어에 보냈다 — {story}의 처음부터 튼다");
+            return new PlayResult(PlayOutcome.Requested, $"플레이어에 보냈다 — {message}");
         }
 
+        if (expected.HasValue) return new(PlayOutcome.Failed, "Player 연결이 종료되었습니다.");
         if (Starting(project))
         {
             return new PlayResult(
@@ -132,10 +164,10 @@ public sealed class PlayerLink(IProcessStarter starter)
             return new PlayResult(PlayOutcome.NoPlayer, "플레이어가 설치되지 않았습니다. 도구 관리에서 Player를 설치하세요.");
         }
 
-        StartResult started = starter.Start(
+        StartResult started = starter.StartPlayer(
             executable,
             Path.GetDirectoryName(executable) ?? string.Empty,
-            ["--project", project, "--story", story]);
+            ["--project", project, .. args]);
 
         if (started.Problem is { } problem)
         {
@@ -143,6 +175,6 @@ public sealed class PlayerLink(IProcessStarter starter)
         }
 
         if (started.Process != null) _started[project] = (started.Process, executable);
-        return new PlayResult(PlayOutcome.Started, $"플레이어를 켰다 — {story}의 처음부터 튼다");
+        return new PlayResult(PlayOutcome.Started, $"플레이어를 켰다 — {message}");
     }
 }

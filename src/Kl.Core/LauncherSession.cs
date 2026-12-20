@@ -232,6 +232,7 @@ public sealed partial class LauncherSession
             return new InstallResult(InstallOutcome.Failed, "버전이 바뀌었습니다. 다시 확인하세요.");
         }
 
+        if (PlayerChangeProblem(tool) is { } busy) return new(InstallOutcome.Failed, busy);
         InstallResult result = await _installer.InstallAsync(tool, entry, manifest, json, progress, cancellation).ConfigureAwait(false);
 
         if (result.Ok)
@@ -244,18 +245,21 @@ public sealed partial class LauncherSession
     }
 
     /// <summary>「실행」이 열 판을 고른다 — 깔린 판만.</summary>
-    public void Pick(string tool, ToolVersion version)
+    public string? Pick(string tool, ToolVersion version)
     {
+        if (PlayerChangeProblem(tool) is { } busy) return busy;
         if (_installed.List(tool).Any(i => i.Version == version))
         {
             _state.Pick(tool, version);
             WriteLocations(tool);
         }
+        return null;
     }
 
     /// <summary>판 하나를 지운다. 고른 판이었으면 남은 것 가운데 가장 높은 판이 골라진다.</summary>
     public RemoveResult Remove(string tool, ToolVersion version)
     {
+        if (PlayerChangeProblem(tool, version) is { } busy) return new(false, busy);
         RemoveResult result = _installer.Remove(tool, version);
 
         if (result.Ok && _state.Picked(tool) == version)
@@ -480,9 +484,9 @@ public sealed partial class LauncherSession
             return new PlayResult(PlayOutcome.Failed, $"{story} — 재생 데이터를 찾을 수 없다");
         }
 
-        var choice = SelectionOf(project, true, out var executable);
-        if (choice.Problem != null) return new PlayResult(PlayOutcome.Failed, choice.Problem);
-        PlayResult result = _player.PlayStory(project.Folder, story, executable ?? PlayerExecutable(), choice.Template != null);
+        var target = TargetOf(project, true);
+        if (target.Status.Problem is { } error) return Blocked(target, error);
+        PlayResult result = _player.PlayStory(project.Folder, story, target.Executable, pinned: true);
 
         if (result.Ok)
         {
@@ -590,15 +594,14 @@ public sealed partial class LauncherSession
 
     private WorkbenchPlay PlayOf(ProjectView project, ProjectStory? focus)
     {
-        var choice = SelectedPlayer(project);
-        string player = choice.Template?.Label ?? (InstalledPlayer is { } version ? $"플레이어 {version}" : PlayerExecutable() is not null ? "플레이어" : "플레이어가 없다");
+        var choice = PlaybackStatus(project);
 
         return focus switch
         {
             null => new WorkbenchPlay(null, false, "이야기가 아직 없다"),
             { HasGame: false } => new WorkbenchPlay(focus.Name, false, $"{focus.Name} — 재생 데이터가 없다"),
             _ when choice.Problem != null => new WorkbenchPlay(focus.Name, false, choice.Problem),
-            _ => new WorkbenchPlay(focus.Name, true, $"{player} · {focus.Name}"),
+            _ => new WorkbenchPlay(focus.Name, true, $"{choice.Label} · {focus.Name}"),
         };
     }
 
@@ -654,18 +657,6 @@ public sealed partial class LauncherSession
                 ? _runner.Run(picked, "--project=" + bench.Project.Folder)
                 : _runner.Run(picked))
             : new RunResult(false, "도구 관리에서 해당 도구를 먼저 설치하세요.");
-    }
-
-    private string? PlayerExecutable()
-    {
-        if (_tools.ToolOf(ToolsFile.PlayerRole) is { } tool
-            && ToolCard.Pick(_installed.List(tool), _state.Picked(tool)) is { } picked
-            && ToolRunner.Executable(picked, out _) is { } executable)
-        {
-            return executable;
-        }
-
-        return _locations?.Read(PlayerLocationName);
     }
 
     /// <summary>

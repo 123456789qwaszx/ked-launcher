@@ -78,6 +78,7 @@ public sealed class DistributionTests : IDisposable
         var start = GameStart.Prepare(moved);
         Assert.False(start.UseShellExecute);
         Assert.Equal(Path.Combine(moved, "Player", "My Player.exe"), start.FileName);
+        Assert.Equal("1", start.Environment["KED_PLAYER_SKIP_REGISTRATION"]);
         Assert.Equal(Path.Combine(moved, "Player"), start.WorkingDirectory);
         Assert.Equal("starter", File.ReadAllText(Path.Combine(moved, "배포 시험.exe")));
         Assert.Equal(["--project", start.ArgumentList[1], "--story", Story], start.ArgumentList);

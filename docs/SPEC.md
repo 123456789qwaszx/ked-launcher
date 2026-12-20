@@ -579,9 +579,15 @@ dotnet run --project src/Kl.App -c Release -p:K05Assets=true --no-build
 
 1. `dotnet build src/Ked.Studio.Contract -c Release`로 빌드한 DLL과 Module.targets를 한 쌍으로 각 도구의 `artifacts/k05/`에 공급한다. 도구 쪽에는 Launcher 소스가 필요 없다.
 2. 각 도구는 독립판을 기존대로 만든다. 별개의 빌드 폴더에서 화면을 `-p:K05Module=true -p:Version=1.0.0`으로 한 번 더 빌드한다. 발행 단계만 개인 키에 접근한다. 로컬 실험용 RSA 공개 키 PEM만 이 저장소의 `artifacts/k05/publisher.pem`에 둔다.
-3. `python3 experiments/K05/pack.py Assets 1.0.0 "$OUTPUT" "$KEY" Assets.zip`에서 OUTPUT은 모듈 빌드의 DLL 폴더다. Director와 Tools도 같은 방식이다. 도구별 이름과 파일 집합은 고정한다. 서명한 JSON은 도구·버전·계약 1·Avalonia 버전·각 DLL의 SHA-256을 담는다.
+3. `python3 experiments/K05/pack.py Assets 1.0.0 "$OUTPUT" "$KEY" Assets.zip`에서 OUTPUT은 모듈 빌드의 DLL 폴더다. Director와 Tools도 같은 방식이다. 도구별 이름과 파일 집합은 고정한다. 서명한 JSON은 도구·버전·계약 2·Avalonia 버전·각 DLL의 SHA-256을 담는다.
 4. `dotnet publish src/Kl.App -c Release -p:K05Modules=true --self-contained false -o artifacts/k05/host`로 별도 호스트를 만든다. `dotnet test tests/Kl.App.Tests -c Release -p:K05Modules=true`로 검증한다. ZIP은 호스트 실행 파일 옆의 `studio/`에 푼 적 없는 상태로 둔다.
 
 동일 작품·이야기로 복귀하면 뷰를 재사용한다. 명시적 이동은 사용자가 선택한 자료가 있을 때만 적용한다. 최초 부착과 배치가 성공하면 해당 ZIP의 검증된 바이트를 임시 파일에서 good.zip으로 옮긴다. 교체할 때 이전 good.zip은 previous.zip에 남긴다. 실패 시 같은 도구의 보관판을 순서대로 확인한다. 첫 설치에서 모두 실패하면 해당 탭 안에서 재시도하거나 독립 실행한다. 저장 실패 시 창 닫기를 중지하고 편집자가 버리기를 선택할 때까지 화면을 유지한다.
 
 실행 중 바꾼 후보는 이미 열린 탭을 교체하지 않는다. 종료 후 새 ZIP을 같은 이름으로 두고 다시 연다. 복구는 이전 정상 ZIP을 후보에 복사한 뒤 다시 시작한다. 실험을 끄려면 일반판을 실행한다. 보관 폴더에는 쓰기 권한이 필요하다. 서명은 신뢰한 코드의 출처를 확인한다. 프로세스 중단이나 나중에 발생한 이벤트 처리 오류까지 격리하지는 못한다. 자동 배포와 제품 서명 키 운영은 별도 검토한다.
+
+## K06-1
+
+Studio 화면 계약 2는 Open에서 PlayerPort를 받는다. 도구는 현재 탭이 요청할 수 있는 동작의 지원 여부를 확인하고, 구조화된 요청만 넘긴다. 호스트가 작품·이야기·현재 뷰와 도구 역할을 다시 검사한다. 실행은 PlayerLink 한 곳에서 처리한다. 탭에서 공용 실행 경로나 명령줄을 지정하지 않는다.
+
+K05-2의 계약 1로 만든 ZIP은 이전 호스트와 함께 보관한다. 계약을 바꿀 때는 SDK와 세 화면 및 호스트를 별도 폴더에서 함께 다시 빌드한다. K05Modules 구성에서만 이 계약을 사용한다. K05Assets는 이전 직접 참조 실험에 한정한다. 일반판은 SDK 없이 빌드한다. 화면 계약 번호는 ked-player/1 명세와 별개다.

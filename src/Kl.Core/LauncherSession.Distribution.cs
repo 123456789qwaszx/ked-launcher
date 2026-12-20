@@ -39,12 +39,12 @@ public sealed partial class LauncherSession
                 data.Warnings.Add("초안과 다른 연출이 있습니다. 현재 재생본을 확인하세요.");
         }
 
-        var selection = SelectionOf(view, true, out var executable);
-        if (selection.Problem != null) throw new InvalidDataException(selection.Problem);
-        var player = selection.Template ?? (InstalledPlayer is { } installed ? PlayerTemplate.Standard(installed) :
-            throw new InvalidDataException("도구 관리에서 Player를 설치하거나 프로젝트 편집 화면에서 외부 Player를 선택하세요."));
+        var target = TargetOf(view, true);
+        if (target.Status.Problem != null) throw new InvalidDataException(target.Status.Problem);
+        var player = target.Status.Template ??
+            throw new InvalidDataException("도구 관리에서 Player를 설치하거나 프로젝트 편집 화면에서 외부 Player를 선택하세요.");
+        var executable = target.Executable!;
         if (DistributionCommands.Check(player, data.Commands) is { } warning) data.Warnings.Add(warning);
-        executable ??= ResolvePlayer(player, view.Player, true);
         string playerFolder = Path.GetDirectoryName(executable)!;
         string run = Path.GetFileName(executable);
         string[] runtime = RuntimeFiles(playerFolder, run, player, data.Warnings);
@@ -73,7 +73,7 @@ public sealed partial class LauncherSession
             view.Player,
             story,
             player,
-            selection.Revision,
+            target.Revision,
             allAssets,
             files,
             credits,

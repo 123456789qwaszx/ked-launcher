@@ -18,7 +18,7 @@ public enum CloseChoice { Save, Discard, Cancel }
 public interface IModule<T>
 {
     Tool Tool { get; }
-    IView<T> Open(Project project, Action<Change> notify);
+    IView<T> Open(Project project, Action<Change> notify, PlayerPort player);
 }
 
 public interface IView<out T> : IDisposable
@@ -29,3 +29,13 @@ public interface IView<out T> : IDisposable
     ViewState Deactivate();
     bool TryClose(CloseChoice choice, CancellationToken cancellation);
 }
+
+// 계약 2. 탭은 실행 파일이나 임의 인수 대신 현재 작품에서 수행할 동작만 요청한다.
+public sealed record PlayerInfo(string Label, Version? BuiltInVersion, string? Problem);
+public abstract record Playback;
+public sealed record StartStory : Playback;
+public sealed record PreviewLine(string Id) : Playback;
+public sealed record Stand(string Character, string? Outfit, string? Expression, string? Background,
+    string? Beside, DateTime? PreviousRequest) : Playback;
+public sealed record PlaybackReply(bool Ok, string Message);
+public sealed record PlayerPort(Func<PlayerInfo> Inspect, Func<Playback, PlaybackReply> Send);

@@ -225,10 +225,18 @@ public sealed partial class LauncherSession
                 if (template.Id != PlayerTemplate.BuiltIn && PlayerTemplate.Read(project.Folder, template.Unit) != template)
                     return "작품의 Player 명세가 바뀌었습니다.";
             }
+            else
+            {
+                var fallback = DefaultTarget(current);
+                // 깨진 선택 파일을 비워 복구할 때는 미설치 상태도 허용한다.
+                if (fallback.Status.Problem is { } error && !(fallback.Missing && previous.Problem != null))
+                    return error;
+            }
             using var batch = new CastingBatch(project.Folder);
             string temp = Path.Combine(batch.Root, SelectionFile);
             File.WriteAllBytes(temp, SelectionBytes(template));
             batch.Add(temp, ContentUnit.Resolve(project.Folder, SelectionFile), previous.Revision);
+            if (_player.Busy(current.Folder)) return "실행 중인 Player를 닫고 다시 선택하세요.";
             batch.Commit();
             return null;
         }

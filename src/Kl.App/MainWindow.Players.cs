@@ -113,6 +113,14 @@ internal sealed class PlayerDialog : Window
             Rows.Add(row);
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
             var line = row.AddLine(problem ?? $"프로젝트 {template.ProjectVersion} 호환", Look.Detail, problem == null ? Look.Soft : Look.TodoText);
+            var status = new PlayerStatus(template, template.Label, problem);
+            string Info(PlayerFeature feature) => status.Support(feature) switch
+            {
+                FeatureSupport.Supported => "지원",
+                FeatureSupport.Unsupported => "미지원",
+                _ => "미확인"
+            };
+            string features = $"인물 확인 {Info(PlayerFeature.Stand)}  ·  줄 미리보기 {Info(PlayerFeature.PreviewLine)}";
             var apply = row.AddButton("사용", () => Choose(template), ButtonKind.Primary);
             apply.IsEnabled = problem == null;
             if (template.Id == PlayerTemplate.BuiltIn)
@@ -132,7 +140,8 @@ internal sealed class PlayerDialog : Window
             {
                 Margin = new Thickness(12),
                 Children = { buttons, new StackPanel { Spacing = 4, Children = {
-                    row.AddLine(template.Label, Look.BodySize, Look.Text, FontWeight.SemiBold), line } } }
+                    row.AddLine(template.Label, Look.BodySize, Look.Text, FontWeight.SemiBold), line,
+                    row.AddLine(features, Look.Detail, Look.Soft) } } }
             }, Look.Panel);
             _list.Children.Add(row.Root);
         }

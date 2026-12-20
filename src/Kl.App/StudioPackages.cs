@@ -65,7 +65,7 @@ internal sealed class StudioPackages(string directory)
         if (!key.VerifyData(json, Part("signature.bin", 1024), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1))
             throw new InvalidDataException("발행자 서명 불일치");
         var spec = JsonSerializer.Deserialize<Manifest>(json);
-        if (spec?.Tool != tool.ToString() || spec.Contract != 1 || spec.Avalonia != "12.1.1" ||
+        if (spec?.Tool != tool.ToString() || spec.Contract != 2 || spec.Avalonia != "12.1.1" ||
             !Version.TryParse(spec.Version, out _) || spec.Files?.Count != entry.Names.Length)
             throw new InvalidDataException("도구 또는 호스트 호환 버전 불일치");
         Dictionary<string, byte[]> files = new();

@@ -152,9 +152,10 @@ public sealed partial class MainWindow
     {
         if (!CanChange) return;
         _changeResult = null;
-        _session?.Pick(tool, version);
+        var problem = _session?.Pick(tool, version);
         _confirmRemove = null;
         Rebuild();
+        if (problem != null) SetStatus(problem);
     }
 
     /// <summary>「이 판 지우기…」 — 곧바로 지우지 않고 그 줄의 상태 칸에서 한 번 더 묻는다(「지우기」 · 「그만두기」).</summary>

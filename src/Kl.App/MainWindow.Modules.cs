@@ -54,7 +54,47 @@ public sealed partial class MainWindow
 
     private void Attach(Tool tool, Project project, IModule<Control> module, string version)
     {
-        var view = module.Open(project, Changed);
+        IView<Control>? view = null;
+        PlayerInfo Inspect()
+        {
+            if (_session!.Project()?.Project is not { } current || current.Folder != project.Root)
+                return new("Player", null, "현재 작품이 바뀌었습니다.");
+            var status = _session.PlaybackStatus(current);
+            Version? version = status.Template is { Id: PlayerTemplate.BuiltIn } builtin
+                ? Version.Parse(builtin.Version) : null;
+            var feature = tool switch
+            {
+                Tool.Assets => PlayerFeature.Stand,
+                Tool.Tools => PlayerFeature.PreviewLine,
+                _ => PlayerFeature.Story
+            };
+            string? problem = status.Unavailable(feature);
+            if (tool != Tool.Assets && !current.Stories.Any(s => s.Name == project.Story && s.HasGame))
+                problem = "이 이야기의 재생 데이터를 먼저 만드세요.";
+            return new(status.Label, version, problem);
+        }
+        PlaybackReply Send(Playback action)
+        {
+            if (view == null || _active?.View != view || _opened != project ||
+                _session!.Workbench() is not { } bench || bench.Project.Folder != project.Root ||
+                bench.Current?.Name != project.Story)
+                return new(false, "현재 작품과 탭을 다시 확인하세요.");
+
+            PlayResult result = (tool, action) switch
+            {
+                (Tool.Director, StartStory) when project.Story != null =>
+                    _session.Play(project.Story, project.Root),
+                (Tool.Tools, PreviewLine line) when project.Story != null =>
+                    _session.PreviewLine(project.Root, project.Story, line.Id),
+                (Tool.Assets, Stand stand) =>
+                    _session.ShowStand(project.Root, new(stand.Character, stand.Outfit, stand.Expression,
+                        stand.Background, stand.Beside), stand.PreviousRequest),
+                _ => new(PlayOutcome.Failed, "이 탭에서 지원하지 않는 재생 요청입니다.")
+            };
+            SetStatus(result.Message);
+            return new(result.Ok, result.Message);
+        }
+        view = module.Open(project, Changed, new PlayerPort(Inspect, Send));
         try
         {
             if (!view.Activate(null)) throw new InvalidOperationException("활성화 거부");

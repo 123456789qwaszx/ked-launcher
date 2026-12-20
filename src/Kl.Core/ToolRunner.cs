@@ -20,6 +20,10 @@ public interface IProcessStarter
     /// <summary>실행 파일을 인자와 함께 연다. 끝나기를 기다리지 않는다.</summary>
     StartResult Start(string fileName, string workingDirectory, IReadOnlyList<string> arguments);
 
+    // 독립 도구 실행에는 프로젝트용 Player의 환경을 전달하지 않는다.
+    StartResult StartPlayer(string fileName, string workingDirectory, IReadOnlyList<string> arguments)
+        => Start(fileName, workingDirectory, arguments);
+
     /// <summary>주소를 브라우저로 연다. 열지 못하면 까닭을 돌려준다.</summary>
     string? Open(string url);
 }
@@ -27,8 +31,45 @@ public interface IProcessStarter
 public sealed class SystemProcessStarter : IProcessStarter
 {
     public StartResult Start(string fileName, string workingDirectory, IReadOnlyList<string> arguments)
+        => Launch(fileName, workingDirectory, arguments, false);
+
+    public StartResult StartPlayer(string fileName, string workingDirectory, IReadOnlyList<string> arguments)
+    {
+        // 이전 Windows 빌드는 환경 신호를 모르고 잠금을 잡기 전에 player.txt를 교체한다.
+        // 이미 있는 공용 파일의 읽기는 허용하고 시작 구간에만 교체를 막는다.
+        if (!OperatingSystem.IsWindows() || arguments is not ["--project", var project, ..])
+            return Launch(fileName, workingDirectory, arguments, true);
+
+        var locations = new ProgramLocations(ProgramLocations.DefaultDirectory());
+        string path = locations.FileOf(LauncherSession.PlayerLocationName);
+        if (!File.Exists(path) || string.Equals(locations.Read(LauncherSession.PlayerLocationName), fileName,
+            StringComparison.OrdinalIgnoreCase)) return Launch(fileName, workingDirectory, arguments, true);
+
+        FileStream guard;
+        try { guard = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return new(null, $"공용 Player 설정 파일을 보호할 수 없습니다. {e.Message}");
+        }
+        var started = Launch(fileName, workingDirectory, arguments, true);
+        if (started.Process is { } process) _ = ReleaseAfterStartup(guard, project, process);
+        else guard.Dispose();
+        return started;
+    }
+
+    private static async Task ReleaseAfterStartup(FileStream guard, string project, IStartedProcess process)
+    {
+        using (guard)
+        {
+            for (int i = 0; i < 200 && !process.HasExited && !PlayerLink.IsRunning(project); i++)
+                await Task.Delay(100).ConfigureAwait(false);
+        }
+    }
+
+    private static StartResult Launch(string fileName, string workingDirectory, IReadOnlyList<string> arguments, bool player)
     {
         ProcessStartInfo info = new(fileName) { WorkingDirectory = workingDirectory, UseShellExecute = false };
+        if (player) info.Environment[GameStart.SkipRegistration] = "1";
 
         // 인자는 하나씩 넘긴다 — 빈칸이 든 경로를 따옴표로 싸는 일은 운영체제에 맞게 해 준다.
         foreach (string argument in arguments)
