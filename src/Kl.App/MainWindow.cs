@@ -66,7 +66,10 @@ public sealed partial class MainWindow : Window
     internal MainWindow(LauncherSession? session, string? startProblem, bool refreshOnOpen)
     {
         _session = session;
-        _refreshOnOpen = refreshOnOpen;
+#if K05_MODULES
+        startProblem ??= session?.OpenInitialSample()?.Problem;
+#endif
+        _refreshOnOpen = refreshOnOpen && startProblem == null;
 
         Title = "KED 런처";
         Width = 1280;

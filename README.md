@@ -2,6 +2,8 @@
 
 ked의 툴 셋과 플레이어를 한 창에서 **받고 · 갈고 · 실행**하고, **만들고 있는 프로젝트의 이야기를 보이고 트는** 런처다(.NET 10 + Avalonia 12, Windows).
 
+[Studio 오프라인 시험본 제작](docs/SPEC.md#k07-5) · [견본 사본으로 시작하기](docs/GUIDE.md#studio-오프라인-시험본으로-시작하기)
+
 | 툴 | 저장소 | 누가 쓰나 |
 |---|---|---|
 | Story Director | [ked-story-director](https://github.com/123456789qwaszx/ked-story-director) | 작가 — 대사 · 분기 · 진행 |

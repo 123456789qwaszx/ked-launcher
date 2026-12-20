@@ -40,6 +40,22 @@ public sealed class ToolInstallerTests
     }
 
     [Fact]
+    public async Task 손상된_동일_버전은_설치_성공으로_간주하거나_덮지_않는다()
+    {
+        using Bench bench = new();
+        Fake.Release(bench.Source, Fake.Tool, "0.1.0");
+        string folder = Directory.CreateDirectory(bench.Paths.VersionDirectory(Fake.Tool, V010)).FullName;
+        string file = Path.Combine(folder, Fake.Run);
+        File.WriteAllText(file, "original");
+        Assert.Equal(InstallOutcome.Failed, (await bench.InstallLatest()).Outcome);
+        Assert.Equal("original", File.ReadAllText(file));
+        Directory.Move(folder, folder + "-backup");
+        Assert.Equal(InstallOutcome.Installed, (await bench.InstallLatest()).Outcome);
+        File.Delete(file);
+        Assert.Equal(InstallOutcome.Failed, (await bench.InstallLatest()).Outcome);
+    }
+
+    [Fact]
     public async Task 새_판을_받아도_옛_판은_남는다()
     {
         using Bench bench = new();

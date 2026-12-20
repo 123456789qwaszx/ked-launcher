@@ -226,14 +226,26 @@ public sealed partial class LauncherSession
             return new InstallResult(InstallOutcome.Failed, "받을 판을 모른다 — 새로 고친 뒤 다시");
         }
 
+        var current = ToolCard.Pick(_installed.List(tool), _state.Picked(tool));
         if (expected is not null && (tool != expected.Tool || manifest.Version != expected.Version ||
-            ToolCard.Pick(_installed.List(tool), _state.Picked(tool))?.Version != expected.Picked))
+            current?.Version != expected.Picked))
         {
             return new InstallResult(InstallOutcome.Failed, "버전이 바뀌었습니다. 다시 확인하세요.");
         }
 
         if (PlayerChangeProblem(tool) is { } busy) return new(InstallOutcome.Failed, busy);
-        InstallResult result = await _installer.InstallAsync(tool, entry, manifest, json, progress, cancellation).ConfigureAwait(false);
+        // 기본 묶음의 보조 프로그램과 견본을 잃는 업데이트는 전환 전에 중단한다.
+        List<string> required = [];
+        if (IsStudioBundle && current != null)
+        {
+            foreach (var program in _tools.Programs?.Values ?? [])
+                if (program.Tool == tool && File.Exists(Path.Combine(current.Directory, program.File)))
+                    required.Add(program.File);
+            string sample = Path.Combine(SampleFolderName, KedProject.FileName);
+            if (_tools.ToolOf(ToolsFile.PlayerRole) == tool && File.Exists(Path.Combine(current.Directory, sample)))
+                required.Add(sample);
+        }
+        InstallResult result = await _installer.InstallAsync(tool, entry, manifest, json, progress, cancellation, required).ConfigureAwait(false);
 
         if (result.Ok)
         {
@@ -712,6 +724,23 @@ public sealed partial class LauncherSession
         return project.Player is { } wanted ? PlayerMatch.Of(wanted, InstalledPlayer) : null;
     }
 
+    private bool IsStudioBundle => File.Exists(Path.Combine(_paths.Root, "studio", "first-sample"));
+
+    /// <summary>기본 묶음의 첫 실행에서만 작업 사본을 준비한다. 상태를 읽지 못한 경우에도 기존 선택을 존중한다.</summary>
+    public ProjectRead? OpenInitialSample()
+    {
+        if (!IsStudioBundle || WriteProblem != null || _state.Projects.Count != 0 || Path.Exists(_paths.StateFile) ||
+            Path.Exists(_paths.SampleProject) || Path.Exists(_paths.SampleOriginFile))
+            return null;
+
+        if (_tools.ToolOf(ToolsFile.PlayerRole) is not { } tool ||
+            ToolCard.Pick(_installed.List(tool), _state.Picked(tool)) is not { } player ||
+            ToolRunner.Executable(player, out _) == null)
+            return new(null, "기본 Player를 찾지 못했습니다. 도구 관리에서 설치 상태를 확인하세요.");
+
+        return CopySample(Path.Combine(player.Directory, SampleFolderName), player.Version);
+    }
+
     /// <summary>
     /// 「견본 열기」(docs/SPEC.md §8.5) — 견본은 런처가 정한 한 자리(<c>samples\sample-project</c>)에 둔다. 있으면 그것을 열고,
     /// 없으면 깐 플레이어(고른 판) 곁의 견본을 그 자리에 복사해 연다. 깐 폴더 안의 견본은 손대지 않는 본보기다(판을 갈면 잃는다) —
@@ -783,14 +812,9 @@ public sealed partial class LauncherSession
 
         if (read.Project is null)
         {
-            // 새로 받지 못했으면 옛 견본을 제자리로 — 받다 만 사본은 런처 폴더 안의 것이라 걷는다.
+            // 복사 중 다른 창이 만든 사본은 건드리지 않는다.
             try
             {
-                if (Directory.Exists(_paths.SampleProject))
-                {
-                    Directory.Delete(_paths.SampleProject, recursive: true);
-                }
-
                 Directory.Move(kept, _paths.SampleProject);
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -822,9 +846,24 @@ public sealed partial class LauncherSession
 
     private ProjectRead CopySample(string bundled, ToolVersion version)
     {
-        if (KedProject.CopySample(bundled, _paths.SampleProject) is { } problem)
+        // 복사를 마치고 다시 읽은 뒤에만 작업 경로에 놓는다. 실패 시 다음 열기를 가로막지 않는다.
+        string staging = Path.Combine(_paths.SamplesDirectory, $".sample-{Guid.NewGuid():N}");
+        try
         {
-            return new ProjectRead(null, $"견본을 받지 못했다 — {problem}");
+            if (KedProject.CopySample(bundled, staging) is { } problem)
+                return new(null, $"견본을 받지 못했다 — {problem}");
+            ProjectRead check = KedProject.Read(staging);
+            if (check.Project == null) return check;
+            Directory.Move(staging, _paths.SampleProject);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return new(null, $"견본을 준비하지 못했습니다. {e.Message}");
+        }
+        finally
+        {
+            try { if (Directory.Exists(staging)) Directory.Delete(staging, recursive: true); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         }
 
         try

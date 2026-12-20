@@ -37,7 +37,8 @@ public sealed class ToolInstaller(IReleaseSource source, LauncherPaths paths)
         ReleaseManifest manifest,
         string manifestJson,
         IProgress<DownloadProgress>? progress,
-        CancellationToken cancellation)
+        CancellationToken cancellation,
+        IReadOnlyList<string>? requiredFiles = null)
     {
         if (!manifest.Packages.TryGetValue(Platform, out ReleasePackage? package))
         {
@@ -51,8 +52,14 @@ public sealed class ToolInstaller(IReleaseSource source, LauncherPaths paths)
 
         string target = paths.VersionDirectory(tool, manifest.Version);
 
+        string? Missing(string folder) => (requiredFiles ?? []).Prepend(package.Run)
+            .FirstOrDefault(file => !File.Exists(Path.Combine(folder, file)));
+
         if (Directory.Exists(target))
         {
+            if (!new InstalledTools(paths).List(tool).Any(v => v.Version == manifest.Version) ||
+                Missing(target) != null)
+                return Failed($"{manifest.Version} 폴더가 불완전합니다. 폴더를 다른 곳에 보관한 뒤 다시 시도하세요.");
             return new InstallResult(InstallOutcome.AlreadyInstalled);
         }
 
@@ -82,9 +89,9 @@ public sealed class ToolInstaller(IReleaseSource source, LauncherPaths paths)
                 return Failed(extractProblem);
             }
 
-            if (!File.Exists(Path.Combine(partial, package.Run)))
+            if (Missing(partial) is { } missing)
             {
-                return Failed($"꾸러미에 여는 파일 {package.Run}이 없다");
+                return Failed($"꾸러미에 필요한 파일 {missing}이 없다");
             }
 
             await File.WriteAllTextAsync(Path.Combine(partial, LauncherPaths.ManifestFileName), manifestJson, cancellation).ConfigureAwait(false);

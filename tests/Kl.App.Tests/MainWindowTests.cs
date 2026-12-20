@@ -97,7 +97,7 @@ public sealed class MainWindowTests
         await session.RefreshAsync(CancellationToken.None);
         await session.InstallAsync(Writer, null, CancellationToken.None);
         await session.InstallAsync(Stager, null, CancellationToken.None);
-        Fake.Release(bench.Source, Writer, "0.2.0", name: Writer, withRunFile: false);
+        string broken = Fake.Release(bench.Source, Writer, "0.2.0", name: Writer, withRunFile: false);
         Fake.Release(bench.Source, Stager, "0.2.0", name: Stager);
         await session.RefreshAsync(CancellationToken.None);
         HeadlessUi.Run(() =>
@@ -113,6 +113,19 @@ public sealed class MainWindowTests
                 Assert.Contains(window.ToolsHead.Lines, line => line.Contains(Writer));
                 Assert.Equal("0.1.0", session.Cards()[0].Picked.ToString());
                 Assert.Equal("0.2.0", session.Cards()[1].Picked.ToString());
+                Assert.Contains(window.CardViews[0].Lines, line => line.Contains("0.2.0 설치 실패") && line.Contains(Fake.Run));
+                Assert.DoesNotContain("다시 시도", window.CardViews[1].Buttons);
+                window.CardViews[0].Click("프로젝트 없이 열기");
+                Assert.EndsWith(Path.Combine(Writer, "0.1.0", Fake.Run), Assert.Single(bench.Starter.Started).File);
+
+                File.Delete(Assert.Single(Directory.GetFiles(broken, "*.zip")));
+                Fake.Release(bench.Source, Writer, "0.2.0", name: Writer);
+                window.CardViews[0].Click("다시 시도");
+                HeadlessUi.Pump(window.ApplyChangesAsync());
+                Assert.Contains("1/1", window.StatusText);
+                Assert.DoesNotContain("다시 시도", window.CardViews[0].Buttons);
+                Assert.DoesNotContain(window.CardViews[0].Lines, line => line.Contains("설치 실패"));
+                Assert.All(session.Cards(), card => Assert.Equal("0.2.0", card.Picked.ToString()));
             }
             finally
             {

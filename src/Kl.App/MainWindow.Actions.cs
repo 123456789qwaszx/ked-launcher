@@ -7,6 +7,7 @@ namespace Kl.App;
 public sealed partial class MainWindow
 {
     private readonly Dictionary<string, Download> _downloads = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (ToolVersion Version, string Reason)> _failedInstalls = new(StringComparer.Ordinal);
     private (string Tool, ToolVersion Version)? _confirmRemove;
     private bool _refreshing;
 
@@ -42,7 +43,8 @@ public sealed partial class MainWindow
         _changeResult = null;
         _confirmRemove = null;
         _refreshing = true;
-        SetStatus("업데이트 확인 중…");
+        const string checking = "업데이트 확인 중…";
+        SetStatus(checking);
 
         if (_screen == Screen.Tools)
         {
@@ -53,7 +55,12 @@ public sealed partial class MainWindow
         {
             await _session.RefreshAsync(CancellationToken.None);
             _checkedAt = DateTime.Now;
-            SetStatus($"업데이트 확인 완료 · {_checkedAt:HH:mm}");
+            if (StatusText == checking)
+            {
+                int unknown = _session.Cards().Count(card => card.CheckFailed);
+                SetStatus(unknown == 0 ? $"업데이트 확인 완료 · {_checkedAt:HH:mm}"
+                    : $"도구 {unknown}개의 최신 버전을 확인하지 못했습니다. 설치된 도구는 계속 사용할 수 있습니다.");
+            }
         }
         finally
         {
@@ -73,6 +80,8 @@ public sealed partial class MainWindow
         }
 
         _changeResult = null;
+        _failedInstalls.Remove(tool);
+        ToolVersion? version = expected?.Version ?? _session.Cards().FirstOrDefault(c => c.Tool == tool)?.Available;
         Download download = new();
         _downloads[tool] = download;
         _confirmRemove = null;
@@ -99,6 +108,8 @@ public sealed partial class MainWindow
 
         // 이름은 다시 짓기 전에 읽는다 — 처음 깔린 툴은 이름이 받을 판의 것에서 깔린 판의 것으로 바뀐다.
         string title = ToolTitle(tool);
+        if (result.Outcome == InstallOutcome.Failed && version is { } failed)
+            _failedInstalls[tool] = (failed, result.Reason ?? "설치 파일을 확인하세요.");
         Rebuild();
 
         SetStatus(result.Outcome switch

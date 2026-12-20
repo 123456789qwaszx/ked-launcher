@@ -147,6 +147,9 @@ public sealed partial class MainWindow
             words.Children.Add(description);
         }
 
+        if (_failedInstalls.TryGetValue(card.Tool, out var failure) && failure.Version == card.Available)
+            words.Children.Add(view.AddLine($"{failure.Version} 설치 실패 · {failure.Reason}", Look.Caption, Look.Blocked));
+
         foreach (string notice in card.Notices)
         {
             words.Children.Add(view.AddLine(notice, Look.Caption, notice.Contains("런처를 업데이트", StringComparison.Ordinal) ? Look.TodoText : Look.Faint));
@@ -272,7 +275,8 @@ public sealed partial class MainWindow
         {
             bool update = card.Picked is not null;
             DockPanel row = new() { VerticalAlignment = VerticalAlignment.Center };
-            Button get = view.AddButton(update ? "업데이트" : "설치", () =>
+            bool retry = _failedInstalls.TryGetValue(card.Tool, out var failure) && failure.Version == version;
+            Button get = view.AddButton(retry ? "다시 시도" : update ? "업데이트" : "설치", () =>
             {
                 if (update)
                 {
