@@ -1,0 +1,121 @@
+namespace Kl.Core.Tests;
+
+public sealed partial class ProjectSessionTests
+{
+    [Fact]
+    public async Task 인물과_줄_미리보기는_기존_Player가_끝난_뒤에만_전환한다()
+    {
+        using Bench bench = new();
+        var session = bench.Open();
+        string root = Game(bench, session).Folder;
+        await bench.InstallAsync(session, Player, "0.6.0");
+        session.ObservePlayer(true);
+        Assert.True(session.ShowStand(root, Figure).Ok);
+        using (File.Open(Path.Combine(root, PlayerLink.LockFileName), FileMode.Create, FileAccess.Write, FileShare.None))
+        {
+            Assert.False(session.PreviewLine(root, Tale, "rain_1").Ok);
+            Assert.False(File.Exists(Path.Combine(root, PlayerLink.RequestFileName)));
+        }
+        Assert.False(session.PreviewLine(root, Tale, "rain_1").Ok);
+        bench.Starter.ExitsAtOnce = true;
+        Assert.True(session.PreviewLine(root, Tale, "rain_1").Ok);
+        Assert.Equal(2, bench.Starter.Started.Count);
+    }
+
+    [Fact]
+    public async Task 원고만_바뀌어도_검토가_만료되고_합성_뒤_외부_변경은_다시_검토해도_막는다()
+    {
+        using Bench bench = new();
+        var session = bench.Open();
+        string root = Game(bench, session).Folder;
+        await bench.InstallAsync(session, Player, "0.5.1");
+        Runtime(bench, new(0, 5, 1));
+        string manuscript = Prepare(root);
+        var review = session.ReviewDistribution(root, Tale);
+        Assert.NotNull(review.Review);
+        File.AppendAllText(manuscript, " ");
+        Assert.Null(session.ExportDistribution(review.Review, bench.Work, "시험").File);
+        var sync = new StorySync(root, Tale);
+        var save = sync.Save("rain_1", "수정", null,
+            copy => File.AppendAllText(Path.Combine(copy, Path.GetRelativePath(root, manuscript)), " "),
+            _ => new([], null, []));
+        Assert.True(save.Saved);
+        Assert.NotNull(session.ReviewDistribution(root, Tale).Review);
+        File.AppendAllText(manuscript, " ");
+        Assert.True(sync.Changed);
+        Assert.Null(session.ReviewDistribution(root, Tale).Review);
+        Assert.False(session.PreviewLine(root, Tale, "rain_1").Ok);
+    }
+
+    private static string Prepare(string root)
+    {
+        var folder = Path.Combine(root, "stories", Tale);
+        string export = Directory.CreateDirectory(Path.Combine(folder, "exported")).FullName;
+        foreach (var p in Directory.GetFiles(Path.Combine(root, "game", "story", Tale), "*.progression.json"))
+            File.Copy(p, Path.Combine(export, Path.GetFileName(p)));
+        string source = Path.Combine(Directory.CreateDirectory(Path.Combine(folder, "story")).FullName, "one.vnstory.json");
+        File.WriteAllText(source, "{}");
+        return source;
+    }
+
+    [Fact]
+    public void 내보내기_실패와_참조_누락과_검사_중_외부_변경은_원본에_쓰지_않는다()
+    {
+        using Bench bench = new();
+        string root = Game(bench, bench.Open()).Folder;
+        string source = Prepare(root);
+        string game = Path.Combine(root, "game", "story", Tale, "story.yarn");
+        string original = File.ReadAllText(game);
+        var sync = new StorySync(root, Tale);
+        void Edit(string copy) => File.AppendAllText(Path.Combine(copy, Path.GetRelativePath(root, source)), " ");
+        Assert.Throws<IOException>(() => sync.Save("rain_1", "수정", null, copy =>
+        {
+            Edit(copy);
+            throw new IOException();
+        }, _ => throw new InvalidOperationException()));
+        Assert.Throws<InvalidDataException>(() => sync.Save("rain_1", "수정", null, Edit, copy =>
+        {
+            File.AppendAllText(Path.Combine(copy, Path.GetRelativePath(root, game)), "<<bgm missing>>\n");
+            return new([], null, []);
+        }));
+        Assert.Equal(original, File.ReadAllText(game));
+        Assert.Throws<IOException>(() => sync.Save("rain_1", "수정", null, Edit, _ =>
+        {
+            File.AppendAllText(game, "// 외부");
+            return new([], null, []);
+        }));
+        Assert.Equal(original + "// 외부", File.ReadAllText(game));
+        Assert.Equal("{}", File.ReadAllText(source));
+        Assert.Empty(Directory.GetDirectories(root, ".ked-cast-*"));
+    }
+
+    [Fact]
+    public void 보관소를_비운_뒤_교체가_실패하면_보관한_연출도_복구한다()
+    {
+        using Bench bench = new();
+        string archive = Path.Combine(bench.Work, "scene.retired.yarn");
+        File.WriteAllText(archive, "기존 연출");
+        using var batch = new CastingBatch(bench.Work);
+        batch.Remove(archive, CastingBatch.Fingerprint(archive)!);
+        batch.Add(Path.Combine(batch.Root, "missing"), Path.Combine(bench.Work, "new.yarn"));
+        Assert.ThrowsAny<IOException>(() => batch.Commit());
+        Assert.Equal("기존 연출", File.ReadAllText(archive));
+    }
+
+    [Fact]
+    public void 첫_저장_전에도_수동으로_바꾼_게임과_손상된_합성_기록을_검출한다()
+    {
+        using Bench bench = new();
+        string root = Game(bench, bench.Open()).Folder;
+        var folder = Directory.CreateDirectory(Path.Combine(root, "stories", Tale, "staging")).FullName;
+        string path = Path.Combine(folder, ".composed.json");
+        string game = Path.Combine(root, "game", "story", Tale, "story.yarn");
+        File.WriteAllText(path, "{}");
+        Assert.Throws<InvalidDataException>(() => StorySync.CheckCurrent(root, Tale));
+        var files = new Dictionary<string, string> { ["story.yarn"] = CastingBatch.Fingerprint(game)! };
+        File.WriteAllText(path, System.Text.Json.JsonSerializer.Serialize(new { files }));
+        StorySync.CheckCurrent(root, Tale);
+        File.AppendAllText(game, "// 수정");
+        Assert.Throws<InvalidDataException>(() => StorySync.CheckCurrent(root, Tale));
+    }
+}

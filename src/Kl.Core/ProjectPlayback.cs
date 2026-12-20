@@ -87,6 +87,7 @@ public sealed partial class LauncherSession
         if (target.Status.Unavailable(PlayerFeature.PreviewLine) is { } reason) return Blocked(target, reason);
         try
         {
+            StorySync.CheckCurrent(folder, story);
             string raw = id.StartsWith("line:", StringComparison.Ordinal) ? id[5..] : id;
             if (string.IsNullOrWhiteSpace(raw) || !DistributionStory.HasUniqueLine(project, story, raw))
                 return new(PlayOutcome.Failed, "선택한 줄을 재생본에서 한 곳으로 확인할 수 없습니다. 대본 합성 상태를 확인하세요.");

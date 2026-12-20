@@ -579,7 +579,7 @@ dotnet run --project src/Kl.App -c Release -p:K05Assets=true --no-build
 
 1. `dotnet build src/Ked.Studio.Contract -c Release`로 빌드한 DLL과 Module.targets를 한 쌍으로 각 도구의 `artifacts/k05/`에 공급한다. 도구 쪽에는 Launcher 소스가 필요 없다.
 2. 각 도구는 독립판을 기존대로 만든다. 별개의 빌드 폴더에서 화면을 `-p:K05Module=true -p:Version=1.0.0`으로 한 번 더 빌드한다. 발행 단계만 개인 키에 접근한다. 로컬 실험용 RSA 공개 키 PEM만 이 저장소의 `artifacts/k05/publisher.pem`에 둔다.
-3. `python3 experiments/K05/pack.py Assets 1.0.0 "$OUTPUT" "$KEY" Assets.zip`에서 OUTPUT은 모듈 빌드의 DLL 폴더다. Director와 Tools도 같은 방식이다. 도구별 이름과 파일 집합은 고정한다. 서명한 JSON은 도구·버전·계약 2·Avalonia 버전·각 DLL의 SHA-256을 담는다.
+3. `python3 experiments/K05/pack.py Assets 1.0.0 "$OUTPUT" "$KEY" Assets.zip`에서 OUTPUT은 모듈 빌드의 DLL 폴더다. Director와 Tools도 같은 방식이다. 도구별 이름과 파일 집합은 고정한다. 서명한 JSON은 도구·버전·계약 3·Avalonia 버전·각 DLL의 SHA-256을 담는다.
 4. `dotnet publish src/Kl.App -c Release -p:K05Modules=true --self-contained false -o artifacts/k05/host`로 별도 호스트를 만든다. `dotnet test tests/Kl.App.Tests -c Release -p:K05Modules=true`로 검증한다. ZIP은 호스트 실행 파일 옆의 `studio/`에 푼 적 없는 상태로 둔다.
 
 동일 작품·이야기로 복귀하면 뷰를 재사용한다. 명시적 이동은 사용자가 선택한 자료가 있을 때만 적용한다. 최초 부착과 배치가 성공하면 해당 ZIP의 검증된 바이트를 임시 파일에서 good.zip으로 옮긴다. 교체할 때 이전 good.zip은 previous.zip에 남긴다. 실패 시 같은 도구의 보관판을 순서대로 확인한다. 첫 설치에서 모두 실패하면 해당 탭 안에서 재시도하거나 독립 실행한다. 저장 실패 시 창 닫기를 중지하고 편집자가 버리기를 선택할 때까지 화면을 유지한다.
@@ -599,3 +599,13 @@ K05-2의 계약 1로 만든 ZIP은 이전 호스트와 함께 보관한다. 계�
 - 보고에는 v=1, session, project, request, story, line, mode, revision, editable, edit, result를 쓴다. project는 마지막 구분자를 뺀 프로젝트 절대 경로를 Windows에서만 대문자로 바꾸어 UTF-8 SHA-256을 대문자 16진수로 만든 값이다. line은 line:을 포함한 고유 ID다. mode는 play, preview, idle, error로 구분한다. 같은 줄도 새로 표시할 때마다 revision이 증가한다. 편집 번호 edit은 표시별로 0부터 시작한다. 첫 result는 null이고 편집 처리 후 applied 또는 rejected다.
 - 보고의 유효 시간은 2.5초다. 실행 중인 자식과 작품 잠금, 세션, 작품, 요청, 선택한 이야기, 모드, 표시 순서와 고유한 줄을 대조한다. 요청별로 작품·Player 설정과 게임 및 선택한 이야기의 JSON·Yarn 파일 지문을 로컬에 묶는다. 자동 표시의 같은 줄은 지문 대조를 최대 1초 재사용하며 이동과 편집 직전에 새로 검사한다. 다른 작품이나 이전 요청의 보고로 편집 위치를 옮기지 않는다. player-trace.json은 시각 진단용이다.
 - 본문 교체에는 현재 session, project, request, story, line, mode, revision, 다음 edit과 text만 넣는다. 확정 본문은 한 줄 400 UTF-16 코드 단위 이내다. 줄 변경 전까지 한 번에 하나만 보내며 같은 표시와 편집 번호의 applied가 돌아와야 화면 반영을 표시한다. 원고 저장, 연출 합성, 회차 시작과 구분한다. 미지원이면 일반 재생을 자동 호출하지 않는다. 저장·합성 후 Tools의 [이 줄 미리보기]를 수동으로 선택할 수 있으며 기존 재생은 끝난다.
+
+## K06-3
+
+- 호스트와 도구 모듈 세 개를 화면 계약 3으로 함께 빌드한다. 계약 2의 ZIP은 호환되지 않는다. 일반판에는 이 편집 화면이 없다. 표준 경로에 원고 한 편, 내보낸 대사와 분기 파일, 연출 층, 재생본이 갖춰진 작품의 사본으로 시험한다.
+- 스토리 탭에서 줄 ID를 선택하고 본문을 수정한다. 확정한 입력을 모아 [저장·합성]에서 한 번 처리한다. [저장 후 이 줄 미리보기]는 같은 저장을 마친 뒤 실행한다. 한국어 조합 중에는 저장하지 않는다. 다른 줄로 이동하거나 닫기 전 [입력 취소]로 편집을 버릴 수 있다. [원본 다시 열기]는 미저장 입력이 없을 때 원고와 연출을 새로 읽는다.
+- Studio는 같은 볼륨에 임시 작품을 만들고 Director의 내보내기와 Tools의 합성을 순서대로 호출한다. 분기 진행 파일의 일치, 연출 기록, 줄 ID, 정적 참조를 검사한다. 파일 구성이 달라지는 구조 편집은 독립판으로 돌린다. 기존 연출 보관소의 생성과 비우기는 합성기에 맡긴다. 박자가 밀리는 줄은 검토 전까지 보류한다.
+- 외부에서 고친 게임 Yarn은 그대로 두고 비교 결과를 표시한다. [백업 후 다시 합성]은 동일한 입력과 비교 기준에서만 허용한다. 사본에서 해당 파일을 백업으로 옮겨 다시 합성하고, 성공 시 작품 루트의 `.ked-backup-<고유번호>` 폴더에 수동 수정본을 남긴다. 강제 합성은 요청하지 않는다. 필요하면 Studio를 닫고 작품 사본에서 백업과 해당 게임 파일을 비교해 복구한다.
+- 교체 중 오류가 나면 역순으로 복구한다. 복구에 실패한 경우 안내된 임시 폴더를 보존하고 작품 백업과 대조한다. 여러 파일을 교체하는 도중 전원이 끊긴 경우까지 복원을 보장하지 않는다.
+- 이야기 폴더의 .ked-sync.json에는 마지막으로 확인한 원고와 게임 관련 파일의 지문만 넣는다. 이전 작품은 기존 합성 기록이 있으면 게임 Yarn을 대조한다. 첫 기록 전에는 원고와 게임의 일치 여부를 전부 증명할 수 없다. 배포 검토에 원고 지문을 포함하고 압축 전후에 다시 검사한다. 오래된 작품은 독립판의 변경을 확인한 뒤 다시 열어 저장·합성한다.
+- Studio에서 인물 확인과 줄 미리보기를 전환할 때 기존 Player가 종료되기 전에는 새 요청을 보내지 않는다. 실패 시 일반 재생으로 전환하지 않는다. 이전 버전으로 복구하려면 Player와 Studio를 닫고 이전 호스트와 모듈 세 개를 함께 복원한다.

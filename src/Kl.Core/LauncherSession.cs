@@ -491,6 +491,11 @@ public sealed partial class LauncherSession
 
         var target = TargetOf(project, true);
         if (target.Status.Problem is { } error) return Blocked(target, error);
+        if (_observe)
+        {
+            try { StorySync.CheckCurrent(project.Folder, story); }
+            catch (Exception e) when (ContentError(e)) { return new(PlayOutcome.Failed, e.Message); }
+        }
         PlayResult result = _player.StudioStory(project.Folder, story, target.Executable!,
             Track(project, target, story, null));
 

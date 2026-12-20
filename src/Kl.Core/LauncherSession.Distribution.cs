@@ -25,6 +25,8 @@ public sealed partial class LauncherSession
         var view = KedProject.Read(project).Project ?? throw new InvalidDataException("작품을 다시 여세요.");
         if (!view.Stories.Any(s => s.Name == story && s.HasGame))
             throw new InvalidDataException("선택한 이야기의 재생 데이터가 없습니다.");
+        StorySync.CheckCurrent(project, story);
+        string source = SourceVersion(project, story);
         var data = new DistributionStory(project, story);
         data.Inspect(allAssets);
         var sources = ReadSources(project, out _);
@@ -74,6 +76,7 @@ public sealed partial class LauncherSession
             story,
             player,
             target.Revision,
+            source,
             allAssets,
             files,
             credits,
@@ -215,6 +218,8 @@ public sealed partial class LauncherSession
                     "창작자와 이용 조건은 Credits.txt에서 확인하세요.\r\n";
                 Add("README.txt", Encoding.UTF8.GetBytes(readme));
             }
+            if (PrepareDistribution(reviewed.Project, reviewed.Story, reviewed.AllAssets).Review.Revision != reviewed.Revision)
+                throw new InvalidDataException("압축 중 작품이 바뀌었습니다. 다시 검사하세요.");
             File.Move(pending, destination);
             return (destination, null);
         }

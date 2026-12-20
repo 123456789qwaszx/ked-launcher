@@ -1,6 +1,8 @@
 #if K05_MODULES
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
+using Avalonia.VisualTree;
 using Kl.Core;
 using Ked.Studio.Contract;
 
@@ -80,6 +82,8 @@ public sealed partial class MainWindow
                 bench.Current?.Name != project.Story)
                 return new(false, "현재 작품과 탭을 다시 확인하세요.");
 
+            if (PendingDialogue && tool != Tool.Assets)
+                return new(false, "대사를 먼저 저장하거나 입력을 취소하세요.");
             PlayResult result = (tool, action) switch
             {
                 (Tool.Director, StartStory) when project.Story != null =>
@@ -94,6 +98,7 @@ public sealed partial class MainWindow
             SetStatus(result.Message);
             return new(result.Ok, result.Message);
         }
+        var source = tool == Tool.Director && project.Story != null ? new StorySync(project.Root, project.Story) : null;
         view = module.Open(project, Changed, new PlayerPort(Inspect, Send));
         try
         {
@@ -105,11 +110,23 @@ public sealed partial class MainWindow
             var independent = ModuleButton("독립 실행", b => Independent(tool, b));
             DockPanel.SetDock(independent, Dock.Right);
             bar.Children.Add(independent);
+            if (source != null && view is IDialogueView dialogue && module is IDialogueExporter director)
+            {
+                _sync = source;
+                dialogue.Bind(edit => SaveDialogue(project, view, director, edit));
+                var reload = ModuleButton("원본 다시 열기", _ => ReloadDialogue());
+                DockPanel.SetDock(reload, Dock.Right);
+                bar.Children.Add(reload);
+            }
             bar.Children.Add(note);
             DockPanel.SetDock(bar, Dock.Top);
             var page = new DockPanel { Children = { bar, view.Body } };
             _body.Child = page;
             page.UpdateLayout();
+            // 탭을 떼는 동안에도 커서 위치를 계산할 수 있게 입력란의 글꼴을 유지한다.
+            if (view is IDialogueView)
+                foreach (var presenter in page.GetVisualDescendants().OfType<TextPresenter>())
+                    presenter.FontFamily = presenter.FontFamily;
             _tabs.Add(tool, new Tab(_screen, view, page, note, title));
         }
         catch
@@ -184,7 +201,8 @@ public sealed partial class MainWindow
             _screen = tab.Screen;
             _active = tab;
             _body.Child = tab.Page;
-            tab.Note.Text = "저장 실패 · 편집 내용을 확인한 뒤 다시 닫으세요.";
+            tab.Note.Text = tab.View is IDialogueView ? "대사를 저장하거나 입력을 취소한 뒤 닫으세요."
+                : "저장 실패 · 편집 내용을 확인한 뒤 다시 닫으세요.";
             if (tab.Page.Children[0] is DockPanel bar && bar.Children.Count == 2)
             {
                 var discard = ModuleButton("미저장 변경 버리고 탭 닫기", _ =>
@@ -205,6 +223,7 @@ public sealed partial class MainWindow
         foreach (var tab in _tabs.Values) tab.View.Dispose();
         _tabs.Clear();
         _active = null;
+        _sync = null;
         _opened = null;
         LastChange = null;
         return true;

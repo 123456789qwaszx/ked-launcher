@@ -14,6 +14,9 @@ public sealed partial class MainWindow
     private async void OpenDistribution(WorkbenchView bench)
     {
         if (_session == null || Distribution != null || bench.Current == null) return;
+#if K05_MODULES
+        if (PendingDialogue) { SetStatus("대사를 저장하거나 입력을 취소한 뒤 배포하세요."); return; }
+#endif
         Distribution = new DistributionDialog(_session, bench.Project, bench.Current.Name);
         var dialog = Distribution.ShowDialog<string?>(this);
         Distribution.Inspect();

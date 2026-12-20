@@ -39,3 +39,21 @@ public sealed record Stand(string Character, string? Outfit, string? Expression,
     string? Beside, DateTime? PreviousRequest) : Playback;
 public sealed record PlaybackReply(bool Ok, string Message);
 public sealed record PlayerPort(Func<PlayerInfo> Inspect, Func<Playback, PlaybackReply> Send);
+
+// 계약 3. 원본 교체는 호스트만 한다. 내보내기와 합성에는 임시 작품만 넘긴다.
+public sealed record LineEdit(string Id, string Previous, string Text, bool Preview, string? Confirmation = null);
+public sealed record SaveReply(bool Saved, string Message, string? Confirmation = null);
+public interface IDialogueView
+{
+    bool Pending { get; }
+    void Bind(Func<LineEdit, SaveReply> save);
+}
+public interface IDialogueExporter
+{
+    void Export(Project draft, LineEdit edit);
+}
+public sealed record Composition(string[] Conflicts, string? Comparison, string[] Reviews);
+public interface IStagingComposer
+{
+    Composition Compose(Project draft);
+}

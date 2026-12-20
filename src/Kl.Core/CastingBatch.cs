@@ -3,7 +3,7 @@ namespace Kl.Core;
 /// <summary>같은 볼륨에서 검증을 끝내고 원본이 그대로인 파일만 교체한다. 중간 실패 시 역순으로 복원한다.</summary>
 internal sealed class CastingBatch : IDisposable
 {
-    private readonly List<(string Source, string Target, string? OldHash)> _writes = [];
+    private readonly List<(string? Source, string Target, string? OldHash)> _writes = [];
     private bool _keep;
     public string Root { get; }
 
@@ -14,6 +14,8 @@ internal sealed class CastingBatch : IDisposable
 
     internal void Add(string path, string destination, string? oldHash = null)
         => _writes.Add((path, destination, oldHash));
+
+    internal void Remove(string destination, string oldHash) => _writes.Add((null, destination, oldHash));
 
     internal static string? Fingerprint(string path)
     {
@@ -33,9 +35,11 @@ internal sealed class CastingBatch : IDisposable
                 {
                     if (Fingerprint(target) != oldHash) throw new IOException($"작업 중 파일이 바뀌었습니다. {target}");
                     string backup = Path.Combine(Root, Guid.NewGuid().ToString("N"));
-                    File.Replace(source, target, backup);
+                    if (source == null) File.Move(target, backup);
+                    else File.Replace(source, target, backup);
                     undo.Push(() => File.Move(backup, target, overwrite: true));
                 }
+                else if (source == null) throw new InvalidOperationException("복구 기준이 없습니다.");
                 else if (Directory.Exists(source))
                 {
                     Directory.Move(source, target);

@@ -43,7 +43,9 @@ internal sealed class DistributionStory(string root, string story)
         return JsonDocument.Parse(stream);
     }
 
-    internal void Inspect(bool allAssets)
+    internal bool ContainsLine(string id) => _lines.Contains(id);
+
+    internal void Inspect(bool allAssets, string? assetRoot = null)
     {
         ContentUnit.CheckPath(story);
         if (story.Contains('/')) throw new InvalidDataException("이야기 이름을 확인하세요.");
@@ -80,17 +82,18 @@ internal sealed class DistributionStory(string root, string story)
         foreach (string node in _calls)
             if (!_nodes.Contains(node)) throw new InvalidDataException($"연결된 Yarn 노드를 찾을 수 없습니다 · {node}");
 
-        foreach (string file in Walk(root, "assets"))
+        assetRoot ??= root;
+        foreach (string file in Walk(assetRoot, "assets"))
         {
             if (!AllowedAsset(file)) continue;
             bool portrait = file.Split('/') is ["assets", "portraits", var actor, ..] && _characters.Contains(actor);
             if (!_assets.Remove(file) && !portrait && !allAssets) continue;
             if (file.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
             {
-                using var settings = Json(file);
+                using var settings = JsonDocument.Parse(File.ReadAllBytes(ContentUnit.Resolve(assetRoot, file)));
                 if (settings.RootElement.ValueKind != JsonValueKind.Object) throw new InvalidDataException(file);
             }
-            else CastingMedia.Check(root, new(file.EndsWith(".wav", StringComparison.OrdinalIgnoreCase)
+            else CastingMedia.Check(assetRoot, new(file.EndsWith(".wav", StringComparison.OrdinalIgnoreCase)
                     ? CastingKind.Music : CastingKind.Background, file, file));
             Files.Add(file);
         }

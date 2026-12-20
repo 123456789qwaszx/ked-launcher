@@ -13,6 +13,7 @@ public sealed partial class LauncherSession
     public void ObservePlayer(bool enabled)
     {
         _observe = enabled;
+        _player.ExclusivePreview = enabled;
         if (!enabled) _player.StopReading();
     }
 
@@ -52,6 +53,7 @@ public sealed partial class LauncherSession
         bool valid = false;
         try
         {
+            StorySync.CheckCurrent(project.Folder, request.Story!);
             valid = request.Source != null && request.Source == SourceVersion(project.Folder, request.Story!) &&
                     DistributionStory.HasUniqueLine(project, request.Story!, report.Line![5..]);
         }

@@ -64,11 +64,15 @@ public sealed class PlayerLink(IProcessStarter starter)
     private static readonly StringComparer Paths = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
     private readonly Dictionary<string, (IStartedProcess Process, string Exe)> _started = new(Paths);
 
+    internal bool ExclusivePreview { get; set; }
+    private readonly Dictionary<string, string> _preview = new(Paths);
+
     private bool Starting(string project)
     {
         if (!_started.TryGetValue(project, out var entry)) return false;
         if (!entry.Process.HasExited) return true;
         _started.Remove(project);
+        _preview.Remove(project);
         return false;
     }
 
@@ -137,10 +141,13 @@ public sealed class PlayerLink(IProcessStarter starter)
     {
         project = Path.GetFullPath(project);
 
+        string? owner = args[0] is "--stand" or "--preview-line" ? args[0] : null;
         if (IsRunning(project))
         {
             if (pinned && (!Starting(project) || !Paths.Equals(_started[project].Exe, executable)))
                 return new PlayResult(PlayOutcome.Failed, "실행 중인 Player를 확인할 수 없습니다. 닫은 뒤 다시 재생하세요.");
+            if (ExclusivePreview && owner != null && _preview.TryGetValue(project, out var previous) && previous != owner)
+                return new(PlayOutcome.Failed, "인물 확인과 줄 미리보기를 전환하려면 이전 Player를 닫고 다시 요청하세요.");
             try
             {
                 string path = Path.Combine(project, RequestFileName);
@@ -156,6 +163,7 @@ public sealed class PlayerLink(IProcessStarter starter)
                     if (pinned && (!Starting(project) || !IsRunning(project)))
                         return new(PlayOutcome.Failed, "실행 중인 Player가 종료되었습니다.");
                     File.Move(temp, path, overwrite: true);
+                    if (owner != null) _preview[project] = owner;
                     if (reading != null) channel?.Begin(reading);
                     else if (channel != null) StopReading();
                 }
@@ -199,7 +207,11 @@ public sealed class PlayerLink(IProcessStarter starter)
             return new PlayResult(PlayOutcome.Failed, $"플레이어를 켜지 못했다 — {problem}");
         }
 
-        if (started.Process != null) _started[project] = (started.Process, executable);
+        if (started.Process != null)
+        {
+            _started[project] = (started.Process, executable);
+            if (owner != null) _preview[project] = owner;
+        }
         return new PlayResult(PlayOutcome.Started, reading == null ? $"플레이어를 켰다 — {message}" : "재생 요청을 보냈습니다.");
     }
 }
