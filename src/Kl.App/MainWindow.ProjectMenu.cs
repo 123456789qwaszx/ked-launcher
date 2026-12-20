@@ -69,7 +69,7 @@ public sealed partial class MainWindow
         DockPanel.SetDock(_copyProject, Dock.Right);
         var bar = new Border
         {
-            Height = 64, Background = Look.Nav, BorderBrush = Look.Line, BorderThickness = new Thickness(0, 0, 0, 1),
+            Height = StudioHeaderHeight, Background = Look.Nav, BorderBrush = Look.Line, BorderThickness = new Thickness(0, 0, 0, 1),
             Padding = new Thickness(12, 0, 20, 0),
             Child = new DockPanel { Children = { _copyProject, _menuToggle } }
         };

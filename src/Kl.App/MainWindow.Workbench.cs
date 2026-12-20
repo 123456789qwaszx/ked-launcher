@@ -42,6 +42,28 @@ public sealed partial class MainWindow
         // 긴 목록에서도 전환한 이야기와 실행 버튼이 바로 보이도록 상단을 고정한다.
         var page = new StackPanel { Spacing = Look.SectionGap };
         Control tools = BuildProjectTools(bench, _narrow || !hasOthers);
+#if K05_MODULES
+        if (_narrow && hasOthers && bench.Tools.Any(t => t.Role is ToolsFile.AssetsRole or ToolsFile.RiggerRole))
+        {
+            // 짧은 창에서 도구와 이야기 목록이 서로를 밀어내지 않도록 한 칸을 나눠 쓴다.
+            Control stories = BuildStories(bench);
+            var list = new RadioButton { Content = "이야기 목록", IsChecked = true };
+            var projectTools = new RadioButton { Content = "프로젝트 도구" };
+            var switcher = Across(20);
+            switcher.Children.Add(list);
+            switcher.Children.Add(projectTools);
+            header.Children.Add(switcher);
+            tools.IsVisible = false;
+            projectTools.IsCheckedChanged += (_, _) =>
+            {
+                tools.IsVisible = projectTools.IsChecked == true;
+                stories.IsVisible = !tools.IsVisible;
+            };
+            page.Children.Add(stories);
+            page.Children.Add(tools);
+        }
+        else
+#endif
         if (!hasOthers || _narrow)
         {
             page.Children.Add(tools);

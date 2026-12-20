@@ -44,6 +44,7 @@ public sealed partial class MainWindow : Window
     private readonly TextBlock _status = new() { FontSize = 12, Foreground = Look.Dim, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
     private readonly Button _selfNotice = Look.Paint(new Button { FontSize = 12, IsVisible = false, Padding = new Thickness(8, 2), MinHeight = 24 }, ButtonKind.Link);
     private readonly CardView _nav = new("nav");
+    private readonly Dictionary<string, Button> _navButtons = new(StringComparer.Ordinal);
     private readonly Ellipse _toolsDot = Look.Dot(Look.Accent);
     private Button _guide = new() { IsVisible = false };
     private Screen _screen;
@@ -205,6 +206,7 @@ public sealed partial class MainWindow : Window
         return shell;
     }
 
+#if !K05_MODULES
     /// <summary>왼쪽 길잡이 — 이름 · 「프로젝트」 · 「툴」, 아래에 「사용 가이드」와 런처의 판.</summary>
     private Control BuildNav()
     {
@@ -213,11 +215,6 @@ public sealed partial class MainWindow : Window
         top.Children.Add(NavButton("프로젝트", Look.FolderIcon, () => Navigate(Screen.Projects)));
 #if K05_ASSETS
         top.Children.Add(NavButton("리소스", Look.LibraryIcon, () => Navigate(Screen.Assets)));
-#endif
-#if K05_MODULES
-        top.Children.Add(NavButton("리소스", Look.LibraryIcon, () => Navigate(Screen.ModuleAssets)));
-        top.Children.Add(NavButton("스토리", Look.FolderIcon, () => Navigate(Screen.ModuleDirector)));
-        top.Children.Add(NavButton("연출", Look.ToolsIcon, () => Navigate(Screen.ModuleTools)));
 #endif
         top.Children.Add(NavButton("마켓", Look.MarketIcon, () => Navigate(Screen.Market)));
         top.Children.Add(NavButton("보관함", Look.LibraryIcon, () => Navigate(Screen.Library)));
@@ -260,8 +257,6 @@ public sealed partial class MainWindow : Window
         };
     }
 
-    private readonly Dictionary<string, Button> _navButtons = new(StringComparer.Ordinal);
-
     private Button NavButton(string label, string icon, Action action, Ellipse? dot = null)
     {
         Grid face = new() { Width = 72 };
@@ -282,6 +277,7 @@ public sealed partial class MainWindow : Window
         _navButtons[label] = button;
         return _nav.Track(label, button, action);
     }
+#endif
 
     /// <summary>길잡이의 지금 자리와 「툴」의 점.</summary>
     private void PaintNav()
@@ -303,8 +299,12 @@ public sealed partial class MainWindow : Window
                 "보관함" => _screen is Screen.Library or Screen.Studio,
                 _ => _screen is Screen.Projects or Screen.Workbench,
             };
+#if K05_MODULES
+            PaintStudioButton(label, button, current);
+#else
             button.Resources["ButtonBackground"] = current ? Look.Selected : Look.Transparent;
             button.Resources["ButtonForeground"] = current ? Look.Text : Look.Soft;
+#endif
         }
 
         PaintToolsDot();
@@ -485,6 +485,9 @@ public sealed partial class MainWindow : Window
     private void OnResized()
     {
         TrackNormalBounds();
+#if K05_MODULES
+        ArrangeNav(Bounds.Size);
+#endif
         bool narrow = Bounds.Width < NarrowWidth;
 
         if (narrow != _narrow)
