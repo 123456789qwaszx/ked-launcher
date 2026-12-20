@@ -38,7 +38,7 @@ public sealed partial class LauncherSession
 
     internal bool ActiveEditors => _editors.Values.Any(e => !e.Process.HasExited);
 
-    public async Task<string> ContactEditor(string role, string command, string? value = null, long revision = 0)
+    public async Task<string> ContactEditor(string role, string command, PlayerReading? reading = null)
     {
         if (OwnedEditor(role) is not { } process) return "closed";
         var wire = _editors[role].Wire;
@@ -50,9 +50,18 @@ public sealed partial class LauncherSession
         if (hello.Result != "completed") return "rejected";
         if (!hello.Features.Contains(command)) return "unsupported";
         if (command == "hello") return "completed";
-        var answer = await wire.Send(wire.Create(command, value, revision));
+        if (command == "locate")
+        {
+            if (role != ToolsFile.WriterRole || !Verified(reading)) return "stale";
+        }
+        else if (command != "focus") return "unsupported";
+        var answer = await wire.Send(wire.Create(command, reading?.Line, reading?.Revision ?? 0,
+            timeout: command == "locate" ? 1200 : 3000));
         return OwnedEditor(role) == process ? answer?.Result ?? "timeout" : "closed";
     }
+
+    internal bool Verified(PlayerReading? reading) => reading is { Line.Length: > 0, Revision: > 0 } &&
+        reading == CurrentReading(true);
 
     private static bool AlreadyOpen(string exe)
     {

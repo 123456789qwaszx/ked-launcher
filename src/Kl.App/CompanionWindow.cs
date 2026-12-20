@@ -39,6 +39,7 @@ internal sealed partial class CompanionWindow : Window
         _project = Add("작품", Manage);
         _project.MaxWidth = 174;
         _game = Add("게임 열기", () => Play(), true);
+        Add("이 대사 고치기", Locate);
         Add("스토리", () => OpenEditor(ToolsFile.WriterRole));
         Add("리소스", () => OpenEditor(ToolsFile.AssetsRole));
         Add("연출", () => OpenEditor(ToolsFile.StagerRole));
@@ -110,6 +111,33 @@ internal sealed partial class CompanionWindow : Window
             _ => project == null ? "관리에서 작품을 선택하세요." : "게임 종료 · 다시 열 수 있습니다."
         });
         _state = state;
+    }
+
+    private bool _locating;
+    private async void Locate()
+    {
+        if (_locating) return;
+        var reading = _session.CurrentReading(true);
+        if (reading?.Line == null)
+        {
+            Note(reading?.Message ?? "현재 대사를 확인할 수 없습니다. 스토리로 직접 여세요.");
+            return;
+        }
+        _locating = true;
+        try
+        {
+            Note("대사 확인 중 · " + reading.Line);
+            var reply = await EnsureTool(ToolsFile.WriterRole) && IsVisible ?
+                await _session.ContactEditor(ToolsFile.WriterRole, "locate", reading) : "offline";
+            Note(reply switch
+            {
+                "completed" => "스토리에서 열림 · " + reading.Line,
+                "stale" => "게임 위치가 바뀌었습니다. 현재 대사를 다시 확인하세요.",
+                "rejected" => "스토리의 입력과 대사 ID를 확인하세요.",
+                _ => "위치 이동 미확인 · 스토리에서 직접 확인하세요."
+            });
+        }
+        finally { _locating = false; }
     }
 
     private async void OpenEditor(string role)

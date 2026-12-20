@@ -128,6 +128,10 @@ public sealed partial class ProjectSessionTests
                 var current = session.CurrentReading()!;
                 Assert.Equal("rain_1", current.Line);
                 Assert.True(current.CanReplace);
+                Assert.True(session.Verified(current));
+                Assert.False(session.Verified(current with { Revision = current.Revision + 1 }));
+                Assert.False(session.Verified(current with { Line = null }));
+                Assert.False(session.Verified(current with { Story = "other" }));
                 await Send(display with { Session = "old", Revision = 19 });
                 await Send(display with { Project = "other", Revision = 20 });
                 Assert.Equal(current, session.CurrentReading());
