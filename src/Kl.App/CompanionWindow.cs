@@ -30,7 +30,7 @@ internal sealed partial class CompanionWindow : Window
         ShowActivated = false;
         SizeToContent = SizeToContent.WidthAndHeight;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
-        var grip = Look.Label("⠿  KED", 13, Look.Soft, FontWeight.Bold);
+        var grip = Look.Label("☰  KED", 13, Look.Soft, FontWeight.Bold);
         grip.VerticalAlignment = VerticalAlignment.Center;
         grip.PointerPressed += (_, e) => { if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) BeginMoveDrag(e); };
         grip.PointerReleased += (_, _) => PositionBar(false);
@@ -51,6 +51,7 @@ internal sealed partial class CompanionWindow : Window
             item.Click += (_, _) => SaveStart(mode, title);
             menu.Items.Add(item);
         }
+        ConfigurePlans();
         ConfigureDisplay(menu);
         settings.Click += (_, _) => menu.Open(settings);
         _toggle = Add("접기", Fold);
@@ -100,7 +101,7 @@ internal sealed partial class CompanionWindow : Window
         var state = project == null ? GameState.Closed : _session.InspectGame(project.Folder);
         if (_folder == project?.Folder && _state == state && _note.Text?.Length > 0) return;
         _folder = project?.Folder;
-        _project.Content = (project?.Name ?? "작품 선택") + " ▾";
+        _project.Content = (project?.Name ?? "작품 선택") + " ˅";
         _game.Content = state == GameState.Closed ? "게임 열기" : "게임으로";
         Note(state switch
         {

@@ -43,6 +43,8 @@ public sealed partial class LauncherSession
         if (OwnedEditor(role) is not { } process) return "closed";
         var wire = _editors[role].Wire;
         var hello = await wire.Send(wire.Create("hello"));
+        if (hello == null && command == "hello" && OwnedEditor(role) == process)
+            hello = await wire.Send(wire.Create("hello"));
         if (OwnedEditor(role) != process) return "closed";
         if (hello == null) return "offline";
         if (hello.Result != "completed") return "rejected";

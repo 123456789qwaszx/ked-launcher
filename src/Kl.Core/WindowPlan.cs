@@ -1,0 +1,53 @@
+namespace Kl.Core;
+
+public readonly record struct Frame(int X, int Y, int Width, int Height)
+{
+    public int Right => X + Width;
+    public int Bottom => Y + Height;
+}
+public sealed record WorkArea(Frame Area, double Scale)
+{
+    public int Px(double value) => (int)Math.Ceiling(value * Scale);
+    public bool Fits(int width, int height) => Area.Width >= Px(width) && Area.Height >= Px(height);
+}
+public sealed record WindowPlan(Dictionary<string, Frame> Windows, string Focus, bool SwitchOnly)
+{
+    public const string Game = ToolsFile.PlayerRole;
+    public const string Write = ToolsFile.WriterRole;
+    public const string Stage = ToolsFile.StagerRole;
+    public static (int Width, int Height) Minimum(string role) => role switch
+    {
+        Write => (1000, 640), Stage => (420, 560), ToolsFile.AssetsRole => (280, 420), Game => (800, 450),
+        _ => throw new ArgumentException("알 수 없는 도구입니다.")
+    };
+
+    public static WindowPlan Arrange(string focus, WorkArea primary, WorkArea? second = null)
+    {
+        var (width, height) = Minimum(focus);
+        Frame a = primary.Area;
+        var windows = new Dictionary<string, Frame>();
+        var result = new WindowPlan(windows, focus, false);
+        if (focus == Game) return result;
+        if (focus is not (Stage or Write)) throw new ArgumentException(nameof(focus));
+        bool stage = focus == Stage;
+        if (second != null && (stage ? primary.Fits(800, 450) && second.Fits(width, height)
+            : primary.Fits(width, height) && second.Fits(800, 450)))
+        {
+            Frame b = second.Area;
+            int w = Math.Min(b.Width, second.Px(460));
+            windows[Game] = stage ? a : b;
+            windows[focus] = stage ? new(b.X < a.X ? b.Right - w : b.X, b.Y, w, b.Height) : a;
+            return result;
+        }
+        int gap = primary.Px(12);
+        int remaining = a.Width - gap;
+        if (remaining < primary.Px(width) + primary.Px(800) || a.Height < primary.Px(height))
+            return result with { SwitchOnly = true };
+        int editor = stage ? Math.Min(primary.Px(460), remaining - primary.Px(800))
+            : Math.Clamp((int)(remaining * 0.56), primary.Px(width), remaining - primary.Px(800));
+        int game = remaining - editor;
+        windows[Game] = new(stage ? a.X : a.Right - game, a.Y, game, a.Height);
+        windows[focus] = new(stage ? a.Right - editor : a.X, a.Y, editor, a.Height);
+        return result;
+    }
+}
