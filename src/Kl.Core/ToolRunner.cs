@@ -6,6 +6,7 @@ namespace Kl.Core;
 public interface IStartedProcess
 {
     bool HasExited { get; }
+    bool ShowWindow() => false;
 }
 
 /// <summary>여는 일의 결과 — 열었으면 <paramref name="Process"/>, 못 열었으면 <paramref name="Problem"/>에 까닭.</summary>
@@ -112,6 +113,30 @@ public sealed class SystemProcessStarter : IProcessStarter
 
     private sealed class Started(Process process) : IStartedProcess
     {
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool SetForegroundWindow(nint window);
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool IsIconic(nint window);
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool ShowWindowAsync(nint window, int command);
+
+        public bool ShowWindow()
+        {
+            if (!OperatingSystem.IsWindows()) return false;
+            try
+            {
+                process.Refresh();
+                nint window = process.MainWindowHandle;
+                if (window == 0 || process.HasExited) return false;
+                if (IsIconic(window)) ShowWindowAsync(window, 9); // SW_RESTORE
+                return SetForegroundWindow(window);
+            }
+            catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception)
+            {
+                return false;
+            }
+        }
+
         public bool HasExited
         {
             get

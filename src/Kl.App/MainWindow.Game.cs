@@ -11,6 +11,43 @@ namespace Kl.App;
 public sealed partial class MainWindow
 {
 
+    private Action? _refreshGame;
+
+    private Control GameCommand(WorkbenchView bench)
+    {
+        string folder = bench.Project.Folder;
+        var button = Look.Paint(new Button
+        {
+            Height = 44, MinWidth = 160, Padding = new Thickness(22, 0),
+            FontSize = 15, FontWeight = FontWeight.Bold,
+            HorizontalContentAlignment = HorizontalAlignment.Center
+        }, ButtonKind.Primary);
+        button.Resources["ButtonBackground"] = Gold;
+        button.Resources["ButtonBackgroundPointerOver"] = Look.Brush("#FFE2A0");
+        var note = Look.Label("", Look.Detail, Look.Soft);
+        note.TextWrapping = TextWrapping.Wrap;
+        bool showing = false;
+        void Refresh()
+        {
+            bool busy = _session!.GameRunning(folder);
+            if (button.Content != null && busy == showing) return;
+            showing = busy;
+            button.Content = busy ? "게임 창 보기" : "게임 실행";
+            button.IsEnabled = busy || bench.Play.CanPlay;
+            note.Text = busy ? "게임이 열려 있습니다. 작업하던 이야기로 돌아가려면 스토리 탭을 선택하세요."
+                : bench.Play.CanPlay ? "별도 창에서 시작합니다. 선택한 이야기로 바로 가려면 미리보기를 누르세요."
+                : bench.Play.Sub;
+        }
+        _refreshGame = Refresh;
+        Refresh();
+        button.Click += (_, _) =>
+        {
+            SetStatus(showing ? _session!.ShowGame(folder) : _session!.StartGame(folder, bench.Current!.Name).Message);
+            Refresh();
+        };
+        return ActionBar(note, button);
+    }
+
     private Control GameTemplates(WorkbenchView bench)
     {
         var project = bench.Project;
@@ -66,6 +103,7 @@ public sealed partial class MainWindow
         if (status is { Template: null, Problem: null })
             cards.Children.Add(Look.Label("외부 Player 선택됨 · 일반 재생만 가능", Look.BodySize, Look.Soft));
         if (cards.Children.Count > 0) section.Children.Add(cards);
+        section.Children.Add(GameCommand(bench));
         return section;
     }
 

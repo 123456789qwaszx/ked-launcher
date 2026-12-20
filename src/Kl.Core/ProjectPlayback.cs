@@ -78,6 +78,29 @@ public sealed partial class LauncherSession
     private static PlayResult Blocked(TargetPlayer target, string error) =>
         new(target.Missing ? PlayOutcome.NoPlayer : PlayOutcome.Failed, error);
 
+    public bool GameRunning(string folder) => _player.Busy(folder);
+
+    // 창 보기는 실행 및 요청 파일 쓰기와 분리한다. 프로세스가 끝나도 새로 시작하지 않는다.
+    public string ShowGame(string folder) =>
+        _state.Projects.FirstOrDefault() == folder && _player.ShowGame(folder)
+            ? "게임 창으로 이동했습니다."
+            : "게임 창을 열 수 없습니다. 실행 중이면 작업 표시줄이나 Alt+Tab으로 전환하세요.";
+
+    public PlayResult StartGame(string folder, string story)
+    {
+        if (Project()?.Project is not { } project || project.Folder != folder ||
+            _state.SelectedStory(folder) != story || !project.Stories.Any(s => s.Name == story && s.HasGame))
+            return new(PlayOutcome.Failed, "작품과 재생할 이야기를 다시 확인하세요.");
+        var target = TargetOf(project, true);
+        if (target.Status.Problem is { } error) return Blocked(target, error);
+        try { StorySync.CheckCurrent(folder, story); }
+        catch (Exception e) when (ContentError(e)) { return new(PlayOutcome.Failed, e.Message); }
+        var result = _player.Title(folder, target.Executable!, Track(project, target, story, null));
+        if (!result.Ok) return result;
+        _state.RecordUse(folder, Now);
+        return result with { Message = "별도 게임 창에서 시작하세요. 스토리 탭으로 바로 이동할 수도 있습니다." };
+    }
+
     public PlayResult PreviewLine(string folder, string story, string id)
     {
         if (Project()?.Project is not { } project || project.Folder != folder ||

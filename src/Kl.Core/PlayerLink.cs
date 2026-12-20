@@ -190,6 +190,20 @@ public sealed class PlayerLink(IProcessStarter starter)
             return new PlayResult(PlayOutcome.NoPlayer, "플레이어가 설치되지 않았습니다. 도구 관리에서 Player를 설치하세요.");
         }
 
+        return Launch(project, executable, args, owner, message, reading);
+    }
+
+    internal bool ShowGame(string project) => Starting(project) && _started[project].Process.ShowWindow();
+
+    internal PlayResult Title(string project, string executable, ReadingRequest? reading)
+    {
+        if (Busy(project)) return new(PlayOutcome.Failed, "이미 열린 게임 창을 확인하세요.");
+        return Launch(project, executable, [], null, "게임 창에서 시작하세요.", reading);
+    }
+
+    private PlayResult Launch(string project, string executable, IReadOnlyList<string> args, string? owner,
+        string message, ReadingRequest? reading)
+    {
         StopReading();
         if (reading != null)
         {

@@ -76,6 +76,7 @@ public sealed partial class MainWindow
     internal void RefreshReading()
     {
         if (_session == null) return;
+        _refreshGame?.Invoke();
         CheckDialogue();
         var current = _session.CurrentReading();
         if (_editing != null && _editing.Request != current?.Request) EndTrial();

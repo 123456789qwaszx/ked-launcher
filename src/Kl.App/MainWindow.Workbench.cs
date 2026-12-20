@@ -23,6 +23,9 @@ public sealed partial class MainWindow
 
     private void ClearWorkbenchHandles()
     {
+#if K05_MODULES
+        _refreshGame = null;
+#endif
         _storyViews.Clear();
         _toolSubs.Clear();
         _workbenchHead = new CardView(string.Empty);

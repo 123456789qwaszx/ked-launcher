@@ -78,8 +78,10 @@ public sealed partial class ProjectSessionTests
         Assert.Equal(repeated, channel.Read().Report);
     }
 
-    [Fact]
-    public async Task 실제_연결에서_원본_변경과_프로세스_교체와_잠금_해제를_검사한다()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task 실제_연결에서_원본_변경과_프로세스_교체와_잠금_해제를_검사한다(bool title)
     {
         using Bench bench = new();
         var session = bench.Open();
@@ -89,7 +91,17 @@ public sealed partial class ProjectSessionTests
         session.ObservePlayer(true);
         try
         {
-            Assert.True(session.Play(Tale).Ok);
+            Assert.Equal(Tale, session.Workbench()!.Current!.Name);
+            Assert.True((title ? session.StartGame(root, Tale) : session.Play(Tale)).Ok);
+            if (title)
+            {
+                Assert.Equal(["--project", root], Assert.Single(bench.Starter.Arguments));
+                Assert.True(session.GameRunning(root));
+                Assert.Contains("Alt+Tab", session.ShowGame(root));
+                Assert.False(session.StartGame(root, Tale).Ok);
+                Assert.Single(bench.Starter.Started);
+                Assert.False(File.Exists(Path.Combine(root, PlayerLink.RequestFileName)));
+            }
             string ticket = bench.Starter.StudioTicket!;
             var display = Display(root, ticket);
             Assert.Null(session.CurrentReading()!.Line);
