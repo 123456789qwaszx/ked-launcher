@@ -143,7 +143,7 @@ public sealed partial class MainWindow
         }
         _chosen.Clear();
         _projectTitle = "";
-        if (_screen == Screen.Studio)
+        if (_screen == Screen.Studio && CanChangeProject())
             ShowProject(_session!.OpenProject(project.Folder), "작품을 만들었습니다. 「프로젝트 검사」에서 원고와 배정 상태, 다음 작업을 확인하세요.");
         else
         {

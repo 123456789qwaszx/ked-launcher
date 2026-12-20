@@ -85,6 +85,7 @@ public sealed partial class MainWindow
                 var option = head.AddMenuItem(menu, row.Name, () =>
                 {
                     if (_fromProject) { OpenLibrarySource(row.Folder); return; }
+                    if (!CanChangeProject(row.Folder)) return;
                     var result = session.OpenProject(row.Folder);
                     if (result.Problem != null) SetStatus(result.Problem);
                     Rebuild();
@@ -225,6 +226,7 @@ public sealed partial class MainWindow
 
     internal void OpenLibrarySource(string folder)
     {
+        if (!CanChangeProject(folder)) return;
         var read = _session!.OpenProject(folder);
         if (read.Project == null) { SetStatus(read.Problem ?? "프로젝트를 열 수 없습니다."); return; }
         ShowSource(read.Project);

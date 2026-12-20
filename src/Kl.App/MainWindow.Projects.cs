@@ -87,6 +87,7 @@ public sealed partial class MainWindow
             return _screen == Screen.Workbench;
         }
 
+        if (!CanChangeProject()) return false;
         int count = 0;
         string? problem = null;
         foreach (string folder in folders.Reverse())
@@ -523,11 +524,11 @@ public sealed partial class MainWindow
     // ── 누른 뒤의 일 ────────────────────────────────────────────────────────
 
     /// <summary>폴더를 고르게 하고 고른 것으로 일을 한다 — 고르지 않았으면 아무 일도 없다.</summary>
-    private async void PickAndRun(string title, Action<string> action)
+    private async void PickAndRun(string title, Action<string> action, Window? owner = null)
     {
         try
         {
-            IReadOnlyList<IStorageFolder> picked = await StorageProvider.OpenFolderPickerAsync(
+            IReadOnlyList<IStorageFolder> picked = await (owner ?? this).StorageProvider.OpenFolderPickerAsync(
                 new FolderPickerOpenOptions { Title = title, AllowMultiple = false });
 
             if (picked.Count > 0 && picked[0].TryGetLocalPath() is { } folder)
@@ -548,28 +549,45 @@ public sealed partial class MainWindow
     private void PickNewProject() => PickAndRun("새 프로젝트가 될 빈 폴더를 고른다 — 폴더 이름이 프로젝트의 이름이 된다", NewProject);
 
     /// <summary>「다시 찾기…」 — 사라진 프로젝트의 옮긴 자리를 연다. 열었으면 옛 자리는 목록에서 빠진다.</summary>
-    internal void RelocateProject(string missing, string folder) => ShowProject(_session?.RelocateProject(missing, folder), "옮긴 자리를 찾았다");
+    internal void RelocateProject(string missing, string folder)
+    {
+        if (CanChangeProject()) ShowProject(_session?.RelocateProject(missing, folder), "옮긴 자리를 찾았다");
+    }
 
     /// <summary>프로젝트를 연다 — 「폴더 추가」로 고른 것 · 목록에서 연 줄. 열면 그 작업대로 간다.</summary>
-    internal void OpenProjectFolder(string folder) => ShowProject(_session?.OpenProject(folder), "열기 완료");
+    internal void OpenProjectFolder(string folder)
+    {
+        if (CanChangeProject(folder)) ShowProject(_session?.OpenProject(folder), "열기 완료");
+    }
 
     /// <summary>런처의 견본을 연다 — 없으면 깐 플레이어의 견본을 런처 폴더의 samples에 받고 연다.</summary>
-    internal void OpenSample() => ShowProject(_session?.OpenSample(), "견본을 열었습니다. 미리보기로 확인하세요.");
+    internal void OpenSample()
+    {
+        if (CanChangeProject()) ShowProject(_session?.OpenSample(), "견본을 열었습니다. 미리보기로 확인하세요.");
+    }
 
     /// <summary>깐 플레이어의 새 견본을 받는다 — 지금 견본은 이름만 바꿔 samples에 남는다.</summary>
     internal void RenewSample()
     {
+        if (!CanChangeProject()) return;
         if (_session?.RenewSample() is not { } read)
         {
             return;
         }
 
+#if K05_MODULES
+        // 새 견본이 이전과 같은 폴더 이름을 사용해도 옛 편집기와 연결은 남기지 않는다.
+        if (read.Project != null && !CloseModules()) return;
+#endif
         string kept = read.Kept is { } folder ? $" — 옛 견본은 samples\\{Path.GetFileName(folder)}에 남겼다" : string.Empty;
         ShowProject(read, "새 견본을 받았다" + kept);
     }
 
     /// <summary>빈 프로젝트의 틀을 그 폴더에 세우고 연다.</summary>
-    internal void NewProject(string folder) => ShowProject(_session?.NewProject(folder), "새 프로젝트를 만들었습니다");
+    internal void NewProject(string folder)
+    {
+        if (CanChangeProject()) ShowProject(_session?.NewProject(folder), "새 프로젝트를 만들었습니다");
+    }
 
     /// <summary>연 결과를 보인다 — 열었으면 그 작업대로, 못 열었으면 지금 화면에 까닭.</summary>
     private void ShowProject(ProjectRead? read, string done)
@@ -612,6 +630,7 @@ public sealed partial class MainWindow
 
     private void ForgetProject(string folder)
     {
+        if (_session?.RecentProjects.FirstOrDefault() == folder && !CanChangeProject()) return;
         _session?.ForgetProject(folder);
         Rebuild();
         SetStatus($"목록에서 뺐다(폴더는 그대로다) — {folder}");

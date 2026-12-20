@@ -59,6 +59,14 @@ public sealed class StorySync
 
     public bool Changed => _opened != Digest(Snapshot(_root));
 
+    // 원본과 일치하는 임시 사본에서 이름만 변경한 직후에 호출한다.
+    internal static void RenameCopy(string root, string story)
+    {
+        string stamp = PathOf(root, $"stories/{story}/.ked-sync.json");
+        if (File.Exists(stamp))
+            File.WriteAllBytes(stamp, JsonSerializer.SerializeToUtf8Bytes(new StorySync(root, story)._opened));
+    }
+
     internal static void CheckCurrent(string root, string story)
     {
         ContentUnit.CheckPath(story);

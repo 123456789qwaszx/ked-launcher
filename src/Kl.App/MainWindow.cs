@@ -198,6 +198,7 @@ public sealed partial class MainWindow : Window
         shell.Children.Add(_statusBar);
         shell.Children.Add(nav);
 #if K05_MODULES
+        if (_session != null) shell.Children.Add(ProjectBar());
         BuildReadingBar(shell);
 #endif
         shell.Children.Add(_body);
@@ -346,6 +347,7 @@ public sealed partial class MainWindow : Window
         };
 
 #if K05_MODULES
+        RefreshProjectBar();
         RefreshReading();
 #endif
         _signature = Signature();

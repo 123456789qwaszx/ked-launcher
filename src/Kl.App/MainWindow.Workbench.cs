@@ -396,6 +396,7 @@ public sealed partial class MainWindow
 
     private void Choose(WorkbenchView bench, ProjectStory story)
     {
+        if (bench.Current?.Name != story.Name && !CanChangeProject()) return;
         if (!_session!.SelectStory(bench.Project.Folder, story.Name))
         {
             Rebuild();

@@ -26,7 +26,7 @@ public sealed partial class MainWindow
         // 설치 대화상자가 닫히거나 편집기가 켜지는 동안에도 창이 활성화될 수 있다.
         // 다른 이야기를 직접 고르기 전까지 다음 활성화에서 다시 확인한다.
         if (project.Stories.Any(s => s.Name == pending.Name && s.Manuscripts.Count == 1) &&
-            _session.SelectStory(project.Folder, pending.Name))
+            CanChangeProject() && _session.SelectStory(project.Folder, pending.Name))
         {
             _creating = null;
             Rebuild();
