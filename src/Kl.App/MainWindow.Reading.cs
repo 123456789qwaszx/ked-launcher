@@ -102,8 +102,12 @@ public sealed partial class MainWindow
         bool jump = _shown is { Line: not null } && _shown == confirmed;
         Navigate(Screen.ModuleDirector);
         if (_active?.Screen != Screen.ModuleDirector) return;
-        if (!jump || confirmed != _session.CurrentReading(true) || !MoveModule(new Target(confirmed!.Line)))
+        if (!jump || confirmed != _session.CurrentReading(true))
+        {
             SetStatus("현재 대사의 위치를 확인할 수 없습니다. 스토리에서 직접 찾아주세요.");
+            return;
+        }
+        MoveModule(new Target(confirmed!.Line));
     }
 }
 #endif

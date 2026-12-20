@@ -13,7 +13,7 @@ FILES = {
 }
 
 
-def pack(tool, version, files, key, output, contract=3):
+def pack(tool, version, files, key, output, contract=4):
     manifest = json.dumps(dict(Tool=tool, Version=version, Contract=contract,
         Avalonia='12.1.1', Files={name: hashlib.sha256(data).hexdigest()
                                   for name, data in files.items()}), sort_keys=True).encode()

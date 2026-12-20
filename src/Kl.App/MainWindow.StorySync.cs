@@ -27,12 +27,8 @@ public sealed partial class MainWindow
     {
         if (PendingDialogue) { SetStatus("입력을 보관하고 입력 취소를 누른 뒤 다시 여세요."); return; }
         _navButtons["스토리"].Focus();
-        foreach (var tool in new[] { Tool.Director, Tool.Tools })
-            if (_tabs.Remove(tool, out var tab))
-            {
-                if (_active == tab) { _active = null; _body.Child = null; }
-                tab.View.Dispose();
-            }
+        InvalidateTab(Tool.Director);
+        InvalidateTab(Tool.Tools);
         _sync = null;
         Rebuild();
     }
@@ -67,7 +63,7 @@ public sealed partial class MainWindow
             return new(false, result.Message, result.Confirmation);
         }
         _active.Note.Text = _active.Title + " · 저장됨";
-        if (_tabs.Remove(Tool.Tools, out var old)) old.View.Dispose();
+        InvalidateTab(Tool.Tools);
         string message = result.Message;
         if (edit.Preview)
         {

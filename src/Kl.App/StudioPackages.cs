@@ -9,8 +9,13 @@ using Ked.Studio.Contract;
 
 namespace Kl.App;
 
+internal interface IStudioPackages
+{
+    string Mount(Tool tool, Action<IModule<Control>, string> mount);
+}
+
 // K05-2. 설치 폴더에 들어온 후보만 검사한다. 현재 창에서 열린 도구는 다음 시작까지 고정한다.
-internal sealed class StudioPackages(string directory)
+internal sealed class StudioPackages(string directory) : IStudioPackages
 {
     private sealed record Manifest(string Tool, string Version, int Contract, string Avalonia,
         Dictionary<string, string> Files);
@@ -65,7 +70,7 @@ internal sealed class StudioPackages(string directory)
         if (!key.VerifyData(json, Part("signature.bin", 1024), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1))
             throw new InvalidDataException("발행자 서명 불일치");
         var spec = JsonSerializer.Deserialize<Manifest>(json);
-        if (spec?.Tool != tool.ToString() || spec.Contract != 3 || spec.Avalonia != "12.1.1" ||
+        if (spec?.Tool != tool.ToString() || spec.Contract is not (3 or 4) || spec.Avalonia != "12.1.1" ||
             !Version.TryParse(spec.Version, out _) || spec.Files?.Count != entry.Names.Length)
             throw new InvalidDataException("도구 또는 호스트 호환 버전 불일치");
         Dictionary<string, byte[]> files = new();
@@ -94,7 +99,7 @@ internal sealed class StudioPackages(string directory)
         finally { File.Delete(temp); }
     }
 
-    internal string Mount(Tool tool, Action<IModule<Control>, string> mount)
+    public string Mount(Tool tool, Action<IModule<Control>, string> mount)
     {
         if (_loaded.TryGetValue(tool, out var current))
         {

@@ -57,3 +57,15 @@ public interface IStagingComposer
 {
     Composition Compose(Project draft);
 }
+
+// 계약 4. 합성 뒤 화면을 다시 만들 때만 줄 ID를 넘긴다. 탭 복귀는 살아 있는 화면이 맡는다.
+public interface ILinePosition
+{
+    string? CurrentLine { get; }
+}
+
+// 사용처에서 열려는 이야기와 줄을 호스트가 검증한다. 성공하면 null, 실패하면 안내 문구를 돌려준다.
+public interface IUsageLinks
+{
+    void BindUsage(Func<string, string?, string?> open);
+}
