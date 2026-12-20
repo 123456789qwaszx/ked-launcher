@@ -9,6 +9,14 @@ namespace Kl.App.Tests;
 public sealed partial class ProjectWindowTests
 {
     [Fact]
+    public void CompanionRestoresInsideRemainingWorkArea()
+    {
+        var work = new Avalonia.PixelRect(-1440, 40, 1440, 860);
+        Assert.Equal(new Avalonia.PixelPoint(-480, 40), CompanionWindow.Fit(work, new(480, 80), new(300, -50), false));
+        Assert.Equal(new Avalonia.PixelPoint(-960, 56), CompanionWindow.Fit(work, new(480, 80), default, true));
+    }
+
+    [Fact]
     public void CompanionFoldsAndReturnsWithoutStartingEditors()
     {
         using Bench bench = new();
@@ -26,6 +34,11 @@ public sealed partial class ProjectWindowTests
                 bar.UpdateLayout();
                 Assert.True(bar.Bounds.Height < 150);
                 RenderShots.Save(bar, "toolbar");
+                bar.Flip();
+                Dispatcher.UIThread.RunJobs();
+                bar.UpdateLayout();
+                RenderShots.Save(bar, "vertical");
+                bar.Flip();
                 var fold = bar.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Content, "접기"));
                 fold.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 Assert.Contains("펼치기", fold.Content?.ToString());

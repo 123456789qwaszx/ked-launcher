@@ -25,8 +25,16 @@ internal sealed partial class CompanionWindow : Window
         Title = "KED Studio";
         Background = Look.Nav;
         CanResize = false;
+        WindowDecorations = Avalonia.Controls.WindowDecorations.None;
+        ShowActivated = false;
         SizeToContent = SizeToContent.WidthAndHeight;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        var grip = Look.Label("⠿  KED", 13, Look.Soft, FontWeight.Bold);
+        grip.VerticalAlignment = VerticalAlignment.Center;
+        grip.PointerPressed += (_, e) => { if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) BeginMoveDrag(e); };
+        grip.PointerReleased += (_, _) => PositionBar(false);
+        ToolTip.SetTip(grip, "끌어서 이동 · 전체 화면에서는 Alt+Tab으로 복귀");
+        _commands.Children.Add(grip);
         _project = Add("작품", Manage);
         _project.MaxWidth = 174;
         _game = Add("게임 열기", () => Play(), true);
@@ -39,6 +47,7 @@ internal sealed partial class CompanionWindow : Window
             item.Click += (_, _) => SaveStart(mode, title);
             menu.Items.Add(item);
         }
+        ConfigureDisplay(menu);
         settings.Click += (_, _) => menu.Open(settings);
         _toggle = Add("접기", Fold);
         Add("종료", Close);
@@ -50,9 +59,10 @@ internal sealed partial class CompanionWindow : Window
             _session.ObservePlayer(true);
             if (manage) { Refresh(); Manage(); }
             else Play(true);
+            PositionBar(true);
             _timer.Start();
         };
-        _timer.Tick += (_, _) => Refresh();
+        _timer.Tick += (_, _) => { Refresh(); WatchWindows(); };
         Closed += (_, _) => { _timer.Stop(); _session.ObservePlayer(false); _manager?.Close(); };
     }
 
@@ -111,9 +121,10 @@ internal sealed partial class CompanionWindow : Window
     private void Fold()
     {
         _folded = !_folded;
-        foreach (var control in _commands.Children) control.IsVisible = !_folded || control == _toggle;
+        foreach (var control in _commands.Children) control.IsVisible = !_folded || control == _toggle || control == _commands.Children[0];
         _toggle.Content = _folded ? "KED  펼치기" : "접기";
         _note.IsVisible = !_folded;
+        Dispatcher.UIThread.Post(() => PositionBar(false));
     }
     private readonly Button _toggle;
 

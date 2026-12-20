@@ -115,6 +115,7 @@ public sealed class PlayerLink(IProcessStarter starter)
         Channel = null;
     }
 
+    internal IStartedProcess? Owned(string project) => Starting(project) ? _started[project].Process : null;
     internal bool Alive(string project) => Starting(project);
 
     internal PlayResult StudioStory(string project, string story, string executable, ReadingRequest? reading)

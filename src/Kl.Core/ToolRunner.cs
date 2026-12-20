@@ -7,6 +7,8 @@ public interface IStartedProcess
 {
     bool HasExited { get; }
     bool ShowWindow() => false;
+    nint Handle => 0;
+    bool RequestClose() => false;
 }
 
 /// <summary>여는 일의 결과 — 열었으면 <paramref name="Process"/>, 못 열었으면 <paramref name="Problem"/>에 까닭.</summary>
@@ -119,6 +121,22 @@ public sealed class SystemProcessStarter : IProcessStarter
         private static extern bool IsIconic(nint window);
         [System.Runtime.InteropServices.DllImport("user32.dll")]
         private static extern bool ShowWindowAsync(nint window, int command);
+
+        public nint Handle
+        {
+            get
+            {
+                if (!OperatingSystem.IsWindows() || HasExited) return 0;
+                try { process.Refresh(); return process.MainWindowHandle; }
+                catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { return 0; }
+            }
+        }
+
+        public bool RequestClose()
+        {
+            try { return Handle != 0 && process.CloseMainWindow(); }
+            catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { return false; }
+        }
 
         public bool ShowWindow()
         {

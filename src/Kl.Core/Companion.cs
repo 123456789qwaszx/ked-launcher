@@ -5,6 +5,8 @@ public sealed record GameAction(GameState State, string Note);
 
 public sealed partial class LauncherSession
 {
+    public IStartedProcess? OwnedGame(string folder) => _player.Owned(folder);
+
     public GameState InspectGame(string folder)
     {
         bool locked = PlayerLink.IsRunning(folder);
