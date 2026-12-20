@@ -7,23 +7,34 @@ namespace Kl.Core;
 
 public sealed partial class LauncherSession
 {
+    private (string Parent, string Destination) ProjectDestination(string parent, string name)
+    {
+        if (string.IsNullOrWhiteSpace(name) || name.Contains('/') || name.Length > 80)
+            throw new InvalidDataException("작품 이름을 80자 이내로 입력하세요.");
+        ContentUnit.CheckPath(name);
+        if (!Path.IsPathFullyQualified(parent) || !Directory.Exists(parent))
+            throw new InvalidDataException("저장할 상위 폴더를 선택하세요.");
+        parent = Path.GetFullPath(parent);
+        for (var dir = new DirectoryInfo(parent); dir != null; dir = dir.Parent)
+        {
+            ContentUnit.RejectLink(dir.FullName);
+            if (dir.FullName.Equals(_paths.ToolsDirectory, StringComparison.OrdinalIgnoreCase) ||
+                dir.FullName.Equals(_paths.SamplesDirectory, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("설치 도구와 견본 밖에 저장하세요.");
+        }
+        if (KedProject.Find(parent) != null) throw new InvalidDataException("기존 작품 밖에 저장하세요.");
+        string destination = ContentUnit.Resolve(parent, name);
+        if (Path.Exists(destination)) throw new InvalidDataException("같은 이름의 파일이나 폴더가 있습니다. 다른 이름을 입력하세요.");
+        return (parent, destination);
+    }
+
     // 작품 사본은 새 폴더에서 완성한 뒤 공개한다. 작업 중인 작품과 최근 목록은 열기 전까지 건드리지 않는다.
     public ProjectRead SaveProjectCopy(ProjectView source, string parent, string name)
     {
         string? stage = null;
         try
         {
-            if (string.IsNullOrWhiteSpace(name) || name.Contains('/') || name.Length > 80)
-                throw new InvalidDataException("새 작품의 이름을 80자 이내로 입력하세요.");
-            ContentUnit.CheckPath(name);
-            if (string.IsNullOrWhiteSpace(parent)) throw new InvalidDataException("사본을 저장할 상위 폴더를 선택하세요.");
-            parent = Path.GetFullPath(parent);
-            for (var directory = new DirectoryInfo(parent); directory != null; directory = directory.Parent)
-                ContentUnit.RejectLink(directory.FullName);
-            if (!Directory.Exists(parent) || KedProject.Find(parent) != null)
-                throw new InvalidDataException("작품 폴더 밖에 있는 상위 폴더를 선택하세요.");
-            string destination = ContentUnit.Resolve(parent, name);
-            if (Path.Exists(destination)) throw new InvalidDataException("같은 이름의 파일이나 폴더가 있습니다. 다른 이름을 입력하세요.");
+            (parent, string destination) = ProjectDestination(parent, name);
 
             if (KedProject.Read(source.Folder).Project == null) throw new InvalidDataException("원본을 다시 여세요.");
             var before = CopyInventory(source.Folder);

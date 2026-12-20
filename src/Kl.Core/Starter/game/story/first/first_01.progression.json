@@ -1,0 +1,23 @@
+{
+  "ChapterId": "first_01",
+  "DisplayName": "첫 장면",
+  "StartEpisodeId": "first_01_hill_01",
+  "Stats": [],
+  "Nodes": [
+    {
+      "EpisodeId": "first_01_hill_01",
+      "Title": "별이 그려진 편지",
+      "IndexText": "",
+      "DialogueEntryId": "first_01_hill_01",
+      "VisibleConditions": [],
+      "UnlockConditions": [],
+      "NextOptions": [],
+      "EventKey": "",
+      "SceneId": "hill",
+      "Position": {
+        "X": 0,
+        "Y": 0
+      }
+    }
+  ]
+}

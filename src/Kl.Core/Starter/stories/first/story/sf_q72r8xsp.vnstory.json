@@ -1,0 +1,57 @@
+{
+  "formatVersion": 3,
+  "fileId": "sf_q72r8xsp",
+  "name": "first_01",
+  "nodes": [
+    {
+      "id": "nd_7a26g1fk",
+      "kind": "dialogue",
+      "name": "first_01_hill_01",
+      "layout": {
+        "x": 0,
+        "y": 0,
+        "width": 340,
+        "writingHeight": 320
+      },
+      "script": {
+        "primaryLocale": "ko-KR",
+        "sourceRevision": 1,
+        "lines": [
+          {
+            "id": "first_001",
+            "revision": 1
+          },
+          {
+            "id": "first_002",
+            "revision": 1
+          },
+          {
+            "id": "first_003",
+            "revision": 1
+          }
+        ],
+        "locales": [
+          {
+            "locale": "ko-KR",
+            "entries": {
+              "first_001": {
+                "speaker": "마루",
+                "text": "편지를 찾았어. 그런데 보낸 사람 이름이 없어."
+              },
+              "first_002": {
+                "speaker": "마루",
+                "text": "여기, 봉투에 별 하나가 그려져 있어."
+              },
+              "first_003": {
+                "speaker": "마루",
+                "text": "해가 지기 전에 저 언덕으로 가 볼까?"
+              }
+            }
+          }
+        ]
+      },
+      "episodeMark": "first_01_hill_01",
+      "lines": []
+    }
+  ]
+}

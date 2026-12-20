@@ -18,7 +18,7 @@ public sealed partial class MainWindow
     private bool CanChangeProject(string? folder = null)
     {
 #if K05_MODULES
-        if (ProjectPrompt != null || CopyDialog != null) return false;
+        if (ProjectPrompt != null || CopyDialog != null || StarterDialog != null) return false;
         if (_opened == null || (folder != null && KedProject.Find(folder) == _opened.Root)) return true;
         foreach (var tool in new[] { Tool.Director, Tool.Assets })
         {

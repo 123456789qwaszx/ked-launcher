@@ -1,0 +1,39 @@
+{
+  "formatVersion": 5,
+  "title": "첫 이야기",
+  "startNode": "nd_7a26g1fk",
+  "files": [
+    {
+      "id": "sf_q72r8xsp",
+      "name": "first_01",
+      "path": "story/sf_q72r8xsp.vnstory.json"
+    }
+  ],
+  "chapters": [
+    {
+      "chapterId": "first_01",
+      "displayName": "첫 장면",
+      "episodes": [
+        {
+          "episodeId": "first_01_hill_01",
+          "x": 0,
+          "y": 0,
+          "title": "별이 그려진 편지",
+          "sceneId": "hill"
+        }
+      ],
+      "sceneNotes": [
+        {
+          "sceneId": "hill",
+          "name": "저녁 언덕"
+        }
+      ]
+    }
+  ],
+  "speakers": [
+    {
+      "name": "마루",
+      "characterId": "maru"
+    }
+  ]
+}

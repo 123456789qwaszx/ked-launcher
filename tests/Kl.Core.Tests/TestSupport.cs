@@ -228,3 +228,21 @@ internal sealed class FakeStarter : IProcessStarter
         public bool HasExited => starter.ExitsAtOnce;
     }
 }
+
+internal static class StarterFixture
+{
+    public static string Prepare(LauncherPaths paths, string player)
+    {
+        string assets = Path.Combine(paths.VersionDirectory(player, new(0, 6, 0)), LauncherSession.SampleFolderName, "assets");
+        foreach (string image in new[] { "backgrounds/dune_dusk.png", "portraits/maru/a/02.png", "portraits/maru/a/03.png" })
+        {
+            string file = Path.Combine(assets, image);
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            File.WriteAllBytes(file, Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="));
+        }
+        File.WriteAllText(Path.Combine(assets, "portraits/maru/character.json"), "{}");
+        Directory.CreateDirectory(Path.Combine(assets, "audio"));
+        File.WriteAllBytes(Path.Combine(assets, "audio/bazaar_theme.wav"), [.. "RIFF0000WAVE"u8, .. new byte[32]]);
+        return assets;
+    }
+}

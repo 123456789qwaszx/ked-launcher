@@ -245,7 +245,7 @@ public sealed partial class MainWindow
         middle.Children.Add(words);
 
         Grid choices = new() { ColumnDefinitions = new ColumnDefinitions("*,12,*,12,*") };
-        choices.Children.Add(Choice(view, 0, "새 프로젝트", "빈 폴더에서 시작하기", Look.AddIcon, PickNewProject, primary: true));
+        choices.Children.Add(Choice(view, 0, "새 프로젝트", "새 폴더에서 시작하기", Look.AddIcon, PickNewProject, primary: true));
         choices.Children.Add(Choice(view, 2, "견본 열기", "모래 시장 예제 살펴보기", Look.SampleIcon, OpenSample));
         choices.Children.Add(Choice(view, 4, "폴더 추가", "기존 프로젝트 불러오기", Look.FolderAddIcon, AddFolder));
         middle.Children.Add(choices);
@@ -545,8 +545,12 @@ public sealed partial class MainWindow
     /// <summary>「폴더 추가」 — 이미 있는 프로젝트 폴더를 골라 목록에 더하고 연다.</summary>
     private void AddFolder() => PickAndRun("프로젝트 폴더(ked-project.json이 있는 폴더)를 고른다", OpenProjectFolder);
 
-    /// <summary>「새 프로젝트」 — 빈 폴더를 골라 틀을 세운다.</summary>
+    /// <summary>「새 프로젝트」 — Studio에서는 첫 장면까지 준비한다.</summary>
+#if K05_MODULES
+    private void PickNewProject() => ShowStarterDialog();
+#else
     private void PickNewProject() => PickAndRun("새 프로젝트가 될 빈 폴더를 고른다 — 폴더 이름이 프로젝트의 이름이 된다", NewProject);
+#endif
 
     /// <summary>「다시 찾기…」 — 사라진 프로젝트의 옮긴 자리를 연다. 열었으면 옛 자리는 목록에서 빠진다.</summary>
     internal void RelocateProject(string missing, string folder)

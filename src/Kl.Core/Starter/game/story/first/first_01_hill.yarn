@@ -1,0 +1,19 @@
+// 장면: 저녁 언덕 (hill)
+
+// 에피소드: 별이 그려진 편지
+title: first_01_hill_01
+---
+<<at start shot_reset_all 0fr>>
+<<at start bg_spawn bg_main dune_dusk stage00>>
+<<at start bg_fade_in bg_main 0fr>>
+<<at start slot maru_a>>
+<<at start cast maru_a maru a 02>>
+<<at start focus_scale maru_a 0.80 0fr>>
+<<at start place maru_a 0u 0u 0fr>>
+<<at start fade_in maru_a 0.3s>>
+<<at start bgm audio/bazaar_theme 1s>>
+마루: 편지를 찾았어. 그런데 보낸 사람 이름이 없어. #line:first_001
+<<at start face maru_a 03>>
+마루: 여기, 봉투에 별 하나가 그려져 있어. #line:first_002
+마루: 해가 지기 전에 저 언덕으로 가 볼까? #line:first_003
+===
