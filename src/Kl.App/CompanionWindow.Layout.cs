@@ -20,6 +20,7 @@ internal sealed partial class CompanionWindow
     private void ConfigurePlans()
     {
         var button = Add("배치 ˅", () => { });
+        BindShortcut(button, "배치");
         button.Click += (_, _) => { LoadPlans(); _plans.Open(button); };
         _plans.Opened += (_, _) => _menuOpen = true;
         _plans.Closed += (_, _) => { _menuOpen = false; _lastHover = Environment.TickCount64; };

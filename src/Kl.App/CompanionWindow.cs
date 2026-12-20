@@ -56,10 +56,12 @@ internal sealed partial class CompanionWindow : Window
         _project.MaxWidth = 174;
         _game = Add("게임 열기", () => Play(), true);
         _locate = Add("이 대사 고치기", Locate);
-        Add("스토리", () => OpenEditor(ToolsFile.WriterRole));
-        Add("리소스", () => OpenEditor(ToolsFile.AssetsRole));
-        Add("연출", () => OpenEditor(ToolsFile.StagerRole));
-        Add("관리", Manage);
+        BindShortcut(_game, "게임 열기 / 게임으로");
+        BindShortcut(_locate, "이 대사 고치기");
+        BindShortcut(Add("스토리", () => OpenEditor(ToolsFile.WriterRole)), "스토리");
+        BindShortcut(Add("리소스", () => OpenEditor(ToolsFile.AssetsRole)), "리소스");
+        BindShortcut(Add("연출", () => OpenEditor(ToolsFile.StagerRole)), "연출");
+        BindShortcut(Add("관리", Manage), "관리");
         var settings = Add("•••", () => { });
         var menu = new ContextMenu();
         foreach (var (title, mode) in new[] { ("시작 시 게임 실행", "game"), ("관리로 시작", "manage"), ("기존 방식으로 시작", "classic") })
@@ -72,6 +74,9 @@ internal sealed partial class CompanionWindow : Window
         ConfigureDisplay(menu);
         settings.Click += (_, _) => menu.Open(settings);
         _toggle = Add("접기", Fold);
+        BindShortcut(_toggle, "접기 / 펼치기");
+        ListenForKeys(this);
+        UpdateKeyHints();
         Add("종료", Close);
         _save.IsVisible = false;
         _save.MaxWidth = 640;
@@ -106,7 +111,7 @@ internal sealed partial class CompanionWindow : Window
     {
         _save.Text = text;
         _save.IsVisible = !_folded && text.Length > 0;
-        ToolTip.SetTip(_toggle, text);
+        if (_folded && text.Length > 0) ToolTip.SetTip(_toggle, text + " · " + KeyLabel(_keys[^1]));
     }
 
     private void Note(string text)
@@ -146,9 +151,12 @@ internal sealed partial class CompanionWindow : Window
         var state = project == null ? GameState.Closed : _session.InspectGame(project.Folder);
         var location = _session.PositionLabel(state);
         _position.Text = location.Label;
-        _locate.IsEnabled = location.Available && !_locating;
+        if (_locate.IsEnabled != (location.Available && !_locating))
+        {
+            _locate.IsEnabled = location.Available && !_locating;
+            UpdateKeyHints();
+        }
         ToolTip.SetShowOnDisabled(_locate, true);
-        ToolTip.SetTip(_locate, location.Available ? "현재 줄을 다시 확인하고 스토리에서 엽니다." : "스토리를 열고 직접 찾으세요.");
         if (_folder != project?.Folder) ShowSave("");
         if (_folder == project?.Folder && _state == state && _note.Text?.Length > 0) return;
         _folder = project?.Folder;
@@ -222,6 +230,7 @@ internal sealed partial class CompanionWindow : Window
         {
             _manager = new MainWindow(_session, null, false, companion: true);
             _manager.Closed += (_, _) => { _manager = null; Refresh(); };
+            ListenForKeys(_manager);
             _manager.Show();
         }
         _manager.Activate();
@@ -230,6 +239,7 @@ internal sealed partial class CompanionWindow : Window
     private void Fold()
     {
         _folded = !_folded;
+        UpdateKeyHints();
         foreach (var control in _commands.Children) control.IsVisible = !_folded || control == _toggle || control == _commands.Children[0];
         _toggle.Content = _folded ? "KED  펼치기" : "접기";
         _position.IsVisible = !_folded;
