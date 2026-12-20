@@ -111,7 +111,7 @@ internal sealed partial class CompanionWindow : Window
         _state = state;
     }
 
-    private void OpenEditor(string role)
+    private async void OpenEditor(string role)
     {
         if (_session.Workbench() is not { } bench || bench.Project.Folder != _folder)
         {
@@ -119,8 +119,22 @@ internal sealed partial class CompanionWindow : Window
             Note("관리에서 작품을 확인하세요.");
             return;
         }
-        var result = _session.OpenTool(role, expected: bench);
-        Note(result.Ok ? "도구 호출 · " + bench.Project.Name : result.Reason ?? "도구 관리에서 설치 상태를 확인하세요.");
+        bool existing = _session.OwnedEditor(role) != null;
+        if (!existing)
+        {
+            var result = _session.OpenTool(role, expected: bench);
+            if (!result.Ok) { Note(result.Reason ?? "관리에서 설치 상태를 확인하세요."); return; }
+        }
+        Note("도구 확인 중");
+        var reply = await _session.ContactEditor(role, existing ? "focus" : "hello");
+        if (!IsVisible || _folder != bench.Project.Folder) return;
+        Note(reply switch
+        {
+            "completed" => "연결됨 · " + bench.Project.Name,
+            "closed" => "도구 종료 · 설치와 버전을 확인하세요.",
+            "rejected" => "편집 중인 작품을 확인하세요.",
+            _ => "연결 미확인 · 독립 창은 Alt+Tab으로 전환하세요."
+        });
     }
 
     private void Manage()

@@ -394,6 +394,9 @@ public sealed partial class LauncherSession
             return new ProjectRead(null, $"프로젝트가 아니다 — 이 폴더와 그 위에 {KedProject.FileName}이 없다: {folder}");
         }
 
+        if (Workspace && _state.Projects.FirstOrDefault() is { } active && active != project &&
+            (ActiveEditors || GameRunning(active)))
+            return new(null, "작품 전환 전에 현재 게임과 편집기를 확인하고 저장 후 닫아 주세요.");
         ProjectRead read = ReadEditableProject(project);
 
         if (read.Project is not null)
@@ -445,6 +448,7 @@ public sealed partial class LauncherSession
     /// <summary>그 프로젝트를 목록에서 잊는다 — 폴더는 건드리지 않는다.</summary>
     public void ForgetProject(string folder)
     {
+        if (Workspace && _state.Projects.FirstOrDefault() == folder && (ActiveEditors || GameRunning(folder))) return;
         if (_player.Channel?.Folder == folder) _player.StopReading();
         _state.ForgetProject(folder);
     }
@@ -569,6 +573,7 @@ public sealed partial class LauncherSession
             return false;
         }
 
+        if (Workspace && ActiveEditors && _state.SelectedStory(folder) is { } old && old != name) return false;
         _state.SelectStory(folder, name);
         _state.RecordUse(folder, Now);
         return true;

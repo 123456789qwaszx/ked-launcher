@@ -58,9 +58,14 @@ public sealed partial class ProjectSessionTests
         Assert.Contains(bench.Starter.Arguments, a => a.SequenceEqual([root]));
         Assert.Contains(bench.Starter.Arguments, a => a.SequenceEqual([story]));
         Assert.Contains(bench.Starter.Arguments, a => a.SequenceEqual([work.Current!.Manuscript!]));
-        session.OpenProject(FakeProject.Make(bench.Work, "next"));
-        Assert.Null(session.OwnedEditor(ToolsFile.AssetsRole));
+        string next = FakeProject.Make(bench.Work, "next");
+        Assert.NotNull(session.OpenProject(next).Problem);
+        Assert.Equal(root, session.Project()!.Project!.Folder);
+        Assert.NotNull(session.OwnedEditor(ToolsFile.AssetsRole));
         Assert.False(session.OpenTool(ToolsFile.AssetsRole).Ok);
         Assert.Equal(3, bench.Starter.Started.Count);
+        bench.Starter.ExitsAtOnce = true;
+        Assert.NotNull(session.OpenProject(next).Project);
+        Assert.Null(session.OwnedEditor(ToolsFile.AssetsRole));
     }
 }

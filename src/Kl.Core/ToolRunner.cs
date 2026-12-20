@@ -23,6 +23,9 @@ public interface IProcessStarter
     /// <summary>실행 파일을 인자와 함께 연다. 끝나기를 기다리지 않는다.</summary>
     StartResult Start(string fileName, string workingDirectory, IReadOnlyList<string> arguments);
 
+    StartResult StartEditor(string file, string directory, IReadOnlyList<string> arguments, string session)
+        => Start(file, directory, arguments);
+
     // 독립 도구 실행에는 프로젝트용 Player의 환경을 전달하지 않는다.
     StartResult StartPlayer(string fileName, string workingDirectory, IReadOnlyList<string> arguments)
         => Start(fileName, workingDirectory, arguments);
@@ -75,9 +78,14 @@ public sealed class SystemProcessStarter : IProcessStarter
         }
     }
 
-    private static StartResult Launch(string fileName, string workingDirectory, IReadOnlyList<string> arguments, bool player, string? ticket = null)
+    public StartResult StartEditor(string file, string directory, IReadOnlyList<string> arguments, string session)
+        => Launch(file, directory, arguments, false, editor: session);
+
+    private static StartResult Launch(string fileName, string workingDirectory, IReadOnlyList<string> arguments, bool player, string? ticket = null, string? editor = null)
     {
         ProcessStartInfo info = new(fileName) { WorkingDirectory = workingDirectory, UseShellExecute = false };
+        if (editor != null) info.Environment[Ked.Workspace.WorkspaceWire.Variable] = editor;
+        else info.Environment.Remove(Ked.Workspace.WorkspaceWire.Variable);
         if (ticket != null) info.Environment["KED_STUDIO_READING"] = ticket;
         else info.Environment.Remove("KED_STUDIO_READING");
         if (player) info.Environment[GameStart.SkipRegistration] = "1";

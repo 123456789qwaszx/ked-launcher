@@ -1,3 +1,4 @@
+using Ked.Workspace;
 using System.Diagnostics;
 
 namespace Kl.Core;
@@ -5,7 +6,7 @@ namespace Kl.Core;
 public sealed partial class LauncherSession
 {
     public bool Workspace { get; set; }
-    private sealed record EditorWindow(string Folder, string? Story, string Path, IStartedProcess Process);
+    private sealed record EditorWindow(string Folder, string? Story, string Path, IStartedProcess Process, WorkspaceWire Wire);
     private readonly Dictionary<string, EditorWindow> _editors = [];
 
     public IStartedProcess? OwnedEditor(string role)
@@ -28,10 +29,27 @@ public sealed partial class LauncherSession
         if (_starter is SystemProcessStarter && AlreadyOpen(exe))
             return new(false, "기존 도구의 작품을 확인할 수 없습니다. 작업을 저장하고 해당 창을 닫은 뒤 다시 시도하세요.");
         if (!Directory.Exists(path) && !File.Exists(path)) return new(false, "대상 파일을 다시 확인하세요.");
-        var result = _starter.Start(exe, picked.Directory, [path]);
+        string session = WorkspaceWire.NewId();
+        var result = _starter.StartEditor(exe, picked.Directory, [path], session);
         if (result.Process == null || !result.Ok) return new(false, result.Problem ?? "도구를 실행할 수 없습니다.");
-        _editors[role] = new(bench.Project.Folder, bench.Current?.Name, path, result.Process);
+        _editors[role] = new(bench.Project.Folder, bench.Current?.Name, path, result.Process, new WorkspaceWire(session, role, path));
         return new(true);
+    }
+
+    internal bool ActiveEditors => _editors.Values.Any(e => !e.Process.HasExited);
+
+    public async Task<string> ContactEditor(string role, string command, string? value = null, long revision = 0)
+    {
+        if (OwnedEditor(role) is not { } process) return "closed";
+        var wire = _editors[role].Wire;
+        var hello = await wire.Send(wire.Create("hello"));
+        if (OwnedEditor(role) != process) return "closed";
+        if (hello == null) return "offline";
+        if (hello.Result != "completed") return "rejected";
+        if (!hello.Features.Contains(command)) return "unsupported";
+        if (command == "hello") return "completed";
+        var answer = await wire.Send(wire.Create(command, value, revision));
+        return OwnedEditor(role) == process ? answer?.Result ?? "timeout" : "closed";
     }
 
     private static bool AlreadyOpen(string exe)
