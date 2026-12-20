@@ -41,9 +41,9 @@ public sealed partial class MainWindow
         };
         // 긴 목록에서도 전환한 이야기와 실행 버튼이 바로 보이도록 상단을 고정한다.
         var page = new StackPanel { Spacing = Look.SectionGap };
-        Control tools = BuildProjectTools(bench, _narrow || !hasOthers);
+        Control tools = BuildProjectTools(bench);
 #if K05_MODULES
-        if (_narrow && hasOthers && bench.Tools.Any(t => t.Role is ToolsFile.AssetsRole or ToolsFile.RiggerRole))
+        if (_narrow && hasOthers && bench.Tools.Any(t => t.Role == ToolsFile.AssetsRole))
         {
             // 짧은 창에서 도구와 이야기 목록이 서로를 밀어내지 않도록 한 칸을 나눠 쓴다.
             Control stories = BuildStories(bench);
@@ -274,27 +274,22 @@ public sealed partial class MainWindow
         return button;
     }
 
-    private Control BuildProjectTools(WorkbenchView bench, bool horizontal)
+    private Control BuildProjectTools(WorkbenchView bench)
     {
         StackPanel section = new() { Spacing = 12 };
-        Grid grid = new() { ColumnDefinitions = new(horizontal ? "*,1,*" : "*"), RowDefinitions = new(horizontal ? "Auto" : "Auto,1,Auto"), Background = Look.TileLine };
-        int index = 0;
-        foreach (WorkbenchTool tool in bench.Tools.Where(t => t.Role is ToolsFile.AssetsRole or ToolsFile.RiggerRole))
+        Grid grid = new() { Background = Look.TileLine };
+        foreach (WorkbenchTool tool in bench.Tools.Where(t => t.Role == ToolsFile.AssetsRole))
         {
-            string icon = tool.Role == ToolsFile.AssetsRole ? Look.AssetsIcon : Look.RigIcon;
             Grid content = new() { ColumnDefinitions = new("34,*") };
-            Control symbol = Look.Icon(icon, Look.Soft, 20);
+            Control symbol = Look.Icon(Look.AssetsIcon, Look.Soft, 20);
             content.Children.Add(symbol);
             TextBlock sub = Trim(_toolRow.AddLine(tool.Sub, Look.Caption, Look.Dim));
             sub.Margin = new Thickness(0, 0, 8, 0);
             sub.IsVisible = !_narrow;
             _toolSubs.Add(sub);
-            string label = tool.Installed ? tool.Label
-                : tool.Role == ToolsFile.AssetsRole ? "에셋 도구 설치" : "모션 도구 설치";
+            string label = tool.Installed ? tool.Label : "에셋 도구 설치";
             StackPanel heading = Across(6);
             heading.Children.Add(Look.Label(label, Look.BodySize, Look.Text, FontWeight.SemiBold));
-            if (tool.Installed && bench.Choices(tool.Role).Count > 1)
-                heading.Children.Add(Look.Icon(Look.DownIcon, Look.Soft, 14));
             StackPanel text = new() { Spacing = 4, Children = { heading, sub } };
             Grid.SetColumn(text, 1);
             content.Children.Add(text);
@@ -307,10 +302,7 @@ public sealed partial class MainWindow
             AutomationProperties.SetName(button, label);
             ToolTip.SetTip(button, tool.Path is null ? tool.Sub : $"{tool.Sub}\n{tool.Path}");
             button.Resources["ButtonBackground"] = Look.Panel;
-            Grid.SetColumn(button, horizontal ? index : 0);
-            Grid.SetRow(button, horizontal ? 0 : index);
             grid.Children.Add(_toolRow.Track(tool.Label, button, () => OpenTool(bench, tool, button)));
-            index += 2;
         }
 
         if (!_narrow)

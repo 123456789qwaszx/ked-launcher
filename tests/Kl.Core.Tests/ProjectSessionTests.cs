@@ -245,8 +245,8 @@ public sealed partial class ProjectSessionTests
         WorkbenchView view = session.Workbench()!;
 
         Assert.Equal("장면 및 대사 연출 편집", session.Cards().Single(card => card.Tool == Stager).Summary);
-        Assert.Equal(new[] { "시나리오 편집", "에셋 관리", "연출 편집", "모션 편집" }, view.Tools.Select(tool => tool.Label).ToArray());
-        Assert.Equal(new[] { false, false, true, false }, view.Tools.Select(tool => tool.Installed).ToArray());
+        Assert.Equal(new[] { "시나리오 편집", "에셋 관리", "연출 편집" }, view.Tools.Select(tool => tool.Label).ToArray());
+        Assert.Equal(new[] { false, false, true }, view.Tools.Select(tool => tool.Installed).ToArray());
 
         // 처음엔 틀 수 있는 첫 이야기 — 툴 줄의 「연출」도 그 이야기를 넘긴다.
         Assert.Equal("b_tale", view.Play.Story);
@@ -368,10 +368,8 @@ public sealed partial class ProjectSessionTests
         Assert.Equal(written.Folder, WorkbenchView.Target(ToolsFile.StagerRole, full, written).Path);
         Assert.NotNull(WorkbenchView.Target(ToolsFile.StagerRole, none, null).Problem);
 
-        // 몸짓 — 여럿이면 고른다. 없으면 인자 없이(빈 문서).
-        Assert.NotNull(WorkbenchView.Target(ToolsFile.RiggerRole, full, written).Problem);
-        Assert.Null(WorkbenchView.Target(ToolsFile.RiggerRole, none, null).Path);
-        Assert.Null(WorkbenchView.Target(ToolsFile.RiggerRole, none, null).Problem);
+        Assert.DoesNotContain(WorkbenchView.Order, tool => tool.Role == ToolsFile.RiggerRole);
+        Assert.Equal(2, full.MotionFiles.Count);
 
         // 재료 — 프로젝트 폴더.
         Assert.Equal(full.Folder, WorkbenchView.Target(ToolsFile.AssetsRole, full, written).Path);

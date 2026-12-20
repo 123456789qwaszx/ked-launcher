@@ -165,7 +165,7 @@ internal sealed class PlayerDialog : Window
         {
             if (await Pick(this, message => _notice.Text = message) is not { } path) return;
             var result = _session.RegisterPlayer(id.Text?.Trim() ?? "", version.Text?.Trim() ?? "", api.Text?.Trim() ?? "", path);
-            _notice.Text = result.Problem ?? "등록 완료 · 보관함에서 꺼내기 또는 마켓 등록을 선택하세요.";
+            _notice.Text = result.Problem ?? "등록 완료 · 보관함에서 사용할 프로젝트로 꺼내세요.";
         }));
     }
 }

@@ -18,10 +18,9 @@ internal enum Screen
     Workbench,
 
     Library,
-    Market,
     Studio,
 #if K05_MODULES
-    ModuleAssets, ModuleDirector, ModuleTools,
+    ModuleAssets, ModuleDirector, ModuleTools, Distribution,
 #endif
 #if K05_ASSETS
     Assets,
@@ -216,7 +215,6 @@ public sealed partial class MainWindow : Window
 #if K05_ASSETS
         top.Children.Add(NavButton("리소스", Look.LibraryIcon, () => Navigate(Screen.Assets)));
 #endif
-        top.Children.Add(NavButton("마켓", Look.MarketIcon, () => Navigate(Screen.Market)));
         top.Children.Add(NavButton("보관함", Look.LibraryIcon, () => Navigate(Screen.Library)));
         top.Children.Add(NavButton("도구", Look.ToolsIcon, () => Navigate(Screen.Tools), _toolsDot));
 
@@ -293,9 +291,9 @@ public sealed partial class MainWindow : Window
                 "리소스" => _screen == Screen.ModuleAssets,
                 "스토리" => _screen == Screen.ModuleDirector,
                 "연출" => _screen == Screen.ModuleTools,
+                "배포" => _screen == Screen.Distribution,
 #endif
                 "도구" => _screen == Screen.Tools,
-                "마켓" => _screen == Screen.Market,
                 "보관함" => _screen is Screen.Library or Screen.Studio,
                 _ => _screen is Screen.Projects or Screen.Workbench,
             };
@@ -336,12 +334,14 @@ public sealed partial class MainWindow : Window
         _body.Child = _screen switch
         {
             Screen.Workbench => BuildWorkbench(),
+#if K05_MODULES
+            Screen.Distribution => BuildDistribution(),
+#endif
 #if K05_ASSETS
             Screen.Assets => AssetsBody(),
 #endif
             Screen.Tools => BuildTools(),
-            Screen.Library => AcceptContent(BuildLibrary(), false),
-            Screen.Market => AcceptContent(BuildMarket(), true),
+            Screen.Library => AcceptContent(BuildLibrary()),
             Screen.Studio => BuildStudio(),
             _ => BuildProjects(),
         };

@@ -83,15 +83,57 @@ public sealed class ConfigTests
     }
 
     [Fact]
+    public void 이전_설정의_도구와_남은_참조를_제외하되_현행_설정은_검증한다()
+    {
+        const string json = """
+            { "format": "ked-launcher-tools/1", "owner": "o", "tools": ["editor", "ked-motion-tool-characterRig"],
+              "roles": { "writer": "editor", "rigger": "ked-motion-tool-characterRig", "old": "ked-motion-tool-characterRig" },
+              "programs": { "st": {"tool":"editor","file":"st.exe"}, "rigger": {"tool":"ked-motion-tool-characterRig","file":"Mt.App.exe"} },
+              "guides": { "ked-motion-tool-characterRig": "https://example.com/old", "editor": "https://example.com/editor" } }
+            """;
+        foreach (var input in new[] { json, json.Replace(", \"ked-motion-tool-characterRig\"],", "],") })
+        {
+            var tools = ToolsFile.Parse(input);
+            Assert.Equal("editor", Assert.Single(tools.Tools));
+            Assert.Equal("writer", Assert.Single(tools.Roles!).Key);
+            Assert.Equal("st", Assert.Single(tools.Programs!).Key);
+            Assert.Equal("editor", Assert.Single(tools.Guides!).Key);
+        }
+        Assert.Throws<LauncherConfigException>(() => ToolsFile.Parse(json.Replace("st.exe", "../st.exe")));
+    }
+
+    [Fact]
+    public void 별칭으로_등록한_이전_도구는_다른_역할이_함께_쓰는_경우에만_유지한다()
+    {
+        const string data = """
+            { "format":"ked-launcher-tools/1", "owner":"local", "tools":["old","writer"],
+              "roles":{"writer":"writer","rigger":"old"},
+              "programs":{"rigger":{"tool":"old","file":"editor.exe"}},
+              "guides":{"old":"https://example.com/manual"} }
+            """;
+        var current = ToolsFile.Parse(data);
+        Assert.Equal("writer", Assert.Single(current.Tools));
+        Assert.Empty(current.Guides!);
+        Assert.Empty(current.Programs!);
+        Assert.Null(current.ToolOf("rigger"));
+
+        var shared = ToolsFile.Parse(data.Replace("\"writer\":\"writer\"", "\"writer\":\"old\""));
+        Assert.Contains("old", shared.Tools);
+        Assert.Equal("old", shared.ToolOf("writer"));
+        Assert.Null(shared.ToolOf("rigger"));
+        Assert.Empty(shared.Programs!);
+    }
+
+    [Fact]
     public void 저장소와_함께_나가는_tools_json을_읽는다()
     {
         ToolsFile tools = ToolsFile.Read(Path.Combine(RepoRoot(), "src", "Kl.App", "tools.json"));
 
-        string[] authoring = ["ked-story-director", "ked-story-tools", "ked-motion-tool-characterRig"];
+        string[] authoring = ["ked-story-director", "ked-story-tools"];
         const string player = "ked-presentation-runtime";
         const string assets = "ked-story-assets";
 
-        // 일이 흐르는 차례(작가 → 연출가 → 애니메이터 → 플레이어), 그 곁에 재료(다섯째 — 프로젝트 머리의 「재료」).
+        // 일이 흐르는 차례(작가 → 연출가 → 플레이어), 그 곁에 재료(넷째 — 프로젝트 머리의 「재료」).
         Assert.Equal(authoring.Append(player).Append(assets).ToArray(), tools.Tools.ToArray());
 
         // 처음 쓰는 사람의 안내 · 툴마다의 설명서 — 런처 저장소의 docs/GUIDE.md와 각 저장소의 설명서(main). 플레이어의 쓰는 법은 안내서가 맡는다.
@@ -101,18 +143,18 @@ public sealed class ConfigTests
         Assert.Equal($"https://github.com/123456789qwaszx/{assets}/blob/main/README.md", tools.GuideOf(assets));
         Assert.Null(tools.GuideOf(player));
 
-        // 프로젝트의 단추가 여는 툴 — 다섯 모두 적혀 있다.
+        // 프로젝트의 단추가 여는 툴 — 넷 모두 적혀 있다.
         Assert.Equal(authoring[0], tools.ToolOf(ToolsFile.WriterRole));
         Assert.Equal(authoring[1], tools.ToolOf(ToolsFile.StagerRole));
-        Assert.Equal(authoring[2], tools.ToolOf(ToolsFile.RiggerRole));
+        Assert.Null(tools.ToolOf(ToolsFile.RiggerRole));
         Assert.Equal(player, tools.ToolOf(ToolsFile.PlayerRole));
         Assert.Equal(assets, tools.ToolOf(ToolsFile.AssetsRole));
 
         // 자리를 적어 주는 실행 파일 — 이름은 툴이 읽는 자리 파일의 이름이다(player.txt · st.txt — 런타임 docs/PLAN_player.md §5.5).
         Assert.Equal(new ProgramFile(player, "KedPlayer.exe"), tools.Programs!["player"]);
         Assert.Equal(new ProgramFile(authoring[1], "st.exe"), tools.Programs["st"]);
-        Assert.Equal(new ProgramFile(authoring[2], "Mt.App.exe"), tools.Programs["rigger"]);
-        Assert.Equal(3, tools.Programs.Count);
+        Assert.DoesNotContain("rigger", tools.Programs.Keys);
+        Assert.Equal(2, tools.Programs.Count);
     }
 
     [Fact]

@@ -138,7 +138,7 @@ public sealed class ToolInstaller(IReleaseSource source, LauncherPaths paths)
     }
 
     /// <summary>끊긴 받기 · 깔기가 남긴 것을 치운다 — 켤 때 한 번.</summary>
-    public void CleanLeftovers()
+    public void CleanLeftovers(IReadOnlyList<string>? managedTools = null)
     {
         try
         {
@@ -146,7 +146,9 @@ public sealed class ToolInstaller(IReleaseSource source, LauncherPaths paths)
             {
                 foreach (string file in Directory.GetFiles(paths.DownloadsDirectory, "*" + LauncherPaths.DownloadSuffix))
                 {
-                    DeleteFile(file);
+                    if (managedTools == null || managedTools.Any(tool =>
+                        Path.GetFileName(file).StartsWith(tool + "-", StringComparison.Ordinal)))
+                        DeleteFile(file);
                 }
             }
 
@@ -154,6 +156,7 @@ public sealed class ToolInstaller(IReleaseSource source, LauncherPaths paths)
             {
                 foreach (string toolDirectory in Directory.GetDirectories(paths.ToolsDirectory))
                 {
+                    if (managedTools != null && !managedTools.Contains(Path.GetFileName(toolDirectory))) continue;
                     foreach (string partial in Directory.GetDirectories(toolDirectory, "*" + LauncherPaths.PartialSuffix))
                     {
                         DeleteDirectory(partial);

@@ -105,7 +105,7 @@ internal sealed class ProductionDialog : Window
         {
             string bound = part.Target == "stories/" + plan.Story ? "현재 원고" : report.Materials.Any(m => m.Credit == part) ? "배정됨" : "그 외";
             Line($"{bound} · {part.Target} · {part.Id[..8]}" + (part.Source is { } source ?
-                $"\n{source.Title} · {source.Creator} · {source.Terms}" : " · 마켓 출처 기록 없음"));
+                $"\n{source.Title} · {source.Creator} · {source.Terms}" : " · 출처 기록 없음"));
         }
         page.Children.Add(new ScrollViewer { Content = list });
     }

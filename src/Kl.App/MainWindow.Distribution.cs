@@ -11,6 +11,37 @@ public sealed partial class MainWindow
 {
     internal DistributionDialog? Distribution { get; private set; }
 
+#if K05_MODULES
+    // 기존 내보내기 창에서 검사와 확인을 진행한다. 탭을 여는 것만으로 파일을 준비하거나 쓰지 않는다.
+    private Control BuildDistribution()
+    {
+        var bench = _session!.Workbench();
+        var card = new CardView("export");
+        var page = new StackPanel { Spacing = 18 };
+        page.Children.Add(card.AddLine("배포", Look.PageTitle, Look.Text, FontWeight.Bold));
+        var content = new StackPanel { Spacing = 14, Margin = new Thickness(24) };
+        page.Children.Add(Look.Frame(content, Look.Panel));
+        if (bench?.Current == null)
+        {
+            content.Children.Add(card.AddLine(bench == null ? "내보낼 프로젝트를 먼저 여세요." : "게임에서 내보낼 이야기를 선택하세요.",
+                Look.SectionTitle, Look.Text, FontWeight.SemiBold));
+        }
+        else
+        {
+            content.Children.Add(card.AddLine($"{bench.Project.Name}  ·  {bench.Current.Name}", Look.SectionTitle, Look.Text, FontWeight.SemiBold));
+            content.Children.Add(card.AddLine("이야기 한 편과 Player를 Windows용 ZIP으로 묶습니다. 포함할 파일과 이용 조건을 먼저 확인하세요.",
+                Look.BodySize, Look.Soft));
+            var export = card.AddButton("작품 내보내기", () => OpenDistribution(bench), ButtonKind.Primary);
+            export.HorizontalAlignment = HorizontalAlignment.Left;
+            content.Children.Add(export);
+        }
+        var back = card.AddButton(bench == null ? "프로젝트 목록" : "게임으로", () => Navigate(Screen.Workbench), ButtonKind.Text);
+        back.HorizontalAlignment = HorizontalAlignment.Left;
+        content.Children.Add(back);
+        return Page(page, top: 24);
+    }
+#endif
+
     private async void OpenDistribution(WorkbenchView bench)
     {
         if (_session == null || Distribution != null || bench.Current == null) return;

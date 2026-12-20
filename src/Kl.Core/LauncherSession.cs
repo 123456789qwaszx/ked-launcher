@@ -41,7 +41,7 @@ public sealed partial class LauncherSession
         ProgramLocations? locations = null)
     {
         _paths = paths;
-        _tools = tools;
+        _tools = tools.Active();
         _starter = starter;
         _locations = locations;
         _launcherVersion = launcherVersion;
@@ -57,10 +57,10 @@ public sealed partial class LauncherSession
 
         if (WriteProblem is null)
         {
-            _installer.CleanLeftovers();
+            _installer.CleanLeftovers(_tools.Tools);
         }
 
-        foreach (string tool in tools.Tools)
+        foreach (string tool in _tools.Tools)
         {
             _releases[tool] = _catalog.Cached(tool);
         }
@@ -247,6 +247,7 @@ public sealed partial class LauncherSession
     /// <summary>「실행」이 열 판을 고른다 — 깔린 판만.</summary>
     public string? Pick(string tool, ToolVersion version)
     {
+        if (!_tools.Tools.Contains(tool)) return "관리 대상이 아닌 도구입니다.";
         if (PlayerChangeProblem(tool) is { } busy) return busy;
         if (_installed.List(tool).Any(i => i.Version == version))
         {
@@ -259,6 +260,7 @@ public sealed partial class LauncherSession
     /// <summary>판 하나를 지운다. 고른 판이었으면 남은 것 가운데 가장 높은 판이 골라진다.</summary>
     public RemoveResult Remove(string tool, ToolVersion version)
     {
+        if (!_tools.Tools.Contains(tool)) return new(false, "관리 대상이 아닌 도구입니다.");
         if (PlayerChangeProblem(tool, version) is { } busy) return new(false, busy);
         RemoveResult result = _installer.Remove(tool, version);
 
@@ -354,7 +356,7 @@ public sealed partial class LauncherSession
     }
 
     public RunResult Run(string tool)
-        => ToolCard.Pick(_installed.List(tool), _state.Picked(tool)) is { } picked
+        => _tools.Tools.Contains(tool) && ToolCard.Pick(_installed.List(tool), _state.Picked(tool)) is { } picked
             ? _runner.Run(picked)
             : new RunResult(false, "깔린 판이 없다");
 
@@ -664,9 +666,7 @@ public sealed partial class LauncherSession
         }
 
         return ToolCard.Pick(_installed.List(button.Tool), _state.Picked(button.Tool)) is { } picked
-            ? Record(role == ToolsFile.RiggerRole
-                ? _runner.Run(picked, "--project=" + bench.Project.Folder)
-                : _runner.Run(picked))
+            ? Record(_runner.Run(picked))
             : new RunResult(false, "도구 관리에서 해당 도구를 먼저 설치하세요.");
     }
 

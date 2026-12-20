@@ -54,7 +54,7 @@ public sealed partial class ProjectWindowTests
                 w.Height = 520;
                 Check(84, false);
                 Assert.False(w.OnKey(Key.B, KeyModifiers.Control | KeyModifiers.Shift));
-                var last = Named("도구");
+                var last = Named("배포");
                 Assert.True(last.TranslatePoint(default, w)!.Value.Y + last.Bounds.Height <= w.ClientSize.Height);
                 w.Width = 1280;
                 Check(206, false);
@@ -69,9 +69,9 @@ public sealed partial class ProjectWindowTests
                 Assert.True(w.OnKey(Key.End, KeyModifiers.None));
                 Assert.True(last.IsFocused);
                 Assert.True(w.OnKey(Key.Home, KeyModifiers.None));
-                Assert.True(Named("프로젝트").IsFocused);
+                Assert.True(Named("게임").IsFocused);
                 Assert.Equal(Screen.Workbench, w.Screen);
-                Assert.Equal("현재 화면", AutomationProperties.GetItemStatus(Named("프로젝트")));
+                Assert.Equal("현재 화면", AutomationProperties.GetItemStatus(Named("게임")));
             }
             finally { w.Close(); }
         });

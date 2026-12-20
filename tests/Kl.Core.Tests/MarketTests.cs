@@ -29,6 +29,33 @@ public sealed class MarketTests : IDisposable
     }
 
     [Fact]
+    public void 이전_패키지를_직접_열면_출처를_확인하고_다른_보관함으로도_가져온다()
+    {
+        var offer = Prepare();
+        var directory = Path.Combine(paths.Root, "market", offer.Item.Id);
+        var package = Path.Combine(directory, "content.kedpack");
+        var listing = Path.Combine(directory, "listing.json");
+        var metadata = File.ReadAllBytes(listing);
+        var bytes = File.ReadAllBytes(package);
+        File.WriteAllText(listing, "{}");
+        Assert.NotNull(session.ImportPackage(package).Problem);
+        Assert.Empty(session.LibraryContents().Items);
+        File.WriteAllBytes(listing, metadata);
+        Assert.Null(session.ImportPackage(package).Problem);
+        Assert.Equal(info, Assert.Single(session.StudioContents().Items).Source);
+        Assert.Equal(metadata, File.ReadAllBytes(listing));
+        Assert.Equal(bytes, File.ReadAllBytes(package));
+
+        var next = new LauncherSession(new(temp.Sub("next")), Fake.Tools(), new FolderReleaseSource(temp.Sub("source")),
+            new FakeStarter(), new(0, 5, 0));
+        var stored = Path.Combine(paths.LibraryDirectory, offer.Item.FileName);
+        Assert.Null(next.ImportPackage(stored).Problem);
+        Assert.Equal(info, Assert.Single(next.StudioContents().Items).Source);
+        Assert.NotNull(next.ImportPackage(stored).Problem);
+        Assert.Equal(info, Assert.Single(next.StudioContents().Items).Source);
+    }
+
+    [Fact]
     public void CollectSurvivesRemovalAndPersistsSources()
     {
         var offer = Prepare();

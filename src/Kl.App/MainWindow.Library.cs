@@ -12,6 +12,7 @@ public sealed partial class MainWindow
     private readonly List<CardView> _libraryRows = [];
     private bool _fromProject;
     private string _libraryQuery = "";
+    private readonly Dictionary<string, Listing> _received = [];
     private string? _libraryProject;
     private string? _libraryNotice;
     private bool _libraryBusy;
@@ -42,13 +43,14 @@ public sealed partial class MainWindow
             if (session.ShowLibrary() is { } problem) SetStatus(problem);
         }));
         var import = head.AddButton("패키지 열기…", PickPackage, ButtonKind.Outline);
+        ToolTip.SetTip(import, "기존 .kedpack 파일을 선택하세요. 함께 보관된 출처와 이용 조건도 가져옵니다.");
         import.IsEnabled = !_libraryBusy;
         var library = session.StudioContents();
         bool empty = !_fromProject && library.Items.Count == 0;
         bool canCreate = library.Items.Any(part => part.Item.Unit.Kind == "원고");
         actions.Children.Add(import);
-        if (!empty) actions.Children.Add(RegistrationButton(head, false, !canCreate));
-        if (canCreate) actions.Children.Add(head.AddButton("새 작품 만들기", () => Navigate(Screen.Studio), ButtonKind.Primary));
+        if (!empty) actions.Children.Add(RegistrationButton(head));
+        if (canCreate) actions.Children.Add(head.AddButton("보관함에서 조합…", () => Navigate(Screen.Studio), ButtonKind.Text));
         page.Children.Add(ActionBar(head.AddLine("보관함", Look.PageTitle, Look.Text, FontWeight.Bold), actions));
 
         if (empty)
@@ -59,17 +61,12 @@ public sealed partial class MainWindow
                 actions.Children.Insert(0, head.AddButton("프로젝트 편집", () => Navigate(Screen.Workbench), ButtonKind.Text));
             AddLibraryMessages(page, head, library.Problems);
             var buttons = Across(8);
-            buttons.Children.Add(RegistrationButton(head, false, true));
+            buttons.Children.Add(RegistrationButton(head));
             buttons.Children.Add(SourceButton(head, project));
-            if (session.MarketContents().Items.Count > 0)
-                buttons.Children.Add(head.AddButton("마켓 둘러보기", () => { _marketQuery = ""; Navigate(Screen.Market); }, ButtonKind.Text));
             page.Children.Add(CollectionPrompt("보관함이 비어 있습니다",
                 "PNG 그림, WAV 소리 또는 Story Director 원고를 여기에 끌어 놓으세요.", buttons));
             return Page(page, top: 24);
         }
-        if (!canCreate && !_fromProject)
-            page.Children.Add(head.AddLine("새 작품을 만들려면 원고 한 편을 보관함에 담으세요.", Look.BodySize, Look.Dim));
-
         StackPanel context = new() { Spacing = 3 };
         context.Children.Add(Trim(head.AddLine(project?.Name ?? "프로젝트를 선택하세요", Look.SectionTitle, Look.Text, FontWeight.SemiBold)));
         context.Children.Add(Trim(head.AddLine(project?.Folder ?? "프로젝트를 열면 보관함에 담거나 꺼낼 수 있습니다.", Look.Caption, Look.Dim)));
@@ -165,7 +162,6 @@ public sealed partial class MainWindow
         LibrarySearch = CollectionSearch("이름 · 종류 · 창작자 검색", _libraryQuery);
         page.Children.Add(ActionBar(tabs, LibrarySearch));
         AddLibraryMessages(page, head, problems);
-        HashSet<string> listed = _fromProject ? [] : session.MarketContents().Items.Select(o => o.Item.Id).ToHashSet();
         var noResults = SearchPrompt(LibrarySearch);
         StackPanel list = new();
         page.Children.Add(Look.Frame(list, Look.Panel));
@@ -184,7 +180,7 @@ public sealed partial class MainWindow
             summary.Margin = Look.HeaderPadding;
             list.Children.Add(new Border { Background = Look.PanelHead, Child = summary });
             foreach (var (unit, item) in matches)
-                list.Children.Add(LibraryRow(project, unit, item, item != null && listed.Contains(item.Id)));
+                list.Children.Add(LibraryRow(project, unit, item));
         }
         LibrarySearch.TextChanged += (sender, _) =>
         {
@@ -277,7 +273,7 @@ public sealed partial class MainWindow
         return new DockPanel { Children = { right, left } };
     }
 
-    private Control LibraryRow(ProjectView? project, ContentUnit unit, LibraryItem? item, bool listed)
+    private Control LibraryRow(ProjectView? project, ContentUnit unit, LibraryItem? item)
     {
         CardView view = new(unit.Target);
         _libraryRows.Add(view);
@@ -315,18 +311,6 @@ public sealed partial class MainWindow
         action.IsEnabled = problem == null && !_libraryBusy;
         action.MinWidth = 100;
         var buttons = Across(6);
-        if (listed && item != null && source == null)
-        {
-            var state = view.AddLine("마켓 등록됨", Look.Caption, Look.OkText);
-            state.Margin = new Thickness(8, 0);
-            buttons.Children.Add(state);
-        }
-        else if (item != null && source == null)
-        {
-            var publish = view.AddButton("마켓 등록", () => OpenRegistration(true, item), ButtonKind.Text);
-            publish.IsEnabled = !_libraryBusy && !_marketBusy;
-            buttons.Children.Add(publish);
-        }
         buttons.Children.Add(action);
         var buttonHost = new Border { Child = buttons };
         ToolTip.SetTip(buttonHost, problem ?? (item == null ? "독립된 패키지로 저장합니다." : $"복사할 위치 · {project?.Name}/{unit.Target}"));

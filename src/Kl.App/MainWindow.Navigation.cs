@@ -28,6 +28,8 @@ public sealed partial class MainWindow
     private sealed record NavRow(StackPanel Face, TextBlock Title, TextBlock Hint, Border Marker);
     private readonly Dictionary<string, NavRow> _navRows = new(StringComparer.Ordinal);
 
+    private readonly HashSet<Button> _stepsOnly = [];
+
     private Control BuildNav()
     {
         _brand.HorizontalAlignment = HorizontalAlignment.Center;
@@ -42,6 +44,7 @@ public sealed partial class MainWindow
         _navCommands.Children.Add(_fold);
         ToolTip.SetShowOnDisabled(_fold, true);
         var rows = new StackPanel { Spacing = 4, Margin = new Thickness(8, 0, 8, 8) };
+        var utilities = new StackPanel { Spacing = 2, Margin = new Thickness(8, 4, 8, 0) };
         void Step(string label, string hint, string icon, Screen screen)
         {
             var title = Look.Label(label, 15, Look.Soft, FontWeight.SemiBold);
@@ -54,6 +57,7 @@ public sealed partial class MainWindow
                 VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left,
             };
             var panel = new Grid { Children = { face, marker } };
+            bool utility = screen is Screen.Tools or Screen.Library;
             if (screen == Screen.Tools)
             {
                 _toolsDot.HorizontalAlignment = HorizontalAlignment.Right;
@@ -71,18 +75,21 @@ public sealed partial class MainWindow
             ToolTip.SetTip(button, hint);
             _navRows.Add(label, new NavRow(face, title, detail, marker));
             _navButtons.Add(label, _nav.Track(label, button, () => Navigate(screen)));
-            rows.Children.Add(button);
+            if (!utility) _stepsOnly.Add(button);
+            (utility ? utilities : rows).Children.Add(button);
         }
 
-        Step("프로젝트", "프로젝트 목록 열기", Look.FolderIcon, Screen.Projects);
+        Step("게임", "현재 게임과 이야기", Look.PlayIcon, Screen.Workbench);
         Step("스토리", "이야기 쓰기", "M12 6Q8 3 2 5V19Q8 17 12 20Q16 17 22 19V5Q16 3 12 6V20", Screen.ModuleDirector);
         Step("리소스", "그림과 소리 바꾸기", Look.AssetsIcon, Screen.ModuleAssets);
         Step("연출", "장면 다듬기", "M3 10H21V20H3Z M3 10L2 6L20 2L21 6Z M8 5L11 8 M14 4L17 7", Screen.ModuleTools);
-        Step("마켓", "자료 찾아보기", Look.MarketIcon, Screen.Market);
-        Step("보관함", "받은 자료 관리", Look.LibraryIcon, Screen.Library);
+        Step("배포", "확인하고 내보내기", "M12 16V3 M7 8L12 3L17 8 M4 14V20H20V14", Screen.Distribution);
+        Step("보관함", "로컬 파일 가져오기", Look.LibraryIcon, Screen.Library);
         Step("도구", "설치와 업데이트", Look.ToolsIcon, Screen.Tools);
 
-        var foot = new StackPanel { Margin = new Thickness(0, 6, 0, 10), HorizontalAlignment = HorizontalAlignment.Center };
+        var foot = new StackPanel { Margin = new Thickness(0, 0, 0, 6) };
+        foot.Children.Add(new Border { Height = 1, Background = Look.Line, Margin = new Thickness(12, 0) });
+        foot.Children.Add(utilities);
         if (_session?.Guide is { } guide)
         {
             _guide = _nav.Track("사용 가이드", Look.Paint(new Button
@@ -107,10 +114,10 @@ public sealed partial class MainWindow
     // 프로젝트 목록의 방향키와 구분한다. 초점만 옮기고 실제 이동은 Enter나 Space로 한다.
     private bool MoveNavFocus(Key key)
     {
-        if (FocusManager?.GetFocusedElement() is not Button focused || !_navButtons.ContainsValue(focused))
+        if (FocusManager?.GetFocusedElement() is not Button focused || !_stepsOnly.Contains(focused))
             return false;
 
-        var items = _navButtons.Values.Where(b => b.IsEffectivelyEnabled).ToList();
+        var items = _navButtons.Values.Where(b => _stepsOnly.Contains(b) && b.IsEffectivelyEnabled).ToList();
         int index = items.IndexOf(focused);
         if (index < 0) return false;
         int target = key switch
@@ -141,7 +148,7 @@ public sealed partial class MainWindow
         var layout = (canExpand, expanded, describe, shortWindow);
         if (_navLayout == layout) return;
         _navLayout = layout;
-        if (!canExpand && _fold.IsFocused) _navButtons["프로젝트"].Focus();
+        if (!canExpand && _fold.IsFocused) _navButtons["게임"].Focus();
         _navCommands.IsVisible = canExpand || !shortWindow;
         _rail.Width = expanded ? FullNav : SlimNav;
         _brand.Text = expanded ? "KED Studio" : "KED";
@@ -154,13 +161,14 @@ public sealed partial class MainWindow
         ToolTip.SetTip(_fold, canExpand ? action + " (Ctrl+Shift+B)" : "창을 넓히면 길잡이를 펼칠 수 있습니다.");
         foreach ((string label, NavRow row) in _navRows)
         {
-            _navButtons[label].Height = describe ? 72 : shortWindow ? 45 : expanded ? 48 : 56;
+            bool step = _stepsOnly.Contains(_navButtons[label]);
+            _navButtons[label].Height = shortWindow ? 42 : step && describe ? 72 : expanded ? 48 : 56;
             row.Face.Orientation = expanded ? Orientation.Horizontal : Orientation.Vertical;
             row.Face.HorizontalAlignment = expanded ? HorizontalAlignment.Left : HorizontalAlignment.Center;
             row.Face.Margin = expanded ? new Thickness(14, 0, 0, 0) : new Thickness(0);
             row.Face.Spacing = expanded ? 12 : 3;
             row.Title.FontSize = expanded ? 15 : 12;
-            row.Hint.IsVisible = describe;
+            row.Hint.IsVisible = describe && step;
         }
     }
 

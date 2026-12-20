@@ -24,21 +24,21 @@ v3(런처 v0.3.0)에서 바꾼 것: 화면을 셋으로 — 프로젝트 목록 
 ```json
 {
   "format": "ked-release/1",
-  "tool": "ked-motion-tool-characterRig",
-  "name": "Character Rig",
-  "summary": "캐릭터 모션과 이모지를 짓는다 — 애니메이터의 툴",
+  "tool": "ked-story-tools",
+  "name": "Story Tools",
+  "summary": "대사와 장면의 연출을 편집한다",
   "version": "0.1.0",
   "packages": {
     "win-x64": {
-      "asset": "ked-motion-tool-characterRig-v0.1.0-win-x64.zip",
-      "run": "Mt.App.exe",
+      "asset": "ked-story-tools-v0.1.0-win-x64.zip",
+      "run": "St.App.exe",
       "sha256": "…64자…"
     }
   },
   "pins": [
     { "repo": "ked-presentation-runtime", "part": "presentation-core", "commit": "7847bf63" }
   ],
-  "formats": { "reads": ["motion-authoring/3"], "writes": ["motions/2", "emojis/2"] }
+  "formats": { "reads": ["motions/2"], "writes": [] }
 }
 ```
 
@@ -92,8 +92,8 @@ KedLauncher\
 {
   "format": "ked-launcher-tools/1",
   "owner": "123456789qwaszx",
-  "tools": ["ked-story-director", "ked-story-tools", "ked-motion-tool-characterRig", "ked-presentation-runtime", "ked-story-assets"],
-  "roles": { "writer": "ked-story-director", "stager": "ked-story-tools", "rigger": "ked-motion-tool-characterRig", "player": "ked-presentation-runtime",
+  "tools": ["ked-story-director", "ked-story-tools", "ked-presentation-runtime", "ked-story-assets"],
+  "roles": { "writer": "ked-story-director", "stager": "ked-story-tools", "player": "ked-presentation-runtime",
              "assets": "ked-story-assets" },
   "programs": {
     "player": { "tool": "ked-presentation-runtime", "file": "KedPlayer.exe" },
@@ -103,15 +103,12 @@ KedLauncher\
   "guides": {
     "ked-story-director": "https://github.com/123456789qwaszx/ked-story-director/blob/main/docs/writer-guide.md",
     "ked-story-tools": "https://github.com/123456789qwaszx/ked-story-tools/blob/main/docs/USER-GUIDE.md",
-    "ked-motion-tool-characterRig": "https://github.com/123456789qwaszx/ked-motion-tool-characterRig/blob/main/docs/guide/README.md",
     "ked-story-assets": "https://github.com/123456789qwaszx/ked-story-assets/blob/main/README.md"
   }
 }
 ```
 
-툴 화면의 줄의 차례는 이 목록의 차례다(작가 → 연출가 → 애니메이터 → 플레이어 — 일이 흐르는 차례). 프로젝트 편집 화면의 도구는 역할별로 배치한다.
-넷째 `ked-presentation-runtime`은 툴이 아니라 **플레이어**다(런타임을 빌드한 실행 파일 `KedPlayer.exe` — 런타임 `docs/PLAN_player.md`). 릴리스의 약속이 같아 툴처럼 툴 화면의 한 줄로 받는다.
-다섯째 `ked-story-assets`(Story Assets — 재료를 보고 점검하는 툴)는 일의 흐름 밖에서 곁에 선다 — 그래서 끝이다. 작업대에서는 프로젝트 도구의 「에셋 관리」가 연다(§8.4).
+도구 관리의 순서는 Story Director, Story Tools, Player, Story Assets다.
 
 `programs`(런처가 PC에 자리를 적어 주는 실행 파일 — §6.1)와 `roles`(프로젝트의 단추가 여는 툴 — §8.4)는 없어도 된다. 있으면 툴의 이름은 `tools`에 있어야
 하고, `programs`의 이름은 자리 파일의 이름이 되므로 글자 · 숫자 · `-` · `_`만, `file`은 깐 폴더 안의 상대 경로여야 한다 — 아니면 `tools.json`을 거절한다.
@@ -274,11 +271,9 @@ tests\Kl.App.Tests    xunit — 화면은 헤드리스(HeadlessUi.Run · KL_REND
 |---|---|---|---|
 | 이야기 줄의 「시나리오 편집」 | `writer` — Story Director | 이야기의 프로젝트 파일(`stories\<이야기>\*.vnproject.json` — 꼭 하나일 때). 여럿이면 사용자가 고른 원고. 빈 폴더는 확인 후 `--init-story <이야기 폴더>` | 원고를 열거나 빈 폴더에 첫 카드를 만든다 |
 | 이야기 줄의 「연출」 | `stager` — Story Tools | 이야기 폴더(`stories\<이야기>`) | 그 안의 연출 층(`staging`)을 연다. 연출 층이 없으면 「이야기 잇기」를 그 폴더로 채워 띄운다 |
-| 몸짓 줄의 「몸짓에서 열기」 | `rigger` — Character Rig | 저작본(`motions\*.motion-authoring.json`) | 그 저작본을 연다 |
 | 상단의 「시나리오 편집」 | `writer` | **고른 이야기**(아래)의 것 — 이야기 줄과 같다. 이야기가 없으면 「첫 이야기 만들기」 | 아래 생성 절차를 따른다 |
 | 프로젝트 도구의 「에셋 관리」 | `assets` — Story Assets | 프로젝트 폴더 | 그 프로젝트의 재료를 연다(프로젝트 안의 아무 자리를 받아도 그 프로젝트다) |
 | 상단의 「연출」 | `stager` | 고른 이야기의 폴더. **이야기가 없으면 열지 않고** 알림 줄에 "연출할 이야기가 아직 없다" | 위와 같다 |
-| 프로젝트 도구의 「모션 편집」 | `rigger` | 하나면 그 저작본, 여럿이면 고른 저작본. **없으면 인자 없이**(Character Rig는 빈 문서로 뜬다 — 새로 지어 `motions\`에 저장한다) | 위와 같다 |
 | 「미리보기」(툴 줄 · 이야기 줄) | `player` — 플레이어 | `--project <프로젝트> --story <이야기>` | §8.4 |
 
 **이야기 생성** — 「첫 이야기 만들기」와 「새 이야기」는 작품 안의 이름을 받는다. 기본 이름은 첫 이야기의 `MainStory`다.
@@ -291,7 +286,7 @@ tests\Kl.App.Tests    xunit — 화면은 헤드리스(HeadlessUi.Run · KL_REND
 기억한 폴더가 사라졌고 다른 이야기가 남았다면 다시 고를 때까지 상단의 쓰기 · 연출 · 재생을 보류한다. 이야기가 없으면 빈 작업대를 보여 준다.
 툴을 열기 직전에 프로젝트와 이야기, 파일을 다시 확인한다. 파일을 고르는 동안 사라졌다면 임의의 다른 파일을 열지 않는다.
 
-- 인자를 받기 전의 판(Story Tools v0.2.0 · Story Director 0.8.0 · Character Rig v0.2.0까지)은 인자를 무시하고 그냥 뜬다 — 그 툴에서 손으로 연다.
+- 인자를 받기 전의 판(Story Tools v0.2.0 · Story Director 0.8.0까지)은 인자를 무시하고 그냥 뜬다 — 그 툴에서 손으로 연다.
 - 제작 툴이 없으면 작업대의 단추는 툴 화면에서 해당 항목을 보여 준다.
 
 ---
@@ -300,8 +295,8 @@ tests\Kl.App.Tests    xunit — 화면은 헤드리스(HeadlessUi.Run · KL_REND
 
 - 본다: 툴마다 **고른 판**의 `pins`.
 - 같은 `repo` + `part`를 든 툴이 둘 이상이고 `commit`이 다르면(짧은 쪽의 길이로 앞머리를 견준다) — 툴 화면의 목록 아래에 **흐린 한 줄**:
-  "연출 코어 버전 차이 · Story Tools ↔ Character Rig". 「자세히」를 누르면 툴마다의 까닭
-  ("이 판은 `7847bf63`, Character Rig은(는) `8c89b42c`에 맞춰져 있다")이 펼쳐진다. 넘어가기로 정한 일이라 경고의 색을 쓰지 않는다(`PLAN.md` §8 — D5).
+  "연출 코어 버전 차이 · Story Tools ↔ Player". 「자세히」를 누르면 툴마다의 까닭
+  ("이 판은 `7847bf63`, Player은(는) `8c89b42c`에 맞춰져 있다")이 펼쳐진다. 넘어가기로 정한 일이라 경고의 색을 쓰지 않는다(`PLAN.md` §8 — D5).
 - `part`가 다르면 견주지 않는다(director의 진행 코어 ↔ 나머지의 연출 코어).
 - 깔리지 않은 툴은 견주지 않는다. `pins`가 없는 툴도.
 - 실행은 막지 않는다.
@@ -313,7 +308,7 @@ tests\Kl.App.Tests    xunit — 화면은 헤드리스(HeadlessUi.Run · KL_REND
 
 왼쪽에서 작업 화면을 선택한다. 하단에는 작업 결과나 런처 업데이트가 있을 때만 알림을 표시한다.
 
-- **길잡이**: 「프로젝트」(목록 · 프로젝트 편집) · 「마켓」 · 「보관함」 · 「도구」 · 아래에 「사용 가이드」(`tools.json`의 `guide` — 없으면 서지 않는다)와 런처의 판.
+- **길잡이**에서 기본 런처는 프로젝트, 보관함, 도구를 연다. Studio 모듈판의 다섯 단계와 보조 메뉴는 [K07-4](#k07-4)에 따른다.
   「도구」에는 점이 붙는다 — 새 판이 있으면 **파랑**(알림), 깔린 툴이 하나도 없으면 **주황**(할 일)(`ToolCard.Attention`).
 - **켜면** 마지막 프로젝트의 작업대가 보인다(`projects`의 맨 앞 — 읽을 수 없거나 없으면 목록). 목록은 「프로젝트 목록」 · 길잡이 · Alt+← 한 번.
 - **하는 일(매일)과 갖추는 일(가끔)을 화면으로 가른다** — 작업대에는 받기 · 판 · 지우기가 없고, 툴 화면에는 프로젝트가 없다.
@@ -344,8 +339,8 @@ tests\Kl.App.Tests    xunit — 화면은 헤드리스(HeadlessUi.Run · KL_REND
 
 #### 화면 표시 용어
 
-- 탐색 메뉴는 프로젝트, 마켓, 보관함, 도구 순서다. 보관함에는 보관한 항목과 프로젝트에서 담기 탭이 있다.
-- 이야기 작업은 시나리오 편집, 캐릭터·배경 설정, 연출 편집, 미리보기 순서다. 프로젝트 공통 도구는 에셋 관리와 모션 편집이다. 캐릭터·배경 설정에서 장면별 음악도 지정한다.
+- 보관함에는 보관한 항목과 프로젝트에서 담기 탭이 있다.
+- 이야기 작업은 시나리오 편집, 캐릭터·배경 설정, 연출 편집, 미리보기 순서다. 프로젝트 도구에서 에셋 관리를 연다.
 - 역할을 지정한 도구는 런처의 기능 설명을 표시한다. 역할이 없는 도구는 릴리스 설명을 표시한다. 패키지 형식과 도구 실행 인자는 유지한다.
 
 ### 8.2 알림 줄
@@ -411,7 +406,7 @@ tests\Kl.App.Tests    xunit — 화면은 헤드리스(HeadlessUi.Run · KL_REND
 - 「다른 이야기」에는 현재 선택을 제외한 이야기만 표시한다. 행을 누르면 작업 대상을 바꾼다. 비교 재생은 작업 대상을 유지하며 재생 요청에 성공하면 `played`만 갱신한다.
 - 원고 개수와 연출 상태를 표시한다. `staging` 폴더가 있으면 연출을 열고, 폴더 없이 `exported/yarn/*.yarn`이 있으면 「연출 시작」으로 연결한다. 둘 다 없으면 시나리오 편집에서 대사를 내보내도록 안내한다.
 - 재생 데이터는 `game/story/<이야기>/*.progression.json`의 존재로 판정한다. 내용 검증은 플레이어가 맡는다. 진행 파일이 없으면 해당 이야기의 재생을 끈다.
-- 에셋 관리와 모션 편집은 프로젝트 단위로 연다. 모션 파일이 여러 개면 메뉴에서 선택한다. 같은 프로젝트의 작업대를 다시 그릴 때는 목록의 스크롤 위치를 보존한다.
+- 에셋 관리는 프로젝트 단위로 연다. 기존 모션 저작본은 보관함에서 계속 가져올 수 있다.
 - **런처는 재료의 요약("인물 7 · 그림 37 · 걸린 것 2")을 짓지 않는다** — 그러려면 런처가 점검의 규칙을 둘째 벌로 갖게 된다. 점검은 Story Assets의 일이다(그 저장소 `docs/PLAN.md` §4.1).
 
 **「미리보기」의 차례**(`PlayerLink` — 런타임 `docs/PLAN_player.md` §5.3 · §5.5. 툴의 「재생」과 같은 차례다)
@@ -538,14 +533,14 @@ L5는 사람이 한다 — 진짜 characterRig v0.1.0을 받아 실행하고, �
 - zip의 이름 `ked-launcher-v<판>-win-x64.zip`.
 - `main`은 릴리스한 판, 일은 `dev`에서.
 
-## 8.8 로컬 마켓과 새 작품 조합
+## 8.8 보관함과 새 작품 조합
 
-- 빈 마켓과 보관함은 현재 프로젝트에서 담거나 폴더를 고르는 동작을 제공한다. 등록할 항목이 있으면 빈 마켓에서 보관함으로 연결한다. 빈 보관함에서는 패키지를 열 수도 있다.
+- 보관함에서 동작을 시작한다. 기존 프로젝트의 자료를 담거나 파일을 직접 선택할 수 있다.
 - 목록이 비어 있을 때는 검색을 생략한다. 검색 결과가 없을 때는 「검색 지우기」로 목록을 복원하고 검색창으로 포커스를 되돌린다.
-- 「새 작품 만들기」는 보관함에서 읽을 수 있는 원고가 있을 때 제공한다.
+- 「보관함에서 조합…」은 보관함에 읽을 수 있는 원고가 있을 때 제공한다.
 
-- 런처 옆 market/{id}에 content.kedpack과 listing.json 한 쌍을 보관한다. id는 콘텐츠 목차 SHA-256의 소문자 16진수 64자리다. listing.json은 ked-listing/1의 format, id, info로 구성한다. info는 title 80자, creator 60자, terms 300자까지이며 모두 필수다. 표시 문구는 창작자가 입력한다.
-- 목록에서는 목차와 ID를 대조한다. 미리보기는 첫 PNG의 크기와 해시를 검사한다. 담기 직전에 조건을 다시 읽고 선택한 항목과 모든 파일 지문을 대조한다. 등록 정보를 library/{id}.source.json으로 함께 보존한다. 기존 .kedpack의 형식은 그대로다.
+- 이전 설치에서 사용한 `market/{id}/content.kedpack`과 `listing.json`은 보존한다. 사용자가 패키지를 열면 내용 ID와 출처를 검사한다.
+- 사용자가 고른 보관함 패키지는 같은 폴더의 `{id}.source.json`도 확인한다. 출처가 잘못되면 가져오기를 중단한다.
 - 원고 한 편과 재료를 선택하면 새 폴더 안에 사본과 ked-sources.json을 만든다. ked-sources/1의 credits는 각 항목의 id, target, source를 갖는다. 개인 보관함에서 직접 넣은 패키지는 source가 null이다. 이 파일은 최초 조합 시점의 목록이다. 이후의 개별 복사·교체·편집, 권리 행사 이력은 추적하지 않는다.
 - 현재 설치한 기본 Player의 호환 버전을 프로젝트에 기록한다. 설치가 안 되어 있으면 생략한다. 선택한 대상 경로가 중복되면 버전을 하나만 고르도록 안내한다. 전체 추출과 검사 후 같은 볼륨에서 새 폴더로 이동한다.
 - 시험판은 계정, 네트워크 마켓, 결제, 권한 인증을 제공하지 않는다. 내용 해시는 저작권이나 신원 확인 수단으로 사용하지 않는다. 등록 폴더와 출처 사본은 로컬 사용자가 변경할 수 있다.
@@ -555,11 +550,7 @@ L5는 사람이 한다 — 진짜 characterRig v0.1.0을 받아 실행하고, �
 - PNG는 배경, 인물, 컷인, 팝업, 이모지 중 하나로 지정한다. 인물 한 장은 `assets/portraits/<이름>/a/01.png`로 저장한다. WAV는 소리로 지정한다. 미디어는 형식과 헤더를 확인하고 실제 디코딩은 Player에 맡긴다.
 - Story Director의 `.vnproject.json`은 선택한 목차와 참조한 `story/*.vnstory.json`만 담는다. 본문 경로와 내용은 기존 패키지 규칙을 따른다.
 - 파일명에서 저장 이름을 제안한다. 1~80자의 문자, 숫자, 밑줄, 붙임표, 마침표만 허용하고 Windows 예약 이름과 잘못된 경로를 거부한다.
-- 마켓에 직접 등록하면 먼저 보관함에 패키지를 저장한 뒤 해당 파일을 재검증해 게시한다. 이미 보관한 사본은 재사용한다. 등록 정보가 잘못되면 저장을 시작하지 않는다. 보관 후 마켓 쓰기에 실패하면 보관 여부와 원인을 함께 알린다.
-
-### 8.10 로컬 마켓 견본
-
-사용자가 견본 추가를 요청하면 선택된 Player 설치 폴더에서 원고 dune_bazaar, 인물 maru와 seori, 배경 bazaar_street_day와 tent_inside_day, 소리 bazaar_theme만 읽는다. 프로젝트를 열거나 보관함에 사본을 넣지 않는다. 파일이 없는 항목은 이유와 함께 알린다. 기존 등록물과 이용 조건을 덮어쓰지 않는다.
+- 파일을 선택하거나 보관함에 끌어 놓으면 로컬 가져오기 확인 창을 표시한다.
 
 ## K05-1
 
@@ -636,3 +627,11 @@ K05-2의 계약 1로 만든 ZIP은 이전 호스트와 함께 보관한다. 계�
 - 저장 알림은 발신 화면이 현재 등록된 인스턴스이며 변경 번호가 더 클 때만 받는다. 닫은 화면의 재생·저장과 이동은 같은 작품을 다시 열어도 거절한다. 다른 탭에서 닫기를 취소할 수 있으므로 리소스의 알림 연결은 실제 폐기 시점에 끊는다.
 - 기존 계약 3 패키지도 열 수 있다. 계약 4의 새 연결을 쓰려면 각 도구를 새 SDK로 빌드한다. 새 패키지의 명세에 계약 4를 적어 기존 호스트가 호환되지 않는 후보를 거절하게 한다. 이전 판으로 돌아갈 때는 기존 설치 폴더의 호스트와 모듈을 함께 사용한다.
 - Studio 스토리 화면은 계층 목록과 한 줄 편집기를 사용한다. 전체 그래프 연결은 이후 스토리 편집 단계에서 다룬다. 이번에는 시험용 탭에 Director의 실제 그래프를 연결해 확대와 이동을 유지하는지 별도로 확인했다.
+
+<a id="k07-4"></a>
+## K07-4 이전 설치와 탐색
+
+- Studio는 게임, 스토리, 리소스, 연출, 배포 순으로 작업 단계를 표시한다. 게임은 현재 작업대, 작품이 없으면 프로젝트 목록을 연다. 배포는 기존 검사·확인 창으로 이어진다. 탭을 누른 것만으로 내보내지 않는다. 위아래 방향키와 Home·End는 작업 단계 안에서 움직인다. Tab으로 하단 보관함과 도구에 접근한다.
+- 시작할 때 마지막 작품을 읽을 수 있으면 작업대, 아니면 목록을 연다. 화면 번호나 이름을 복원하지 않는다. 구형 설정의 모르는 화면 필드는 무시한다. 기존 설치를 찾기 위해 사용자 설정을 새 경로로 옮기지 않는다.
+- 설정의 이전 제작 도구와 rigger 역할, 실행 경로와 안내를 활성 목록에서 제외한다. 설치, 업데이트, 버전 정리, 연동 파일 기록, 실행에 이 목록을 사용한다. 옛 버전 선택 정보, 설치 및 로컬 자료는 유지한다.
+- 이전 보관함의 출처와 이용 조건을 함께 가져온다. 프로젝트의 기존 원고, 배정, 모션, 이모지와 크레디트는 탭 전환이나 도구 관리에서 수정하지 않는다.

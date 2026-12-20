@@ -47,7 +47,16 @@ public sealed partial class ProjectWindowTests
             try
             {
                 window.OpenProjectFolder(root);
+#if K05_MODULES
+                window.Nav.Click("배포");
+                Assert.Equal(Screen.Distribution, window.Screen);
+                Assert.Null(window.Distribution);
+                Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+                Press(window, "작품 내보내기");
+#else
                 window.WorkbenchHead.Click("작품 내보내기");
+#endif
                 var dialog = Assert.IsType<DistributionDialog>(window.Distribution);
                 HeadlessUi.Pump(dialog.Operation);
                 Assert.False(dialog.Actions.IsEnabled("ZIP 저장 위치…"));
@@ -81,17 +90,16 @@ public sealed partial class ProjectWindowTests
             window.Show();
             try
             {
-                window.Nav.Click("마켓");
-                window.MarketHead.Click("보관함");
-                window.LibraryHead.Click("새 작품 만들기");
-                window.MarketRows.Single(r => r.Tool == "stories/moon").Click("선택");
-                window.MarketRows.Single(r => r.Tool.Contains("first@")).Click("선택");
-                window.MarketRows.Single(r => r.Tool.Contains("second@")).Click("선택");
-                Assert.Contains("선택", window.MarketRows.Single(r => r.Tool.Contains("first@")).Buttons);
+                window.Nav.Click("보관함");
+                window.LibraryHead.Click("보관함에서 조합…");
+                window.AssemblyRows.Single(r => r.Tool == "stories/moon").Click("선택");
+                window.AssemblyRows.Single(r => r.Tool.Contains("first@")).Click("선택");
+                window.AssemblyRows.Single(r => r.Tool.Contains("second@")).Click("선택");
+                Assert.Contains("선택", window.AssemblyRows.Single(r => r.Tool.Contains("first@")).Buttons);
                 window.StudioName.Text = "선택 시험";
                 Dispatcher.UIThread.RunJobs();
                 window.StartStudio(bench.Work);
-                HeadlessUi.Pump(window.MarketTask);
+                HeadlessUi.Pump(window.AssemblyTask);
                 var view = session.Project()!.Project!;
                 Assert.Equal("second", session.SelectedPlayer(view).Template!.Id);
                 Assert.Equal("0.7", view.Player);
@@ -140,7 +148,7 @@ public sealed partial class ProjectWindowTests
     }
 
     [Fact]
-    public void 마켓에서_담고_원고와_재료를_골라_새_작품을_연다()
+    public void 이전에_받은_원고와_재료를_보관함에서_골라_새_작품을_연다()
     {
         using Bench bench = new();
         var session = bench.Open();
@@ -160,42 +168,34 @@ public sealed partial class ProjectWindowTests
             Assert.Null(session.ListLocally(item, new(title, "KED 시연", "개인 제작 연습용")).Problem);
             File.Delete(Path.Combine(bench.Paths.LibraryDirectory, item.FileName));
         }
+        foreach (var offer in session.MarketContents().Items)
+            Assert.Null(session.Collect(offer).Problem);
         HeadlessUi.Run(() =>
         {
             MainWindow window = new(session, null, refreshOnOpen: false);
             window.Show();
             try
             {
-                window.Nav.Click("마켓");
-                Assert.Equal(4, window.MarketRows.Count);
-                RenderShots.Save(window, "platform-market");
-                window.MarketSearch.Text = "마루";
+                Assert.DoesNotContain("마켓", window.Nav.Buttons);
+                window.Nav.Click("보관함");
+                window.LibrarySearch.Text = "마루";
                 Dispatcher.UIThread.RunJobs();
-                Assert.Single(window.MarketRows);
-                Assert.DoesNotContain("새 작품 만들기", window.MarketHead.Buttons);
-                ClearMissingSearch(window, window.MarketSearch);
-                Assert.Equal(4, window.MarketRows.Count);
-                for (int i = 0; i < 4; i++)
-                {
-                    window.MarketRows[i].Click("보관함에 담기");
-                    HeadlessUi.Pump(window.MarketTask);
-                    Assert.False(window.MarketRows[i].IsEnabled("보유 중"));
-                }
-                window.MarketHead.Click("보관함");
+                Assert.Single(window.LibraryRows);
+                ClearMissingSearch(window, window.LibrarySearch);
                 Assert.Equal(4, window.LibraryRows.Count);
                 Assert.All(window.LibraryRows, row => Assert.DoesNotContain("마켓 등록", row.Buttons));
-                window.LibraryHead.Click("새 작품 만들기");
-                Assert.False(window.MarketHead.IsEnabled("저장 위치 선택…"));
-                for (int i = 0; i < 4; i++) window.MarketRows[i].Click("선택");
+                window.LibraryHead.Click("보관함에서 조합…");
+                Assert.False(window.AssemblyHead.IsEnabled("저장 위치 선택…"));
+                for (int i = 0; i < 4; i++) window.AssemblyRows[i].Click("선택");
                 window.StudioName.Text = "첫 번째 이야기";
                 Dispatcher.UIThread.RunJobs();
-                Assert.True(window.MarketHead.IsEnabled("저장 위치 선택…"));
+                Assert.True(window.AssemblyHead.IsEnabled("저장 위치 선택…"));
                 RenderShots.Save(window, "platform-studio");
                 window.Width = 820;
                 Dispatcher.UIThread.RunJobs();
                 RenderShots.Save(window, "platform-narrow");
                 window.StartStudio(bench.Work);
-                HeadlessUi.Pump(window.MarketTask);
+                HeadlessUi.Pump(window.AssemblyTask);
                 Assert.Equal(Screen.Workbench, window.Screen);
                 var project = session.Project()!.Project!;
                 Assert.Equal("첫 번째 이야기", project.Name);
@@ -287,122 +287,6 @@ public sealed partial class ProjectWindowTests
         });
     }
 
-    [Fact]
-    public async Task 빈_마켓에서_원고를_담아_등록하고_그_원고로_새_작품을_만든다()
-    {
-        using Bench bench = new();
-        var session = bench.Open();
-        await bench.InstallAsync(session, Writer, "Story Director");
-        await bench.InstallAsync(session, Stager, "Story Tools");
-        await bench.InstallAsync(session, Rigger, "Character Rig");
-        await bench.InstallAsync(session, Player, "Player");
-        await bench.InstallAsync(session, Assets, "Story Assets");
-        var source = FakeProject.Make(bench.Work, "draft", "여름의 기록");
-        var story = FakeProject.AddStory(source, "festival", staging: true, game: true);
-        var manuscript = Path.Combine(story, "festival.vnproject.json");
-        File.WriteAllText(manuscript, """{"files":[]}""");
-        session.OpenProject(source);
-        HeadlessUi.Run(() =>
-        {
-            MainWindow window = new(session, null, refreshOnOpen: false);
-            window.Show();
-            try
-            {
-                Assert.Empty(window.StoryViews);
-                RenderShots.Save(window, "single-project");
-                window.Nav.Click("마켓");
-                window.MarketHead.Click("프로젝트에서 담기");
-                Assert.Equal(Screen.Library, window.Screen);
-                var row = Assert.Single(window.LibraryRows, r => r.Tool.Contains("festival"));
-                row.Click("보관함에 담기");
-                HeadlessUi.Pump(window.LibraryTask);
-                window.Nav.Click("마켓");
-                Assert.DoesNotContain("프로젝트에서 담기", window.MarketHead.Buttons);
-                window.MarketHead.Click("보관함");
-                Assert.Single(window.LibraryRows).Click("마켓 등록");
-                Dispatcher.UIThread.RunJobs();
-                var listing = Assert.Single(window.OwnedWindows);
-                var fields = listing.GetVisualDescendants().OfType<TextBox>().ToArray();
-                Assert.Equal(3, fields.Length);
-                var submit = Assert.Single(listing.GetVisualDescendants().OfType<Button>(), b => b.Content as string == "이 PC에 등록");
-                Assert.False(submit.IsEnabled);
-                fields[0].Text = "축제 전날";
-                fields[1].Text = "시나리오 작가";
-                fields[2].Text = "   ";
-                Dispatcher.UIThread.RunJobs();
-                Assert.False(submit.IsEnabled);
-                fields[2].Text = "개인 연습용";
-                Dispatcher.UIThread.RunJobs();
-                Assert.True(submit.IsEnabled);
-                RenderShots.Save(listing, "listing");
-                submit.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-                Dispatcher.UIThread.RunJobs();
-                HeadlessUi.Pump(window.MarketTask);
-                window.Nav.Click("마켓");
-                var offer = Assert.Single(window.MarketRows);
-                Assert.Contains("축제 전날", offer.Lines);
-                Assert.False(offer.IsEnabled("보유 중"));
-                window.MarketHead.Click("새 작품 만들기");
-                Assert.Single(window.MarketRows).Click("선택");
-                window.StudioName.Text = "여름 축제";
-                Dispatcher.UIThread.RunJobs();
-                Assert.True(window.MarketHead.IsEnabled("저장 위치 선택…"));
-                window.StartStudio(bench.Work);
-                HeadlessUi.Pump(window.MarketTask);
-                Assert.Equal(Screen.Workbench, window.Screen);
-                var project = session.Project()!.Project!;
-                Assert.Equal("여름 축제", project.Name);
-                Assert.NotEqual(source, project.Folder);
-                Assert.Equal("원고", Assert.Single(session.ProjectContents(project.Folder).Items).Kind);
-                Assert.Equal("""{"files":[]}""", File.ReadAllText(manuscript));
-            }
-            finally { window.Close(); }
-        });
-    }
-
-    [Fact]
-    public async Task 설치한_Player_견본만_추가하고_받을_때까지_보관함은_비워_둔다()
-    {
-        using Bench bench = new();
-        var session = bench.Open();
-        Assert.NotEmpty(session.AddMarketSample().Problems);
-        await bench.InstallAsync(session, Player, "Player");
-        Bundle(bench, "0.1.0", "dune_bazaar");
-        var bundled = Path.Combine(bench.Paths.VersionDirectory(Player, new ToolVersion(0, 1, 0)), LauncherSession.SampleFolderName);
-        File.WriteAllText(Path.Combine(bundled, "stories/dune_bazaar/dune_bazaar.vnproject.json"), """{"files":[]}""");
-        foreach (string path in new[] { "portraits/maru/a/01.png", "portraits/seori/b/02.png",
-            "backgrounds/bazaar_street_day.png", "backgrounds/tent_inside_day.png", "audio/bazaar_theme.wav" })
-        {
-            var file = Path.Combine(bundled, "assets", path);
-            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-            File.WriteAllText(file, "sample");
-        }
-        var original = FakeProject.Make(bench.Work, "personal", "내 작품");
-        session.OpenProject(original);
-        HeadlessUi.Run(() =>
-        {
-            var window = new MainWindow(session, null, refreshOnOpen: false);
-            window.Show();
-            try
-            {
-                window.Nav.Click("마켓");
-                RenderShots.Save(window, "sample-offer");
-                window.MarketHead.Click("견본 추가");
-                HeadlessUi.Pump(window.MarketTask);
-                Assert.Equal(6, window.MarketRows.Count);
-                Assert.Empty(session.LibraryContents().Items);
-                Assert.Equal(original, session.Project()!.Project!.Folder);
-                Assert.Empty(session.AddMarketSample().Items);
-                Assert.Empty(Directory.GetFiles(Path.Combine(bench.Paths.Root, "market")));
-                Assert.Single(window.MarketRows, r => r.Lines.Contains("모래 시장")).Click("보관함에 담기");
-                HeadlessUi.Pump(window.MarketTask);
-                Assert.Equal("KED 견본", Assert.Single(session.StudioContents().Items).Source!.Creator);
-                Assert.Contains("새 작품 만들기", window.MarketHead.Buttons);
-            }
-            finally { window.Close(); }
-        });
-    }
-
     private static Button FindButton(Window dialog, string label) =>
         Assert.Single(dialog.GetVisualDescendants().OfType<Button>(), b => b.Content as string == label);
 
@@ -415,7 +299,7 @@ public sealed partial class ProjectWindowTests
     }
 
     [Fact]
-    public void 프로젝트_없이_마켓에_그림을_등록하고_파일_오류를_수정한다()
+    public void 프로젝트_없이_보관함에_그림을_가져오고_파일_오류를_수정한다()
     {
         using Bench bench = new();
         var session = bench.Open();
@@ -427,41 +311,35 @@ public sealed partial class ProjectWindowTests
             window.Show();
             try
             {
-                window.Nav.Click("마켓");
-                window.MarketHead.Click("마켓 등록");
+                window.Nav.Click("보관함");
+                window.LibraryHead.Click("파일 가져오기");
                 Dispatcher.UIThread.RunJobs();
                 var dialog = Assert.IsType<ContentRegistration>(Assert.Single(window.OwnedWindows));
-                Assert.False(FindButton(dialog, "이 PC에 등록").IsEnabled);
+                Assert.False(FindButton(dialog, "보관함에 담기").IsEnabled);
                 dialog.SelectFile(image);
                 Dispatcher.UIThread.RunJobs();
                 TextBox Field(string name) => dialog.GetVisualDescendants().OfType<TextBox>().Single(t => AutomationProperties.GetName(t) == name);
                 Assert.Equal("여름_바다", Field("저장 이름").Text);
-                Assert.Equal("여름 바다", Field("표시할 제목").Text);
-                Field("창작자").Text = "연우";
-                Field("이용 조건과 표시 방법").Text = "개인 연습용";
                 Field("저장 이름").Text = "../invalid";
                 Dispatcher.UIThread.RunJobs();
-                Assert.False(FindButton(dialog, "이 PC에 등록").IsEnabled);
+                Assert.False(FindButton(dialog, "보관함에 담기").IsEnabled);
                 Field("저장 이름").Text = "summer_sea";
                 Dispatcher.UIThread.RunJobs();
-                Press(dialog, "이 PC에 등록");
-                HeadlessUi.Pump(window.MarketTask);
+                Press(dialog, "보관함에 담기");
+                HeadlessUi.Pump(window.LibraryTask);
                 Assert.Same(dialog, Assert.Single(window.OwnedWindows));
                 Assert.Contains("파일 형식", dialog.Error);
-                Assert.Equal("연우", Field("창작자").Text);
                 Assert.Empty(session.LibraryContents().Items);
                 File.WriteAllBytes(image, Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="));
-                Field("표시할 제목").Text = "여름 바다 · 오후";
                 Dispatcher.UIThread.RunJobs();
                 RenderShots.Save(dialog, "direct-register");
-                Press(dialog, "이 PC에 등록");
-                HeadlessUi.Pump(window.MarketTask);
+                Press(dialog, "보관함에 담기");
+                HeadlessUi.Pump(window.LibraryTask);
                 Assert.Empty(window.OwnedWindows);
-                var offer = Assert.Single(session.MarketContents().Items);
-                Assert.Equal("assets/backgrounds/summer_sea.png", offer.Item.Unit.Target);
-                Assert.Equal("여름 바다 · 오후", offer.Info.Title);
-                Assert.Equal(offer.Item, Assert.Single(session.LibraryContents().Items));
-                Assert.False(Assert.Single(window.MarketRows).IsEnabled("보유 중"));
+                var item = Assert.Single(session.LibraryContents().Items);
+                Assert.Equal("assets/backgrounds/summer_sea.png", item.Unit.Target);
+                Assert.Empty(session.MarketContents().Items);
+                Assert.DoesNotContain("마켓 등록", Assert.Single(window.LibraryRows).Buttons);
             }
             finally { window.Close(); }
         });
@@ -493,7 +371,7 @@ public sealed partial class ProjectWindowTests
                 Assert.False(FindButton(dialog, "보관함에 담기").IsEnabled);
                 Press(dialog, "취소");
                 Assert.Empty(session.LibraryContents().Items);
-                window.OpenRegistration(false, path: story);
+                window.OpenRegistration(story);
                 Dispatcher.UIThread.RunJobs();
                 dialog = Assert.IsType<ContentRegistration>(Assert.Single(window.OwnedWindows));
                 var fields = dialog.GetVisualDescendants().OfType<TextBox>().Select(AutomationProperties.GetName).ToList();
@@ -504,29 +382,9 @@ public sealed partial class ProjectWindowTests
                 Press(dialog, "보관함에 담기");
                 HeadlessUi.Pump(window.LibraryTask);
                 Assert.Empty(session.MarketContents().Items);
-                Assert.Contains("마켓 등록", Assert.Single(window.LibraryRows).Buttons);
-                Assert.True(window.LibraryHead.IsEnabled("새 작품 만들기"));
+                Assert.DoesNotContain("마켓 등록", Assert.Single(window.LibraryRows).Buttons);
+                Assert.True(window.LibraryHead.IsEnabled("보관함에서 조합…"));
                 Assert.Null(session.Project()?.Project);
-                window.Nav.Click("마켓");
-                window.MarketHead.Click("마켓 등록");
-                Dispatcher.UIThread.RunJobs();
-                dialog = Assert.IsType<ContentRegistration>(Assert.Single(window.OwnedWindows));
-                var menu = Assert.IsType<MenuFlyout>(FindButton(dialog, "보관함에서 선택").Flyout);
-                Assert.IsType<MenuItem>(Assert.Single(menu.Items)).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
-                Dispatcher.UIThread.RunJobs();
-                foreach (var text in dialog.GetVisualDescendants().OfType<TextBox>())
-                {
-                    if (AutomationProperties.GetName(text) == "창작자") text.Text = "유진";
-                    if (AutomationProperties.GetName(text) == "이용 조건과 표시 방법") text.Text = "연습용";
-                }
-                Dispatcher.UIThread.RunJobs();
-                Press(dialog, "이 PC에 등록");
-                HeadlessUi.Pump(window.MarketTask);
-                Assert.Equal("festival", Assert.Single(session.MarketContents().Items).Info.Title);
-                window.Nav.Click("보관함");
-                var row = Assert.Single(window.LibraryRows);
-                Assert.DoesNotContain("마켓 등록", row.Buttons);
-                Assert.Contains("마켓 등록됨", row.Lines);
             }
             finally { window.Close(); }
         });
@@ -558,10 +416,8 @@ public sealed partial class ProjectWindowTests
             window.Show();
             try
             {
-                window.Nav.Click("마켓");
-                Assert.Contains("프로젝트 폴더 선택…", window.MarketHead.Buttons);
-                Assert.DoesNotContain("새 작품 만들기", window.MarketHead.Buttons);
-                window.MarketHead.Click("보관함");
+                Assert.DoesNotContain("마켓", window.Nav.Buttons);
+                window.Nav.Click("보관함");
                 Assert.Contains("패키지 열기…", window.LibraryHead.Buttons);
                 Assert.DoesNotContain("마켓 둘러보기", window.LibraryHead.Buttons);
                 window.OpenLibrarySource(bench.Work);
@@ -574,9 +430,9 @@ public sealed partial class ProjectWindowTests
                 Assert.Single(window.LibraryRows).Click("보관함에 담기");
                 HeadlessUi.Pump(window.LibraryTask);
                 window.LibraryHead.Click("보관한 항목");
-                Assert.Contains("마켓 등록", Assert.Single(window.LibraryRows).Buttons);
-                Assert.DoesNotContain("새 작품 만들기", window.LibraryHead.Buttons);
-                Assert.Contains(window.LibraryHead.Lines, line => line.Contains("원고 한 편"));
+                Assert.DoesNotContain("마켓 등록", Assert.Single(window.LibraryRows).Buttons);
+                Assert.DoesNotContain("보관함에서 조합…", window.LibraryHead.Buttons);
+                Assert.DoesNotContain(window.LibraryHead.Lines, line => line.Contains("원고 한 편"));
             }
             finally { window.Close(); }
         });
@@ -832,7 +688,6 @@ public sealed partial class ProjectWindowTests
         LauncherSession session = bench.Open();
         await bench.InstallAsync(session, Writer, "Story Director");
         await bench.InstallAsync(session, Stager, "Story Tools");
-        await bench.InstallAsync(session, Rigger, "Character Rig");
         await bench.InstallAsync(session, Player, "Player");
         await bench.InstallAsync(session, Assets, "Story Assets");
 
@@ -883,16 +738,14 @@ public sealed partial class ProjectWindowTests
                 Dispatcher.UIThread.RunJobs();
                 Assert.Equal(new[] { "--init-story", draft }, bench.Starter.Arguments[3].ToArray());
 
-                window.ToolRow.Click("모션 편집");
-                Assert.Contains("cards.motion-authoring.json", window.StatusText);
-                Assert.Equal(new[] { motions }, bench.Starter.Arguments[4].ToArray());
-                Assert.Contains(Rigger, bench.Starter.Started[4].File);
+                Assert.DoesNotContain("모션 편집", window.ToolRow.Buttons);
+                Assert.True(File.Exists(motions));
 
                 // 툴 줄의 「재료」 — 맡은 툴(Story Assets)에 프로젝트 폴더를 넘긴다.
                 window.ToolRow.Click("에셋 관리");
                 Assert.Equal("Story Assets · 열기 완료 · 견본 작품", window.StatusText);
-                Assert.Equal(new[] { project }, bench.Starter.Arguments[5].ToArray());
-                Assert.Contains(Assets, bench.Starter.Started[5].File);
+                Assert.Equal(new[] { project }, bench.Starter.Arguments[4].ToArray());
+                Assert.Contains(Assets, bench.Starter.Started[4].File);
 
                 // 「탐색기에서 보기」 — 프로젝트 폴더를 연다.
                 window.WorkbenchHead.Click("탐색기에서 보기");
@@ -903,10 +756,10 @@ public sealed partial class ProjectWindowTests
                 // 툴은 길잡이의 「툴」에 있다.
                 window.Nav.Click("도구");
                 Assert.Equal(Screen.Tools, window.Screen);
-                Assert.Equal(5, window.CardViews.Count);
+                Assert.Equal(4, window.CardViews.Count);
 
                 // 「프로젝트 목록」는 목록으로.
-                window.Nav.Click("프로젝트");
+                Assert.True(window.OnKey(Key.Left, KeyModifiers.Alt));
                 Assert.Equal(Screen.Projects, window.Screen);
                 Assert.Equal(project, Assert.Single(window.ProjectRows).Tool);
             }
@@ -930,7 +783,6 @@ public sealed partial class ProjectWindowTests
         LauncherSession session = bench.Open();
         await bench.InstallAsync(session, Writer, "Story Director");
         await bench.InstallAsync(session, Stager, "Story Tools");
-        await bench.InstallAsync(session, Rigger, "Character Rig");
         await bench.InstallAsync(session, Player, "Player");
         session.OpenProject(project);
 
@@ -941,11 +793,11 @@ public sealed partial class ProjectWindowTests
 
             try
             {
-                // 쓰기 · 재료 · 연출 · 몸짓 — 툴의 이름과 깐 판을 작게. 깔리지 않은 툴(재료)은 받으러 가라고 말한다.
+                // 쓰기 · 재료 · 연출 — 툴의 이름과 깐 판을 작게. 깔리지 않은 툴(재료)은 받으러 가라고 말한다.
                 CardView row = window.ToolRow;
-                Assert.Equal(new[] { "시나리오 편집", "캐릭터·배경 설정", "연출 편집", "미리보기", "에셋 관리", "모션 편집" }, row.Buttons.ToArray());
+                Assert.Equal(new[] { "시나리오 편집", "캐릭터·배경 설정", "연출 편집", "미리보기", "에셋 관리" }, row.Buttons.ToArray());
                 Assert.Equal(
-                    new[] { "a_tale", $"{Assets} · 설치 필요", "Character Rig · 0.1.0" },
+                    new[] { "a_tale", $"{Assets} · 설치 필요" },
                     row.Lines.ToArray());
 
                 RenderShots.Save(window, "workbench-tools");
@@ -955,8 +807,8 @@ public sealed partial class ProjectWindowTests
                 Assert.Equal("Story Tools · 열기 완료 · a_tale", window.StatusText);
                 Assert.Equal(new[] { first }, bench.Starter.Arguments[^1].ToArray());
 
-                row.Click("모션 편집");
-                Assert.Equal(new[] { motions }, bench.Starter.Arguments[^1].ToArray());
+                Assert.DoesNotContain("모션 편집", row.Buttons);
+                Assert.True(File.Exists(motions));
 
                 // 둘째 이야기에서 연출을 시작하고 첫째를 비교 재생해도 쓰기는 둘째로 이어진다.
                 window.StoryViews.Single(v => v.Tool == "b_tale").Open();
@@ -991,7 +843,7 @@ public sealed partial class ProjectWindowTests
 
                 // 빈 프로젝트에서는 첫 이야기 만들기만 제공한다. 공용 도구는 그대로 쓴다.
                 window.OpenProjectFolder(empty);
-                Assert.Equal(new[] { "에셋 관리", "모션 편집" }, window.ToolRow.Buttons);
+                Assert.Equal(new[] { "에셋 관리" }, window.ToolRow.Buttons);
                 Assert.Empty(window.StoryViews);
                 RenderShots.Save(window, "workbench-empty");
                 int started = bench.Starter.Started.Count;
@@ -1012,9 +864,7 @@ public sealed partial class ProjectWindowTests
                 Dispatcher.UIThread.RunJobs();
                 Assert.Equal(new[] { "--create-story", Path.Combine(empty, "stories", "MainStory") }, bench.Starter.Arguments[^1].ToArray());
 
-                window.ToolRow.Click("모션 편집");
-                Assert.Equal(new[] { "--project=" + empty }, bench.Starter.Arguments[^1].ToArray());
-                Assert.Equal("Character Rig · 열기 완료 · 새 모션 파일을 motions 폴더에 저장하세요", window.StatusText);
+                Assert.DoesNotContain("모션 편집", window.ToolRow.Buttons);
             }
             finally
             {
@@ -1276,7 +1126,6 @@ public sealed partial class ProjectWindowTests
         LauncherSession session = bench.Open();
         await bench.InstallAsync(session, Writer, "Story Director");
         await bench.InstallAsync(session, Stager, "Story Tools");
-        await bench.InstallAsync(session, Rigger, "Character Rig");
         await bench.InstallAsync(session, Player, "Player");
         await bench.InstallAsync(session, Assets, "Story Assets");
         session.OpenProject(project);
@@ -1292,8 +1141,7 @@ public sealed partial class ProjectWindowTests
                         .Where(button => button.Flyout is null).Select(AutomationProperties.GetName));
                 window.Nav.Click("도구");
                 RenderShots.Save(window, "tools-installed");
-                window.Nav.Click("마켓");
-                RenderShots.Save(window, "market-empty");
+                Assert.DoesNotContain("마켓", window.Nav.Buttons);
                 window.Nav.Click("보관함");
                 RenderShots.Save(window, "library-empty");
                 window.LibraryHead.Click("프로젝트 편집");
@@ -1309,9 +1157,8 @@ public sealed partial class ProjectWindowTests
                 Dispatcher.UIThread.RunJobs();
                 window.Choices.Click(Path.GetFileName(extra));
                 Assert.Equal(new[] { extra }, bench.Starter.Arguments[^1].ToArray());
-                window.ToolRow.Click("모션 편집");
-                window.Choices.Click(Path.GetFileName(wave));
-                Assert.Equal(new[] { wave }, bench.Starter.Arguments[^1].ToArray());
+                Assert.DoesNotContain("모션 편집", window.ToolRow.Buttons);
+                Assert.True(File.Exists(wave));
                 Assert.Equal("03. 오래된 편지", window.ToolRow.Lines[0]);
                 Directory.Delete(third, true);
                 HeadlessUi.Pump(window.RefreshAsync());
@@ -1445,7 +1292,7 @@ public sealed partial class ProjectWindowTests
                 Dispatcher.UIThread.RunJobs();
                 Assert.True(window.IsNarrow);
                 Assert.False(window.ToolSubsVisible);
-                Assert.Equal(new[] { "시나리오 편집", "캐릭터·배경 설정", "연출 편집", "미리보기", "에셋 관리", "모션 편집" }, window.ToolRow.Buttons.ToArray());
+                Assert.Equal(new[] { "시나리오 편집", "캐릭터·배경 설정", "연출 편집", "미리보기", "에셋 관리" }, window.ToolRow.Buttons.ToArray());
                 RenderShots.Save(window, "workbench-narrow");
 
                 window.Width = 1200;

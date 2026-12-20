@@ -28,7 +28,7 @@ public sealed partial class ProjectWindowTests
                 Assert.Null(window.ActiveView);
                 Assert.Contains(window.GetVisualDescendants().OfType<Button>(), b => b.Content as string == "다시 시도");
                 Assert.Contains(window.GetVisualDescendants().OfType<Button>(), b => b.Content as string == "독립 실행");
-                window.Nav.Click("프로젝트");
+                Assert.True(window.OnKey(Avalonia.Input.Key.Left, Avalonia.Input.KeyModifiers.Alt));
                 Assert.Equal(Screen.Projects, window.Screen);
                 Assert.True(window.Nav.IsEnabled("연출"));
                 Assert.True(window.Nav.IsEnabled("스토리"));

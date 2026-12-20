@@ -6,12 +6,11 @@ ked의 툴 셋과 플레이어를 한 창에서 **받고 · 갈고 · 실행**�
 |---|---|---|
 | Story Director | [ked-story-director](https://github.com/123456789qwaszx/ked-story-director) | 작가 — 대사 · 분기 · 진행 |
 | Story Tools | [ked-story-tools](https://github.com/123456789qwaszx/ked-story-tools) | 연출가 — 줄마다의 연출 |
-| Character Rig | [ked-motion-tool-characterRig](https://github.com/123456789qwaszx/ked-motion-tool-characterRig) | 애니메이터 — 몸짓 · 이모지 |
 | Player | [ked-presentation-runtime](https://github.com/123456789qwaszx/ked-presentation-runtime) | 모두 — 만든 것을 유니티 없이 본다(`KedPlayer.exe`) |
 | Story Assets | [ked-story-assets](https://github.com/123456789qwaszx/ked-story-assets) | 모두 — 인물 · 그림 · 소리를 보고 점검한다(프로젝트 편집 화면의 「에셋 관리」) |
 
 런처는 빌드하지 않는다. 툴 저장소의 CI/CD가 GitHub 릴리스에 올린 zip과 `release.json`을 받아 쓴다.
-세 툴은 런타임([ked-presentation-runtime](https://github.com/123456789qwaszx/ked-presentation-runtime)) 코어의 사본을 들고 있어서, 서로 다른 판에 맞춰진 툴이 있으면 「도구」 화면에 알린다.
+설치한 도구가 서로 다른 런타임 코어 버전을 요구하면 「도구」에서 차이를 알린다.
 
 ## 시작하기
 
@@ -20,9 +19,9 @@ ked의 툴 셋과 플레이어를 한 창에서 **받고 · 갈고 · 실행**�
 3. 왼쪽 「도구」에서 Player와 필요한 편집기를 설치한다.
 4. 「프로젝트」에서 「견본 열기」 → 프로젝트 편집 화면의 「미리보기」. 새 작품은 「새 프로젝트」 → 「첫 이야기 만들기」 → 이름 확인 → 「만들고 편집하기」. Story Director가 없으면 「설치 후 열기」를 누른다. 기존 작품은 「폴더 추가」로 연다.
 
-프로젝트가 없어도 **마켓 → 마켓 등록**에서 PNG 그림, WAV 소리, Story Director 원고(`.vnproject.json`)를 등록할 수 있다. 개인용 파일은 **보관함 → 파일 가져오기**로 저장한다. Player 0.6.0을 설치했다면 **마켓 → 견본 추가**로 「모래 시장」의 원고와 에셋을 체험할 수 있다.
+Studio 모듈을 함께 설치한 창에서는 **게임 → 스토리 → 리소스 → 연출 → 배포**를 자유롭게 오간다. 게임 탭은 현재 작업대를 연다. 작품을 바꾸려면 상단 프로젝트 메뉴를 연다. **배포 → 작품 내보내기**에서 파일과 이용 조건을 확인하고 감상용 Windows ZIP을 만든다. 런처를 설치할 때 `export/KedStart.exe`도 함께 푼다.
 
-**마켓**에서 이 PC에 등록된 자료를 **보관함**에 담고 **새 작품 만들기**에서 원고와 에셋을 선택한다. **프로젝트 편집**에서 Player를 고른 뒤 **작품 내보내기**로 감상용 Windows ZIP을 만든다. 런처를 설치할 때 `export/KedStart.exe`도 함께 푼다.
+**보관함 → 파일 가져오기**에서 PNG 그림, WAV 소리와 Story Director 원고를 가져온다. 이미 보관한 자료는 **패키지 열기…**에서 `.kedpack`을 고른다. [이전 자료와 출처 유지](docs/GUIDE.md#이전-자료와-출처-유지)를 참고한다.
 
 [제작 과정](docs/PLATFORM.md) · [Player 템플릿](docs/PLAYER-TEMPLATE.md) · [배포용 ZIP 만들기](docs/DISTRIBUTION.md)
 

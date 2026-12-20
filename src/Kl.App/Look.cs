@@ -84,7 +84,6 @@ internal static class Look
     // 시안의 그림(24 × 24 칸의 선) — 그림 파일을 들이지 않고 경로 몇 줄로 그린다.
     public const string FolderIcon = "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z";
     public const string FolderAddIcon = FolderIcon + " M12 11v6 M9 14h6";
-    public const string MarketIcon = "M3 10l2 -6h14l2 6v2h-18z M5 12v8h14V12 M10 20v-5h4v5";
     public const string LibraryIcon = "M3 4h18v5H3z M5 9v11h14V9 M10 13h4";
     public const string ToolsIcon = "M3 6h4m4 0h10M3 12h11m4 0h3M3 18h4m4 0h10 M7 4h4v4H7z M14 10h4v4h-4z M7 16h4v4H7z";
     public const string AddIcon = "M12 4v16 M4 12h16";

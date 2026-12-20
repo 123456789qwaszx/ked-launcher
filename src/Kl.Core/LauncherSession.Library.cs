@@ -77,9 +77,30 @@ public sealed partial class LauncherSession
         using var input = File.OpenRead(path);
         if (input.Length > ContentPackage.MaxArchive) throw new InvalidDataException("패키지가 너무 큽니다.");
         input.CopyTo(output);
-    });
+    }, importPath: path);
 
-    private LibraryResult Register(Action<Stream> write, MarketOffer? offer = null, Listing? listing = null)
+    // 사용자가 직접 고른 옛 패키지 곁의 출처만 읽는다. 원본 디렉터리는 검색하거나 수정하지 않는다.
+    private static MarketOffer? ImportedCredit(string path, LibraryItem item)
+    {
+        string folder = Path.GetDirectoryName(Path.GetFullPath(path))!;
+        string name = Path.GetFileName(path);
+        ContentUnit.RejectLink(folder);
+        if (name.Equals("content.kedpack", StringComparison.OrdinalIgnoreCase))
+        {
+            string listing = ContentUnit.Resolve(folder, "listing.json");
+            string id = Path.GetFileName(folder);
+            if (id.Length == 64 && id.All(char.IsAsciiHexDigit))
+            {
+                if (id != item.Id) throw new InvalidDataException("이전 패키지의 폴더와 내용이 일치하지 않습니다.");
+                return new(item, ReadCredit(listing, item.Id));
+            }
+            if (Path.Exists(listing)) return new(item, ReadCredit(listing, item.Id));
+        }
+        string receipt = ContentUnit.Resolve(folder, item.Id + ".source.json");
+        return Path.Exists(receipt) ? new(item, ReadCredit(receipt, item.Id)) : null;
+    }
+
+    private LibraryResult Register(Action<Stream> write, MarketOffer? offer = null, Listing? listing = null, string? importPath = null)
     {
         string folder = _paths.LibraryDirectory;
         string temp = Path.Combine(folder, $".{Guid.NewGuid():N}.part");
@@ -109,6 +130,7 @@ public sealed partial class LauncherSession
                     return result.Problem == null ? result : new(item, $"보관함에 저장했지만 마켓 등록에 실패했습니다. {result.Problem}");
                 }
                 if (Path.Exists(target)) return new(null, "같은 내용의 패키지가 이미 보관함에 있습니다.");
+                if (importPath != null) offer = ImportedCredit(importPath, item);
                 if (offer == null) File.Move(temp, target);
                 else SaveCollected(temp, target, offer);
                 return new(item, null);

@@ -26,7 +26,7 @@ public sealed record ToolsFile(
     /// <summary>이야기의 연출을 붙이는 툴 — 「연출」.</summary>
     public const string StagerRole = "stager";
 
-    /// <summary>몸짓 · 이모지를 짓는 툴 — 「몸짓」.</summary>
+    /// <summary>이전 설치의 설정을 판별할 때만 쓰는 역할.</summary>
     public const string RiggerRole = "rigger";
 
     /// <summary>작품의 재료(인물 · 그림 · 소리)를 보고 점검하는 툴 — 프로젝트 머리의 「재료」. 프로젝트 폴더를 넘긴다.</summary>
@@ -37,6 +37,40 @@ public sealed record ToolsFile(
 
     /// <summary>그 툴의 설명서 주소 — 없으면 <c>null</c>.</summary>
     public string? GuideOf(string tool) => Guides is not null && Guides.TryGetValue(tool, out string? url) ? url : null;
+
+    private static bool LegacyTool(string? name) =>
+        string.Equals(name, "ked-motion-tool-characterRig", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(name, RiggerRole, StringComparison.OrdinalIgnoreCase);
+
+    private static bool LegacyRole(string name) => name.Equals(RiggerRole, StringComparison.OrdinalIgnoreCase);
+
+    // 구 버전의 목록과 직접 구성한 세션에 같은 규칙을 적용한다. 디스크의 설치·선택·자리 파일은 건드리지 않는다.
+    internal ToolsFile Active()
+    {
+        var retired = Tools.Where(LegacyTool).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // 별칭을 사용한 설치에서도 현재 역할이나 실행 파일이 함께 쓰는 도구는 남긴다.
+        void ExcludeExclusive(string role, string tool)
+        {
+            if (LegacyRole(role) &&
+                Roles?.Any(r => !LegacyRole(r.Key) && r.Value == tool) != true &&
+                Programs?.Any(p => !LegacyRole(p.Key) && p.Value.Tool == tool) != true)
+                retired.Add(tool);
+        }
+        if (Roles != null)
+            foreach (var (role, tool) in Roles) ExcludeExclusive(role, tool);
+        if (Programs != null)
+            foreach (var (role, program) in Programs) ExcludeExclusive(role, program.Tool);
+        if (retired.Count == 0 && Programs?.Keys.Any(LegacyRole) != true && Roles?.Keys.Any(LegacyRole) != true)
+            return this;
+
+        return this with
+        {
+            Tools = Tools.Where(t => !retired.Contains(t)).ToArray(),
+            Guides = Guides?.Where(g => !retired.Contains(g.Key)).ToDictionary(),
+            Roles = Roles?.Where(r => !LegacyRole(r.Key) && !retired.Contains(r.Value)).ToDictionary(),
+            Programs = Programs?.Where(p => !LegacyRole(p.Key) && !retired.Contains(p.Value.Tool)).ToDictionary(),
+        };
+    }
 
     /// <summary>못 읽으면 까닭과 함께 던진다 — 이 파일 없이는 런처가 할 일이 없다.</summary>
     public static ToolsFile Read(string path)
@@ -107,6 +141,7 @@ public sealed record ToolsFile(
 
                 foreach (JsonProperty entry in guidesElement.EnumerateObject())
                 {
+                    if (LegacyTool(entry.Name)) continue;
                     if (!names.Contains(entry.Name))
                     {
                         throw new LauncherConfigException($"tools.json의 guides에 tools에 없는 툴이 있다: {entry.Name}");
@@ -116,7 +151,7 @@ public sealed record ToolsFile(
                 }
             }
 
-            return new ToolsFile(owner.GetString()!, names, guide, guides, ParsePrograms(root, names), ParseRoles(root, names));
+            return new ToolsFile(owner.GetString()!, names, guide, guides, ParsePrograms(root, names), ParseRoles(root, names)).Active();
         }
         catch (JsonException exception)
         {
@@ -156,11 +191,13 @@ public sealed record ToolsFile(
                     ? fileElement.GetString()
                     : null;
 
+            if (LegacyTool(tool) || LegacyRole(entry.Name) && (tool == null || !names.Contains(tool))) continue;
             if (tool is null || !names.Contains(tool))
             {
                 throw new LauncherConfigException($"tools.json의 programs의 {entry.Name} — tools에 없는 툴이다: {tool}");
             }
 
+            if (LegacyRole(entry.Name) && !IsInsideFolder(file)) continue;
             if (!IsInsideFolder(file))
             {
                 throw new LauncherConfigException($"tools.json의 programs의 {entry.Name} — 깐 폴더 안의 파일이 아니다: {file}");
@@ -190,6 +227,7 @@ public sealed record ToolsFile(
         {
             string? tool = entry.Value.ValueKind == JsonValueKind.String ? entry.Value.GetString() : null;
 
+            if (LegacyTool(tool) || LegacyRole(entry.Name) && (tool == null || !names.Contains(tool))) continue;
             if (tool is null || !names.Contains(tool))
             {
                 throw new LauncherConfigException($"tools.json의 roles의 {entry.Name} — tools에 없는 툴이다: {tool}");
