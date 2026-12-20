@@ -22,6 +22,7 @@ internal sealed partial class CompanionWindow : Window
     internal CompanionWindow(LauncherSession session, bool manage = false)
     {
         _session = session;
+        session.Workspace = true;
         Title = "KED Studio";
         Background = Look.Nav;
         CanResize = false;
@@ -38,6 +39,9 @@ internal sealed partial class CompanionWindow : Window
         _project = Add("작품", Manage);
         _project.MaxWidth = 174;
         _game = Add("게임 열기", () => Play(), true);
+        Add("스토리", () => OpenEditor(ToolsFile.WriterRole));
+        Add("리소스", () => OpenEditor(ToolsFile.AssetsRole));
+        Add("연출", () => OpenEditor(ToolsFile.StagerRole));
         Add("관리", Manage);
         var settings = Add("•••", () => { });
         var menu = new ContextMenu();
@@ -105,6 +109,18 @@ internal sealed partial class CompanionWindow : Window
             _ => project == null ? "관리에서 작품을 선택하세요." : "게임 종료 · 다시 열 수 있습니다."
         });
         _state = state;
+    }
+
+    private void OpenEditor(string role)
+    {
+        if (_session.Workbench() is not { } bench || bench.Project.Folder != _folder)
+        {
+            Refresh();
+            Note("관리에서 작품을 확인하세요.");
+            return;
+        }
+        var result = _session.OpenTool(role, expected: bench);
+        Note(result.Ok ? "도구 호출 · " + bench.Project.Name : result.Reason ?? "도구 관리에서 설치 상태를 확인하세요.");
     }
 
     private void Manage()

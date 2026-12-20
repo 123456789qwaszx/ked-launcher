@@ -35,4 +35,32 @@ public sealed partial class ProjectSessionTests
         Assert.Equal(GameState.Closed, session.EnterGame(true).State);
         Assert.Empty(bench.Starter.Started);
     }
+
+    [Fact]
+    public async Task CompanionKeepsOneOwnedProcessPerRole()
+    {
+        using Bench bench = new(assets: true);
+        var session = bench.Open();
+        session.Workspace = true;
+        string root = FakeProject.Make(bench.Work);
+        string story = FakeProject.AddStory(root, "day", staging: true, game: true);
+        session.OpenProject(root);
+        Assert.False(session.OpenTool(ToolsFile.StagerRole).Ok);
+        foreach (var tool in new[] { Writer, Stager, "ked-fake-assets" }) await bench.InstallAsync(session, tool);
+        var work = session.Workbench()!;
+        foreach (var tool in work.Tools.Where(t => t.Role != ToolsFile.RiggerRole))
+        {
+            Assert.True(session.OpenTool(tool.Role, expected: work).Ok);
+            Assert.NotNull(session.OwnedEditor(tool.Role));
+            Assert.False(session.OpenTool(tool.Role, expected: work).Ok);
+        }
+        Assert.Equal(3, bench.Starter.Started.Count);
+        Assert.Contains(bench.Starter.Arguments, a => a.SequenceEqual([root]));
+        Assert.Contains(bench.Starter.Arguments, a => a.SequenceEqual([story]));
+        Assert.Contains(bench.Starter.Arguments, a => a.SequenceEqual([work.Current!.Manuscript!]));
+        session.OpenProject(FakeProject.Make(bench.Work, "next"));
+        Assert.Null(session.OwnedEditor(ToolsFile.AssetsRole));
+        Assert.False(session.OpenTool(ToolsFile.AssetsRole).Ok);
+        Assert.Equal(3, bench.Starter.Started.Count);
+    }
 }

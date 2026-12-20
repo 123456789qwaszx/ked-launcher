@@ -81,6 +81,8 @@ internal sealed partial class CompanionWindow
     private IEnumerable<IStartedProcess> OwnedProcesses()
     {
         if (_folder != null && _session.OwnedGame(_folder) is { } game) yield return game;
+        foreach (var (role, _) in WorkbenchView.Order)
+            if (_session.OwnedEditor(role) is { } editor) yield return editor;
     }
 
     private void WatchWindows()
