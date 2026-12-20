@@ -381,7 +381,7 @@ public sealed partial class LauncherSession
     /// 지금 보이는 프로젝트를 폴더에서 다시 읽는다 — 진실은 폴더다(이야기를 더하거나 빼면 다음에 읽을 때 따라온다).
     /// 연 프로젝트가 없으면 <c>null</c>. 폴더가 사라졌거나 읽지 못하면 까닭이 든 결과.
     /// </summary>
-    public ProjectRead? Project() => _state.Projects.Count > 0 ? KedProject.Read(_state.Projects[0]) : null;
+    public ProjectRead? Project() => _state.Projects.Count > 0 ? ReadEditableProject(_state.Projects[0]) : null;
 
     /// <summary>
     /// 프로젝트를 연다 — 고른 폴더에서 위로 올라가며 <c>ked-project.json</c>을 찾는다(이야기 폴더를 골라도 그 프로젝트가 열린다).
@@ -394,7 +394,7 @@ public sealed partial class LauncherSession
             return new ProjectRead(null, $"프로젝트가 아니다 — 이 폴더와 그 위에 {KedProject.FileName}이 없다: {folder}");
         }
 
-        ProjectRead read = KedProject.Read(project);
+        ProjectRead read = ReadEditableProject(project);
 
         if (read.Project is not null)
         {
@@ -465,7 +465,7 @@ public sealed partial class LauncherSession
 
             DateTimeOffset? opened = _state.Opened(folder);
 
-            ProjectRead read = Directory.Exists(folder) ? KedProject.Read(folder) : new ProjectRead(null, ProjectRow.MissingProblem);
+            ProjectRead read = Directory.Exists(folder) ? ReadEditableProject(folder) : new ProjectRead(null, ProjectRow.MissingProblem);
             ProjectView? project = read.Project;
             string? story = _state.SelectedStory(folder) ?? _state.Played(folder);
             rows.Add(new ProjectRow(folder, project?.Name ?? fallback, read.Problem,
@@ -724,6 +724,42 @@ public sealed partial class LauncherSession
         return project.Player is { } wanted ? PlayerMatch.Of(wanted, InstalledPlayer) : null;
     }
 
+    // 폴더 열기, 최근 작품과 이전 상태 복원도 설치 원본을 편집기로 넘기지 않는다.
+    private ProjectRead ReadEditableProject(string folder)
+    {
+        if (_tools.ToolOf(ToolsFile.PlayerRole) is { } player)
+        {
+            var directory = new DirectoryInfo(folder);
+            if (directory.Name.Equals(SampleFolderName, StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(directory.Parent?.Parent?.FullName, _paths.ToolDirectory(player), StringComparison.OrdinalIgnoreCase))
+                return new(null, "Player 설치 원본입니다. ‘견본 열기’로 작업 사본을 여세요.");
+        }
+        if (IsSample(folder) && SampleLinkProblem() is { } problem) return new(null, problem);
+        return KedProject.Read(folder);
+    }
+
+    private string? SampleLinkProblem()
+    {
+        try
+        {
+            ContentUnit.RejectLink(_paths.SamplesDirectory);
+            ContentUnit.RejectLink(_paths.SampleProject);
+            ContentUnit.RejectLink(_paths.SampleOriginFile);
+            return null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            return $"견본 작업 경로를 확인하세요. {e.Message}";
+        }
+    }
+
+    // 현재 고른 Player와 사본을 가져온 판은 다를 수 있다.
+    public string SampleCopyPath => Path.GetRelativePath(_paths.Root, _paths.SampleProject);
+
+    public string? SampleSourcePath => SampleOrigin() is { } version && _tools.ToolOf(ToolsFile.PlayerRole) is { } player
+        ? Path.GetRelativePath(_paths.Root, Path.Combine(_paths.VersionDirectory(player, version), SampleFolderName))
+        : null;
+
     private bool IsStudioBundle => File.Exists(Path.Combine(_paths.Root, "studio", "first-sample"));
 
     /// <summary>기본 묶음의 첫 실행에서만 작업 사본을 준비한다. 상태를 읽지 못한 경우에도 기존 선택을 존중한다.</summary>
@@ -792,6 +828,7 @@ public sealed partial class LauncherSession
             return CopySample(bundled, version);
         }
 
+        if (SampleLinkProblem() is { } link) return new(null, link);
         if (PlayerLink.IsRunning(_paths.SampleProject))
         {
             return new ProjectRead(null, "플레이어가 견본을 틀고 있다 — 플레이어를 닫고 다시 누른다");
@@ -846,6 +883,8 @@ public sealed partial class LauncherSession
 
     private ProjectRead CopySample(string bundled, ToolVersion version)
     {
+        if (SampleLinkProblem() is { } link) return new(null, link);
+        string? start = null;
         // 복사를 마치고 다시 읽은 뒤에만 작업 경로에 놓는다. 실패 시 다음 열기를 가로막지 않는다.
         string staging = Path.Combine(_paths.SamplesDirectory, $".sample-{Guid.NewGuid():N}");
         try
@@ -854,6 +893,18 @@ public sealed partial class LauncherSession
                 return new(null, $"견본을 받지 못했다 — {problem}");
             ProjectRead check = KedProject.Read(staging);
             if (check.Project == null) return check;
+            // 시작 ID는 새 사본에만 적용한다. 파일 경로로 해석하거나 다른 이야기로 대신하지 않는다.
+            string marker = Path.Combine(Path.GetDirectoryName(bundled)!, "sample-start.txt");
+            if (File.Exists(marker))
+            {
+                start = File.ReadAllText(marker).Trim();
+                if (!check.Project.Stories.Any(story => story.Name == start && story.HasGame))
+                    return new(null, "견본의 시작 이야기와 재생 데이터를 확인하세요. Player 설치 폴더의 sample-start.txt를 확인하세요.");
+            }
+            else if (check.Project.Stories.Count == 1)
+            {
+                start = check.Project.Stories[0].Name;
+            }
             Directory.Move(staging, _paths.SampleProject);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -875,7 +926,9 @@ public sealed partial class LauncherSession
             // 판을 못 적으면 다음에 "새 견본이 있다"가 한 번 더 뜰 뿐이다 — 견본은 받았다.
         }
 
-        return OpenProject(_paths.SampleProject);
+        var opened = OpenProject(_paths.SampleProject);
+        if (opened.Project != null && start != null) _state.SelectStory(_paths.SampleProject, start);
+        return opened;
     }
 
     private ToolVersion? SampleOrigin()

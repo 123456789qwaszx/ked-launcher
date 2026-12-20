@@ -22,6 +22,7 @@ RELEASES = {
 BASE = {'KedLauncher.exe', 'tools.json', 'export/KedStart.exe', '먼저 읽어주세요.txt',
         'licenses/StoryDirector.txt', 'licenses/Pretendard-Tools.txt', 'licenses/Pretendard-Assets.txt',
         'studio/Director.zip', 'studio/Assets.zip', 'studio/Tools.zip'}
+START_STORY = 'dune_bazaar'
 EXTRA = {
     'tools': {'st.exe'},
     'player': {'UnityPlayer.dll', 'KedPlayer_Data/Managed/Assembly-CSharp.dll',
@@ -29,7 +30,8 @@ EXTRA = {
                'sample-project/game/emojis.json', 'sample-project/assets/audio/bazaar_theme.wav',
                'sample-project/stories/dune_bazaar/dune_bazaar.vnproject.json',
                'sample-project/stories/dune_bazaar/staging/dune_bazaar_01_bazaar.yarn',
-               'sample-project/game/story/dune_bazaar/dune_bazaar_01_bazaar.yarn'},
+               f'sample-project/game/story/{START_STORY}/{START_STORY}_01.progression.json',
+               f'sample-project/game/story/{START_STORY}/{START_STORY}_01_bazaar.yarn'},
 }
 
 
@@ -73,6 +75,8 @@ def add_release(root, folder, dest):
         with zipfile.ZipFile(stream) as source:
             copy_files(source, dest, prefix, {run} | EXTRA.get(folder, set()))
     dest.writestr(prefix + 'release.json', raw)
+    if folder == 'player':
+        dest.writestr(prefix + 'sample-start.txt', START_STORY + '\n')
     print(tool, version, digest)
 
 

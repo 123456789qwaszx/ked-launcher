@@ -518,6 +518,94 @@ public sealed partial class ProjectSessionTests
         Assert.False(File.Exists(bench.Paths.StateFile));
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("missing")]
+    [InlineData("no_game")]
+    [InlineData("../playable")]
+    public async Task 지정한_시작_이야기가_잘못되면_사본과_선택을_바꾸지_않는다(string start)
+    {
+        using Bench bench = new();
+        var session = bench.Open();
+        await bench.InstallAsync(session, Player);
+        Bundle(bench, "0.1.0", "playable", "selected");
+        string player = bench.Paths.VersionDirectory(Player, new(0, 1, 0));
+        FakeProject.AddStory(Path.Combine(player, LauncherSession.SampleFolderName), "no_game");
+        string marker = Path.Combine(player, "sample-start.txt");
+        File.WriteAllText(marker, start);
+        Assert.Contains("시작 이야기", session.OpenSample().Problem);
+        Assert.Empty(Directory.EnumerateFileSystemEntries(bench.Paths.SamplesDirectory));
+        Assert.Empty(session.RecentProjects);
+
+        File.WriteAllText(marker, "selected");
+        string copy = session.OpenSample().Project!.Folder;
+        string draft = Path.Combine(copy, "draft.txt");
+        File.WriteAllText(draft, "edit");
+        Assert.Equal("selected", session.Workbench()!.Current!.Name);
+        File.WriteAllText(marker, start);
+        Assert.Null(session.RenewSample().Project);
+        Assert.Equal("edit", File.ReadAllText(draft));
+        Assert.Equal("selected", bench.Open().Workbench()!.Current!.Name);
+        Assert.Empty(bench.Starter.Started);
+    }
+
+    [Fact]
+    public async Task 설치_원본은_폴더_열기와_이전_상태_복원으로도_편집하지_않는다()
+    {
+        using Bench bench = new();
+        var session = bench.Open();
+        await bench.InstallAsync(session, Player);
+        Bundle(bench, "0.1.0", "intro");
+        string source = Path.Combine(bench.Paths.VersionDirectory(Player, new(0, 1, 0)), LauncherSession.SampleFolderName);
+        Assert.Contains("설치 원본", session.OpenProject(Path.Combine(source, "stories", "intro")).Problem);
+        Assert.Empty(session.RecentProjects);
+        LauncherState.Load(bench.Paths.StateFile).TouchProject(source, DateTimeOffset.Now);
+        var restored = bench.Open();
+        Assert.Null(restored.Workbench());
+        Assert.Contains("설치 원본", restored.Project()!.Problem);
+        Assert.Equal(bench.Paths.SampleProject, restored.OpenSample().Project!.Folder);
+    }
+
+    [Fact]
+    public async Task 작업_사본_자리가_설치_원본으로_연결되면_열거나_옮기지_않는다()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        using Bench bench = new();
+        var session = bench.Open();
+        await bench.InstallAsync(session, Player);
+        Bundle(bench, "0.1.0", "intro");
+        string source = Path.Combine(bench.Paths.VersionDirectory(Player, new(0, 1, 0)), LauncherSession.SampleFolderName);
+        Directory.CreateDirectory(bench.Paths.SamplesDirectory);
+        Directory.CreateSymbolicLink(bench.Paths.SampleProject, source);
+        Assert.Contains("링크", session.OpenSample().Problem);
+        Assert.Contains("링크", session.RenewSample().Problem);
+        Assert.Empty(session.RecentProjects);
+        Assert.Equal(source, new DirectoryInfo(bench.Paths.SampleProject).LinkTarget);
+        Assert.True(File.Exists(Path.Combine(source, KedProject.FileName)));
+    }
+
+    [Fact]
+    public async Task 견본_재개는_작업_선택을_지키고_갱신은_새_판의_시작_이야기를_고른다()
+    {
+        using Bench bench = new();
+        var session = bench.Open();
+        await bench.InstallAsync(session, Player);
+        Bundle(bench, "0.1.0", "another", "intro");
+        File.WriteAllText(Path.Combine(bench.Paths.VersionDirectory(Player, new(0, 1, 0)), "sample-start.txt"), "intro");
+        string folder = session.OpenSample().Project!.Folder;
+        Assert.True(session.SelectStory(folder, "another"));
+        await bench.InstallAsync(session, Player, version: "0.2.0");
+        Bundle(bench, "0.2.0", "another", "new_start");
+        File.WriteAllText(Path.Combine(bench.Paths.VersionDirectory(Player, new(0, 2, 0)), "sample-start.txt"), "new_start");
+        session = bench.Open();
+        Assert.NotNull(session.OpenSample().Project);
+        Assert.Contains("0.1.0", session.SampleSourcePath);
+        Assert.Equal("another", session.Workbench()!.Current!.Name);
+        Assert.NotNull(session.RenewSample().Kept);
+        Assert.Contains("0.2.0", session.SampleSourcePath);
+        Assert.Equal("new_start", bench.Open().Workbench()!.Current!.Name);
+    }
+
     [Fact]
     public async Task 견본을_빠뜨린_Player_업데이트는_이전_판을_유지한다()
     {

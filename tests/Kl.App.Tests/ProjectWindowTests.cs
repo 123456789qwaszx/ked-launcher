@@ -935,6 +935,45 @@ public sealed partial class ProjectWindowTests
     }
 
     [Fact]
+    public async Task 첫_견본에서_원본과_사본을_구분하고_지정한_이야기를_사본에서_재생한다()
+    {
+        using Bench bench = new();
+        await bench.InstallAsync(bench.Open(), Player, "Player");
+        Bundle(bench, "0.1.0", "another", "dune_bazaar");
+        string player = bench.Paths.VersionDirectory(Player, new(0, 1, 0));
+        File.WriteAllText(Path.Combine(player, "sample-start.txt"), "dune_bazaar\n");
+        File.Delete(bench.Paths.StateFile);
+        Directory.CreateDirectory(Path.Combine(bench.Paths.Root, "studio"));
+        File.WriteAllText(Path.Combine(bench.Paths.Root, "studio", "first-sample"), "1");
+        var session = bench.Open();
+#if !K05_MODULES
+        Assert.NotNull(session.OpenSample().Project);
+#endif
+        HeadlessUi.Run(() =>
+        {
+            var window = new MainWindow(session, null, refreshOnOpen: false) { Width = 1280, Height = 720 };
+            window.Show();
+            try
+            {
+                Assert.Empty(bench.Starter.Started);
+                Assert.Equal("dune_bazaar", window.ToolRow.Lines[0]);
+                Assert.Equal("another", Assert.Single(window.StoryViews).Lines[0]);
+                Assert.Contains($"편집 중인 사본   {Path.Combine("samples", "sample-project")}", window.WorkbenchHead.Lines);
+                Assert.Contains($"설치 원본 (보존)   {Path.Combine("tools", Player, "0.1.0", "sample-project")}", window.WorkbenchHead.Lines);
+                RenderShots.Save(window, "sample-start");
+                window.Width = 820;
+                window.Height = 520;
+                window.UpdateLayout();
+                RenderShots.Save(window, "sample-start-small");
+                window.ToolRow.Click("미리보기");
+                Assert.Equal(new[] { "--project", bench.Paths.SampleProject, "--story", "dune_bazaar" },
+                    Assert.Single(bench.Starter.Arguments).ToArray());
+            }
+            finally { window.Close(); }
+        });
+    }
+
+    [Fact]
     public async Task 견본을_열고_새_프로젝트를_만들고_목록에서_오간다()
     {
         using Bench bench = new();

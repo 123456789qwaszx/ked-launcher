@@ -179,8 +179,24 @@ public sealed partial class MainWindow
         DockPanel.SetDock(right, Dock.Right);
         row.Children.Add(right);
         row.Children.Add(heading);
-        view.Root = new StackPanel { Spacing = 4, Children = { back, row } };
-        return view.Root;
+        var head = new StackPanel { Spacing = 4, Children = { back, row } };
+        if (_session.IsSample(project.Folder))
+        {
+            string source = _session.SampleSourcePath ?? "출처 기록 없음";
+            var locations = new StackPanel
+            {
+                Orientation = _narrow ? Orientation.Vertical : Orientation.Horizontal,
+                Spacing = _narrow ? 2 : 24,
+                Children =
+                {
+                    view.AddLine($"편집 중인 사본   {_session.SampleCopyPath}", Look.Detail, Look.InfoText, FontWeight.SemiBold),
+                    view.AddLine($"설치 원본 (보존)   {source}", Look.Detail, Look.Soft),
+                },
+            };
+            head.Children.Add(locations);
+        }
+        view.Root = head;
+        return head;
     }
 
     private Control BuildStoryToolbar(WorkbenchView bench)

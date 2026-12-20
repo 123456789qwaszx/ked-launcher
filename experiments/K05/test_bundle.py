@@ -50,6 +50,7 @@ class OfflineBundleTests(unittest.TestCase):
         with zipfile.ZipFile(self.output) as z:
             self.assertIn('studio/first-sample', z.namelist())
             self.assertNotIn('state.json', z.namelist())
+            self.assertEqual(b'dune_bazaar\n', z.read('tools/ked-presentation-runtime/0.6.0/sample-start.txt'))
             for tool, version, run, _ in bundle.RELEASES.values():
                 self.assertIn(f'tools/{tool}/{version}/{run}', z.namelist())
         before = self.output.read_bytes()
