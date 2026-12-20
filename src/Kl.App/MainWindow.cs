@@ -20,6 +20,12 @@ internal enum Screen
     Library,
     Market,
     Studio,
+#if K05_MODULES
+    ModuleAssets, ModuleDirector, ModuleTools,
+#endif
+#if K05_ASSETS
+    Assets,
+#endif
 
     /// <summary>툴 — 깔고 · 판을 고르고 · 지우는 곳.</summary>
     Tools,
@@ -90,8 +96,14 @@ public sealed partial class MainWindow : Window
         Rebuild();
         WireKeys();
         Opened += OnOpened;
+#if K05_MODULES
+        Closing += (_, e) => { if (!e.Cancel && !CloseModules()) e.Cancel = true; };
+#endif
         Closing += (_, _) => SavePlacement();
         Closed += (_, _) => CancelDownloads();
+#if K05_ASSETS
+        Closed += (_, _) => CloseAssets();
+#endif
         SizeChanged += (_, _) => OnResized();
         PositionChanged += (_, _) => TrackNormalBounds();
 
@@ -195,6 +207,14 @@ public sealed partial class MainWindow : Window
         StackPanel top = new() { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center };
         top.Children.Add(new TextBlock { Text = "KED", FontSize = 18, FontWeight = FontWeight.Bold, Foreground = Look.Text, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 16) });
         top.Children.Add(NavButton("프로젝트", Look.FolderIcon, () => Navigate(Screen.Projects)));
+#if K05_ASSETS
+        top.Children.Add(NavButton("리소스", Look.LibraryIcon, () => Navigate(Screen.Assets)));
+#endif
+#if K05_MODULES
+        top.Children.Add(NavButton("리소스", Look.LibraryIcon, () => Navigate(Screen.ModuleAssets)));
+        top.Children.Add(NavButton("스토리", Look.FolderIcon, () => Navigate(Screen.ModuleDirector)));
+        top.Children.Add(NavButton("연출", Look.ToolsIcon, () => Navigate(Screen.ModuleTools)));
+#endif
         top.Children.Add(NavButton("마켓", Look.MarketIcon, () => Navigate(Screen.Market)));
         top.Children.Add(NavButton("보관함", Look.LibraryIcon, () => Navigate(Screen.Library)));
         top.Children.Add(NavButton("도구", Look.ToolsIcon, () => Navigate(Screen.Tools), _toolsDot));
@@ -266,6 +286,14 @@ public sealed partial class MainWindow : Window
         {
             bool current = label switch
             {
+#if K05_ASSETS
+                "리소스" => _screen == Screen.Assets,
+#endif
+#if K05_MODULES
+                "리소스" => _screen == Screen.ModuleAssets,
+                "스토리" => _screen == Screen.ModuleDirector,
+                "연출" => _screen == Screen.ModuleTools,
+#endif
                 "도구" => _screen == Screen.Tools,
                 "마켓" => _screen == Screen.Market,
                 "보관함" => _screen is Screen.Library or Screen.Studio,
@@ -295,9 +323,18 @@ public sealed partial class MainWindow : Window
             _screen = Screen.Projects;
         }
 
+#if K05_ASSETS
+        SyncAssetsProject();
+#endif
+#if K05_MODULES
+        if (!ShowModule())
+#endif
         _body.Child = _screen switch
         {
             Screen.Workbench => BuildWorkbench(),
+#if K05_ASSETS
+            Screen.Assets => AssetsBody(),
+#endif
             Screen.Tools => BuildTools(),
             Screen.Library => AcceptContent(BuildLibrary(), false),
             Screen.Market => AcceptContent(BuildMarket(), true),

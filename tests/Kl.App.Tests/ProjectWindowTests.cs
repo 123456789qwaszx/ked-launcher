@@ -14,7 +14,7 @@ namespace Kl.App.Tests;
 /// 프로젝트 선택, 이야기 편집과 비교 재생, 도구 실행 경로를 확인한다.
 /// 프로젝트 · 릴리스는 지어낸 폴더, 프로세스는 가짜다. <c>KL_RENDER_DIR</c>이 있으면 장면을 그림으로 낸다.
 /// </summary>
-public sealed class ProjectWindowTests
+public sealed partial class ProjectWindowTests
 {
     private const string Writer = "ked-fake-writer";
     private const string Stager = "ked-fake-stager";

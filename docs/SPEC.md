@@ -560,3 +560,28 @@ L5는 사람이 한다 — 진짜 characterRig v0.1.0을 받아 실행하고, �
 ### 8.10 로컬 마켓 견본
 
 사용자가 견본 추가를 요청하면 선택된 Player 설치 폴더에서 원고 dune_bazaar, 인물 maru와 seori, 배경 bazaar_street_day와 tent_inside_day, 소리 bazaar_theme만 읽는다. 프로젝트를 열거나 보관함에 사본을 넣지 않는다. 파일이 없는 항목은 이유와 함께 알린다. 기존 등록물과 이용 조건을 덮어쓰지 않는다.
+
+## K05-1
+
+실험용 입력은 같은 Avalonia 12.1.1과 .NET 10으로 신뢰하는 소스에서 직접 빌드한 Story Assets의 `KedStoryAssets.dll`과 `Sa.Core.dll`이다. 두 파일만 이 저장소의 `artifacts/k05/`에 둔다. 설치 경로나 프로젝트에서 DLL을 찾지 않는다. 테스트와 실행은 루트에서 다음과 같이 한다.
+
+```sh
+dotnet build KedLauncher.sln -c Release -p:K05Assets=true
+dotnet test KedLauncher.sln -c Release -p:K05Assets=true --no-build
+dotnet run --project src/Kl.App -c Release -p:K05Assets=true --no-build
+```
+
+작품을 연 뒤 리소스를 누른다. 호스트가 작품 전환을 담당한다. 본문은 탭에서 떼어도 유지하고 프로젝트가 바뀌거나 사라지거나 창이 닫히면 해제한다. 다시 그리기는 같은 본문을 쓴다. 본문 생성 실패 시 리소스를 다시 누르거나 작업대에서 독립 실행한다. 해제할 때 창을 닫고 `dotnet build KedLauncher.sln -c Release -p:K05Assets=false`로 다시 빌드한다. 일반 빌드는 두 DLL을 요구하지 않는다. 독립 업데이트를 지원하는 릴리스 규약은 아직 정하지 않았다.
+
+## K05-2
+
+기본값은 꺼짐이다. K05Assets와 K05Modules는 동시에 쓰지 않는다. Kl.Core는 도구와 화면 계약을 참조하지 않는다. 실험 빌드의 Kl.App만 Ked.Studio.Contract를 참조한다. 하나의 Avalonia 12.1.1 앱에서 기존 컨트롤을 붙이고 도구의 독립 실행 진입점은 부르지 않는다.
+
+1. `dotnet build src/Ked.Studio.Contract -c Release`로 빌드한 DLL과 Module.targets를 한 쌍으로 각 도구의 `artifacts/k05/`에 공급한다. 도구 쪽에는 Launcher 소스가 필요 없다.
+2. 각 도구는 독립판을 기존대로 만든다. 별개의 빌드 폴더에서 화면을 `-p:K05Module=true -p:Version=1.0.0`으로 한 번 더 빌드한다. 발행 단계만 개인 키에 접근한다. 로컬 실험용 RSA 공개 키 PEM만 이 저장소의 `artifacts/k05/publisher.pem`에 둔다.
+3. `python3 experiments/K05/pack.py Assets 1.0.0 "$OUTPUT" "$KEY" Assets.zip`에서 OUTPUT은 모듈 빌드의 DLL 폴더다. Director와 Tools도 같은 방식이다. 도구별 이름과 파일 집합은 고정한다. 서명한 JSON은 도구·버전·계약 1·Avalonia 버전·각 DLL의 SHA-256을 담는다.
+4. `dotnet publish src/Kl.App -c Release -p:K05Modules=true --self-contained false -o artifacts/k05/host`로 별도 호스트를 만든다. `dotnet test tests/Kl.App.Tests -c Release -p:K05Modules=true`로 검증한다. ZIP은 호스트 실행 파일 옆의 `studio/`에 푼 적 없는 상태로 둔다.
+
+동일 작품·이야기로 복귀하면 뷰를 재사용한다. 명시적 이동은 사용자가 선택한 자료가 있을 때만 적용한다. 최초 부착과 배치가 성공하면 해당 ZIP의 검증된 바이트를 임시 파일에서 good.zip으로 옮긴다. 교체할 때 이전 good.zip은 previous.zip에 남긴다. 실패 시 같은 도구의 보관판을 순서대로 확인한다. 첫 설치에서 모두 실패하면 해당 탭 안에서 재시도하거나 독립 실행한다. 저장 실패 시 창 닫기를 중지하고 편집자가 버리기를 선택할 때까지 화면을 유지한다.
+
+실행 중 바꾼 후보는 이미 열린 탭을 교체하지 않는다. 종료 후 새 ZIP을 같은 이름으로 두고 다시 연다. 복구는 이전 정상 ZIP을 후보에 복사한 뒤 다시 시작한다. 실험을 끄려면 일반판을 실행한다. 보관 폴더에는 쓰기 권한이 필요하다. 서명은 신뢰한 코드의 출처를 확인한다. 프로세스 중단이나 나중에 발생한 이벤트 처리 오류까지 격리하지는 못한다. 자동 배포와 제품 서명 키 운영은 별도 검토한다.

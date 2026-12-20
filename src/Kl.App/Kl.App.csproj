@@ -1,4 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../../K05Assets.props" />
   <!-- 그리기와 입력뿐이다. 읽기 · 받기 · 깔기 · 실행은 Kl.Core의 LauncherSession을 부른다. -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
@@ -41,4 +42,8 @@
     </ItemGroup>
     <Delete Files="@(PublishedSymbol)" />
   </Target>
+  <ItemGroup Condition="'$(K05Modules)' == 'true'">
+    <ProjectReference Include="../Ked.Studio.Contract/Ked.Studio.Contract.csproj" />
+    <EmbeddedResource Include="../../artifacts/k05/publisher.pem" LogicalName="K05.Publisher" />
+  </ItemGroup>
 </Project>

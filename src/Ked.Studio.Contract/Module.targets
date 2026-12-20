@@ -1,0 +1,9 @@
+<Project>
+  <PropertyGroup>
+    <DefineConstants>$(DefineConstants);K05_MODULE</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- 이 두 파일은 빌드 입력이다. 호스트가 같은 계약 사본 하나를 공급한다. -->
+    <Reference Include="Ked.Studio.Contract" HintPath="$(MSBuildThisFileDirectory)Ked.Studio.Contract.dll" Private="false" />
+  </ItemGroup>
+</Project>
