@@ -9,6 +9,22 @@ namespace Kl.App.Tests;
 public sealed partial class ProjectWindowTests
 {
     [Fact]
+    public void ToolbarCloseIconHasAccessibleNameAndClosesIdleBar()
+    {
+        using Bench bench = new();
+        HeadlessUi.Run(() =>
+        {
+            var bar = new CompanionWindow(bench.Open());
+            bar.Show();
+            var close = bar.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Content, "×"));
+            Assert.Equal("도구 모음 닫기", Avalonia.Automation.AutomationProperties.GetName(close));
+            Assert.Equal("도구 모음 닫기", ToolTip.GetTip(close));
+            ClickBar(bar, "×");
+            Assert.False(bar.IsVisible);
+        });
+    }
+
+    [Fact]
     public void CompanionRestoresInsideRemainingWorkArea()
     {
         var work = new Avalonia.PixelRect(-1440, 40, 1440, 860);
@@ -64,7 +80,7 @@ public sealed partial class ProjectWindowTests
             {
                 Assert.False(bar.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Content, "이 대사 고치기")).IsEnabled);
                 Assert.True(session.OpenTool(Kl.Core.ToolsFile.WriterRole).Ok);
-                bar.Close();
+                ClickBar(bar, "×");
                 Assert.True(bar.IsVisible);
                 Assert.NotNull(session.OwnedEditor(Kl.Core.ToolsFile.WriterRole));
                 Assert.Contains(bar.GetVisualDescendants().OfType<TextBlock>(), t => t.IsVisible && t.Text?.Contains("연결 유지") == true);

@@ -102,7 +102,14 @@ internal sealed partial class CompanionWindow : Window
         settings.Click += (_, _) => menu.Open(settings);
         ListenForKeys(this);
         UpdateKeyHints();
-        Add("종료", Close);
+        var close = Add("×", Close);
+        close.FontSize = 20;
+        close.Width = 34;
+        close.Padding = new Thickness(0);
+        close.HorizontalContentAlignment = HorizontalAlignment.Center;
+        close.VerticalContentAlignment = VerticalAlignment.Center;
+        ToolTip.SetTip(close, "도구 모음 닫기");
+        Avalonia.Automation.AutomationProperties.SetName(close, "도구 모음 닫기");
         _save.IsVisible = false;
         _save.MaxWidth = 640;
         _save.TextWrapping = TextWrapping.Wrap;
