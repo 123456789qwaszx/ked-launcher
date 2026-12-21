@@ -14,7 +14,7 @@ internal sealed partial class CompanionWindow : Window
     private readonly LauncherSession _session;
     private MainWindow? _manager;
     private readonly TextBlock _note = Look.Label("", 12, Look.Dim);
-    private readonly Button _game, _project, _locate;
+    private readonly Button _game, _locate;
     private readonly TextBlock _position = Look.Label("", 12, Look.Soft);
     private readonly TextBlock _save = Look.Label("", 12, Look.Soft);
     private readonly StackPanel _commands = new() { Orientation = Orientation.Horizontal, Spacing = 5 };
@@ -78,9 +78,8 @@ internal sealed partial class CompanionWindow : Window
             BeginMoveDrag(e);
         };
         _grip.PointerReleased += (_, _) => PositionBar(false);
-        _project = Add("작품", () => ChooseProject(false));
-        TrackMenu(ProjectMenu);
-        _project.MaxWidth = 174;
+        AddTemplate();
+        var configure = Add("게임 구성", Manage);
         _game = Add("게임 열기", () => Play(), true);
         _locate = Add("이 대사 고치기", Locate);
         BindShortcut(_game, "게임 열기 / 게임으로");
@@ -88,7 +87,7 @@ internal sealed partial class CompanionWindow : Window
         BindShortcut(Add("스토리", () => OpenEditor(ToolsFile.WriterRole)), "스토리");
         BindShortcut(Add("리소스", () => OpenEditor(ToolsFile.AssetsRole)), "리소스");
         BindShortcut(Add("연출", () => OpenEditor(ToolsFile.StagerRole)), "연출");
-        BindShortcut(Add("관리", Manage), "관리");
+        BindShortcut(configure, "게임 구성");
         var settings = Add("•••", () => { });
         ToolTip.SetTip(settings, "더보기");
         Avalonia.Automation.AutomationProperties.SetName(settings, "더보기");
@@ -180,12 +179,13 @@ internal sealed partial class CompanionWindow : Window
         var result = _session.EnterGame(initial);
         Refresh();
         Note(result.Note);
-        if (!initial && _folder == null) ChooseProject(true);
+        if (!initial && _folder == null) Manage();
     }
 
     private void Refresh()
     {
-        var project = _session.Project()?.Project;
+        var read = _session.Project();
+        var project = read?.Project;
         var state = project == null ? GameState.Closed : _session.InspectGame(project.Folder);
         var location = _session.PositionLabel(state);
         _position.Text = location.Label;
@@ -197,15 +197,16 @@ internal sealed partial class CompanionWindow : Window
         }
         ToolTip.SetShowOnDisabled(_locate, true);
         if (_folder != project?.Folder) ShowSave("");
-        if (_folder == project?.Folder && _state == state && _note.Text?.Length > 0) return;
+        bool changed = UpdateTemplate(read);
+        if (!changed && _folder == project?.Folder && _state == state && _note.Text?.Length > 0) return;
         _folder = project?.Folder;
-        _project.Content = (project?.Name ?? "작품 선택") + " ˅";
         _game.Content = state == GameState.Closed ? "게임 열기" : "게임으로";
         Note(state switch
         {
             GameState.Starting => "실행 요청 중", GameState.Running => "실행 중",
             GameState.Unknown => "외부 게임 확인 필요 · Alt+Tab으로 전환",
-            _ => project == null ? "작품 선택에서 견본이나 기존 작품을 여세요." : "게임 종료 · 다시 열 수 있습니다."
+            _ when _display?.Color != Look.Ok => _display?.Detail ?? "게임 구성에서 작품을 확인하세요.",
+            _ => "게임 열기로 시작하세요."
         });
         _state = state;
     }
@@ -242,14 +243,14 @@ internal sealed partial class CompanionWindow : Window
         if (_session.Workbench() is not { } bench || bench.Project.Folder != _folder)
         {
             Refresh();
-            Note("관리에서 작품을 확인하세요.");
+            Note("게임 구성에서 작품을 확인하세요.");
             return;
         }
         bool existing = _session.OwnedEditor(role) != null;
         if (!existing)
         {
             var result = _session.OpenTool(role, expected: bench);
-            if (!result.Ok) { Note(result.Reason ?? "관리에서 설치 상태를 확인하세요."); return; }
+            if (!result.Ok) { Note(result.Reason ?? "게임 구성에서 설치 상태를 확인하세요."); return; }
         }
         Note("도구 확인 중");
         var reply = await _session.ContactEditor(role, existing ? "focus" : "hello");
@@ -265,9 +266,7 @@ internal sealed partial class CompanionWindow : Window
 
     internal MainWindow? Manager => _manager;
 
-    private void Manage() => ShowManager();
-
-    private void ShowManager(Screen? page = null)
+    private void Manage()
     {
         if (_manager == null)
         {
@@ -284,7 +283,6 @@ internal sealed partial class CompanionWindow : Window
             dialog.Activate();
             return;
         }
-        if (page.HasValue) manager.Navigate(page.Value);
         manager.Activate();
     }
 

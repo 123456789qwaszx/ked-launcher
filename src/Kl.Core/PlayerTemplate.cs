@@ -137,8 +137,20 @@ public sealed partial class LauncherSession
             var info = new FileInfo(ContentUnit.Resolve(folder, file));
             if (!info.Exists || info.Length == 0)
                 throw new InvalidDataException($"Player 필수 파일이 없거나 비었습니다 · {file}");
+            if (file.EndsWith(".png", StringComparison.OrdinalIgnoreCase) && !HasPngHeader(info.FullName))
+                throw new InvalidDataException($"Player 필수 PNG의 헤더가 손상되었습니다 · {file}");
         }
         return path;
+    }
+
+    // 외부 Player가 명시한 필수 그림만 확인한다. Unity 내부 리소스는 이 목록에 없다.
+    private static bool HasPngHeader(string path)
+    {
+        using var input = File.OpenRead(path);
+        if (input.Length < 33) return false;
+        Span<byte> header = stackalloc byte[16];
+        input.ReadExactly(header);
+        return header.SequenceEqual(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82 });
     }
 
     private string ResolvePlayer(PlayerTemplate template, string? wanted, bool verify)

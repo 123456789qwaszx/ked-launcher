@@ -21,7 +21,7 @@ public sealed partial class LauncherSession
         if (initial && OpenInitialSample()?.Problem is { } error) return Error(error);
         var read = Project();
         if (read?.Project is not { } project)
-            return Error(read?.Problem ?? "작품을 선택하세요. 게임 열기에서 견본이나 기존 작품을 바로 실행할 수 있습니다.");
+            return Error(read?.Problem ?? "게임 구성에서 견본이나 기존 작품을 여세요.");
         var root = project.Folder;
         switch (InspectGame(root))
         {
@@ -32,10 +32,10 @@ public sealed partial class LauncherSession
         var story = _state.SelectedStory(root);
         if (story == null && project.Stories.Count == 1 && SelectStory(root, project.Stories[0].Name))
             story = project.Stories[0].Name;
-        if (story == null) return Error("관리에서 재생할 이야기를 선택하세요.");
+        if (story == null) return Error("게임 구성에서 재생할 이야기를 선택하세요.");
         var status = PlaybackStatus(project);
         if (status.Problem != null) return Error(status.Problem);
-        if (status.Template == null) return Error("관리에서 검증된 Player를 작품에 연결하세요.");
+        if (status.Template == null) return Error("게임 구성에서 검증된 Player를 작품에 연결하세요.");
         var result = StartGame(root, story);
         return result.Ok ? new(GameState.Starting, "실행 요청 중") : Error(result.Message);
     }

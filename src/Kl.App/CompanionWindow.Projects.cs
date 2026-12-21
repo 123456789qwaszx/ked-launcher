@@ -1,76 +1,64 @@
+using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
-using Avalonia.Platform.Storage;
+using Avalonia.Layout;
+using Avalonia.Media;
 using Kl.Core;
 
 namespace Kl.App;
 
 internal sealed partial class CompanionWindow
 {
-    internal ContextMenu ProjectMenu { get; } = new() { Placement = PlacementMode.Bottom };
-
-    private void ChooseProject(bool play)
+    internal static readonly IBrush TemplateWarning = Look.Brush("#F2CE55");
+    private readonly TextBlock _templateName = Look.Label("", 13, Look.Text);
+    private readonly Avalonia.Controls.Shapes.Ellipse _light = Look.Dot(TemplateWarning, 9);
+    private readonly StackPanel _template = new()
     {
-        if (ProjectMenu.IsOpen) return;
-        ProjectMenu.Items.Clear();
-        void Option(string label, Action action, string? tip = null)
-        {
-            var item = new MenuItem { Header = label };
-            if (tip != null) ToolTip.SetTip(item, tip);
-            item.Click += (_, _) => action();
-            ProjectMenu.Items.Add(item);
-        }
+        Orientation = Orientation.Horizontal, Spacing = 7,
+        Margin = new Thickness(7, 0), MinHeight = 31
+    };
+    private sealed record TemplateDisplay(string Name, IBrush Color, string Detail, string? Project = null);
+    private TemplateDisplay? _display;
 
-        var recent = _session.ProjectRows().Where(row => row.CanOpen).Take(6).ToArray();
-        foreach (var row in recent)
-            Option(play ? row.Name + " 실행" : row.Name, () => SelectProject(row.Folder, play), row.Folder);
-        if (recent.Length > 0) ProjectMenu.Items.Add(new Separator());
-        if (!recent.Any(row => row.IsSample))
-            Option(play ? "견본 게임 실행" : "견본 열기", () => SelectProject(null, play));
-        Option(play ? "작품 폴더 선택 후 실행…" : "작품 폴더 열기…", () => PickProject(play));
-        ProjectMenu.Items.Add(new Separator());
-        Option("전체 목록 · 새 프로젝트", () => ShowManager(Screen.Projects));
-        Option("Player 설치 · 도구 관리", () => ShowManager(Screen.Tools));
-        ProjectMenu.Open(play ? _game : _project);
+    private void AddTemplate()
+    {
+        _templateName.MaxWidth = 132;
+        _templateName.TextTrimming = TextTrimming.CharacterEllipsis;
+        _template.Children.Add(_light);
+        _template.Children.Add(_templateName);
+        _commands.Children.Add(_template);
     }
 
-    private async void PickProject(bool play)
+    // 작품명과 실행할 템플릿은 별개다. 기본 Player도 실제 실행에 사용하는 방식으로 해석한다.
+    private TemplateDisplay DescribeTemplate(ProjectRead? read)
     {
-        try
+        const string empty = "템플릿 미선택";
+        if (read?.Project is not { } project)
+            return read?.Problem is { } error ? new(empty, Look.Blocked, error)
+                : new(empty, TemplateWarning, "게임 구성에서 견본이나 기존 작품을 여세요.");
+        var status = _session.PlaybackStatus(project);
+        var name = status.Template switch
         {
-            var picked = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
-            {
-                Title = "ked-project.json이 있는 작품 폴더 선택",
-                AllowMultiple = false
-            });
-            if (!IsVisible || picked.Count == 0) return;
-            if (picked[0].TryGetLocalPath() is { } folder) SelectProject(folder, play);
-            else Note("이 컴퓨터에서 열 수 있는 작품 폴더를 선택하세요.");
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or NotSupportedException)
-        {
-            Note("폴더를 열지 못했습니다. 관리에서 폴더를 추가하세요.");
-        }
+            { Id: PlayerTemplate.BuiltIn } => "정통 비주얼 노벨",
+            { } custom => custom.Id,
+            _ => empty
+        };
+        if (status.Problem is { } problem) return new(name, Look.Blocked, problem);
+        if (status.Template == null) return new(empty, TemplateWarning, "게임 구성에서 Player 템플릿을 연결하세요.");
+        return new(name, Look.Ok, $"Player {status.Template.Version} · 호환성 및 필수 파일 확인");
     }
 
-    // 실행 의도는 이번 메뉴 선택에만 적용한다. 취소한 뒤 관리에서 연 작품은 자동 실행하지 않는다.
-    private void SelectProject(string? folder, bool play)
+    private bool UpdateTemplate(ProjectRead? read)
     {
-        if (_session.Saving || _manager?.OwnedWindows.Any(w => w.IsVisible) == true ||
-            _manager?.CanChangeProject(folder) == false)
-        {
-            Note("저장 또는 관리 창의 작업을 먼저 마치세요.");
-            return;
-        }
-        ProjectRead read = folder == null ? _session.OpenSample() : _session.OpenProject(folder);
-        Refresh();
-        if (read.Project is not { } project)
-        {
-            Note(read.Problem ?? "작품을 열지 못했습니다. 관리에서 작품을 확인하세요.");
-            return;
-        }
-        if (_manager?.Screen is Screen.Workbench or Screen.Projects) _manager.Navigate(Screen.Workbench);
-        if (play) Play();
-        else Note(project.Name + " 선택됨" + (_state == GameState.Closed ? " · 게임 열기를 누르세요." : ""));
+        var next = DescribeTemplate(read) with { Project = read?.Project?.Name };
+        if (next == _display && read?.Project?.Folder == _folder) return false;
+        _display = next;
+        _templateName.Text = next.Name;
+        _light.Fill = next.Color;
+        var text = next.Name + " · " + next.Detail;
+        if (next.Project != null) text += "\n작품 · " + next.Project;
+        ToolTip.SetTip(_template, text);
+        AutomationProperties.SetName(_template, text);
+        return true;
     }
 }

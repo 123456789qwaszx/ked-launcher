@@ -1,4 +1,7 @@
 using Avalonia.Controls;
+using Avalonia.Input;
+using Kl.Core.Tests;
+using Kl.Core;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -14,49 +17,46 @@ public sealed partial class ProjectWindowTests
         Dispatcher.UIThread.RunJobs();
     }
 
-    private static void PickItem(CompanionWindow bar, string title)
+    private static void CheckTemplate(CompanionWindow bar, string name, Avalonia.Media.IBrush color)
     {
-        Assert.True(bar.ProjectMenu.IsOpen);
-        var item = bar.ProjectMenu.Items.OfType<MenuItem>().Single(i => Equals(i.Header, title));
-        item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
-        bar.ProjectMenu.Close();
-        Dispatcher.UIThread.RunJobs();
+        var label = Assert.Single(bar.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == name);
+        var strip = Assert.IsType<StackPanel>(label.Parent);
+        Assert.Same(color, Assert.IsType<Avalonia.Controls.Shapes.Ellipse>(strip.Children[0]).Fill);
+        Assert.Contains(name, ToolTip.GetTip(strip)?.ToString());
+        Assert.Null(strip.ContextMenu);
+        Assert.DoesNotContain(bar.GetVisualDescendants().OfType<Button>(), b =>
+            b.Content is "관리" or "작품 선택 ˅" or "견본 작품 ˅" or "작품 폴더 열기…");
     }
 
     [Fact]
-    public void CompanionCanReopenPickerAfterManagerCloseAndRestoreMinimizedManager()
+    public void CompanionConfigurationRestoresManagerAndPreservesShortcut()
     {
         using Bench bench = new();
-        var session = bench.Open();
         HeadlessUi.Run(() =>
         {
-            var bar = new CompanionWindow(session);
+            var bar = new CompanionWindow(bench.Open());
             bar.Show();
             try
             {
-                Assert.False(bar.ProjectMenu.IsOpen);
-                ClickBar(bar, "작품 선택 ˅");
+                CheckTemplate(bar, "템플릿 미선택", CompanionWindow.TemplateWarning);
+                RenderShots.Save(bar, "empty");
                 Assert.Null(bar.Manager);
-                PickItem(bar, "전체 목록 · 새 프로젝트");
+                ClickBar(bar, "게임 열기");
                 var first = Assert.IsType<MainWindow>(bar.Manager);
                 Assert.Equal(Screen.Projects, first.Screen);
                 first.Close();
                 Assert.Null(bar.Manager);
-                ClickBar(bar, "작품 선택 ˅");
-                PickItem(bar, "Player 설치 · 도구 관리");
+                Assert.True(bar.InvokeShortcut(Key.D6, KeyModifiers.Control | KeyModifiers.Shift));
                 var second = Assert.IsType<MainWindow>(bar.Manager);
                 Assert.NotSame(first, second);
-                Assert.Equal(Screen.Tools, second.Screen);
                 second.WindowState = WindowState.Minimized;
-                ClickBar(bar, "관리");
+                ClickBar(bar, "게임 구성");
                 Assert.Same(second, bar.Manager);
                 Assert.Equal(WindowState.Normal, second.WindowState);
                 second.Hide();
-                ClickBar(bar, "관리");
+                ClickBar(bar, "게임 구성");
                 Assert.True(second.IsVisible);
                 second.Close();
-                ClickBar(bar, "관리");
-                Assert.True(bar.Manager!.IsVisible);
                 Assert.Empty(bench.Starter.Started);
             }
             finally { bar.Close(); }
@@ -64,34 +64,7 @@ public sealed partial class ProjectWindowTests
     }
 
     [Fact]
-    public void CompanionMissingPlayerShowsReasonAndAllowsRetry()
-    {
-        using Bench bench = new();
-        var session = bench.Open();
-        HeadlessUi.Run(() =>
-        {
-            var bar = new CompanionWindow(session);
-            bar.Show();
-            try
-            {
-                ClickBar(bar, "게임 열기");
-                PickItem(bar, "견본 게임 실행");
-                Assert.Contains(bar.GetVisualDescendants().OfType<TextBlock>(),
-                    t => t.IsVisible && t.Text?.Contains("Player를 먼저 설치") == true);
-                ClickBar(bar, "게임 열기");
-                Assert.True(bar.ProjectMenu.IsOpen);
-                bar.ProjectMenu.Close();
-                Assert.Null(session.Project());
-                Assert.Empty(bench.Starter.Started);
-            }
-            finally { bar.Close(); }
-        });
-    }
-
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task CompanionLaunchesSampleOnlyForExplicitPlay(bool play)
+    public async Task CompanionSampleIsChosenInLauncherAndRunsOnlyOnExplicitPlay()
     {
         using Bench bench = new();
         var session = bench.Open();
@@ -103,23 +76,65 @@ public sealed partial class ProjectWindowTests
             bar.Show();
             try
             {
-                ClickBar(bar, "게임 열기");
-                Assert.True(bar.ProjectMenu.IsOpen);
-                bar.ProjectMenu.Close();
-                Assert.Empty(bench.Starter.Started);
-                ClickBar(bar, play ? "게임 열기" : "작품 선택 ˅");
-                PickItem(bar, play ? "견본 게임 실행" : "견본 열기");
-                Assert.Null(bar.Manager);
+                ClickBar(bar, "게임 구성");
+                var manager = Assert.IsType<MainWindow>(bar.Manager);
+                manager.ProjectsEmpty!.Click("견본 열기");
                 Assert.Equal(bench.Paths.SampleProject, session.Project()!.Project!.Folder);
-                if (!play)
-                {
-                    Assert.Empty(bench.Starter.Started);
-                    ClickBar(bar, "견본 작품 ˅");
-                    PickItem(bar, "견본 작품");
-                    Assert.Empty(bench.Starter.Started);
-                    ClickBar(bar, "게임 열기");
-                }
+                manager.Close();
+                Dispatcher.UIThread.RunJobs();
+                Assert.Empty(bench.Starter.Started);
+                CheckTemplate(bar, "정통 비주얼 노벨", Look.Ok);
+                RenderShots.Save(bar, "ready");
+                bar.Flip();
+                RenderShots.Save(bar, "vertical-ready");
+                bar.Flip();
+                ClickBar(bar, "게임 열기");
                 Assert.Equal(["--project", bench.Paths.SampleProject], Assert.Single(bench.Starter.Arguments));
+                CheckTemplate(bar, "정통 비주얼 노벨", Look.Ok);
+            }
+            finally { bar.Close(); }
+        });
+    }
+
+    [Fact]
+    public void CompanionRechecksSameProjectAfterTemplateOrRequiredFileChanges()
+    {
+        using Bench bench = new();
+        var session = bench.Open();
+        string root = FakeProject.Make(bench.Work);
+        FakeProject.AddStory(root, "day", game: true);
+        var project = session.OpenProject(root).Project!;
+        var exe = Path.Combine(bench.Work, "External.exe");
+        File.WriteAllText(exe, "external");
+        var item = session.RegisterPlayer("my-template", "1.0.0", "0.6", exe).Item!;
+        Assert.Null(session.ApplyContent(root, item).Problem);
+        HeadlessUi.Run(() =>
+        {
+            var bar = new CompanionWindow(session);
+            bar.Show();
+            try
+            {
+                CheckTemplate(bar, "템플릿 미선택", Look.Blocked);
+                ClickBar(bar, "게임 구성");
+                Assert.Null(session.SelectPlayer(project, session.SelectedPlayer(project), item.Player));
+                bar.Manager!.Close();
+                CheckTemplate(bar, "my-template", Look.Ok);
+                File.WriteAllText(Path.Combine(bench.Work, "ked-runtime-files.json"), """["panel.png"]""");
+                ClickBar(bar, "게임 열기");
+                CheckTemplate(bar, "my-template", Look.Blocked);
+                Assert.Empty(bench.Starter.Started);
+                RenderShots.Save(bar, "broken");
+                var png = Path.Combine(bench.Work, "panel.png");
+                File.WriteAllBytes(png, new byte[64]);
+                ClickBar(bar, "게임 열기");
+                CheckTemplate(bar, "my-template", Look.Blocked);
+                Assert.Contains(bar.GetVisualDescendants().OfType<TextBlock>(), t => t.Text?.Contains("PNG") == true);
+                Assert.Empty(bench.Starter.Started);
+                File.WriteAllBytes(png, Convert.FromBase64String(
+                    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="));
+                ClickBar(bar, "게임 구성");
+                bar.Manager!.Close();
+                CheckTemplate(bar, "my-template", Look.Ok);
             }
             finally { bar.Close(); }
         });
