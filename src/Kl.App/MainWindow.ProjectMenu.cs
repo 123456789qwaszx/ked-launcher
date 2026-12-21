@@ -15,7 +15,7 @@ namespace Kl.App;
 public sealed partial class MainWindow
 {
     // 최근 목록, 키보드, 끌어놓기, 보관함과 이야기 선택도 현재 작품을 바꾸기 전에 여기를 거친다.
-    private bool CanChangeProject(string? folder = null)
+    internal bool CanChangeProject(string? folder = null)
     {
 #if K05_MODULES
         if (ProjectPrompt != null || CopyDialog != null || StarterDialog != null) return false;

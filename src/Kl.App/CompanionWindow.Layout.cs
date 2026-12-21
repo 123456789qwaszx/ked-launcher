@@ -22,8 +22,7 @@ internal sealed partial class CompanionWindow
         var button = Add("배치 ˅", () => { });
         BindShortcut(button, "배치");
         button.Click += (_, _) => { LoadPlans(); _plans.Open(button); };
-        _plans.Opened += (_, _) => _menuOpen = true;
-        _plans.Closed += (_, _) => { _menuOpen = false; _lastHover = Environment.TickCount64; };
+        TrackMenu(_plans);
         PlanOption("게임 앞으로", () => ArrangeTools(Game));
         PlanOption("집필 · 스토리와 게임", () => ArrangeTools(Write));
         PlanOption("연출 · 게임과 연출", () => ArrangeTools(Stage));

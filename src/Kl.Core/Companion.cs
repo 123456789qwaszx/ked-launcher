@@ -21,7 +21,7 @@ public sealed partial class LauncherSession
         if (initial && OpenInitialSample()?.Problem is { } error) return Error(error);
         var read = Project();
         if (read?.Project is not { } project)
-            return Error(read?.Problem ?? "관리에서 작품이나 견본을 열어 주세요.");
+            return Error(read?.Problem ?? "작품을 선택하세요. 게임 열기에서 견본이나 기존 작품을 바로 실행할 수 있습니다.");
         var root = project.Folder;
         switch (InspectGame(root))
         {

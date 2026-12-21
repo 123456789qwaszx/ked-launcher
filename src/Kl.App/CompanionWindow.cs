@@ -52,7 +52,8 @@ internal sealed partial class CompanionWindow : Window
         grip.PointerReleased += (_, _) => PositionBar(false);
         ToolTip.SetTip(grip, "끌어서 이동 · 전체 화면에서는 Alt+Tab으로 복귀");
         _commands.Children.Add(grip);
-        _project = Add("작품", Manage);
+        _project = Add("작품", () => ChooseProject(false));
+        TrackMenu(ProjectMenu);
         _project.MaxWidth = 174;
         _game = Add("게임 열기", () => Play(), true);
         _locate = Add("이 대사 고치기", Locate);
@@ -143,6 +144,7 @@ internal sealed partial class CompanionWindow : Window
         var result = _session.EnterGame(initial);
         Refresh();
         Note(result.Note);
+        if (!initial && _folder == null) ChooseProject(true);
     }
 
     private void Refresh()
@@ -151,6 +153,7 @@ internal sealed partial class CompanionWindow : Window
         var state = project == null ? GameState.Closed : _session.InspectGame(project.Folder);
         var location = _session.PositionLabel(state);
         _position.Text = location.Label;
+        _position.IsVisible = !_folded && state != GameState.Closed;
         if (_locate.IsEnabled != (location.Available && !_locating))
         {
             _locate.IsEnabled = location.Available && !_locating;
@@ -166,7 +169,7 @@ internal sealed partial class CompanionWindow : Window
         {
             GameState.Starting => "실행 요청 중", GameState.Running => "실행 중",
             GameState.Unknown => "외부 게임 확인 필요 · Alt+Tab으로 전환",
-            _ => project == null ? "관리에서 작품을 선택하세요." : "게임 종료 · 다시 열 수 있습니다."
+            _ => project == null ? "작품 선택에서 견본이나 기존 작품을 여세요." : "게임 종료 · 다시 열 수 있습니다."
         });
         _state = state;
     }
@@ -224,16 +227,29 @@ internal sealed partial class CompanionWindow : Window
         });
     }
 
-    private void Manage()
+    internal MainWindow? Manager => _manager;
+
+    private void Manage() => ShowManager();
+
+    private void ShowManager(Screen? page = null)
     {
         if (_manager == null)
         {
-            _manager = new MainWindow(_session, null, false, companion: true);
-            _manager.Closed += (_, _) => { _manager = null; Refresh(); };
-            ListenForKeys(_manager);
-            _manager.Show();
+            var created = new MainWindow(_session, null, false, companion: true);
+            created.Closed += (_, _) => { _manager = null; Refresh(); };
+            ListenForKeys(created);
+            _manager = created;
         }
-        _manager.Activate();
+        var manager = _manager;
+        if (!manager.IsVisible) manager.Show();
+        if (manager.WindowState == WindowState.Minimized) manager.WindowState = WindowState.Normal;
+        if (manager.OwnedWindows.FirstOrDefault(w => w.IsVisible) is { } dialog)
+        {
+            dialog.Activate();
+            return;
+        }
+        if (page.HasValue) manager.Navigate(page.Value);
+        manager.Activate();
     }
 
     private void Fold()
@@ -242,7 +258,7 @@ internal sealed partial class CompanionWindow : Window
         UpdateKeyHints();
         foreach (var control in _commands.Children) control.IsVisible = !_folded || control == _toggle || control == _commands.Children[0];
         _toggle.Content = _folded ? "KED  펼치기" : "접기";
-        _position.IsVisible = !_folded;
+        _position.IsVisible = !_folded && _state != GameState.Closed;
         _save.IsVisible = !_folded && _save.Text?.Length > 0;
         _note.IsVisible = !_folded;
         Dispatcher.UIThread.Post(() => PositionBar(false));

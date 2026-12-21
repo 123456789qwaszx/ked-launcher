@@ -18,10 +18,15 @@ internal sealed partial class CompanionWindow
     [DllImport("user32.dll")]
     private static extern nint GetForegroundWindow();
 
-    private void ConfigureDisplay(ContextMenu menu)
+    private void TrackMenu(ContextMenu menu)
     {
         menu.Opened += (_, _) => _menuOpen = true;
         menu.Closed += (_, _) => { _menuOpen = false; _lastHover = Environment.TickCount64; };
+    }
+
+    private void ConfigureDisplay(ContextMenu menu)
+    {
+        TrackMenu(menu);
         menu.Items.Add(new Separator());
         void Option(string title, Action act)
         {
