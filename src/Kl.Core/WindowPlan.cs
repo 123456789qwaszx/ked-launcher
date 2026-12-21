@@ -21,6 +21,26 @@ public sealed record WindowPlan(Dictionary<string, Frame> Windows, string Focus,
         _ => throw new ArgumentException("알 수 없는 도구입니다.")
     };
 
+    // 편집기의 실제 최소 크기는 유지한다. 위쪽 게임 창은 남은 공간에 맞춰 줄인다.
+    public static WindowPlan Stacked(string focus, WorkArea screen)
+    {
+        if (focus is not (Write or Stage)) throw new ArgumentException(nameof(focus));
+        var (width, height) = Minimum(focus);
+        var a = screen.Area;
+        int gap = screen.Px(8);
+        int available = a.Height - gap;
+        int gameHeight = Math.Min(available - screen.Px(height),
+            Math.Min((int)(available * 0.48), (int)(a.Width * 9L / 16)));
+        if (a.Width < screen.Px(width) || gameHeight < screen.Px(180))
+            return new([], focus, true);
+        int gameWidth = (int)(gameHeight * 16L / 9);
+        return new(new()
+        {
+            [Game] = new(a.X + (a.Width - gameWidth) / 2, a.Y, gameWidth, gameHeight),
+            [focus] = new(a.X, a.Y + gameHeight + gap, a.Width, available - gameHeight)
+        }, focus, false);
+    }
+
     public static WindowPlan Arrange(string focus, WorkArea primary, WorkArea? second = null)
     {
         var (width, height) = Minimum(focus);

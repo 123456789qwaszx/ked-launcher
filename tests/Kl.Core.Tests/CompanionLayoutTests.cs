@@ -35,4 +35,37 @@ public class CompanionLayoutTests
         Assert.Equal(a.Area,Arrange(Write,a,b).Windows[Write]);
         Assert.Equal(968,Arrange(Stage,new(new(0,0,1440,900),1)).Windows[Game].Width);
     }
+    [Theory]
+    [InlineData(Write, 1920, 1040, 1)]
+    [InlineData(Write, 1920, 1040, 1.25)]
+    [InlineData(Stage, 1920, 1040, 1)]
+    [InlineData(Stage, 1440, 860, 1)]
+    [InlineData(Write, 2560, 1400, 1.5)]
+    [InlineData(Stage, 2160, 3840, 2)]
+    public void VerticalWorkspaceFitsGameAboveEditorAndRoundTrips(string role, int width, int height, double scale)
+    {
+        WorkArea main = new(new(0, 0, 1920, 1040), 1);
+        WorkArea active = new(new(-width, 18, width, height), scale);
+        var plan = Stacked(role, active);
+        Assert.False(plan.SwitchOnly);
+        var game = plan.Windows[Game];
+        var tool = plan.Windows[role];
+        Assert.Equal(active.Area.Y, game.Y);
+        Assert.Equal(active.Px(8), tool.Y - game.Bottom);
+        Assert.Equal(active.Area.Bottom, tool.Bottom);
+        Assert.Equal(active.Area.Width, tool.Width);
+        Assert.True(tool.Height >= active.Px(Minimum(role).Height));
+        Assert.InRange(game.X, active.Area.X, active.Area.Right - game.Width);
+        Assert.InRange(Math.Abs(game.Width - game.Height * 16d / 9), 0, 1);
+        foreach (var (key, frame) in plan.Windows)
+            Assert.Equal(frame, RelativeFrame.Capture(frame, [main, active]).Resolve(key, [main, active]));
+    }
+
+    [Fact]
+    public void VerticalWorkspaceRefusesToOverlapWhenScreenIsTooSmall()
+    {
+        var plan = Stacked(Write, new(new(0, 0, 1280, 720), 1));
+        Assert.True(plan.SwitchOnly);
+        Assert.Empty(plan.Windows);
+    }
 }

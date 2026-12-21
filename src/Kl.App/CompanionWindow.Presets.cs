@@ -39,44 +39,23 @@ internal sealed partial class CompanionWindow
         { Note("PC 배치를 확인하세요. 설정 파일을 변경하지 않았습니다."); }
     }
 
-    private void LoadPlans()
+    private async void ConfirmPresetChange(string name, bool delete)
     {
-        _restoreFolder = null;
-        while (_plans.Items.Count > 4) _plans.Items.RemoveAt(4);
-        _plans.Items.Add(new Separator());
-        PlanOption("현재 배치 저장…", () => NamePreset(null));
-        if (_folder == null) return;
-        var project = LayoutBook.Project(_folder);
-        ReadBook(book =>
+        var prompt = new Window { Title = "작업 공간", Width = 360, SizeToContent = SizeToContent.Height,
+            WindowStartupLocation = WindowStartupLocation.CenterScreen, CanResize = false };
+        var cancel = new Button { Content = "취소", IsCancel = true };
+        var yes = new Button { Content = delete ? "삭제" : "덮어쓰기" };
+        cancel.Click += (_, _) => prompt.Close(false);
+        yes.Click += (_, _) => prompt.Close(true);
+        prompt.Content = new StackPanel { Margin = new Thickness(20), Spacing = 12, Children =
         {
-            foreach (var (name, preset) in book.Presets)
-            {
-                bool start = book.Startup.GetValueOrDefault(project) == name;
-                var group = new MenuItem { Header = name + (start ? "  · 시작 배치" : "") };
-                void Option(string label, Action action)
-                {
-                    var item = new MenuItem { Header = label };
-                    item.Click += (_, _) => action();
-                    group.Items.Add(item);
-                }
-                Option("적용", () => RestorePreset(preset));
-                Option("현재 배치로 수정", () => SavePreset(name, true));
-                Option("이름 변경…", () => NamePreset(name));
-                Option(start ? "시작 복원 해제" : "이 작품 시작 시 복원", () => ReadBook(b =>
-                {
-                    if (start) b.Startup.Remove(project); else b.Startup[project] = name;
-                    b.Save(LayoutFile);
-                    Note(start ? "시작 복원 해제" : "다음 시작 배치 · " + name);
-                }));
-                Option("목록에서 삭제", () => ReadBook(b =>
-                {
-                    b.Rename(name,null);
-                    b.Save(LayoutFile);
-                    Note("PC 배치 삭제 · " + name);
-                }));
-                _plans.Items.Add(group);
-            }
-        });
+            new TextBlock { Text = $"‘{name}’ 배치를 " + (delete ? "삭제할까요?" : "현재 창 위치로 덮어쓸까요?"),
+                TextWrapping = Avalonia.Media.TextWrapping.Wrap },
+            new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { cancel, yes } }
+        } };
+        if (!await prompt.ShowDialog<bool>(this)) return;
+        if (delete) ReadBook(b => { b.Rename(name, null); b.Save(LayoutFile); Note("배치 삭제 · " + name); });
+        else SavePreset(name, true);
     }
 
     private async void NamePreset(string? old)
@@ -136,7 +115,7 @@ internal sealed partial class CompanionWindow
             var bar = preset.Bar.Resolve("bar",areas);
             Position = new PixelPoint(bar.X,bar.Y);
             Dispatcher.UIThread.Post(() => PositionBar(false));
-            await Place(targets,true);
+            await Place(targets);
             if (skipped.Count > 0) Note(_note.Text + " · 연결 확인 " + string.Join(", ",skipped));
             if (targets.ContainsKey(preset.Focus))
             {

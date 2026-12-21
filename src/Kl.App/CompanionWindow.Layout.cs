@@ -1,4 +1,4 @@
-using Avalonia.Controls;
+using Avalonia;
 using Kl.Core;
 using static Kl.Core.WindowPlan;
 
@@ -7,28 +7,6 @@ namespace Kl.App;
 internal sealed partial class CompanionWindow
 {
     private bool _arranging;
-    private Dictionary<string, (IStartedProcess Process, Frame Frame)> _before = [];
-    private readonly ContextMenu _plans = new();
-
-    private void PlanOption(string label, Action action)
-    {
-        var item = new MenuItem { Header = label };
-        item.Click += (_, _) => action();
-        _plans.Items.Add(item);
-    }
-
-    private void ConfigurePlans()
-    {
-        var button = Add("배치 ˅", () => { });
-        BindShortcut(button, "배치");
-        button.Click += (_, _) => { LoadPlans(); _plans.Open(button); };
-        TrackMenu(_plans);
-        PlanOption("게임 앞으로", () => ArrangeTools(Game));
-        PlanOption("집필 · 스토리와 게임", () => ArrangeTools(Write));
-        PlanOption("연출 · 게임과 연출", () => ArrangeTools(Stage));
-        PlanOption("이전 배치로", () => ArrangeTools(null));
-    }
-
     private WorkArea[] Areas() => Screens.All.OrderByDescending(s => s.IsPrimary).Select(s =>
     {
         var r = s.WorkingArea;
@@ -47,52 +25,89 @@ internal sealed partial class CompanionWindow
         return await _session.ContactEditor(role, "hello") == "completed";
     }
 
-    private async void ArrangeTools(string? role)
+    private enum LayoutMode { Vertical, Horizontal, Dual }
+
+    private WorkArea[] GameAreas()
+    {
+        var screens = Areas();
+        if (screens.Length > 1 && Child(Game) is { } game && WorkspaceWindows.Read(game) is { } frame)
+        {
+            int active = RelativeFrame.Capture(frame, screens).Screen;
+            (screens[0], screens[active]) = (screens[active], screens[0]);
+        }
+        return screens;
+    }
+
+    private WindowPlan Plan(string role, LayoutMode mode, WorkArea[] screens)
+    {
+        var screen = screens[0];
+        if (mode == LayoutMode.Horizontal) return WindowPlan.Arrange(role, screen);
+        if (mode == LayoutMode.Dual)
+        {
+            var (width, height) = Minimum(role);
+            if (screens.Length < 2 || !screen.Fits(800, 450) || !screens[1].Fits(width, height))
+                return new([], role, true);
+            // 집필은 두 번째 인수의 화면에 게임을 두므로 순서를 맞춘다.
+            return role == Write ? WindowPlan.Arrange(role, screens[1], screen)
+                : WindowPlan.Arrange(role, screen, screens[1]);
+        }
+        var plan = WindowPlan.Stacked(role, screen);
+        if (plan.Windows.TryGetValue(Game, out var game) && ToolbarFits(screen, game))
+            plan.Windows[Game] = game with { X = Math.Max(game.X, screen.Area.X + screen.Px(Bounds.Width) + screen.Px(8)) };
+        return plan;
+    }
+
+    private bool ToolbarFits(WorkArea screen, Frame game) =>
+        screen.Px(Bounds.Height) <= game.Height &&
+        screen.Px(Bounds.Width) + screen.Px(8) + game.Width <= screen.Area.Width;
+
+    private async void ArrangeTools(string role, LayoutMode mode)
     {
         if (_arranging) return;
         _arranging = true;
         try
         {
-            if (role == Game) { Play(); return; }
-            var screens = Areas();
-            if (screens.Length == 0 || !OperatingSystem.IsWindows()) { Note("창을 직접 배치하세요."); return; }
-            if (role == null)
-            {
-                if (_before.Count == 0) { Note("되돌릴 배치가 없습니다."); return; }
-                await Place(_before.Where(p => p.Value.Process == Child(p.Key))
-                    .ToDictionary(p => p.Key, p => p.Value.Frame), false);
-                return;
-            }
-            if (Child(Game) == null) { Note("게임을 먼저 열어 주세요."); return; }
+            if (!OperatingSystem.IsWindows()) { Note("창 배치는 Windows에서 사용할 수 있습니다."); return; }
+            var game = Child(Game);
+            if (game == null) { Note("게임을 먼저 열어 주세요."); return; }
+            if (WorkspaceWindows.Read(game) == null) { Note("게임을 일반 창으로 전환한 뒤 배치하세요."); return; }
+            var folder = _folder;
+            var screens = GameAreas();
+            if (screens.Length == 0 || Plan(role, mode, screens).SwitchOnly)
+            { Note("화면이 좁습니다. 설정에서 다른 배치를 선택하세요."); return; }
             Note("창 확인 중");
-            if (!await EnsureTool(role) || !IsVisible) { Note("연결되지 않은 도구는 직접 배치하세요."); return; }
-            var plan = WindowPlan.Arrange(role, screens[0], screens.ElementAtOrDefault(1));
-            if (plan.SwitchOnly) Note("화면이 좁습니다. 게임과 도구 버튼으로 전환하세요.");
-            else await Place(plan.Windows, true);
+            if (!await EnsureTool(role) || !IsVisible || _folder != folder || game != Child(Game))
+            { Note("게임과 편집기의 연결을 확인하세요."); return; }
+            if (Child(role) is not { } editor || WorkspaceWindows.Read(editor) == null ||
+                WorkspaceWindows.Read(game) == null)
+            { Note("게임과 편집기를 일반 창으로 전환한 뒤 배치하세요."); return; }
+            if (!screens.SequenceEqual(GameAreas()))
+            { Note("화면 구성이 변경되었습니다. 배치를 다시 선택하세요."); return; }
+            var plan = Plan(role, mode, screens);
+            if (mode == LayoutMode.Vertical && ToolbarFits(screens[0], plan.Windows[Game]))
+                Position = new PixelPoint(screens[0].Area.X, screens[0].Area.Y);
+            await Place(plan.Windows);
             await _session.ContactEditor(role, "focus");
         }
         catch (Exception ex) when (ex is IOException or InvalidOperationException or System.ComponentModel.Win32Exception)
-        { Note("창 상태가 변경되었습니다. 이전 배치로 돌아갈 수 있습니다."); }
+        { Note("창 상태가 변경되었습니다. 배치할 창을 확인하세요."); }
         finally { _arranging = false; }
     }
 
-    private async Task Place(Dictionary<string, Frame> targets, bool remember)
+    private async Task Place(Dictionary<string, Frame> targets)
     {
         var sent = new Dictionary<string, IStartedProcess>();
-        var before = new Dictionary<string, (IStartedProcess, Frame)>();
         var screens = Areas();
         foreach (var (role, frame) in targets.ToArray())
         {
             var target = RelativeFrame.Capture(frame, screens).Resolve(role,screens);
             targets[role] = target;
-            if (Child(role) is not { } child || WorkspaceWindows.Read(child) is not { } old) continue;
+            if (Child(role) is not { } child || WorkspaceWindows.Read(child) == null) continue;
             if (!WorkspaceWindows.Move(child, target)) continue;
-            before.Add(role, (child, old));
             sent.Add(role, child);
         }
-        if (remember && before.Count > 0) _before = before;
         await Task.Delay(480);
-        Note(targets.Count == 0 ? "이전 창이 닫혔습니다." : string.Join(" · ", targets.Select(p =>
+        Note(targets.Count == 0 ? "배치할 창이 없습니다." : string.Join(" · ", targets.Select(p =>
             (p.Key switch { Game => "게임", Write => "스토리", Stage => "연출", _ => "리소스" }) +
             (sent.TryGetValue(p.Key, out var child) && child == Child(p.Key) &&
             WorkspaceWindows.Reached(WorkspaceWindows.Read(child), p.Value) ? " 배치됨" : " 직접 확인"))));

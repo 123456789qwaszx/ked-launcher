@@ -11,51 +11,11 @@ internal sealed partial class CompanionWindow
 {
     private enum Pin { Ked, Always, Off }
     private Pin _pin;
-    private bool _menuOpen, _closingAll;
+    private bool _closingAll;
     private long _closeDeadline;
 
     [DllImport("user32.dll")]
     private static extern nint GetForegroundWindow();
-
-    private void TrackMenu(ContextMenu menu)
-    {
-        menu.Opened += (_, _) => _menuOpen = true;
-        menu.Closed += (_, _) => _menuOpen = false;
-    }
-
-    internal ContextMenu MoreMenu { get; } = new();
-    private Pin _beforeAlways = Pin.Ked;
-
-    private void ConfigureDisplay(ContextMenu menu)
-    {
-        TrackMenu(menu);
-        MenuItem Option(string title, Action act)
-        {
-            var item = new MenuItem { Header = title };
-            item.Click += (_, _) => act();
-            menu.Items.Add(item);
-            return item;
-        }
-        var flip = Option("가로 / 세로 전환", Flip);
-        var pin = Option("항상 위에 고정", () =>
-        {
-            if (_pin == Pin.Always) _pin = _beforeAlways;
-            else { _beforeAlways = _pin; _pin = Pin.Always; }
-        });
-        pin.ToggleType = MenuItemToggleType.CheckBox;
-        menu.Opened += (_, _) =>
-        {
-            flip.Header = _commands.Orientation == Orientation.Horizontal ? "세로로 전환" : "가로로 전환";
-            pin.IsChecked = _pin == Pin.Always;
-        };
-        menu.Items.Add(new Separator());
-        Option("설정…", () => _ = BuildToolbarSettings(WorkspaceStart.ModeFile).ShowDialog(this));
-        Option("단축키…", EditKeys);
-        menu.Items.Add(new Separator());
-        Option("게임과 도구 함께 종료…", ConfirmExit);
-        Screens.Changed += ScreensChanged;
-        Closed += (_, _) => Screens.Changed -= ScreensChanged;
-    }
 
     private void ScreensChanged(object? sender, EventArgs e) => Dispatcher.UIThread.Post(() => PositionBar(false));
 
@@ -115,7 +75,7 @@ internal sealed partial class CompanionWindow
         nint foreground = OperatingSystem.IsWindows() ? GetForegroundWindow() : 0;
         TrackFocus(foreground);
         bool ked = IsActive || foreground != 0 && OwnedProcesses().Any(p => p.Handle == foreground);
-        Topmost = !_menuOpen && _manager?.IsActive != true && (_pin == Pin.Always || _pin == Pin.Ked && ked);
+        Topmost = IsEnabled && _manager?.IsActive != true && (_pin == Pin.Always || _pin == Pin.Ked && ked);
     }
 
     private void ConfirmExit()

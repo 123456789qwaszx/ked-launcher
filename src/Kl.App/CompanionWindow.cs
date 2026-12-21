@@ -88,12 +88,17 @@ internal sealed partial class CompanionWindow : Window
         BindShortcut(Add("리소스", () => OpenEditor(ToolsFile.AssetsRole)), "리소스");
         BindShortcut(Add("연출", () => OpenEditor(ToolsFile.StagerRole)), "연출");
         BindShortcut(configure, "게임 구성");
-        var settings = Add("•••", () => { });
-        ToolTip.SetTip(settings, "더보기");
-        Avalonia.Automation.AutomationProperties.SetName(settings, "더보기");
-        ConfigurePlans();
-        ConfigureDisplay(MoreMenu);
-        settings.Click += (_, _) => MoreMenu.Open(settings);
+        var settings = Add("설정", ShowSettings);
+        const string gear = "M9 2h6l.5 3 2 1 3-1 2 5-2.5 2v1l2.5 2-2 5-3-1-2 1-.5 2H9l-.5-2-2-1-3 1-2-5L4 13v-1l-2.5-2 2-5 3 1 2-1z M8.5 12a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0";
+        settings.Content = new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = 6,
+            Children = { Look.Icon(gear, Look.Soft, 16), Look.Label("설정", 14, Look.Soft) }
+        };
+        Avalonia.Automation.AutomationProperties.SetName(settings, "설정");
+        BindShortcut(settings, "설정 · 작업 공간 배치");
+        Screens.Changed += ScreensChanged;
+        Closed += (_, _) => Screens.Changed -= ScreensChanged;
         ListenForKeys(this);
         UpdateKeyHints();
         var close = Add("×", Close);

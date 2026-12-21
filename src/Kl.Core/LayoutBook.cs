@@ -23,7 +23,13 @@ public sealed record RelativeFrame(int Screen, double X, double Y, double Width,
     {
         var work = Screen < 0 || Screen >= screens.Length ? screens[0] : screens[Screen];
         var a = work.Area;
-        var min = role == "bar" ? (Width: 1, Height: 1) : WindowPlan.Minimum(role);
+        // 위아래 배치에서 저장한 작은 게임 창을 800×450으로 늘리면 아래 편집기를 가린다.
+        var min = role switch
+        {
+            "bar" => (Width: 1, Height: 1),
+            WindowPlan.Game => (Width: 320, Height: 180),
+            _ => WindowPlan.Minimum(role)
+        };
         int w = Math.Max(work.Px(min.Width), (int)Math.Round(Math.Clamp(Width, 0, 1)*a.Width));
         int h = Math.Max(work.Px(min.Height), (int)Math.Round(Math.Clamp(Height, 0, 1)*a.Height));
         return new(a.X+Math.Clamp((int)Math.Round(X*a.Width),0,Math.Max(0,a.Width-w)),
