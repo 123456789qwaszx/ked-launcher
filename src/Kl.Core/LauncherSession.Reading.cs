@@ -19,7 +19,7 @@ public sealed partial class LauncherSession
 
     private ReadingRequest? Track(ProjectView project, TargetPlayer target, string? story, string? line)
     {
-        if (!_observe || target.Status.Template is not { Id: PlayerTemplate.BuiltIn, Version: "0.6.0" }) return null;
+        if (!_observe || target.Status.Template is not { Id: PlayerTemplate.BuiltIn, Version: "0.6.0" or "0.7.0" }) return null;
         string? source = null;
         try { if (story != null) source = SourceVersion(project.Folder, story); }
         catch (Exception e) when (ContentError(e)) { /* 원본을 확인하지 못해도 일반 실행은 허용한다. */ }

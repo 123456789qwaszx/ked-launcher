@@ -79,15 +79,17 @@ public sealed partial class ProjectSessionTests
     }
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task 실제_연결에서_원본_변경과_프로세스_교체와_잠금_해제를_검사한다(bool title)
+    [InlineData(true, "0.6.0")]
+    [InlineData(false, "0.6.0")]
+    [InlineData(true, "0.7.0")]
+    [InlineData(false, "0.7.0")]
+    public async Task 실제_연결에서_원본_변경과_프로세스_교체와_잠금_해제를_검사한다(bool title, string version)
     {
         using Bench bench = new();
         var session = bench.Open();
         var project = Game(bench, session);
         string root = project.Folder;
-        await bench.InstallAsync(session, Player, "0.6.0");
+        await bench.InstallAsync(session, Player, version);
         session.ObservePlayer(true);
         try
         {

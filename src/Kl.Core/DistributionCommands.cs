@@ -1,10 +1,10 @@
 namespace Kl.Core;
 
-// ked-presentation-runtime v0.6.0 · StageCommandBridge.BuildTable에 등록된 앵커 명령.
+// ked-presentation-runtime v0.6.0 및 v0.7.0 · StageCommandBridge.BuildTable에 등록된 앵커 명령.
 // 독립 Player나 다른 버전에 이 목록을 적용하지 않는다.
 internal static class DistributionCommands
 {
-    private static readonly HashSet<string> Player060 = new(StringComparer.Ordinal)
+    private static readonly HashSet<string> KnownCommands = new(StringComparer.Ordinal)
     {
         "pause", "actor", "slot", "cast", "pose", "face",
         "face_swap", "mirror", "rotate_by", "move_reset", "rotate_reset", "motion",
@@ -26,11 +26,11 @@ internal static class DistributionCommands
     internal static string? Check(PlayerTemplate player, IReadOnlySet<string> commands)
     {
         if (commands.Count == 0) return null;
-        if (player is not { Id: PlayerTemplate.BuiltIn, Version: "0.6.0" })
+        if (player is not { Id: PlayerTemplate.BuiltIn, Version: "0.6.0" or "0.7.0" })
             return "이 Player의 명령 목록은 확인하지 못했습니다. 실제 재생 결과를 확인하세요.";
-        var missing = commands.Except(Player060).Order(StringComparer.Ordinal).ToArray();
+        var missing = commands.Except(KnownCommands).Order(StringComparer.Ordinal).ToArray();
         if (missing.Length > 0)
-            throw new InvalidDataException("Player 0.6.0에서 지원하지 않는 앵커 명령 · " + string.Join(", ", missing));
+            throw new InvalidDataException($"Player {player.Version}에서 지원하지 않는 앵커 명령 · " + string.Join(", ", missing));
         return null;
     }
 }

@@ -231,9 +231,9 @@ internal sealed class FakeStarter : IProcessStarter
 
 internal static class StarterFixture
 {
-    public static string Prepare(LauncherPaths paths, string player)
+    public static string Prepare(LauncherPaths paths, string player, int minor = 6)
     {
-        string assets = Path.Combine(paths.VersionDirectory(player, new(0, 6, 0)), LauncherSession.SampleFolderName, "assets");
+        string assets = Path.Combine(paths.VersionDirectory(player, new(0, minor, 0)), LauncherSession.SampleFolderName, "assets");
         foreach (string image in new[] { "backgrounds/dune_dusk.png", "portraits/maru/a/02.png", "portraits/maru/a/03.png" })
         {
             string file = Path.Combine(assets, image);

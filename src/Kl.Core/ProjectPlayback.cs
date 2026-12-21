@@ -12,7 +12,7 @@ public sealed record PlayerStatus(PlayerTemplate? Template, string Label, string
         if (Template is not { Id: PlayerTemplate.BuiltIn } player) return FeatureSupport.Unknown;
         return (player.Version, feature) switch
         {
-            ("0.6.0", PlayerFeature.Stand or PlayerFeature.PreviewLine) => FeatureSupport.Supported,
+            ("0.6.0" or "0.7.0", PlayerFeature.Stand or PlayerFeature.PreviewLine) => FeatureSupport.Supported,
             ("0.5.0" or "0.5.1", PlayerFeature.Stand) => FeatureSupport.Supported,
             ("0.1.0" or "0.2.0" or "0.3.0" or "0.5.0" or "0.5.1", _) => FeatureSupport.Unsupported,
             _ => FeatureSupport.Unknown

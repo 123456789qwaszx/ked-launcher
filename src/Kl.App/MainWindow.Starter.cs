@@ -22,7 +22,7 @@ public sealed partial class MainWindow
         var browse = ModuleButton("찾아보기", _ => PickAndRun("작품을 저장할 상위 폴더 선택", folder => parent.Text = folder, dialog));
         browse.Margin = new Thickness(8, 0, 0, 0);
         DockPanel.SetDock(browse, Dock.Right);
-        var template = LauncherSession.StarterPlayer;
+        var template = session.PreferredStarter;
         var problem = session.PlayerProblem(template);
         var picker = Look.PaintCombo(new ComboBox
         {

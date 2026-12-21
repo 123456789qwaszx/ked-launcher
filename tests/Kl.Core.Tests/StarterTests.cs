@@ -3,6 +3,24 @@ namespace Kl.Core.Tests;
 public sealed partial class ProjectSessionTests
 {
     [Fact]
+    public async Task Player070OnlyKeepsTheMatchingStarterSelection()
+    {
+        using Bench bench = new();
+        var session = bench.Open();
+        await bench.InstallAsync(session, Player, "0.7.0");
+        StarterFixture.Prepare(bench.Paths, Player, 7);
+        var expected = PlayerTemplate.Standard(new(0, 7, 0));
+        Assert.Equal(expected, session.PreferredStarter);
+        var made = session.CreateStarter(bench.Work, "새 작품", session.PreferredStarter);
+        Assert.True(made.Project != null, made.Problem);
+        Assert.Equal(expected, session.SelectedPlayer(made.Project).Template);
+        var status = new PlayerStatus(expected, expected.Label, null);
+        Assert.Equal(FeatureSupport.Supported, status.Support(PlayerFeature.Stand));
+        Assert.Equal(FeatureSupport.Unknown, (status with { Template = expected with { Id = "custom" } }).Support(PlayerFeature.Stand));
+        Assert.NotNull(session.CreateStarter(bench.Work, "다른 판", PlayerTemplate.Standard(new(0, 8, 0))).Problem);
+    }
+
+    [Fact]
     public async Task 새_작품은_선택과_실행_전에_완성하고_실패해도_기존_작품과_설치를_유지한다()
     {
         using Bench bench = new();

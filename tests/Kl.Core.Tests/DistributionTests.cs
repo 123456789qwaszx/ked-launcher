@@ -151,14 +151,16 @@ public sealed class DistributionTests : IDisposable
         Assert.Contains("assets/audio/unused.wav", session.ReviewDistribution(root, Story, true).Review!.Content);
     }
 
-    [Fact]
-    public void KnownPlayerUsesItsOwnAnchorCommands()
+    [Theory]
+    [InlineData(6)]
+    [InlineData(7)]
+    public void KnownPlayerUsesItsOwnAnchorCommands(int minor)
     {
-        var known = PlayerTemplate.Standard(new(0, 6, 0));
+        var known = PlayerTemplate.Standard(new(0, minor, 0));
         Assert.Null(DistributionCommands.Check(known, new HashSet<string> { "cast", "bg_spawn", "place" }));
         var commands = new HashSet<string> { "future_action" };
         Assert.Throws<InvalidDataException>(() => DistributionCommands.Check(known, commands));
-        Assert.NotNull(DistributionCommands.Check(PlayerTemplate.Standard(new(0, 7, 0)), commands));
+        Assert.NotNull(DistributionCommands.Check(PlayerTemplate.Standard(new(0, 8, 0)), commands));
     }
 
     [Fact]
