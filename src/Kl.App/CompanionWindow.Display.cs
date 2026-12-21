@@ -11,8 +11,7 @@ internal sealed partial class CompanionWindow
 {
     private enum Pin { Ked, Always, Off }
     private Pin _pin;
-    private bool _auto, _autoFolded, _menuOpen, _closingAll;
-    private long _lastHover = Environment.TickCount64;
+    private bool _menuOpen, _closingAll;
     private long _closeDeadline;
 
     [DllImport("user32.dll")]
@@ -21,7 +20,7 @@ internal sealed partial class CompanionWindow
     private void TrackMenu(ContextMenu menu)
     {
         menu.Opened += (_, _) => _menuOpen = true;
-        menu.Closed += (_, _) => { _menuOpen = false; _lastHover = Environment.TickCount64; };
+        menu.Closed += (_, _) => _menuOpen = false;
     }
 
     private void ConfigureDisplay(ContextMenu menu)
@@ -40,15 +39,8 @@ internal sealed partial class CompanionWindow
         Option("KED 창에서만 고정", () => _pin = Pin.Ked);
         Option("항상 위에 고정", () => _pin = Pin.Always);
         Option("고정 해제", () => _pin = Pin.Off);
-        Option("자동 접기 켜기 / 끄기", () => { _auto = !_auto; Note(_auto ? "자동 접기 켬" : "자동 접기 끔"); });
         menu.Items.Add(new Separator());
         Option("함께 종료…", ConfirmExit);
-        PointerEntered += (_, _) =>
-        {
-            _lastHover = Environment.TickCount64;
-            if (_autoFolded && _folded) Fold();
-            _autoFolded = false;
-        };
         Screens.Changed += ScreensChanged;
         Closed += (_, _) => Screens.Changed -= ScreensChanged;
     }
@@ -112,12 +104,6 @@ internal sealed partial class CompanionWindow
         TrackFocus(foreground);
         bool ked = IsActive || foreground != 0 && OwnedProcesses().Any(p => p.Handle == foreground);
         Topmost = !_menuOpen && _manager?.IsActive != true && (_pin == Pin.Always || _pin == Pin.Ked && ked);
-        if (_menuOpen || _editingKeys || IsPointerOver || IsKeyboardFocusWithin || _session.Saving || _closingAll) _lastHover = Environment.TickCount64;
-        else if (_auto && !_folded && Environment.TickCount64 - _lastHover > 1800)
-        {
-            _autoFolded = true;
-            Fold();
-        }
     }
 
     private void ConfirmExit()

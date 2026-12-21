@@ -11,7 +11,7 @@ namespace Kl.App;
 internal sealed partial class CompanionWindow
 {
     // Positive = Ctrl+Shift+digit, negative = Ctrl+digit. Zero leaves the command unassigned.
-    private static readonly int[] Defaults = [1, 2, 3, 4, 5, 6, 7, 8];
+    private static readonly int[] Defaults = [1, 2, 3, 4, 5, 6, 7];
     private static readonly int[] Choices = [0, .. Enumerable.Range(1, 9), .. Enumerable.Range(1, 9).Select(i => -i)];
     private static string KeysFile => Path.Combine(WorkspaceStart.Local, "toolbar-keys.json");
     private int[] _keys = ReadKeys(KeysFile);
@@ -22,7 +22,7 @@ internal sealed partial class CompanionWindow
     internal static string KeyLabel(int code) => code == 0 ? "지정 안 함"
         : code > 0 ? $"Ctrl+Shift+{code}" : $"Ctrl+{-code}";
 
-    internal static bool ValidKeys(int[]? keys) => keys is { Length: 8 } &&
+    internal static bool ValidKeys(int[]? keys) => keys is { Length: 7 } &&
         keys.All(Choices.Contains) && keys.Where(k => k != 0).Distinct().Count() == keys.Count(k => k != 0);
 
     internal static int[] ReadKeys(string file)
@@ -30,7 +30,12 @@ internal sealed partial class CompanionWindow
         try
         {
             if (File.Exists(file) && new FileInfo(file).Length < 1024 &&
-                JsonSerializer.Deserialize<int[]>(File.ReadAllText(file)) is { } keys && ValidKeys(keys)) return keys;
+                JsonSerializer.Deserialize<int[]>(File.ReadAllText(file)) is { } keys)
+            {
+                // 이전 설정의 마지막 항목은 접기 전용이었다.
+                if (keys.Length == 8) keys = keys[..7];
+                if (ValidKeys(keys)) return keys;
+            }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { }
         return [.. Defaults];
@@ -90,7 +95,6 @@ internal sealed partial class CompanionWindow
         var button = _targets[index].Button;
         if (!button.IsEnabled || !IsEnabled || !IsVisible) return false;
         if (!_down.Add(key)) return true;
-        if (_folded && button != _toggle) Fold();
         button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         return true;
     }
@@ -145,7 +149,6 @@ internal sealed partial class CompanionWindow
         finally
         {
             _editingKeys = false;
-            _lastHover = Environment.TickCount64;
             if (IsVisible) focus?.Focus();
         }
     }

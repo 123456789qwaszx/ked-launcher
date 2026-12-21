@@ -17,7 +17,7 @@ public sealed partial class ProjectWindowTests
     }
 
     [Fact]
-    public void CompanionFoldsAndReturnsWithoutStartingEditors()
+    public void CompanionStaysExpandedWithoutStartingEditors()
     {
         using Bench bench = new();
         var session = bench.Open();
@@ -39,11 +39,8 @@ public sealed partial class ProjectWindowTests
                 bar.UpdateLayout();
                 RenderShots.Save(bar, "vertical");
                 bar.Flip();
-                var fold = bar.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Content, "접기"));
-                fold.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                Assert.Contains("펼치기", fold.Content?.ToString());
                 bar.ReturnToGame();
-                Assert.Equal("접기", fold.Content);
+                Assert.DoesNotContain(bar.GetVisualDescendants().OfType<Button>(), b => b.Content is "접기" or "펼치기");
                 Assert.Empty(bench.Starter.Started);
             }
             finally { bar.Close(); }
@@ -70,7 +67,7 @@ public sealed partial class ProjectWindowTests
                 bar.Close();
                 Assert.True(bar.IsVisible);
                 Assert.NotNull(session.OwnedEditor(Kl.Core.ToolsFile.WriterRole));
-                Assert.Contains(bar.GetVisualDescendants().OfType<Button>(), b => b.Content?.ToString()?.Contains("연결 유지") == true);
+                Assert.Contains(bar.GetVisualDescendants().OfType<TextBlock>(), t => t.IsVisible && t.Text?.Contains("연결 유지") == true);
                 bar.ReturnToGame();
                 Assert.Single(bench.Starter.Started);
             }

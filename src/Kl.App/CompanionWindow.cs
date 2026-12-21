@@ -21,7 +21,6 @@ internal sealed partial class CompanionWindow : Window
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(650) };
     private GameState _state;
     private string? _folder;
-    private bool _folded;
 
     private readonly Border _grip = CreateGrip();
 
@@ -59,9 +58,8 @@ internal sealed partial class CompanionWindow : Window
             {
                 // 연결형 Director가 살아 있는 동안 저장 수신기도 유지한다.
                 e.Cancel = true;
-                if (!_folded) Fold();
-                _toggle!.Content = "펼치기 · 저장 연결 유지";
-                Note("종료하려면 스토리에서 저장한 뒤 스토리 창을 닫으세요.");
+                Note(_session.Saving ? "저장 중입니다. 저장이 끝난 뒤 다시 종료하세요."
+                    : "저장 연결 유지 중 · 스토리에서 저장한 뒤 스토리 창을 닫으세요.");
             }
         };
         Closed += (_, _) => { session.ConfirmBackup = null; session.SaveStatus -= ShowSave; session.StopWorkspaceSave(); };
@@ -102,8 +100,6 @@ internal sealed partial class CompanionWindow : Window
         ConfigurePlans();
         ConfigureDisplay(menu);
         settings.Click += (_, _) => menu.Open(settings);
-        _toggle = Add("접기", Fold);
-        BindShortcut(_toggle, "접기 / 펼치기");
         ListenForKeys(this);
         UpdateKeyHints();
         Add("종료", Close);
@@ -140,8 +136,7 @@ internal sealed partial class CompanionWindow : Window
     private void ShowSave(string text)
     {
         _save.Text = text;
-        _save.IsVisible = !_folded && text.Length > 0;
-        if (_folded && text.Length > 0) ToolTip.SetTip(_toggle, text + " · " + KeyLabel(_keys[^1]));
+        _save.IsVisible = text.Length > 0;
     }
 
     private void Note(string text)
@@ -192,7 +187,7 @@ internal sealed partial class CompanionWindow : Window
         var state = project == null ? GameState.Closed : _session.InspectGame(project.Folder);
         var location = _session.PositionLabel(state);
         _position.Text = location.Label;
-        _position.IsVisible = !_folded && state != GameState.Closed;
+        _position.IsVisible = state != GameState.Closed;
         if (_locate.IsEnabled != (location.Available && !_locating))
         {
             _locate.IsEnabled = location.Available && !_locating;
@@ -291,19 +286,6 @@ internal sealed partial class CompanionWindow : Window
         manager.Activate();
     }
 
-    private void Fold()
-    {
-        _folded = !_folded;
-        UpdateKeyHints();
-        foreach (var control in _commands.Children) control.IsVisible = !_folded || control == _toggle;
-        _toggle.Content = _folded ? "펼치기" : "접기";
-        _position.IsVisible = !_folded && _state != GameState.Closed;
-        _save.IsVisible = !_folded && _save.Text?.Length > 0;
-        _note.IsVisible = !_folded;
-        Dispatcher.UIThread.Post(() => PositionBar(false));
-    }
-    private readonly Button _toggle;
-
     private void SaveStart(string mode, string title)
     {
         try
@@ -317,7 +299,6 @@ internal sealed partial class CompanionWindow : Window
 
     internal void ReturnToGame()
     {
-        if (_folded) Fold();
         WindowState = WindowState.Normal;
         Activate();
         if (_folder != null && _session.InspectGame(_folder) == GameState.Running)

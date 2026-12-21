@@ -107,7 +107,7 @@ internal sealed partial class CompanionWindow
         var size = PixelSize.FromSize(Bounds.Size,RenderScaling);
         var bar = RelativeFrame.Capture(new(Position.X,Position.Y,size.Width,size.Height),screens);
         b.Presets[name] = new(windows,windows.ContainsKey(_lastRole) ? _lastRole : windows.Keys.First(),
-            _pin.ToString(),_commands.Orientation == Orientation.Vertical,_auto,bar);
+            _pin.ToString(),_commands.Orientation == Orientation.Vertical,false,bar);
         b.Save(LayoutFile);
         Note($"PC 배치 저장 · {name} · 일반 창 {windows.Count}개");
     });
@@ -131,7 +131,7 @@ internal sealed partial class CompanionWindow
             foreach (var (role,frame) in preset.Windows)
                 if (!skipped.Contains(role)) targets[role] = frame.Resolve(role,areas);
             if (Enum.TryParse<Pin>(preset.Pin,out var pin)) _pin = pin;
-            _auto = preset.AutoFold;
+            // 이전 프리셋의 AutoFold 필드는 호환을 위해 읽되 적용하지 않는다.
             if (preset.Vertical != (_commands.Orientation == Orientation.Vertical)) Flip();
             var bar = preset.Bar.Resolve("bar",areas);
             Position = new PixelPoint(bar.X,bar.Y);
