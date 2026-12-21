@@ -23,6 +23,8 @@ public sealed partial class ProjectWindowTests
                     if (vertical) bar.Flip();
                     Dispatcher.UIThread.RunJobs();
                     bar.UpdateLayout();
+                    Avalonia.Headless.AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                    Dispatcher.UIThread.RunJobs();
                     var grip = bar.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "MoveGrip");
                     var box = grip.Bounds;
                     Assert.True(box.Width >= 36 && box.Height >= 32);
