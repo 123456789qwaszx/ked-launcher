@@ -17,11 +17,15 @@ public sealed record StartResult(IStartedProcess? Process, string? Problem)
     public bool Ok => Problem is null;
 }
 
+public enum EditorPresence { None, Window, ProcessOnly, Unknown }
+
 /// <summary>프로세스를 여는 바깥 — 시험은 가짜를 꽂는다.</summary>
 public interface IProcessStarter
 {
     /// <summary>실행 파일을 인자와 함께 연다. 끝나기를 기다리지 않는다.</summary>
     StartResult Start(string fileName, string workingDirectory, IReadOnlyList<string> arguments);
+
+    EditorPresence InspectEditor(string executable, out int[] ids) { ids = []; return EditorPresence.None; }
 
     StartResult StartEditor(string file, string directory, IReadOnlyList<string> arguments, string session)
         => Start(file, directory, arguments);
@@ -75,6 +79,28 @@ public sealed class SystemProcessStarter : IProcessStarter
         {
             for (int i = 0; i < 200 && !process.HasExited && !PlayerLink.IsRunning(project); i++)
                 await Task.Delay(100).ConfigureAwait(false);
+        }
+    }
+
+    // 이름만으로 외부 창의 작품이나 소유권을 판단하지 않는다.
+    public EditorPresence InspectEditor(string executable, out int[] ids)
+    {
+        ids = [];
+        try
+        {
+            var matches = Process.GetProcessesByName(Path.GetFileNameWithoutExtension(executable));
+            try
+            {
+                if (matches.Length == 0) return EditorPresence.None;
+                ids = matches.Select(p => p.Id).Order().ToArray();
+                return matches.Any(p => p.MainWindowHandle != 0)
+                    ? EditorPresence.Window : EditorPresence.ProcessOnly;
+            }
+            finally { foreach (var process in matches) process.Dispose(); }
+        }
+        catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException)
+        {
+            return EditorPresence.Unknown;
         }
     }
 

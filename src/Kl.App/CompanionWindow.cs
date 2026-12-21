@@ -118,7 +118,17 @@ internal sealed partial class CompanionWindow : Window
     private void Note(string text)
     {
         _note.Text = text;
+        FormatNote();
         ToolTip.SetTip(_note, text);
+    }
+
+    private void FormatNote()
+    {
+        bool vertical = _commands.Orientation == Orientation.Vertical;
+        bool steps = _note.Text?.Contains('\n') == true;
+        _note.MaxLines = steps ? 0 : vertical ? 3 : 1;
+        _note.TextWrapping = steps || vertical ? TextWrapping.Wrap : TextWrapping.NoWrap;
+        if (steps) Dispatcher.UIThread.Post(() => PositionBar(false));
     }
 
     private Task<bool> ConfirmBackup(string files)

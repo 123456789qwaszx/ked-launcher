@@ -1,5 +1,4 @@
 using Ked.Workspace;
-using System.Diagnostics;
 
 namespace Kl.Core;
 
@@ -27,8 +26,24 @@ public sealed partial class LauncherSession
         var picked = ToolCard.Pick(_installed.List(button.Tool), _state.Picked(button.Tool));
         if (picked == null) return new(false, "관리에서 해당 도구를 설치하세요.");
         if (ToolRunner.Executable(picked, out var error) is not { } exe) return new(false, error);
-        if (_starter is SystemProcessStarter && AlreadyOpen(exe))
-            return new(false, "기존 도구의 작품을 확인할 수 없습니다. 작업을 저장하고 해당 창을 닫은 뒤 다시 시도하세요.");
+        var presence = _starter.InspectEditor(exe, out var ids);
+        if (presence != EditorPresence.None)
+        {
+            string action = role switch
+            {
+                ToolsFile.WriterRole => "스토리",
+                ToolsFile.StagerRole => "연출",
+                _ => button.Label
+            };
+            string file = Path.GetFileName(exe);
+            string processes = $"{file} {ids.Length}개 (PID {string.Join(", ", ids.Take(4))}{(ids.Length > 4 ? " 외" : "")})";
+            return new(false, presence switch
+            {
+                EditorPresence.Window => $"{button.Title} 창이 이미 열려 있습니다. 이 Studio에서 연 창인지 확인할 수 없습니다.\nAlt+Tab으로 {button.Title} 창을 찾아 저장하고 닫은 뒤 ‘{action}’ 버튼을 다시 누르세요.",
+                EditorPresence.ProcessOnly => $"{button.Title} 창을 찾지 못해 중복 실행을 보류했습니다.\n작업 관리자(Ctrl+Shift+Esc) → 세부 정보에서 확인하세요. {processes}\n기존 작업을 저장하고 편집기가 종료되면 ‘{action}’ 버튼을 다시 누르세요.",
+                _ => $"{button.Title} 실행 여부를 조회하지 못했습니다.\n잠시 후 ‘{action}’ 버튼을 다시 누르세요. 계속되면 작업 관리자에서 {file} 항목을 확인하세요."
+            });
+        }
         if (!Directory.Exists(path) && !File.Exists(path)) return new(false, "대상 파일을 다시 확인하세요.");
         var sync = role == ToolsFile.WriterRole && bench.Current != null ?
             new StorySync(bench.Project.Folder, bench.Current.Name) : null;
@@ -68,16 +83,4 @@ public sealed partial class LauncherSession
 
     internal bool Verified(PlayerReading? reading) => reading is { Line.Length: > 0, Revision: > 0 } &&
         reading == CurrentReading(true);
-
-    private static bool AlreadyOpen(string exe)
-    {
-        // 이름은 중복 실행을 보류하는 데만 쓴다. 발견한 외부 창을 제어하지 않는다.
-        try
-        {
-            var matches = Process.GetProcessesByName(Path.GetFileNameWithoutExtension(exe));
-            foreach (var p in matches) p.Dispose();
-            return matches.Length != 0;
-        }
-        catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { return true; }
-    }
 }

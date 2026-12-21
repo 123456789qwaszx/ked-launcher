@@ -61,8 +61,7 @@ internal sealed partial class CompanionWindow
         _commands.Orientation = vertical ? Orientation.Vertical : Orientation.Horizontal;
         _note.MaxWidth = _save.MaxWidth = _position.MaxWidth = vertical ? 155 : 640;
         _position.TextWrapping = Avalonia.Media.TextWrapping.Wrap;
-        _note.MaxLines = vertical ? 3 : 1;
-        _note.TextWrapping = vertical ? Avalonia.Media.TextWrapping.Wrap : Avalonia.Media.TextWrapping.NoWrap;
+        FormatNote();
         Dispatcher.UIThread.Post(() => PositionBar(false));
     }
 

@@ -185,6 +185,13 @@ internal static class FakeProject
 
 internal sealed class FakeStarter : IProcessStarter
 {
+    public EditorPresence Presence { get; set; }
+    public EditorPresence InspectEditor(string executable, out int[] ids)
+    {
+        ids = Presence == EditorPresence.ProcessOnly ? [123, 456] : [];
+        return Presence;
+    }
+
     public string? StudioTicket { get; private set; }
     public StartResult StartStudioPlayer(string fileName, string workingDirectory, IReadOnlyList<string> arguments, string? ticket)
     {

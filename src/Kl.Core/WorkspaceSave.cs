@@ -56,7 +56,7 @@ public sealed partial class LauncherSession
         if (!File.Exists(cli)) return "tools";
         var stager = OwnedEditor(ToolsFile.StagerRole);
         var stage = stager == null ? null : _editors[ToolsFile.StagerRole].Wire;
-        if (stage == null && _starter is SystemProcessStarter && AlreadyOpen(exe)) return "busy";
+        if (stage == null && _starter.InspectEditor(exe, out _) != EditorPresence.None) return "busy";
         bool saved = false;
         string line = call.Value!;
         string story = editor.Story!;
