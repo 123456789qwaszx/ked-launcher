@@ -78,8 +78,8 @@ internal sealed partial class CompanionWindow : Window
             BeginMoveDrag(e);
         };
         _grip.PointerReleased += (_, _) => PositionBar(false);
-        AddTemplate();
         var configure = Add("게임 구성", Manage);
+        AddTemplate();
         _game = Add("게임 열기", () => Play(), true);
         _locate = Add("이 대사 고치기", Locate);
         BindShortcut(_game, "게임 열기 / 게임으로");

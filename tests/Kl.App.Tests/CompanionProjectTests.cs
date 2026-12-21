@@ -22,6 +22,10 @@ public sealed partial class ProjectWindowTests
         var label = Assert.Single(bar.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == name);
         var strip = Assert.IsType<StackPanel>(label.Parent);
         Assert.Same(color, Assert.IsType<Avalonia.Controls.Shapes.Ellipse>(strip.Children[0]).Fill);
+        var commands = Assert.IsType<StackPanel>(strip.Parent);
+        Assert.Equal("게임 구성", Assert.IsType<Button>(commands.Children[0]).Content);
+        Assert.Same(strip, commands.Children[1]);
+        Assert.True(Assert.IsType<Button>(commands.Children[2]).Content is "게임 열기" or "게임으로");
         Assert.Contains(name, ToolTip.GetTip(strip)?.ToString());
         Assert.Null(strip.ContextMenu);
         Assert.DoesNotContain(bar.GetVisualDescendants().OfType<Button>(), b =>
@@ -86,6 +90,7 @@ public sealed partial class ProjectWindowTests
                 CheckTemplate(bar, "정통 비주얼 노벨", Look.Ok);
                 RenderShots.Save(bar, "ready");
                 bar.Flip();
+                CheckTemplate(bar, "정통 비주얼 노벨", Look.Ok);
                 RenderShots.Save(bar, "vertical-ready");
                 bar.Flip();
                 ClickBar(bar, "게임 열기");
