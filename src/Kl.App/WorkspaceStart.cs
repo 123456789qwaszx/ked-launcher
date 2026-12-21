@@ -18,7 +18,12 @@ internal static class WorkspaceStart
         if (args.Contains("--classic")) return "classic";
         if (args.Contains("--manage")) return "manage";
         if (args.Contains("--workspace")) return "game";
-        try { if (File.Exists(ModeFile) && File.ReadAllText(ModeFile) is var mode && mode is "game" or "manage") return mode; }
+        return ReadMode(ModeFile);
+    }
+
+    internal static string ReadMode(string file)
+    {
+        try { if (File.Exists(file) && File.ReadAllText(file) is var mode && mode is "game" or "manage") return mode; }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         return "classic";
     }

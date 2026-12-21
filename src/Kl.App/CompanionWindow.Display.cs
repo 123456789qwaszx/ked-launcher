@@ -23,24 +23,36 @@ internal sealed partial class CompanionWindow
         menu.Closed += (_, _) => _menuOpen = false;
     }
 
+    internal ContextMenu MoreMenu { get; } = new();
+    private Pin _beforeAlways = Pin.Ked;
+
     private void ConfigureDisplay(ContextMenu menu)
     {
         TrackMenu(menu);
-        menu.Items.Add(new Separator());
-        void Option(string title, Action act)
+        MenuItem Option(string title, Action act)
         {
             var item = new MenuItem { Header = title };
             item.Click += (_, _) => act();
             menu.Items.Add(item);
+            return item;
         }
-        Option("도구 모음 단축키…", EditKeys);
-        Option("가로 / 세로 전환", Flip);
-        Option("화면 위쪽으로 이동", () => PositionBar(true));
-        Option("KED 창에서만 고정", () => _pin = Pin.Ked);
-        Option("항상 위에 고정", () => _pin = Pin.Always);
-        Option("고정 해제", () => _pin = Pin.Off);
+        var flip = Option("가로 / 세로 전환", Flip);
+        var pin = Option("항상 위에 고정", () =>
+        {
+            if (_pin == Pin.Always) _pin = _beforeAlways;
+            else { _beforeAlways = _pin; _pin = Pin.Always; }
+        });
+        pin.ToggleType = MenuItemToggleType.CheckBox;
+        menu.Opened += (_, _) =>
+        {
+            flip.Header = _commands.Orientation == Orientation.Horizontal ? "세로로 전환" : "가로로 전환";
+            pin.IsChecked = _pin == Pin.Always;
+        };
         menu.Items.Add(new Separator());
-        Option("함께 종료…", ConfirmExit);
+        Option("설정…", () => _ = BuildToolbarSettings(WorkspaceStart.ModeFile).ShowDialog(this));
+        Option("단축키…", EditKeys);
+        menu.Items.Add(new Separator());
+        Option("게임과 도구 함께 종료…", ConfirmExit);
         Screens.Changed += ScreensChanged;
         Closed += (_, _) => Screens.Changed -= ScreensChanged;
     }

@@ -90,16 +90,11 @@ internal sealed partial class CompanionWindow : Window
         BindShortcut(Add("연출", () => OpenEditor(ToolsFile.StagerRole)), "연출");
         BindShortcut(Add("관리", Manage), "관리");
         var settings = Add("•••", () => { });
-        var menu = new ContextMenu();
-        foreach (var (title, mode) in new[] { ("시작 시 게임 실행", "game"), ("관리로 시작", "manage"), ("기존 방식으로 시작", "classic") })
-        {
-            var item = new MenuItem { Header = title };
-            item.Click += (_, _) => SaveStart(mode, title);
-            menu.Items.Add(item);
-        }
+        ToolTip.SetTip(settings, "더보기");
+        Avalonia.Automation.AutomationProperties.SetName(settings, "더보기");
         ConfigurePlans();
-        ConfigureDisplay(menu);
-        settings.Click += (_, _) => menu.Open(settings);
+        ConfigureDisplay(MoreMenu);
+        settings.Click += (_, _) => MoreMenu.Open(settings);
         ListenForKeys(this);
         UpdateKeyHints();
         var close = Add("×", Close);
@@ -291,17 +286,6 @@ internal sealed partial class CompanionWindow : Window
         }
         if (page.HasValue) manager.Navigate(page.Value);
         manager.Activate();
-    }
-
-    private void SaveStart(string mode, string title)
-    {
-        try
-        {
-            Directory.CreateDirectory(WorkspaceStart.Local);
-            File.WriteAllText(WorkspaceStart.ModeFile, mode);
-            Note("다음 실행 · " + title);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Note("시작 설정을 저장하지 못했습니다."); }
     }
 
     internal void ReturnToGame()
