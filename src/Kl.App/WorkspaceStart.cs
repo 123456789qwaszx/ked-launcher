@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Avalonia.Controls;
 using Avalonia.Threading;
+using Kl.Core;
 
 namespace Kl.App;
 
@@ -12,20 +13,14 @@ internal static class WorkspaceStart
         "Ked", "workspace", Id);
     private static readonly string Id = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
         Path.GetFullPath(AppContext.BaseDirectory) + Environment.UserName)))[..20];
-    internal static string ModeFile => Path.Combine(Local, "startup");
-    internal static string Mode(string[] args)
-    {
-        if (args.Contains("--classic")) return "classic";
-        if (args.Contains("--manage")) return "manage";
-        if (args.Contains("--workspace")) return "game";
-        return ReadMode(ModeFile);
-    }
 
-    internal static string ReadMode(string file)
+    // 직접 실행과 --workspace는 같은 경로다. 이전 판의 startup 파일은 사용하지 않는다.
+    internal static Window CreateWindow(string[] args, LauncherSession? session, string? problem)
     {
-        try { if (File.Exists(file) && File.ReadAllText(file) is var mode && mode is "game" or "manage") return mode; }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-        return "classic";
+        if (session == null || args.Contains("--classic"))
+            return new MainWindow(session, problem, refreshOnOpen: true);
+
+        return new CompanionWindow(session, manage: args.Contains("--manage"));
     }
 
     private static string Pipe => "ked-window-" + Id;

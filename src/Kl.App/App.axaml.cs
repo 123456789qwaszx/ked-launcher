@@ -17,12 +17,8 @@ public partial class App : Application
         // 테스트가 직접 MainWindow를 만든다.
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            var args = desktop.Args ?? [];
-            string mode = WorkspaceStart.Mode(args);
-            if (mode != "classic" &&
-                MainWindow.OpenSession(out _) is { } session)
-                desktop.MainWindow = new CompanionWindow(session, mode == "manage");
-            else desktop.MainWindow = new MainWindow();
+            var session = MainWindow.OpenSession(out var problem);
+            desktop.MainWindow = WorkspaceStart.CreateWindow(desktop.Args ?? [], session, problem);
             _ = WorkspaceStart.Listen(desktop.MainWindow);
         }
 
