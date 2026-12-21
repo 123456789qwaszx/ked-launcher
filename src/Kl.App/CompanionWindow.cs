@@ -1,6 +1,8 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
+using Avalonia.Input;
+using Avalonia.Controls.Primitives;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Kl.Core;
@@ -21,6 +23,30 @@ internal sealed partial class CompanionWindow : Window
     private string? _folder;
     private bool _folded;
 
+    private readonly Border _grip = CreateGrip();
+
+    private static Border CreateGrip()
+    {
+        var dots = new UniformGrid
+        {
+            Columns = 2, Rows = 3, HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false
+        };
+        for (int i = 0; i < 6; i++)
+            dots.Children.Add(new Border { Width = 3, Height = 3, Margin = new Thickness(2),
+                CornerRadius = new CornerRadius(2), Background = Look.Soft });
+        var grip = new Border
+        {
+            Name = "MoveGrip", MinWidth = 36, MinHeight = 32, Child = dots,
+            Background = Look.Panel, Cursor = new Cursor(StandardCursorType.SizeAll)
+        };
+        grip.PointerEntered += (_, _) => grip.Background = Look.TileHover;
+        grip.PointerExited += (_, _) => grip.Background = Look.Panel;
+        ToolTip.SetTip(grip, "끌어서 도구 모음 이동");
+        Avalonia.Automation.AutomationProperties.SetName(grip, "도구 모음 이동");
+        return grip;
+    }
+
     internal CompanionWindow(LauncherSession session, bool manage = false)
     {
         _session = session;
@@ -34,7 +60,7 @@ internal sealed partial class CompanionWindow : Window
                 // 연결형 Director가 살아 있는 동안 저장 수신기도 유지한다.
                 e.Cancel = true;
                 if (!_folded) Fold();
-                _toggle!.Content = "KED  펼치기 · 저장 연결 유지";
+                _toggle!.Content = "펼치기 · 저장 연결 유지";
                 Note("종료하려면 스토리에서 저장한 뒤 스토리 창을 닫으세요.");
             }
         };
@@ -46,12 +72,14 @@ internal sealed partial class CompanionWindow : Window
         ShowActivated = false;
         SizeToContent = SizeToContent.WidthAndHeight;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
-        var grip = Look.Label("☰  KED", 13, Look.Soft, FontWeight.Bold);
-        grip.VerticalAlignment = VerticalAlignment.Center;
-        grip.PointerPressed += (_, e) => { if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) BeginMoveDrag(e); };
-        grip.PointerReleased += (_, _) => PositionBar(false);
-        ToolTip.SetTip(grip, "끌어서 이동 · 전체 화면에서는 Alt+Tab으로 복귀");
-        _commands.Children.Add(grip);
+        DockPanel.SetDock(_grip, Dock.Left);
+        _grip.PointerPressed += (_, e) =>
+        {
+            if (!e.GetCurrentPoint(_grip).Properties.IsLeftButtonPressed) return;
+            e.Handled = true;
+            BeginMoveDrag(e);
+        };
+        _grip.PointerReleased += (_, _) => PositionBar(false);
         _project = Add("작품", () => ChooseProject(false));
         TrackMenu(ProjectMenu);
         _project.MaxWidth = 174;
@@ -84,7 +112,8 @@ internal sealed partial class CompanionWindow : Window
         _save.TextWrapping = TextWrapping.Wrap;
         _note.MaxWidth = 640;
         _note.TextTrimming = TextTrimming.CharacterEllipsis;
-        Content = new StackPanel { Margin = new Thickness(9, 7), Spacing = 5, Children = { _commands, _position, _save, _note } };
+        var body = new StackPanel { Margin = new Thickness(4, 7, 9, 7), Spacing = 5, Children = { _commands, _position, _save, _note } };
+        Content = new DockPanel { Children = { _grip, body } };
         Opened += (_, _) =>
         {
             _session.ObservePlayer(true);
@@ -266,8 +295,8 @@ internal sealed partial class CompanionWindow : Window
     {
         _folded = !_folded;
         UpdateKeyHints();
-        foreach (var control in _commands.Children) control.IsVisible = !_folded || control == _toggle || control == _commands.Children[0];
-        _toggle.Content = _folded ? "KED  펼치기" : "접기";
+        foreach (var control in _commands.Children) control.IsVisible = !_folded || control == _toggle;
+        _toggle.Content = _folded ? "펼치기" : "접기";
         _position.IsVisible = !_folded && _state != GameState.Closed;
         _save.IsVisible = !_folded && _save.Text?.Length > 0;
         _note.IsVisible = !_folded;

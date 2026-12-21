@@ -59,6 +59,12 @@ internal sealed partial class CompanionWindow
     {
         bool vertical = _commands.Orientation == Orientation.Horizontal;
         _commands.Orientation = vertical ? Orientation.Vertical : Orientation.Horizontal;
+        DockPanel.SetDock(_grip, vertical ? Dock.Top : Dock.Left);
+        if (_grip.Child is Avalonia.Controls.Primitives.UniformGrid dots)
+        {
+            dots.Columns = vertical ? 3 : 2;
+            dots.Rows = vertical ? 2 : 3;
+        }
         _note.MaxWidth = _save.MaxWidth = _position.MaxWidth = vertical ? 155 : 640;
         _position.TextWrapping = Avalonia.Media.TextWrapping.Wrap;
         FormatNote();
