@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
+using Avalonia.Input;
 using Avalonia.Media;
 using Kl.Core;
 using static Kl.Core.WindowPlan;
@@ -33,10 +34,10 @@ internal sealed partial class CompanionWindow
         var body = new StackPanel { Margin = new Thickness(22, 18), Spacing = 12 };
         dialog.Content = new ScrollViewer { Content = body };
         StackPanel Row() => new() { Orientation = Orientation.Horizontal, Spacing = 8 };
-        Button ActionButton(string text, Action run, ButtonKind kind = ButtonKind.Outline)
+        Button ActionButton(string text, Action? run, ButtonKind kind = ButtonKind.Outline)
         {
             var button = Look.Paint(new Button { Content = text, MinHeight = 32, Padding = new Thickness(12, 5) }, kind);
-            button.Click += (_, _) => run();
+            if (run != null) button.Click += (_, _) => run();
             return button;
         }
         void Leave(Action run)
@@ -98,15 +99,43 @@ internal sealed partial class CompanionWindow
         string? Selected() => picker.SelectedIndex >= 2 ? saved[picker.SelectedIndex - 2] : null;
         string Role() => picker.SelectedIndex == 1 ? Stage : Write;
         var actions = Row();
-        var apply = ActionButton("배치 적용", () =>
-        {
-            _restoreFolder = null;
-            if (Selected() is { } key) Leave(() => RestorePreset(book.Presets[key]));
-            else Leave(() => ArrangeTools(Role(), (LayoutMode)mode.SelectedIndex));
-        }, ButtonKind.Primary);
+        var apply = ActionButton("배치 적용", null, ButtonKind.Primary);
         actions.Children.Add(apply);
         actions.Children.Add(ActionButton("현재 배치 저장…", () => Leave(() => NamePreset(null))));
+        var reset = ActionButton("배치 초기화", null);
+        ToolTip.SetTip(reset, "열린 일반 창을 각 화면 중앙에 맞춥니다. 저장한 배치는 유지됩니다.");
+        actions.Children.Add(reset);
         body.Children.Add(actions);
+        async void RunLayout(bool recover)
+        {
+            if (_arranging) return;
+            _restoreFolder = null;
+            body.IsEnabled = false;
+            hint.Text = recover ? "창을 복구하는 중입니다." : "배치를 적용하는 중입니다.";
+            try
+            {
+                if (recover) await ResetLayout();
+                else if (Selected() is { } key) await RestorePreset(book.Presets[key]);
+                else await ArrangeTools(Role(), (LayoutMode)mode.SelectedIndex);
+            }
+            finally
+            {
+                body.IsEnabled = true;
+                if (dialog.IsVisible)
+                {
+                    direction.Content = _commands.Orientation == Orientation.Horizontal ? "세로로 전환" : "가로로 전환";
+                    if (always.IsChecked != (_pin == Pin.Always))
+                    {
+                        if (_pin != Pin.Always) _beforeAlways = _pin;
+                        always.IsChecked = _pin == Pin.Always;
+                    }
+                    screens = GameAreas();
+                    ShowPlan();
+                    hint.Text = _note.Text;
+                    dialog.Activate();
+                }
+            }
+        }
         var manage = new WrapPanel();
         void ForSaved(string label, Action<string> run)
         {
@@ -171,15 +200,16 @@ internal sealed partial class CompanionWindow
             apply.IsEnabled = Child(Game) != null;
             if (!apply.IsEnabled) hint.Text = "게임을 먼저 열면 이 배치를 적용할 수 있습니다.";
         }
+        apply.Click += (_, _) => RunLayout(false);
+        reset.Click += (_, _) => RunLayout(true);
         picker.SelectionChanged += (_, _) => ShowPlan();
         mode.SelectionChanged += (_, _) => ShowPlan();
         ShowPlan();
-        body.Children.Add(new Separator());
-        var finish = ActionButton("닫기", () => dialog.Close());
-        finish.IsCancel = true;
-        DockPanel.SetDock(finish, Dock.Right);
-        body.Children.Add(new DockPanel { Children = { finish,
-            ActionButton("게임과 도구 함께 종료…", () => Leave(ConfirmExit), ButtonKind.Text) } });
+        dialog.KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Escape && !e.Handled && !picker.IsDropDownOpen && !mode.IsDropDownOpen)
+                dialog.Close();
+        };
         return dialog;
     }
 

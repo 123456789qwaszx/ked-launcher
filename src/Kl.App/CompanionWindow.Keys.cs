@@ -71,7 +71,7 @@ internal sealed partial class CompanionWindow
     {
         window.AddHandler(KeyDownEvent, (_, e) =>
         {
-            if (e.Handled || _editingKeys || _closingAll || !window.IsEnabled ||
+            if (e.Handled || _editingKeys || !window.IsEnabled ||
                 window.OwnedWindows.Any(w => w.IsVisible && w != _manager) ||
                 e.Source is Visual v && (v is TextBox or ComboBox || v.FindAncestorOfType<TextBox>() != null ||
                     v.FindAncestorOfType<ComboBox>() != null)) return;

@@ -39,9 +39,15 @@ public sealed partial class ProjectWindowTests
                 Assert.Equal("한 화면 · 위아래", mode.SelectedItem);
                 Assert.False(SettingAction(dialog, "배치 적용").IsEnabled);
                 Assert.True(SettingAction(dialog, "단축키…").IsVisible);
-                Assert.True(SettingAction(dialog, "게임과 도구 함께 종료…").IsVisible);
+                Assert.DoesNotContain(controls.OfType<Button>(), b => b.Content is "게임과 도구 함께 종료…" or "닫기");
+                var reset = SettingAction(dialog, "배치 초기화");
+                Assert.True(reset.IsEnabled);
                 var pin = controls.OfType<CheckBox>().Single(c => Equals(c.Content, "항상 위에 고정"));
                 RenderShots.Save(dialog, "settings");
+                reset.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Assert.True(dialog.IsVisible);
+                Assert.True(reset.IsEnabled);
+                Assert.Same(dialog, bar.SettingsWindow);
                 pin.IsChecked = true;
                 SettingAction(dialog, "세로로 전환").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 Dispatcher.UIThread.RunJobs();
@@ -53,6 +59,47 @@ public sealed partial class ProjectWindowTests
                 Assert.True(again.GetVisualDescendants().OfType<CheckBox>().Single().IsChecked);
                 again.Close();
                 Assert.Empty(bench.Starter.Started);
+            }
+            finally { bar.SettingsWindow?.Close(); bar.Close(); }
+        });
+    }
+
+    [Fact]
+    public async Task ToolbarSettingsStaysOpenForRepeatedApply()
+    {
+        using Bench bench = new();
+        var session = bench.Open();
+        await bench.InstallAsync(session, Player, "Player");
+        Bundle(bench, "0.1.0", "day");
+        HeadlessUi.Run(() =>
+        {
+            var bar = new CompanionWindow(session);
+            bar.Show();
+            try
+            {
+                ClickBar(bar, "게임 구성");
+                var manager = Assert.IsType<MainWindow>(bar.Manager);
+                manager.ProjectsEmpty!.Click("견본 열기");
+                manager.Close();
+                Dispatcher.UIThread.RunJobs();
+                ClickBar(bar, "게임 열기");
+                Assert.True(bar.InvokeShortcut(Key.D7, KeyModifiers.Control | KeyModifiers.Shift));
+                Dispatcher.UIThread.RunJobs();
+                var dialog = Assert.IsType<Window>(bar.SettingsWindow);
+                var picker = dialog.GetVisualDescendants().OfType<ComboBox>()
+                    .Single(b => AutomationProperties.GetName(b) == "작업 공간");
+                foreach (int index in new[] { 1, 0 })
+                {
+                    picker.SelectedIndex = index;
+                    var apply = SettingAction(dialog, "배치 적용");
+                    Assert.True(apply.IsEffectivelyEnabled);
+                    apply.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Dispatcher.UIThread.RunJobs();
+                    Assert.Same(dialog, bar.SettingsWindow);
+                    Assert.True(dialog.IsVisible);
+                    Assert.Equal(index, picker.SelectedIndex);
+                    Assert.True(apply.IsEffectivelyEnabled);
+                }
             }
             finally { bar.SettingsWindow?.Close(); bar.Close(); }
         });

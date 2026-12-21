@@ -61,7 +61,7 @@ internal sealed partial class CompanionWindow
         screen.Px(Bounds.Height) <= game.Height &&
         screen.Px(Bounds.Width) + screen.Px(8) + game.Width <= screen.Area.Width;
 
-    private async void ArrangeTools(string role, LayoutMode mode)
+    private async Task ArrangeTools(string role, LayoutMode mode)
     {
         if (_arranging) return;
         _arranging = true;
@@ -87,20 +87,46 @@ internal sealed partial class CompanionWindow
             if (mode == LayoutMode.Vertical && ToolbarFits(screens[0], plan.Windows[Game]))
                 Position = new PixelPoint(screens[0].Area.X, screens[0].Area.Y);
             await Place(plan.Windows);
-            await _session.ContactEditor(role, "focus");
         }
         catch (Exception ex) when (ex is IOException or InvalidOperationException or System.ComponentModel.Win32Exception)
         { Note("창 상태가 변경되었습니다. 배치할 창을 확인하세요."); }
         finally { _arranging = false; }
     }
 
-    private async Task Place(Dictionary<string, Frame> targets)
+    private async Task ResetLayout()
+    {
+        if (_arranging) return;
+        _arranging = true;
+        try
+        {
+            var screens = Areas();
+            if (screens.Length == 0) { Note("모니터를 확인하세요."); return; }
+            var targets = new Dictionary<string, Frame>();
+            foreach (var role in Roles)
+            {
+                if (Child(role) is not { } child || WorkspaceWindows.Read(child) is not { } frame) continue;
+                var area = screens[RelativeFrame.Capture(frame, screens).Screen];
+                targets[role] = ResetFrame(role, area);
+            }
+            if (targets.Count == 0)
+            {
+                Note("복구할 창이 없습니다. 런처에서 연 창을 일반 창으로 전환해 주세요.");
+                return;
+            }
+            await Place(targets, reset: true);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        { Note("창 상태가 변경되었습니다. 초기화를 다시 시도하세요."); }
+        finally { _arranging = false; }
+    }
+
+    private async Task Place(Dictionary<string, Frame> targets, bool reset = false)
     {
         var sent = new Dictionary<string, IStartedProcess>();
         var screens = Areas();
         foreach (var (role, frame) in targets.ToArray())
         {
-            var target = RelativeFrame.Capture(frame, screens).Resolve(role,screens);
+            var target = reset ? frame : RelativeFrame.Capture(frame, screens).Resolve(role,screens);
             targets[role] = target;
             if (Child(role) is not { } child || WorkspaceWindows.Read(child) == null) continue;
             if (!WorkspaceWindows.Move(child, target)) continue;

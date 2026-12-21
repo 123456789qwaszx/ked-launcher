@@ -68,4 +68,23 @@ public class CompanionLayoutTests
         Assert.True(plan.SwitchOnly);
         Assert.Empty(plan.Windows);
     }
+
+    [Theory]
+    [InlineData(Stage, 1920, 1040, 1)]
+    [InlineData(Stage, 1920, 1040, 1.5)]
+    [InlineData(Stage, 1280, 720, 1.25)]
+    [InlineData(Write, 2560, 1400, 1.5)]
+    [InlineData(Game, 1920, 1040, 1.25)]
+    [InlineData(ToolsFile.AssetsRole, 1440, 860, 1)]
+    public void ResetCentersInsideWorkArea(string role, int w, int h, double scale)
+    {
+        var screen = new WorkArea(new(-w, 40, w, h), scale);
+        var frame = ResetFrame(role, screen);
+        Assert.InRange(frame.Width, screen.Px(Minimum(role).Width), w);
+        Assert.InRange(frame.Height, screen.Px(Minimum(role).Height), h);
+        Assert.Equal(-w + (w - frame.Width) / 2, frame.X);
+        Assert.Equal(40 + (h - frame.Height) / 2, frame.Y);
+        if (role == Stage) Assert.True(frame.Width > frame.Height);
+        if (role == Game) Assert.InRange(Math.Abs(frame.Width - frame.Height * 16d / 9), 0, 1);
+    }
 }

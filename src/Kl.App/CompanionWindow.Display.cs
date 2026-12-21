@@ -11,9 +11,6 @@ internal sealed partial class CompanionWindow
 {
     private enum Pin { Ked, Always, Off }
     private Pin _pin;
-    private bool _closingAll;
-    private long _closeDeadline;
-
     [DllImport("user32.dll")]
     private static extern nint GetForegroundWindow();
 
@@ -63,39 +60,9 @@ internal sealed partial class CompanionWindow
 
     private void WatchWindows()
     {
-        if (_closingAll)
-        {
-            if (!OwnedProcesses().Any()) { Close(); return; }
-            if (Environment.TickCount64 > _closeDeadline)
-            {
-                _closingAll = false;
-                Note("열린 창에서 저장 또는 취소를 확인하세요.");
-            }
-        }
         nint foreground = OperatingSystem.IsWindows() ? GetForegroundWindow() : 0;
         TrackFocus(foreground);
         bool ked = IsActive || foreground != 0 && OwnedProcesses().Any(p => p.Handle == foreground);
         Topmost = IsEnabled && _manager?.IsActive != true && (_pin == Pin.Always || _pin == Pin.Ked && ked);
-    }
-
-    private void ConfirmExit()
-    {
-        var prompt = new Window { Title = "함께 종료", SizeToContent = SizeToContent.WidthAndHeight,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner, CanResize = false };
-        var yes = new Button { Content = "종료 요청" };
-        var no = new Button { Content = "취소", IsCancel = true };
-        no.Click += (_, _) => prompt.Close();
-        yes.Click += (_, _) =>
-        {
-            prompt.Close();
-            _closingAll = true;
-            _closeDeadline = Environment.TickCount64 + 5000;
-            foreach (var process in OwnedProcesses()) process.RequestClose();
-            Note("각 창에서 저장 여부를 확인하세요.");
-        };
-        prompt.Content = new StackPanel { Margin = new Thickness(20), Spacing = 12, Children =
-            { Look.Label("Studio에서 연 창에 종료를 요청합니다.", 14, Look.Text),
-              new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { no, yes } } } };
-        _ = prompt.ShowDialog(this);
     }
 }

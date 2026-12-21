@@ -27,7 +27,7 @@ internal sealed partial class CompanionWindow
         ReadBook(book =>
         {
             if (book.Startup.TryGetValue(LayoutBook.Project(_folder!), out var name) &&
-                book.Presets.TryGetValue(name, out var preset)) RestorePreset(preset);
+                book.Presets.TryGetValue(name, out var preset)) _ = RestorePreset(preset);
         });
     }
 
@@ -91,7 +91,7 @@ internal sealed partial class CompanionWindow
         Note($"PC 배치 저장 · {name} · 일반 창 {windows.Count}개");
     });
 
-    private async void RestorePreset(LayoutPreset preset)
+    private async Task RestorePreset(LayoutPreset preset)
     {
         if (_arranging || !OperatingSystem.IsWindows()) return;
         _arranging = true;
@@ -117,7 +117,7 @@ internal sealed partial class CompanionWindow
             Dispatcher.UIThread.Post(() => PositionBar(false));
             await Place(targets);
             if (skipped.Count > 0) Note(_note.Text + " · 연결 확인 " + string.Join(", ",skipped));
-            if (targets.ContainsKey(preset.Focus))
+            if (SettingsWindow == null && targets.ContainsKey(preset.Focus))
             {
                 if (preset.Focus == Game && folder != null) _session.ShowGame(folder);
                 else await _session.ContactEditor(preset.Focus,"focus");

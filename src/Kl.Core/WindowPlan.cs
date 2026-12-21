@@ -21,6 +21,26 @@ public sealed record WindowPlan(Dictionary<string, Frame> Windows, string Focus,
         _ => throw new ArgumentException("알 수 없는 도구입니다.")
     };
 
+    // 저장한 배치와 무관하게 현재 모니터에서 편집 가능한 크기로 복구한다.
+    public static Frame ResetFrame(string role, WorkArea screen)
+    {
+        var (width, height) = role switch
+        {
+            Game => (1280, 720), Write => (1440, 860), Stage => (1660, 860),
+            ToolsFile.AssetsRole => (480, 760), _ => throw new ArgumentException(nameof(role))
+        };
+        var a = screen.Area;
+        var min = Minimum(role);
+        int w = Math.Min(a.Width, Math.Clamp((int)(a.Width * .92), screen.Px(min.Width), screen.Px(width)));
+        int h = Math.Min(a.Height, Math.Clamp((int)(a.Height * .90), screen.Px(min.Height), screen.Px(height)));
+        if (role == Game)
+        {
+            h = Math.Min(h, w * 9 / 16);
+            w = h * 16 / 9;
+        }
+        return new(a.X + (a.Width - w) / 2, a.Y + (a.Height - h) / 2, w, h);
+    }
+
     // 편집기의 실제 최소 크기는 유지한다. 위쪽 게임 창은 남은 공간에 맞춰 줄인다.
     public static WindowPlan Stacked(string focus, WorkArea screen)
     {
