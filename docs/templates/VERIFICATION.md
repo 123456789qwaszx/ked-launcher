@@ -1,0 +1,94 @@
+# L01~L08 구현 및 검증 기록
+
+Launcher의 로컬 설치·작품 생성·실행 요청·편집 응답·ZIP 내보내기는 시험 패키지로 검증했다. Classic과 Cycle의 새 Windows 빌드가 아직 없어 실제 게임 화면, 저장 보존과 오프라인 플레이 수락은 보류한다. [공통 규격](CONTRACT.md)은 Launcher에서 구현한 제안이다. [Player 인수인계](PLAYER-HANDOFF.md)에 제작 요청과 수락 절차를 모았다.
+
+## 기준과 변경 위치
+
+| 저장소 | 확인한 브랜치와 커밋 |
+|---|---|
+| ked-launcher | dev 72d9cdb(v0.8.2)에서 시작했다. 8b63d55 조사·규격, 3aecc4e 판독·설치·작품, e9cbcfc 실행·배포, 999dd43 공통 판독·통합 검증 순이다. |
+| ked-template-classic, ked-template-cycle, ked-presentation-runtime | feat/t04-02b-4d-save-controls의 0b5553c, 9365973, 2c156a3 |
+| UIPresentationFlow | feat/t04-02b-1-novel-ui 273aa92 |
+| ked-progression-runtime, ked-command-executor | dev 6157c86, 6093130 |
+| ked-story-director, ked-story-tools, ked-story-assets | dev a89193f, 3e91cfa, 0659655 |
+
+단계별 주요 파일은 아래와 같다. 전체 변경 목록은 Launcher에서 `git diff --name-status 72d9cdb HEAD`로 확인한다. 다른 저장소의 추적 파일과 사용자 설치본은 변경하지 않았다.
+
+- L01~L03은 [Launcher 흐름](L01-launcher-current.md), [공급 상태 대조표](L02-player-matrix.md), 공통 규격, 인수인계와 [정상·거절 예시](../../tests/fixtures/templates/README.md)에 담았다. PLAN, GUIDE, SPEC, PLAYER-TEMPLATE, DISTRIBUTION에도 반영했다.
+- L04~L06은 Kl.Core의 TemplatePackage, TemplateBinding, TemplateStore, LauncherSession.Templates, LauncherSession.ProjectCopy와 PlayerTemplate에서 처리한다. 상품 ID와 판, 명세 원문 지문을 고정한다. 견본 체험은 임시 사본을 연다. 작품을 복제하면 작품과 대상 ID를 새로 만든다.
+- L07은 Kl.Core의 ProjectPlayback, PlayerLink, ReadingChannel, ToolRunner, LauncherSession.Reading과 Kl.App의 MainWindow.Templates, Projects, Players, Game, Reading, Workbench 및 CompanionWindow.Projects에 연결했다. 지원하지 않는 요청을 중단한다. 실행 요청, 표시 확인, 원고 저장은 별도 결과다.
+- L08은 LauncherSession.Distribution, GameStart와 Kl.Start.csproj에 반영했다. 새 배포는 대상 홈을 열고 구형 시작 파일은 기존 실행 인수를 유지한다. 재배포해도 작품과 대상 ID는 같다.
+- 시험은 TemplateContractTests, TemplateIntegrationTests, TemplateWindowTests에 추가했다. tests/TemplateCheck는 별도 검사 도구다.
+
+## 실행 방법
+
+Windows x64 시험 빌드의 세 파일을 빈 폴더에 함께 푼다. KedLauncher.exe와 tools.json은 루트에, KedStart.exe는 export 아래에 둔다. 시작 프로그램은 작품 내보내기에 사용한다. 시험 빌드에는 게임과 별도 편집 모듈이 없다.
+
+1. KedLauncher.exe를 실행해 **게임 구성 → 게임 템플릿**을 연다. 관리 창을 직접 열 때는 `KedLauncher.exe --manage`를 사용한다.
+2. 신뢰하는 로컬 패키지를 **폴더 가져오기** 또는 **ZIP 가져오기**로 설치한다. 직접 가져온 파일은 공급자 신원을 인증하지 않는다. 동봉·카탈로그 공급자는 같은 InstallTemplate에 별도로 얻은 expectedFingerprint를 전달해야 한다. 온라인 공급과 동봉본은 아직 제공하지 않는다.
+3. **견본 플레이**를 확인한 뒤 **새 작품 만들기** 또는 **견본 사본 만들기**를 누른다. **만든 뒤 게임 열기**를 켜면 Studio 홈을 요청한다. 편집본을 **작품 내보내기**에서 검사하고 ZIP을 만든다. 다른 게임 규칙을 원하면 별도 작품을 만든다.
+4. 실제 패키지가 오면 [인수인계의 명령](PLAYER-HANDOFF.md)으로 명세 지문을 대조하고 두 사본의 배포를 검사한다. 예시 파일의 EXE 바이트는 단위 시험용이다.
+
+## 자동 시험과 게시
+
+Linux x64, .NET SDK 10.0.405에서 실행했다. Windows x64 파일은 교차 빌드했다. 표의 부분 집합과 다른 구성은 기본 솔루션 합계에 더하지 않는다.
+
+| 대상 | 통과 | 실패 | 건너뜀 |
+|---|---:|---:|---:|
+| 변경 전 솔루션 | 391 | 0 | 0 |
+| 최종 솔루션 Core 359 + App 61 | 420 | 0 | 0 |
+| 지시서의 기존 Core 필터 | 119 | 0 | 0 |
+| 이름에 Template이 있는 Core 시험 | 32 | 0 | 0 |
+| App 단독 | 61 | 0 | 0 |
+| App K05Modules 별도 구성, 시험 공개 키 사용 | 78 | 0 | 0 |
+| Avalonia 템플릿 창 캡처 | 2 | 0 | 0 |
+| Classic PlayerRuntime | 50 | 0 | 0 |
+| Classic SaveLifecycle | 20 | 0 | 0 |
+
+복원과 Release 빌드가 성공했다. 빌드 경고와 오류는 각각 0건이다. 두 게시 명령은 산출물 경로만 예시로 바꿨다. K05Modules 구성에는 별도 공개 키가 필요하다. 아래 기본 게시에는 포함하지 않는다.
+
+```powershell
+dotnet restore KedLauncher.sln
+dotnet build KedLauncher.sln --configuration Release --no-restore
+dotnet test KedLauncher.sln -c Release --no-build
+dotnet test tests/Kl.Core.Tests -c Release --no-build --filter "FullyQualifiedName~PlayerTemplateTests|FullyQualifiedName~ProjectPlaybackTests|FullyQualifiedName~ProjectSessionTests|FullyQualifiedName~DistributionTests|FullyQualifiedName~ToolInstallerTests"
+dotnet test tests/Kl.Core.Tests -c Release --no-restore --filter FullyQualifiedName~Template
+dotnet test tests/Kl.App.Tests -c Release
+dotnet test tests/Kl.App.Tests -c Release -p:K05Modules=true
+dotnet publish src/Kl.App/Kl.App.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish
+dotnet publish src/Kl.Start/Kl.Start.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:PublishTrimmed=true -p:EnableCompressionInSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish/export
+```
+
+Classic 루트에서 `dotnet test tests/PlayerRuntime -c Release`와 `dotnet run --project tests/SaveLifecycle -c Release`를 실행했다. Cycle 루트에서 `dotnet run --project tests/CycleSmoke -c Release`를 실행했다. 37개 경로가 모두 일치했다. 함께 12개, 혼자 25개다. 파일 복원·슬롯·보상 1회·쓰기 실패 후 재시도도 통과했다. 실제 UI와 선택 입력은 대역을 사용했다.
+
+### 실데이터와 대역의 경계
+
+- TemplateCheck는 Classic 실제 견본에 시험 Player를 붙인 폴더를 읽었다. 별도 Starter가 없어 견본을 복제했다. 사본당 8에피소드, 92줄, 재생 자료 153개다. 이용 조건 검토 경고가 남는다.
+- Cycle은 실제 일정 9행과 그래프 8개에 시험 원고·Yarn 및 시험 Player를 붙인 ZIP을 읽었다. 사본당 11줄, 재생 자료 17개다. 원고와 이용 조건 검토 경고가 남는다. 두 패키지 모두 견본과 시작 작품의 ZIP 생성까지 확인했다.
+- 별도 임시 시험에서 Linux용 KedStart를 게시하고 두 작품 ZIP을 새 경로에 풀어 각각 두 번 실행했다. 자식 대역 프로세스 4회 모두 distributionHome, 동일 작품·대상 ID, 전역 등록 생략과 편집 포트 부재를 확인했다. Windows 실행 횟수와 Unity 실기 횟수는 각각 0회다.
+- KL_RENDER_DIR를 지정하고 App 시험의 TemplatesFromConfigurationImportAndOpenAnIndependentCopy를 실행해 420px Cycle, 640px Classic 창과 도구 모음을 캡처했다. 단일 모니터 상하 배치와 공간 부족 거절은 CompanionLayoutTests의 VerticalWorkspaceFitsGameAboveEditorAndRoundTrips, VerticalWorkspaceRefusesToOverlapWhenScreenIsTooSmall로 확인했다. Windows 게임·편집기 두 창을 실제로 배치한 캡처는 실행 환경과 빌드가 없어 미실시다.
+
+## 수락 항목별 결과
+
+R01~R05는 Launcher 범위에서 통과했다. R06~R10과 R12의 실기 6개는 미실시다. R11은 L14 이후 범위다. 자동 시험의 건너뜀 수와 분리한다.
+
+| ID | 확인한 내용 | 남은 확인 |
+|---|---|---|
+| R01 | 기본판·고정판·수동 외부 연결 및 기존 인수 회귀 통과 | 기존 배포 파일의 동작은 바뀌지 않는다. |
+| R02 | 같은 이름과 바이트의 EXE를 가진 두 패키지에서 서로 다른 설치 경로와 게임 데이터를 선택했다. | 실물의 홈과 PID 대조는 R06에서 확인한다. |
+| R03 | 누락·손상·중복·링크·이탈·지문 불일치 및 고정판 누락을 거절했다. | 손상 시 원래 판을 다시 가져온다. |
+| R04 | 취소, 공간 부족 주입, 중단 잔여물 복구, 실행 중 제거 거절과 병렬 업데이트를 확인했다. | 실제 설치본 사용 시험은 별도다. |
+| R05 | A 수정 후 B와 원본을 유지했다. 다른 이름으로 저장한 사본에도 새 ID를 부여했다. | 없음 |
+| R06 | 실제 루프백 TCP에서 대역의 PID·잠금·요청·리비전을 대조했다. 대역 편집 도구로 같은 줄의 저장·합성·표시 요청과 ZIP 반영을 확인했다. | Unity 화면과 독립 도구 연결은 미확인이다. |
+| R07 | 보호된 요청별 인수와 미지원 시 실행 금지를 확인했다. | Player의 회차·슬롯·해금·읽음·일정·스탯 전후 비교가 필요하다. |
+| R08 | V01 회귀를 먼저 작성했다. 두 게임 모두 초기 내보내기에서 실패했고 수정 후 /2 홈에 --story가 없음을 확인했다. /1은 유지했다. | 홈 15초 대기, 설정, 새 게임 취소, 이어하기와 슬롯 복구가 필요하다. |
+| R09 | V02에서 재배포 edition 변경과 영구 ID 유지, 별도 작품 분리를 확인했다. | Classic 경로 기반 저장에서의 이동·이행과 Player 복원은 미확인이다. |
+| R10 | CycleSmoke에서 진행 중 복귀와 완료 정산 1회를 확인했다. | Unity에서 두 시점에 종료 후 복귀를 확인한다. |
+| R11 | 교체 PNG의 배포 경계를 검사했다. | 실제 UI 편집·초기화·울트라와이드는 L14 이후다. |
+| R12 | Windows x64 Launcher와 KedStart를 게시했다. Linux 대역 실행 4회가 통과했다. | 제작 도구 없는 Windows PC에서 두 게임의 오프라인 분기·엔딩·재개가 필요하다. |
+
+## 첫 통합을 막는 사항과 다음 순서
+
+1. **L07**에서 두 게임의 실제 Windows 패키지, manifest 원문 지문, 견본·Starter와 표시 v2 응답을 받는다. 클릭 직후 실행 요청만 있고 home 보고가 오지 않으면 화면 확인에 실패한 것이다.
+2. **L07 독립 도구**는 코드 조사에서 공용 player.txt 사용을 확인했다. A를 전역 등록하고 B로 고정한 작품의 게임을 닫은 뒤 독립 도구 자체 재생을 누른다. A가 실행되면 실패다. 해당 도구가 Studio로 위임하거나 중단하도록 [재현 절차](PLAYER-HANDOFF.md)를 전달한다. 다른 저장소는 수정하지 않았다.
+3. **L08 V01·V02**에서 홈 진입, 저장 이행과 재실행을 실물로 확인한다. --story를 받으면 새 회차를 열 수 있는 기존 Classic과 경로 기반 저장은 구형 Player의 한계로 남는다. 이후 **L09 게임 구성 UX**로 진행한다.

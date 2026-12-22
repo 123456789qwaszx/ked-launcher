@@ -1,5 +1,11 @@
 # Windows 작품 내보내기
 
+## Classic과 Cycle 패키지로 만든 작품
+
+게임 구성에서 선택한 템플릿의 대상 이야기를 확인한다. 게임과 자료를 검토한 후 **작품 내보내기**로 새 ZIP을 만든다. 최신 Launcher에 맞춰 다시 게시한 export/KedStart.exe가 필요하다. [ked-start/2](templates/CONTRACT.md)는 설치본의 Player 폴더와 고지문을 묶고 배포 홈을 연다. Cycle은 일정과 연결한 모든 Chapter를 대상 이야기 안에 두어야 한다. 교체 PNG는 game/ui/images 또는 game/theme/images에 둔다.
+
+같은 작품을 다시 내보내면 edition만 바뀌며 projectId와 targetId는 유지된다. **이전 저장을 실제로 찾는 일은 Player가 맡는다.** 새 Windows Player가 이 두 ID로 저장·복원을 구현하기 전에는 기록을 옮기거나 원본을 삭제하지 않는다. 구형 ked-start/1과 이미 내보낸 게임의 --story 실행 및 경로 기반 저장은 그대로다. 아래의 기존 파일 구성은 /1 기준이다.
+
 ## 만드는 사람
 
 1. 프로젝트 편집 화면에서 감상용으로 묶을 이야기 한 편을 선택한다. 시나리오 편집과 연출 편집에서 저장하고 미리보기로 최종본을 확인한다. 다른 이야기의 진행 파일과 편집 원본은 내보내지 않는다.

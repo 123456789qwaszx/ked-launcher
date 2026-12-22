@@ -14,10 +14,10 @@ Launcher가 구현하는 첫 호환 범위다. 두 Player의 적용 확인 전�
 | editVersion | 정수 0. 외부 UI 편집 미지원 |
 | story | 문자열. 두 원본의 stories와 game/story 아래에 공통으로 존재하는 시작 이야기 폴더 이름 |
 | executable | 문자열 Player/파일명.exe. 그 폴더가 작업 디렉터리다. |
-| features | 중복 없는 문자열 배열. studioHome, distributionHome, display 필수. Cycle은 schedule 필수. story, line, previewLine, seek, stand, replaceText는 지원할 때만 추가한다. seek에는 previewLine이 필요하다. |
+| features | 중복 없는 문자열 배열. studioHome, distributionHome, display 필수. Cycle은 schedule 필수이며 story와 line 직접 시작을 선언할 수 없다. story, line, previewLine, seek, stand, replaceText는 지원할 때만 추가한다. seek에는 previewLine이 필요하다. |
 | files | 객체 배열. 각 항목은 path(아래 상대 경로), sha256(파일 바이트의 소문자 64자리 16진 문자열)이다. manifest 자체를 제외한 전체 목록이다. |
 
-Player/에 깨끗한 배포용 Unity 빌드만 넣는다. 이름이 일치하는 _Data/globalgamemanagers, UnityPlayer.dll 및 GameAssembly.dll 또는 Mono 구성은 필수다. sample-project/와 Starter/에 각각 ked-project.json, 원고와 합성 결과를 둔다. Cycle은 두 곳 모두 game/cycle/schedule.json과 참조된 ChapterId 전부를 같은 이야기 안에 둔다. Notices.txt는 필수이며 Cover.png는 선택이다. 경로 구분자는 /만 쓴다. 절대 경로, 상위 이동, 링크, 장치명, 대소문자 충돌, 누락과 미등록 파일은 거부한다.
+Player/에 깨끗한 배포용 Unity 빌드만 넣는다. 이름이 일치하는 _Data/globalgamemanagers, UnityPlayer.dll 및 GameAssembly.dll 또는 Mono 구성은 필수다. sample-project/와 Starter/에 각각 ked-project.json, 원고와 합성 결과를 둔다. Cycle은 두 곳 모두 game/cycle/schedule.json과 참조된 ChapterId 전부를 같은 이야기 안에 둔다. Notices.txt는 필수이며 Cover.png는 선택이다. manifest는 최대 16 MiB, 그 외 파일은 최대 50,000개다. 표시명과 공급자명은 1~80자다. 선택 파일은 4 KiB 이하다. 경로 구분자는 /만 쓴다. 원본의 .gitignore와 .gitattributes는 패키지에서 뺀다. 숨김 파일은 stories/이름/exported/.delivered.json과 stories/이름/staging/.composed.json만 허용한다. Player/에 제작 파일, 로그, PDB와 저장 파일을 넣지 않는다. 절대 경로, 상위 이동, 링크, 장치명, 대소문자 충돌, 누락과 미등록 파일은 거부한다.
 
 패키지 fingerprint는 ked-template.json 원문 바이트의 SHA-256 소문자다. 공급처에서 따로 얻은 지문으로 동봉본과 카탈로그를 검증한다. 수동 가져오기는 사용자가 신뢰한 로컬 사본이다. 자체 지문이 공급자 신원을 보증하지 않는다. Launcher는 templates/게임ID/판에 검증된 전체 폴더를 게시한다. 같은 ID와 판의 지문이 다르면 중단한다. 다른 판은 병렬로 둔다.
 
@@ -31,6 +31,8 @@ ked-project.json의 format은 ked-project/1이다. 선택의 단일 원본은 �
 | projectId, targetId | 서로 다른 소문자 32자리 UUID(N) 문자열. 사본은 둘 다 새로 만든다. 이동·같은 대상 재배포·호환 업데이트에서는 유지한다. |
 | templateId, version, fingerprint | 설치본의 문자열 값과 정확히 일치한다. |
 | contentVersion, saveVersion, story | 명세의 두 정수 세대와 대상 이야기 문자열에 고정한다. |
+
+Launcher는 새 사본에 ked-template.required 표식도 만든다. 내용은 고정 문자열 ked-player-selection/2이며 게임이나 버전 정보는 담지 않는다. 표식이 남아 있는데 선택이 없거나 /1이면 누락·충돌로 중단한다. 이동과 백업 시 이 파일도 보존한다.
 
 경로, URL, 임의 인수는 넣지 않는다. 버전이 없으면 동일 지문의 판을 가져온다. 손상·충돌 시 원본을 보존하고 선택 백업을 복구한다. 구형 작품 변환과 게임 간 전환은 제공하지 않는다. 새 작품을 별도로 만든다. 선택 자체가 없는 구형 작품은 기존 기본값 규칙을 쓰므로 /2 파일을 삭제하지 않는다.
 
@@ -50,7 +52,7 @@ Studio와 KedStart는 셸 없이 다음 쌍을 ArgumentList에 준다. 모든 �
 | previewLine, seek | --preview-line line:ID / previewLine, seek이면 --at-us 정수 / atUs 추가 | 해당 줄 또는 그 줄의 0 이상 마이크로초 위치를 격리해 표시한다. |
 | stand | --stand 인물[:옷[:표정]], 선택 --background, --beside / stand 객체 | 인물 확인을 격리한다. stand는 character 및 선택 outfit, expression, background, beside.character를 쓴다. |
 
-명시적 새 게임·이어하기·로드는 홈의 게임 UI에서만 결정한다. 미지원 기능을 일반 재생으로 바꾸지 않는다. Studio는 KED_STUDIO_READING=port:session:request를 전달한다. session과 request는 무작위 UUID(N)이다. Player는 작품 player.lock을 쓰기 잠금하고 로컬 TCP에 접속한다. 실행 중에는 동일 프로세스와 잠금을 확인한 뒤 player-request.json을 원자 교체한다. 기존 동작 키에 kedLaunch(intent), studioRequest(새 request)를 붙인다. 시작 전 파일과 중복 request를 무시한다. 새 세션에 지난 파일을 재생하지 않는다. 포커스 복귀에는 요청을 쓰지 않는다.
+명시적 새 게임·이어하기·로드는 홈의 게임 UI에서만 결정한다. 미지원 기능을 일반 재생으로 바꾸지 않는다. 공용으로 등록된 기본판의 구형 실행 인수와 /1 표시 응답은 유지한다. Studio는 KED_STUDIO_READING=port:session:request를 전달한다. session과 request는 무작위 UUID(N)이다. Player는 작품 player.lock을 쓰기 잠금하고 로컬 TCP에 접속한다. 실행 중에는 동일 프로세스와 잠금을 확인한 뒤 player-request.json을 원자 교체한다. 기존 동작 키에 kedLaunch(intent), studioRequest(새 request)를 붙인다. 시작 전 파일과 중복 request를 무시한다. 새 세션에 지난 파일을 재생하지 않는다. 포커스 복귀에는 요청을 쓰지 않는다.
 
 기존 [표시 연결](../SPEC.md)을 재사용한다. 루프백 TCP, 길이 2바이트 big-endian, UTF-8 JSON 1~4096바이트, 한 보고마다 응답 한 개다. /2는 다음 키를 전부 보낸다. project는 끝 구분자를 뺀 절대 경로(Windows 대문자)의 UTF-8 SHA-256 대문자다. pid는 실제 자식 프로세스 ID다.
 
@@ -58,7 +60,7 @@ Studio와 KedStart는 셸 없이 다음 쌍을 ArgumentList에 준다. 모든 �
 {"v":2,"session":"11111111111111111111111111111111","project":"<경로 지문>","request":"22222222222222222222222222222222","pid":1234,"revision":1,"story":null,"line":null,"mode":"home","editable":false,"edit":0,"result":null}
 ```
 
-mode는 실제 표시 후 home, stand, play, preview 또는 idle, 거절은 error다. play와 preview만 story와 line:ID를 채운다. revision은 표시가 바뀔 때마다 증가한다. 같은 상태는 1초 간격으로 반복한다. 편집 허용 시 Studio가 {} 대신 session, project, request, story, line, mode, revision, edit(기존+1), text를 보낸다. 적용한 화면만 같은 revision과 새 edit, result=applied 또는 rejected로 회신한다. 원고 저장·합성과 별개다. 다른 프로세스·세션·작품·요청·이전 순번은 폐기한다. 2.5초 무응답은 위치 미확인, 최초 45초·연결 후 15초 초과는 연결 종료다. 중단 후 자동 재시도하지 않는다. Player는 종료 때 잠금을 풀고 Studio는 소켓과 자신이 작성한 요청만 정리한다. 재접속은 게임을 닫고 새 세션으로 연다. 배포는 편집 포트 없이 게임 UI에서 성공·오류를 알린다.
+mode는 실제 표시 후 home, stand, play, preview 또는 idle, 거절은 error다. 전달한 intent에 대한 표시가 준비될 때까지 요청을 중복 전송하지 않는다. 오류의 상세 원인은 게임 화면에 표시한다. play와 preview만 story와 line:ID를 채운다. revision은 표시가 바뀔 때마다 증가한다. 같은 상태는 1초 간격으로 반복한다. 편집 허용 시 Studio가 {} 대신 session, project, request, story, line, mode, revision, edit(기존+1), text를 보낸다. 적용한 화면만 같은 revision과 새 edit, result=applied 또는 rejected로 회신한다. 원고 저장·합성과 별개다. 다른 프로세스·세션·작품·요청·이전 순번은 폐기한다. 2.5초 무응답은 위치 미확인, 최초 45초·연결 후 15초 초과는 연결 종료다. 중단 후 자동 재시도하지 않는다. Player는 종료 때 잠금을 풀고 Studio는 소켓과 자신이 작성한 요청만 정리한다. 재접속은 게임을 닫고 새 세션으로 연다. 배포는 편집 포트 없이 게임 UI에서 성공·오류를 알린다.
 
 ## 7. 저장 소유자는 Player다
 

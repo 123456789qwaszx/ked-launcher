@@ -18,14 +18,17 @@
 
 ## 실물 수락 시험
 
-각 저장소 루트에서 다음 명령을 실행한다. 마지막 명령은 Launcher 루트에서 실행한다.
+첫 두 명령은 Classic, 세 번째는 Cycle, 마지막 두 명령은 Launcher 루트에서 실행한다.
 
 ```powershell
 dotnet test tests/PlayerRuntime -c Release
 dotnet run --project tests/SaveLifecycle -c Release
 dotnet run --project tests/CycleSmoke -c Release
 dotnet test tests/Kl.Core.Tests -c Release --filter FullyQualifiedName~Template
+dotnet run --project tests/TemplateCheck -c Release -- $package $manifestSha256 $kedStart
 ```
+
+$package는 폴더 또는 ZIP, $manifestSha256은 공급자가 전달한 소문자 manifest 원문 지문, $kedStart는 [Windows 게시 명령](../DISTRIBUTION.md)으로 만든 새 KedStart.exe 경로다. TemplateCheck는 임시 위치에서 설치·견본·시작 작품·두 ZIP을 검사하고 지운다. 프로세스를 실행하지 않는다. 이용 조건 경고는 별도 검토한다. 저장소에서 복사할 때 .gitignore, .gitattributes는 제외하고 .delivered.json, .composed.json은 유지한다.
 
 - L07에서 두 게임을 병렬 설치한다. 견본과 Starter로 별도 작품을 만든다. 같은 EXE 이름에서 선택한 게임의 홈과 실제 PID를 확인한다. 대사 한 줄을 저장·합성하고 같은 줄의 preview 표시와 교체 응답을 채집한다. 보호 요청 전후에 활성 회차, 슬롯, 해금, 읽음, 일정과 호감도를 대조한다.
 - V01에서 배포 ZIP을 별도 Windows PC에서 오프라인으로 실행한다. 선택 후 수동 저장하고 종료한다. 재실행한 홈에서 15초 대기하고 설정을 연 뒤 새 게임을 취소한다. 이어하기와 슬롯에서 같은 줄·선택·스탯을 확인한다.
