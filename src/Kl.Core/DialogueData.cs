@@ -25,11 +25,22 @@ internal sealed record DialogueData(JsonObject Root, DialogueValues Values, stri
 
     internal static DialogueSpec Descriptor(string root, bool verify)
     {
+        var spec = ParseDescriptor(Bytes(ContentUnit.Resolve(root, SpecFile)));
+        if (verify)
+        {
+            DialoguePicture.Read(ContentUnit.Resolve(root, FrameFile));
+            DialoguePicture.Read(ContentUnit.Resolve(root, PlateFile));
+        }
+        return spec;
+    }
+
+    internal static DialogueSpec ParseDescriptor(byte[] bytes)
+    {
         static bool Within(DialogueRange r, int min, int max)
             => r.Min >= min && r.Max <= max && r.Allows(r.Default);
         try
         {
-            var spec = JsonSerializer.Deserialize<DialogueSpec>(Bytes(ContentUnit.Resolve(root, SpecFile)), PlayerTemplate.Json);
+            var spec = JsonSerializer.Deserialize<DialogueSpec>(bytes, PlayerTemplate.Json);
             if (spec is not { Format: "ked-dialogue/1" } || !Within(spec.Bottom, 0, 600) || !Within(spec.Size, 8, 100))
                 throw new InvalidDataException("기준 크기와 범위를 확인하세요.");
             void Asset(string? path, string dir)
@@ -41,11 +52,10 @@ internal sealed record DialogueData(JsonObject Root, DialogueValues Values, stri
             }
             Asset(spec.Background, "backgrounds");
             Asset(spec.Portrait, "portraits");
-            if (verify)
-            {
-                DialoguePicture.Read(ContentUnit.Resolve(root, FrameFile));
-                DialoguePicture.Read(ContentUnit.Resolve(root, PlateFile));
-            }
+            if (spec.DateTop is { } date && (!Within(date, 0, 220) || date.Apply is not ("immediate" or "nextScene")) ||
+                spec.InitialRapport is { } rule && (!Within(rule, 0, 2) || rule.Apply != "newGame") ||
+                spec.Speaker is { Length: > 60 } || spec.Sample is { Length: > 600 })
+                throw new InvalidDataException("공개 항목의 범위와 적용 시점을 확인하세요.");
             return spec;
         }
         catch (Exception e) when (e is JsonException or IOException or InvalidDataException)
@@ -69,11 +79,11 @@ internal sealed record DialogueData(JsonObject Root, DialogueValues Values, stri
             obj["formatVersion"] is not JsonValue v || !v.TryGetValue<int>(out var version) || version != 1 ||
             obj["dialogue"] is not JsonObject props)
             throw new InvalidDataException("게임 구성 형식을 확인하세요. 기존 설정은 유지됩니다.");
-        int? ReadNumber(string key, DialogueRange range)
+        int? ReadNumber(JsonObject source, string key, DialogueRange range)
         {
-            if (!props.ContainsKey(key)) return null;
-            if (props[key] is JsonValue value && value.TryGetValue<int>(out int number) && range.Allows(number)) return number;
-            throw new InvalidDataException($"대화 화면 {key} 값은 {range.Min}–{range.Max} 범위의 정수여야 합니다.");
+            if (!source.ContainsKey(key)) return null;
+            if (source[key] is JsonValue value && value.TryGetValue<int>(out int number) && range.Allows(number)) return number;
+            throw new InvalidDataException($"게임 구성 {key} 값은 {range.Min}–{range.Max} 범위의 정수여야 합니다.");
         }
         DialoguePicture? picture = null;
         string? broken = null, damagedHash = null;
@@ -100,9 +110,12 @@ internal sealed record DialogueData(JsonObject Root, DialogueValues Values, stri
                 broken = name;
             }
         }
-        bool unknown = obj.Any(k => k.Key is not ("formatVersion" or "dialogue")) ||
+        bool unknown = obj.Any(k => k.Key is not ("formatVersion" or "dialogue") &&
+            !(k.Key == "dateTop" && spec.DateTop != null) && !(k.Key == "initialRapport" && spec.InitialRapport != null)) ||
             props.Any(k => k.Key is not ("image" or "bottom" or "size"));
-        return new(obj, new(picture, ReadNumber("bottom", spec.Bottom), ReadNumber("size", spec.Size)) { BrokenImage = broken }, CastingFile.Hash(bytes),
+        return new(obj, new(picture, ReadNumber(props, "bottom", spec.Bottom), ReadNumber(props, "size", spec.Size),
+                spec.DateTop == null ? null : ReadNumber(obj, "dateTop", spec.DateTop),
+                spec.InitialRapport == null ? null : ReadNumber(obj, "initialRapport", spec.InitialRapport)) { BrokenImage = broken }, CastingFile.Hash(bytes),
             unknown ? "이 판이 지원하지 않는 항목을 보존했습니다. 해당 판에서 확인한 뒤 내보내세요." : null)
             { DamagedHash = damagedHash };
     }
@@ -141,6 +154,11 @@ internal sealed record DialogueData(JsonObject Root, DialogueValues Values, stri
         else Change("image", null);
         Change("bottom", next.Bottom);
         Change("size", next.Size);
+        // 이 판이 해석하지 못하는 키는 그대로 둔다. 실제로 읽었거나 새로 설정한 값만 갱신한다.
+        if (next.DateTop.HasValue) obj["dateTop"] = next.DateTop.Value;
+        else if (Values.DateTop.HasValue) obj.Remove("dateTop");
+        if (next.InitialRapport.HasValue) obj["initialRapport"] = next.InitialRapport.Value;
+        else if (Values.InitialRapport.HasValue) obj.Remove("initialRapport");
         var bytes = JsonSerializer.SerializeToUtf8Bytes(obj, PlayerTemplate.Json);
         if (bytes.Length > 65536) throw new InvalidDataException("게임 구성 파일이 너무 큽니다.");
         var config = Path.Combine(batch.Root, "overrides.json");

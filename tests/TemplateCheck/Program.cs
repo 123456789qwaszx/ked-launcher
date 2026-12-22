@@ -15,7 +15,7 @@ try
     var export = Directory.CreateDirectory(Path.Combine(paths.Root, "export"));
     File.Copy(args[2], Path.Combine(export.FullName, "KedStart.exe"));
     var session = new LauncherSession(paths, new ToolsFile("test", []), new FolderReleaseSource(temp),
-        new SystemProcessStarter(), new(0, 8, 2));
+        new SystemProcessStarter(), new(0, 9, 0));
     var (game, problem) = session.InstallTemplate(args[0], args[1]);
     if (game == null) throw new InvalidDataException(problem);
     Console.WriteLine($"{game.Label} · {game.Manifest.TemplateId} · {game.Fingerprint}");

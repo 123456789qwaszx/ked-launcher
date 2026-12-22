@@ -259,7 +259,7 @@ internal static class TemplateFixture
 {
     internal static string Dialogue => Path.Combine(AppContext.BaseDirectory, "templates", "dialogue");
 
-    internal static void EnableEditor(string root)
+    internal static void EnableEditor(string root, DialogueSpec? spec = null)
     {
         var path = Path.Combine(root, "ked-template.json");
         var json = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllBytes(path))!;
@@ -268,11 +268,14 @@ internal static class TemplateFixture
         foreach (var file in Directory.EnumerateFiles(Path.Combine(Dialogue, "Editor")))
         {
             string entry = "Editor/" + Path.GetFileName(file);
-            File.Copy(file, Path.Combine(root, entry));
+            var destination = Path.Combine(root, entry);
+            if (entry == "Editor/dialogue.json" && spec != null)
+                File.WriteAllBytes(destination, System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(spec, System.Text.Json.JsonSerializerOptions.Web));
+            else File.Copy(file, destination);
             json["files"]!.AsArray().Add(new System.Text.Json.Nodes.JsonObject
             {
                 ["path"] = entry,
-                ["sha256"] = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(file)))
+                ["sha256"] = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(destination)))
             });
         }
         File.WriteAllText(path, json.ToJsonString());

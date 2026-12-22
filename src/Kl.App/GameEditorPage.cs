@@ -13,7 +13,8 @@ internal sealed partial class GameEditorPage : UserControl
     private readonly Window _window;
     private readonly LauncherSession _session;
     private readonly Action _back;
-    private readonly DialogueDocument _document;
+    private readonly DialogueDocument? _document;
+    private readonly TemplateExample? _example;
     private readonly Button _play, _previewLine;
     private DialogueResult? _lastRejection;
     private readonly DialogueDraft _draft;
@@ -61,12 +62,20 @@ internal sealed partial class GameEditorPage : UserControl
 
     internal GameEditorPage(Window window, LauncherSession session, ProjectView project, string label,
         DialogueDocument document, Action back)
+        : this(window, session, project.Name, label, document, null, back) { }
+
+    internal GameEditorPage(Window window, LauncherSession session, string name, string family, TemplateExample example, Action back)
+        : this(window, session, name, family + " · 편집 견본", null, example, back) { }
+
+    private GameEditorPage(Window window, LauncherSession session, string name, string label, DialogueDocument? document,
+        TemplateExample? example, Action back)
     {
         _window = window;
         _session = session;
         _back = back;
         _document = document;
-        _draft = document.Draft;
+        _example = example;
+        _draft = document?.Draft ?? example!.Draft;
         Focusable = true;
         Background = Look.Body;
         _undo = Command("실행 취소", () => History(true), hint: "Ctrl+Z");
@@ -79,11 +88,15 @@ internal sealed partial class GameEditorPage : UserControl
         _previewLine.MinHeight = 24;
         _previewLine.Padding = new Thickness(8, 1);
         _propsButton = Command("속성", () => { _collapsed = !_collapsed; ArrangeColumns(); });
-        var title = Text(project.Name, Look.Text, 14, true);
+        _play.IsVisible = document != null;
+        var title = Text(name, Look.Text, 14, true);
         title.TextTrimming = TextTrimming.CharacterEllipsis;
-        ToolTip.SetTip(title, project.Name);
-        var top = Strip(Row(Command("‹  프로젝트", back, ButtonKind.Link), Divider(), title, _star, Text("/", Look.Faint),
-            Text("게임 구성", Look.Text, 14, true)), Row(_propsButton, _undo, _redo, Divider(), _store, _play), 48);
+        ToolTip.SetTip(title, name);
+        var import = Command("견본 설정 가져오기", ImportExample, ButtonKind.Link,
+            "같은 템플릿의 견본에서 저장한 항목만 가져옵니다. 실행 취소할 수 있습니다.");
+        import.IsVisible = document != null && _session.HasExample(document);
+        var top = Strip(Row(Command(example != null ? "‹  템플릿" : "‹  프로젝트", back, ButtonKind.Link), Divider(), title, _star, Text("/", Look.Faint),
+            Text("게임 구성", Look.Text, 14, true)), Row(import, _propsButton, _undo, _redo, Divider(), _store, _play), 48);
         top.Background = Look.Nav;
         _compareButton = Command("기본값 비교", ToggleCompare, ButtonKind.Outline);
         _reset = Command("이 화면 기본값 복원", Reset, ButtonKind.Outline);
@@ -91,7 +104,9 @@ internal sealed partial class GameEditorPage : UserControl
         _reset.Margin = new Thickness(14, 10);
         _props = Properties();
         Grid.SetColumn(_props, 1);
-        _body.Children.Add(Preview());
+        _preview = Preview();
+        _body.Children.Add(_preview);
+        if (Spec.InitialRapport != null) _body.Children.Add(Rules(Spec.InitialRapport));
         _body.Children.Add(_props);
         _notice.TextTrimming = TextTrimming.CharacterEllipsis;
         var summary = Text(label, Look.Dim, 12);
@@ -110,11 +125,17 @@ internal sealed partial class GameEditorPage : UserControl
         DockPanel.SetDock(bottom, Dock.Bottom);
         shell.Children.Add(top);
         shell.Children.Add(bottom);
+        if (Spec.DateTop != null || Spec.InitialRapport != null)
+        {
+            var tabs = Sections();
+            DockPanel.SetDock(tabs, Dock.Top);
+            shell.Children.Add(tabs);
+        }
         shell.Children.Add(_body);
         Content = shell;
         SizeChanged += (_, _) =>
         {
-            title.MaxWidth = Math.Clamp(Bounds.Width - 670, 90, 380);
+            title.MaxWidth = Math.Clamp(Bounds.Width - (import.IsVisible ? 785 : 670), 70, 380);
             _compact = Bounds.Width < 940;
             ArrangeColumns();
         };
@@ -126,25 +147,31 @@ internal sealed partial class GameEditorPage : UserControl
 
     private void ArrangeColumns()
     {
-        _propsButton.IsVisible = _compact;
-        _props.IsVisible = !_compact || !_collapsed;
+        _propsButton.IsVisible = _compact && !RuleMode;
+        _props.IsVisible = !RuleMode && (!_compact || !_collapsed);
         _body.ColumnDefinitions[1].Width = new GridLength(_props.IsVisible ? Bounds.Width < 1100 ? 222 : 252 : 0);
         _screenName.IsVisible = Bounds.Width >= 940 || !_props.IsVisible;
     }
 
     private void RefreshGame()
     {
+        if (_document == null)
+        {
+            _game.Text = "견본 전용 저장 · 게임 실행은 설치 후 가능";
+            return;
+        }
         var status = _session.InspectDialogue(_document);
         var result = status.Result;
         var rejected = result?.State == "rejected";
         _game.Foreground = rejected ? Look.Blocked : result?.State == "displayed" ? Look.OkText : Look.Soft;
-        _game.Text = status.Line == null ? status.Label : $"{status.Label} · {status.Line}";
+        _game.Text = status.Line == null ? status.Label : $"{(Spec.DateTop == null ? status.Label : "대화 표시 확인")} · {status.Line}";
         ToolTip.SetTip(_game, result?.Reason ?? _game.Text);
-        _previewLine.IsVisible = status.CanPreview;
+        _previewLine.IsVisible = status.CanPreview && !RuleMode;
         _previewLine.IsEnabled = !_compare;
         Part? problem = result?.Property switch
         {
-            "bottom" => Part.Bottom, "size" => Part.Size, "image" => Part.Image, _ => null,
+            "bottom" => Part.Bottom, "size" => Part.Size, "image" => Part.Image,
+            "dateTop" when Spec.DateTop != null => Part.Date, "initialRapport" when Spec.InitialRapport != null => Part.Rule, _ => null,
         };
         _screenError.IsVisible = rejected && problem == null;
         if (_screenError.IsVisible) _screenError.Text = "대화 화면 거절 · " + result!.Reason;
@@ -158,7 +185,11 @@ internal sealed partial class GameEditorPage : UserControl
         {
             _collapsed = false;
             ArrangeColumns();
-            if (problem is { } part && !Unsaved) Select(part);
+            if (problem is { } part && !Unsaved)
+            {
+                SwitchSection(part);
+                Select(part);
+            }
             Control target = problem == null ? _screenError : _rows[problem.Value].Panel;
             Dispatcher.UIThread.Post(() => target.BringIntoView());
             _lastRejection = result;
@@ -168,7 +199,7 @@ internal sealed partial class GameEditorPage : UserControl
 
     private void Notice(string message, bool error = false)
     {
-        if (!error && _document.Warning != null) { message = _document.Warning; error = true; }
+        if (!error && (_document?.Warning ?? _example?.Warning) is { } warning) { message = warning; error = true; }
         _notice.Text = message;
         _notice.Foreground = error ? Look.Blocked : Look.Soft;
         ToolTip.SetTip(_notice, message);
@@ -181,12 +212,14 @@ internal sealed partial class GameEditorPage : UserControl
         _redo.IsEnabled = !_compare && _draft.CanRedo;
         _store.IsEnabled = !_compare && Unsaved;
         _play.IsEnabled = _previewLine.IsEnabled = !_compare;
-        _reset.IsEnabled = !_compare && _draft.Current != new DialogueValues();
+        _reset.IsEnabled = !_compare && (DateMode ? Values.DateTop != null :
+            Values.Image != null || Values.BrokenImage != null || Values.Bottom != null || Values.Size != null);
+        RefreshSections();
         _fields.IsEnabled = !_compare;
         _compareButton.Content = _compare ? "수정본 보기" : "기본값 비교";
         Look.Paint(_compareButton, _compare ? ButtonKind.Primary : ButtonKind.Outline);
         Notice(_compare ? "기본값 비교 중 · 읽기 전용" : Unsaved ? "저장하지 않은 변경 사항" :
-            _stored ? "작품에 저장했습니다" : "저장본과 일치");
+            _stored ? (_example == null ? "작품에 저장했습니다" : "견본에 저장했습니다") : "저장본과 일치");
         UpdateFields();
         Draw();
     }
@@ -206,10 +239,19 @@ internal sealed partial class GameEditorPage : UserControl
         Refresh();
     }
 
+    private void ImportExample()
+    {
+        if (_document == null || _pointer != null || !CommitInputs()) return;
+        if (_compare) { Notice("수정본 보기에서 견본 설정을 가져오세요."); return; }
+        if (_session.ImportExample(_document) is { } problem) { Notice(problem, true); return; }
+        Refresh();
+        Notice(Unsaved ? "견본 설정 가져옴 · 저장 전" : "견본의 수정값과 일치");
+    }
+
     private bool Save()
     {
         if (_compare || !CommitInputs() || _pointer != null) return false;
-        if (_session.SaveDialogue(_document) is { } problem) { Notice(problem, true); return false; }
+        if ((_document == null ? _session.SaveExample(_example!) : _session.SaveDialogue(_document)) is { } problem) { Notice(problem, true); return false; }
         _stored = true;
         Refresh();
         RefreshGame();
@@ -218,7 +260,7 @@ internal sealed partial class GameEditorPage : UserControl
 
     private async void CheckGame(bool preview)
     {
-        if (_compare || _pointer != null || !CommitInputs()) return;
+        if (_document == null || _compare || _pointer != null || !CommitInputs()) return;
         if (Unsaved && (await Ask("게임에서 확인", "변경 사항을 저장하고 게임에서 확인할까요?", "저장 후 확인") != 1 || !Save())) return;
         if (preview)
         {
@@ -242,13 +284,13 @@ internal sealed partial class GameEditorPage : UserControl
             if (_pointer != null) Finish(false);
             else if (_sample.IsDropDownOpen || _aspect.IsDropDownOpen) return false;
             else if (_compare) ToggleCompare();
-            else if (_bottom.Box.IsFocused || _size.Box.IsFocused) { CancelInputs(); Focus(); }
+            else if (InputFocused) { CancelInputs(); Focus(); }
             else _back();
             return true;
         }
         if (modifiers != KeyModifiers.Control || _compare || _pointer != null) return false;
         if (key == Key.S) { Save(); return true; }
-        if (key is not (Key.Z or Key.Y) || _bottom.Box.IsFocused || _size.Box.IsFocused) return false;
+        if (key is not (Key.Z or Key.Y) || InputFocused) return false;
         History(key == Key.Z);
         return true;
     }
@@ -265,9 +307,15 @@ internal sealed partial class GameEditorPage : UserControl
 
     private async void Reset()
     {
+        if (DateMode)
+        {
+            Change(Values with { DateTop = null });
+            CancelInputs();
+            return;
+        }
         if (await Ask("대화 화면", "그림, 아래 여백, 본문 크기를 모두 기본값으로 복원할까요?", "복원") != 1) return;
         _imageError.IsVisible = false;
-        _draft.Change(new());
+        _draft.Change(Values with { Image = null, BrokenImage = null, Bottom = null, Size = null });
         CancelInputs();
     }
 

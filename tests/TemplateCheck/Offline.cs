@@ -43,7 +43,7 @@ internal static class Offline
                     File.Copy(package, Path.Combine(dir, Path.GetFileName(package)));
             }
             var session = new LauncherSession(paths, ToolsFile.Read(paths.ToolsFile), new FolderReleaseSource(feed),
-                new SystemProcessStarter(), new(0,8,2));
+                new SystemProcessStarter(), new(0,9,0));
             await session.RefreshAsync(default);
             foreach (var (tool, tag, _) in Editors)
             {

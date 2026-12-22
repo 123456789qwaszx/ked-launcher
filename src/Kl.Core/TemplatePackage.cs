@@ -28,7 +28,7 @@ public sealed record TemplateManifest(string Format, string TemplateId, string N
             !Label(m.Name) || !Label(m.Publisher) || !ToolVersion.TryParse(m.Version, out _) ||
             !ToolVersion.TryParse(m.MinimumLauncher, out var minimum) || !ToolVersion.TryParse(m.ProjectVersion + ".0", out _))
             throw new InvalidDataException("템플릿 형식·게임·플랫폼 또는 호환 세대가 맞지 않습니다. 지원하는 패키지를 선택하세요.");
-        if ((launcher == default ? new ToolVersion(0, 8, 2) : launcher) < minimum)
+        if ((launcher == default ? new ToolVersion(0, 9, 0) : launcher) < minimum)
             throw new InvalidDataException($"Launcher {minimum} 이상이 필요합니다. 먼저 업데이트하세요.");
         StoryName(m.Story);
         var features = m.Features.ToHashSet(StringComparer.Ordinal);

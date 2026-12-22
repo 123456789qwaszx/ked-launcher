@@ -99,14 +99,14 @@ public sealed partial class MainWindow
     {
         var open = Look.Paint(new Button { Content = "게임 템플릿" }, ButtonKind.Outline);
         open.Click += (_, _) => ManageTemplates();
-        var label = Look.Label("게임을 설치하거나 견본을 체험하고 내 작품을 만듭니다.", Look.Detail, Look.Soft);
+        var label = Look.Label("Classic과 Cycle의 화면을 편집해 보고, 설치한 게임으로 작품을 만듭니다.", Look.Detail, Look.Soft);
         label.TextWrapping = TextWrapping.Wrap;
         return ActionBar(label, open);
     }
 }
 
 // 설치 목록에서는 현재 작품을 바꾸지 않는다. 새 사본 만들기, 버전 전환, 제거는 별도 단계다.
-internal sealed class TemplateWindow : Window
+internal sealed partial class TemplateWindow : Window
 {
     protected override Type StyleKeyOverride => typeof(Window);
     private readonly LauncherSession _session;
@@ -154,7 +154,7 @@ internal sealed class TemplateWindow : Window
         _session = session;
         _project = forCurrent ? session.Project()?.Project : null;
         Title = "게임 템플릿";
-        Width = 680; Height = 660; MinWidth = 400; MinHeight = 420;
+        Width = 760; Height = 656; MinWidth = 400; MinHeight = 420;
         Background = Look.Body;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         _parent.Text = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
@@ -267,17 +267,16 @@ internal sealed class TemplateWindow : Window
         add.Children.Add(Row(folder, zip));
         add.Children.Add(Line(_repair == null ? "신뢰하는 제작자가 제공한 게임만 설치하세요." :
             "복구 중에는 같은 게임의 원래 버전만 설치할 수 있습니다.", Look.Dim));
-        if (entries.Count == 0 || _repair != null) _body.Children.Add(add);
-
         Control? focus = _repair == null ? null : folder;
-        if (entries.Count == 0 && _repair == null)
+        if (current == null && entries.Count == 0)
         {
-            var empty = new StackPanel { Margin = new Thickness(20, 24), Spacing = 9 };
-            empty.Children.Add(Line("아직 설치한 게임이 없습니다", Look.Text, 17, FontWeight.SemiBold));
-            empty.Children.Add(Line("게임 폴더나 ZIP을 가져오면 견본을 먼저 플레이하거나 편집할 작품을 만들 수 있습니다.", Look.Soft));
-            _body.Children.Add(Look.Frame(empty, Look.Panel));
+            _body.Children.Add(Examples(out var first));
+            focus = first;
+            add.Children.Insert(0, Line("게임 설치", Look.Text, 15, FontWeight.SemiBold));
+            add.Children.Add(Line("견본 플레이와 새 작품 만들기에는 Windows Player가 포함된 템플릿이 필요합니다.", Look.Soft));
         }
-        else if (entries.Count > 0)
+        if (entries.Count == 0 || _repair != null) _body.Children.Add(add);
+        if (entries.Count > 0)
         {
             var list = new StackPanel { Spacing = 10 };
             list.Children.Add(Line(pin == null ? "설치한 게임" : "설치한 버전", Look.Soft, 13, FontWeight.SemiBold));
@@ -287,6 +286,7 @@ internal sealed class TemplateWindow : Window
             }
             _body.Children.Add(list);
             if (_repair == null) _body.Children.Add(add);
+            if (current == null) _body.Children.Add(Examples(out _));
         }
         if (current == null)
             _body.Children.Add(Command("기존 Player로 만들기", ButtonKind.Link, () => { UseLegacy = true; Close(); }));

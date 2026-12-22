@@ -105,6 +105,8 @@ internal sealed class TemplateStore(LauncherPaths paths, ToolVersion launcher)
         }
         if (m.EditVersion == 0) return new(m, hash);
         var spec = DialogueData.Descriptor(stage ?? source, verify);
+        if ((spec.DateTop != null || spec.InitialRapport != null) && !m.Features.Contains("schedule"))
+            throw new InvalidDataException("일정 기능이 없는 템플릿에 날짜 또는 회차 규칙이 포함되어 있습니다.");
         return new(m, hash) { Dialogue = spec };
     }
 

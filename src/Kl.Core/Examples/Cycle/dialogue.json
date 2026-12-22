@@ -1,0 +1,12 @@
+{
+  "format": "ked-dialogue/1",
+  "bottom": { "default": 46, "min": 0, "max": 360 },
+  "size": { "default": 27, "min": 16, "max": 60 },
+  "ultrawide": true,
+  "background": "assets/backgrounds/library.png",
+  "portrait": "assets/portraits/seoha/a/01.png",
+  "speaker": "서하",
+  "sample": "그 책, 나도 찾고 있었는데. 혹시 같이 찾아볼래요? 짝이 되는 다른 한 권을요.",
+  "dateTop": { "default": 40, "min": 0, "max": 220, "apply": "immediate" },
+  "initialRapport": { "default": 0, "min": 0, "max": 2, "apply": "newGame" }
+}
