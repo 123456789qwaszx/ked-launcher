@@ -44,7 +44,7 @@ public sealed partial class LauncherSession
         try
         {
             string folder = _templates.Folder(id, version);
-            if (_player.Uses(folder) || _state.Projects.Any(root => PlayerLink.IsRunning(root) &&
+            if (_player.Uses(folder) || _samplePlayer.Uses(folder) || _state.Projects.Any(root => PlayerLink.IsRunning(root) &&
                 ReadEditableProject(root).Project is { } p && SelectedPlayer(p).Binding is { } b &&
                 b.TemplateId == id && b.Version == version))
                 return "이 판을 사용 중인 게임을 먼저 닫으세요.";
@@ -95,5 +95,40 @@ public sealed partial class LauncherSession
             return null;
         }
         catch (Exception e) when (CastingError(e)) { return e.Message; }
+    }
+
+    // 견본 체험은 최근 작품과 작업 사본을 변경하지 않는다.
+    private readonly PlayerLink _samplePlayer;
+    private string? _sampleFolder;
+
+    public PlayResult PlayTemplateSample(InstalledTemplate selected)
+    {
+        try
+        {
+            if (_sampleFolder != null && _samplePlayer.Busy(_sampleFolder))
+                return new(PlayOutcome.Failed, "먼저 실행 중인 견본 창을 닫으세요.");
+            ContentUnit.RejectLink(_paths.SamplesDirectory);
+            Directory.CreateDirectory(_paths.SamplesDirectory);
+            var copy = CreateTemplateCopy(selected, _paths.SamplesDirectory, "play-" + Guid.NewGuid().ToString("N"), true, true);
+            if (copy.Project is not { } project) return new(PlayOutcome.Failed, copy.Problem!);
+            _sampleFolder = project.Folder;
+            var target = TargetOf(project, true);
+            var result = target.Status.Problem is { } problem ? Blocked(target, problem) :
+                _samplePlayer.Title(project.Folder, target.Executable!, Track(project, target, selected.Manifest.Story, null));
+            _ = CleanSample(project.Folder, _samplePlayer.Owned(project.Folder));
+            return result;
+        }
+        catch (Exception e) when (CastingError(e)) { return new(PlayOutcome.Failed, e.Message); }
+    }
+
+    private static async Task CleanSample(string folder, IStartedProcess? process)
+    {
+        while (process is { HasExited: false }) await Task.Delay(500).ConfigureAwait(false);
+        try
+        {
+            ContentUnit.RejectLink(folder);
+            if (!PlayerLink.IsRunning(folder)) Directory.Delete(folder, recursive: true);
+        }
+        catch (Exception e) when (ContentError(e)) { /* 남아 있는 체험 사본을 다시 사용하지 않는다. */ }
     }
 }

@@ -140,6 +140,7 @@ public sealed partial class MainWindow
         header.Children.Add(actions);
         header.Children.Add(head.AddLine("프로젝트", Look.PageTitle, Look.Text, FontWeight.Bold));
         page.Children.Add(header);
+        page.Children.Add(TemplateOffer());
         page.Children.Add(Look.Label("폴더를 끌어 놓아 추가할 수 있습니다. 프로젝트 이름을 두 번 누르면 편집 화면이 열립니다.", Look.Detail, Look.Dim));
 
         // 견본은 처음 목록을 열 때도 찾을 수 있게 한다.
@@ -249,6 +250,7 @@ public sealed partial class MainWindow
         choices.Children.Add(Choice(view, 2, "견본 열기", "모래 시장 예제 살펴보기", Look.SampleIcon, OpenSample));
         choices.Children.Add(Choice(view, 4, "폴더 추가", "기존 프로젝트 불러오기", Look.FolderAddIcon, AddFolder));
         middle.Children.Add(choices);
+        middle.Children.Add(TemplateOffer());
 
         page.Children.Add(middle);
         return Page(page);

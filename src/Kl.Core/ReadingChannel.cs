@@ -8,9 +8,10 @@ using System.Text.Json;
 namespace Kl.Core;
 
 // 프로세스마다 임의의 세션을 하나 발급한다. 공유 요청 파일에는 요청 ID만 남긴다.
-internal sealed record ReadingRequest(string Id, string? Story, string? Line, string? Source);
+internal sealed record ReadingRequest(string Id, string? Story, string? Line, string? Source,
+    TemplateBinding? Binding = null, string? Intent = null, bool Replace = false);
 internal sealed record DisplayReport(int V, string Session, string Project, string? Request, long Revision,
-    string? Story, string? Line, string Mode, bool Editable, long Edit, string? Result);
+    string? Story, string? Line, string Mode, bool Editable, long Edit, string? Result, int? Pid = null);
 internal sealed record ReadingState(ReadingRequest Request, DisplayReport? Report, bool Pending, bool Connected);
 
 // Studio가 연 한 Player만 응답할 수 있다. 스레드는 화면과 파일을 만지지 않는다.
@@ -23,6 +24,11 @@ internal sealed class ReadingChannel : IDisposable
     private readonly string _project;
     private ReadingRequest _request;
     private DisplayReport? _latest;
+    private IStartedProcess? _process;
+    internal void Attach(IStartedProcess process)
+    {
+        lock (_gate) _process = process;
+    }
     private long _received;
     private string? _queued;
     private bool _pending, _ended;
@@ -65,6 +71,7 @@ internal sealed class ReadingChannel : IDisposable
     {
         lock (_gate)
         {
+            if (_request.Binding != null && !_request.Replace) return false;
             if (!Fresh || _pending || _latest is not { Editable: true, Mode: "play" or "preview" } report ||
                 _request.Id != request || report.Revision != revision || report.Edit != edit) return false;
             _queued = body;
@@ -78,12 +85,17 @@ internal sealed class ReadingChannel : IDisposable
     {
         lock (_gate)
         {
-            if (_ended || r.V != 1 || r.Session != _session || r.Project != _project ||
+            bool package = _request.Binding != null;
+            if (package && (_process == null || _process.HasExited || _process.Id <= 0 || r.Pid != _process.Id))
+                return new { };
+            if (_ended || r.V != (package ? 2 : 1) || r.Session != _session || r.Project != _project ||
                 r.Request != _request.Id || r.Revision < 1 || r.Edit < 0 ||
-                r.Mode is not ("idle" or "error" or "play" or "preview")) return new { };
+                r.Mode is not ("idle" or "error" or "play" or "preview") &&
+                !(package && (r.Mode == "home" && _request.Intent == "studioHome" ||
+                    r.Mode == "stand" && _request.Intent == "stand"))) return new { };
             if (r.Mode is "play" or "preview")
             {
-                if (_request.Story == null || r.Story != _request.Story || r.Line is not { Length: > 5 and <= 512 } ||
+                if (_request.Intent == "stand" || _request.Story == null || r.Story != _request.Story || r.Line is not { Length: > 5 and <= 512 } ||
                     !r.Line.StartsWith("line:", StringComparison.Ordinal) || r.Line.Any(char.IsControl) ||
                     (_request.Line == null ? r.Mode != "play" : r.Mode != "preview" || r.Line != _request.Line))
                     return new { };

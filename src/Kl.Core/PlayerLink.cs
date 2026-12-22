@@ -71,6 +71,7 @@ public sealed class PlayerLink(IProcessStarter starter)
     {
         if (!_started.TryGetValue(project, out var entry)) return false;
         if (!entry.Process.HasExited) return true;
+        if (Channel?.Folder == project) StopReading();
         _started.Remove(project);
         _preview.Remove(project);
         return false;
@@ -112,8 +113,21 @@ public sealed class PlayerLink(IProcessStarter starter)
 
     internal ReadingChannel? Channel { get; private set; }
 
+    private string? _lastRequest;
+
     internal void StopReading()
     {
+        if (Channel != null && _lastRequest != null)
+        {
+            try
+            {
+                string file = ContentUnit.Resolve(Channel.Folder, RequestFileName);
+                if (new FileInfo(file) is { Exists: true, Length: <= 8192 } && File.ReadAllText(file) == _lastRequest)
+                    File.Delete(file);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException) { }
+        }
+        _lastRequest = null;
         Channel?.Dispose();
         Channel = null;
     }
@@ -123,6 +137,13 @@ public sealed class PlayerLink(IProcessStarter starter)
 
     internal PlayResult StudioStory(string project, string story, string executable, ReadingRequest? reading)
         => Deliver(project, executable, ["--story", story], new { story }, story + "의 처음부터 튼다", true, reading: reading);
+
+    internal PlayResult GoToLine(string project, string line, string executable, ReadingRequest? reading)
+        => Deliver(project, executable, ["--line", line], new { line }, "줄 이동", true, reading: reading);
+
+    internal PlayResult Seek(string project, string line, long atUs, string executable, ReadingRequest? reading)
+        => Deliver(project, executable, ["--preview-line", line, "--at-us", atUs.ToString(System.Globalization.CultureInfo.InvariantCulture)],
+            new { previewLine = line, atUs }, "시간 미리보기", true, reading: reading);
 
     internal PlayResult PreviewLine(string project, string line, string executable, ReadingRequest? reading = null)
         => Deliver(project, executable, ["--preview-line", line], new { previewLine = line }, $"줄 미리보기 · {line}", true, reading: reading);
@@ -160,13 +181,21 @@ public sealed class PlayerLink(IProcessStarter starter)
                 {
                     var payload = JsonSerializer.SerializeToNode(request, Json)!;
                     var channel = Channel?.Folder == project ? Channel : null;
+                    if (reading?.Binding != null)
+                    {
+                        if (channel?.Read() is not { Connected: true, Report: not null } current || current.Request.Binding != reading.Binding)
+                            return new(PlayOutcome.Failed, "게임의 표시 응답과 작품을 확인하세요. 연결이 끊겼으면 게임을 닫고 다시 여세요.");
+                        payload["kedLaunch"] = reading.Intent;
+                    }
                     if (reading != null && channel != null) payload["studioRequest"] = reading.Id;
-                    File.WriteAllText(temp, payload.ToJsonString(Json) + "\n", Utf8);
+                    string body = payload.ToJsonString(Json) + "\n";
+                    File.WriteAllText(temp, body, Utf8);
                     if (expected.HasValue && File.GetLastWriteTimeUtc(path) != expected)
                         return new(PlayOutcome.Failed, "다른 요청이 있어 실시간 연결을 중단했습니다.");
                     if (pinned && (!Starting(project) || !IsRunning(project)))
                         return new(PlayOutcome.Failed, "실행 중인 Player가 종료되었습니다.");
                     File.Move(temp, path, overwrite: true);
+                    if (reading?.Binding != null) _lastRequest = body;
                     if (owner != null) _preview[project] = owner;
                     if (reading != null) channel?.Begin(reading);
                     else if (channel != null) StopReading();
@@ -212,7 +241,12 @@ public sealed class PlayerLink(IProcessStarter starter)
         if (reading != null)
         {
             try { Channel = new ReadingChannel(project, reading); }
-            catch (System.Net.Sockets.SocketException) { /* 확인 연결 없이 기존 방식으로 재생한다. */ }
+            catch (System.Net.Sockets.SocketException)
+            {
+                if (reading.Binding != null) return new(PlayOutcome.Failed, "게임 응답 연결을 열 수 없습니다.");
+            }
+            if (reading.Binding is { } b)
+                args = [.. GameStart.LaunchArguments(reading.Intent!, b.ProjectId, b.TargetId, b.TemplateId, b.Version, b.Story), .. args];
         }
         StartResult started = starter.StartStudioPlayer(
             executable,
@@ -227,6 +261,7 @@ public sealed class PlayerLink(IProcessStarter starter)
 
         if (started.Process != null)
         {
+            Channel?.Attach(started.Process);
             _started[project] = (started.Process, executable);
             if (owner != null) _preview[project] = owner;
         }

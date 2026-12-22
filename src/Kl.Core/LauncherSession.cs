@@ -52,6 +52,7 @@ public sealed partial class LauncherSession
         _installer = new ToolInstaller(source, paths);
         _runner = new ToolRunner(starter);
         _player = new PlayerLink(starter);
+        _samplePlayer = new PlayerLink(starter);
         _state = LauncherState.Load(paths.StateFile);
 
         WriteProblem = paths.WriteProblem();
@@ -510,14 +511,16 @@ public sealed partial class LauncherSession
         }
 
         var target = TargetOf(project, true);
-        if (target.Status.Problem is { } error) return Blocked(target, error);
-        if (_observe)
+        if (target.Status.Unavailable(PlayerFeature.Story) is { } error) return Blocked(target, error);
+        if (target.Binding != null && (story != target.Binding.Story || _state.SelectedStory(project.Folder) != story))
+            return Blocked(target, "템플릿에 고정한 이야기를 선택하세요.");
+        if (_observe || target.Binding != null)
         {
             try { StorySync.CheckCurrent(project.Folder, story); }
             catch (Exception e) when (ContentError(e)) { return new(PlayOutcome.Failed, e.Message); }
         }
         PlayResult result = _player.StudioStory(project.Folder, story, target.Executable!,
-            Track(project, target, story, null));
+            Track(project, target, story, null, "story"));
 
         if (result.Ok)
         {

@@ -44,6 +44,12 @@ public sealed partial class MainWindow
         };
         var toolbar = BuildStoryToolbar(bench);
         var page = new StackPanel { Spacing = Look.SectionGap };
+        page.Children.Add(TemplateOffer());
+#if !K05_MODULES
+        if (bench.Current != null && _session.PlaybackStatus(bench.Project).Package is { } game)
+            page.Children.Add(ActionBar(Look.Label(game.Label, Look.BodySize, Look.Text),
+                _workbenchHead.AddButton("게임 열기", () => SetStatus(_session.EnterGame().Note))));
+#endif
 #if K05_MODULES
         if (bench.Current != null)
         {
@@ -155,7 +161,7 @@ public sealed partial class MainWindow
             right.Children.Add(view.AddButton("새 이야기", () => PrepareTool(bench, writer, create: true)));
         PlayerMatch? match = _session.MatchPlayer(project);
         var choice = _session.SelectedPlayer(project);
-        bool automatic = choice.Template == null && choice.Problem == null;
+        bool automatic = choice.Binding == null && choice.Template == null && choice.Problem == null;
         bool external = automatic && _session.HasExternalPlayer;
         string player = external
             ? "외부 플레이어" + (project.Player is null ? "" : $" · 요구 {project.Player}")
@@ -285,8 +291,9 @@ public sealed partial class MainWindow
             AddIndependentActions(bench, current, actions);
         }
 
-        Button play = StoryAction("미리보기", bench.Play.CanPlay, primary: true);
-        ToolTip.SetTip(play, bench.Play.Sub);
+        var reason = _session!.PlaybackStatus(bench.Project).Unavailable(PlayerFeature.Story);
+        Button play = StoryAction("미리보기", bench.Play.CanPlay && reason == null, primary: true);
+        ToolTip.SetTip(play, reason ?? bench.Play.Sub);
         actions.Children.Add(_toolRow.Track("미리보기", play, () => PlayStory(bench, current)));
         var toolbar = ActionBar(target, actions);
         _toolRow.Root = toolbar;

@@ -37,6 +37,7 @@ internal sealed partial class CompanionWindow
             return read?.Problem is { } error ? new(empty, Look.Blocked, error)
                 : new(empty, TemplateWarning, "게임 구성에서 견본이나 기존 작품을 여세요.");
         var status = _session.PlaybackStatus(project);
+        if (status.Package is { } game) return new(game.Manifest.Name, Look.Ok, game.Label);
         var name = status.Template switch
         {
             { Id: PlayerTemplate.BuiltIn } => "정통 비주얼 노벨",

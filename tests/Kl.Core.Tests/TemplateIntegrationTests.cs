@@ -15,8 +15,8 @@ public sealed class TemplateIntegrationTests : IDisposable
     {
         paths = new(temp.Sub("launcher"));
         session = NewSession();
-        classic = Package("classic");
-        cycle = Package("cycle");
+        classic = TemplateFixture.Package(temp, "classic");
+        cycle = TemplateFixture.Package(temp, "cycle");
         File.WriteAllText(Path.Combine(temp.Sub("launcher/export"), "KedStart.exe"), "stub");
     }
 
@@ -24,29 +24,6 @@ public sealed class TemplateIntegrationTests : IDisposable
         new FolderReleaseSource(temp.Root), starter, new(0, 8, 2));
 
     public void Dispose() => temp.Dispose();
-
-    private string Package(string game)
-    {
-        string source = Path.Combine(TemplateContractTests.Fixtures, game);
-        string root = temp.Sub(game);
-        void Write(string relative, string value)
-        {
-            string file = Path.Combine(root, relative);
-            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-            File.WriteAllText(file, value);
-        }
-        File.Copy(Path.Combine(source, TemplateManifest.FileName), Path.Combine(root, TemplateManifest.FileName));
-        Write("Player/KedPlayer.exe", "test-player");
-        Write("Player/UnityPlayer.dll", "unity");
-        Write("Player/GameAssembly.dll", "il2cpp");
-        Write("Player/KedPlayer_Data/globalgamemanagers", game);
-        Write("Notices.txt", "Test only\n");
-        string content = Path.Combine(source, "content");
-        foreach (var file in Directory.GetFiles(content, "*", SearchOption.AllDirectories))
-        foreach (var prefix in new[] { "sample-project", "Starter" })
-            Write(prefix + "/" + Path.GetRelativePath(content, file), File.ReadAllText(file));
-        return root;
-    }
 
     private InstalledTemplate Install(string source)
     {
@@ -163,5 +140,182 @@ public sealed class TemplateIntegrationTests : IDisposable
         Assert.Equal(text, File.ReadAllText(Path.Combine(b.Folder, line)));
         Assert.Contains("반가워", File.ReadAllText(Path.Combine(c.Folder, line)));
         Assert.Equal(installed.Fingerprint, Install(classic).Fingerprint);
+    }
+
+    [Fact]
+    public void SameExeDifferentInstalledDataAndOnlyDeclaredOperations()
+    {
+        var a = Install(classic);
+        var b = Install(cycle);
+        var work = Create(a);
+        Assert.True(session.StartGame(work.Folder, "classic").Ok);
+        Assert.NotNull(session.RemoveTemplate(a.Manifest.TemplateId, "1.0.0"));
+        Assert.NotNull(session.ChangeTemplateVersion(work, session.SelectedPlayer(work), a));
+        Assert.False(session.StartGame(work.Folder, "classic").Ok);
+        Assert.Single(starter.Started);
+        starter.ExitsAtOnce = true;
+        Assert.False(session.GameRunning(work.Folder));
+        var other = Create(b, "다음 날");
+        Assert.False(session.Play("cycle").Ok);
+        Assert.False(session.PreviewLine(other.Folder, "cycle", "open").Ok);
+        Assert.False(session.GoToLine(other.Folder, "cycle", "open").Ok);
+        Assert.False(session.ShowStand(other.Folder, new("a",null,null,null,null)).Ok);
+        Assert.Single(starter.Started);
+        Assert.True(session.StartGame(other.Folder, "cycle").Ok);
+        Assert.Equal(2, starter.Started.Count);
+        Assert.All(starter.Arguments, args =>
+        {
+            Assert.Contains("studioHome", args);
+            Assert.DoesNotContain("--story", args);
+        });
+        Assert.Contains(a.Manifest.TemplateId, starter.Started[0].File);
+        Assert.Contains(b.Manifest.TemplateId, starter.Started[1].File);
+        Assert.Equal(Path.GetFileName(starter.Started[0].File), Path.GetFileName(starter.Started[1].File));
+        Assert.True(session.PlayTemplateSample(a).Ok);
+        Assert.Equal(other.Folder, session.Project()!.Project!.Folder);
+        Assert.False(Directory.Exists(starter.Arguments.Last()[1]));
+        File.AppendAllText(Path.Combine(starter.Started[1].Directory, "UnityPlayer.dll"), "X");
+        Assert.False(session.StartGame(other.Folder, "cycle").Ok);
+    }
+
+    [Theory]
+    [InlineData("stand", "--stand")]
+    [InlineData("previewLine", "--preview-line")]
+    [InlineData("seek", "--at-us")]
+    [InlineData("line", "--line")]
+    public void ExplicitIntentAndNoWriteToSave(string intent, string flag)
+    {
+        var work = Create(Install(classic));
+        string file = Path.Combine(work.Folder, "save.json");
+        File.WriteAllText(file, "untouched");
+        var result = intent switch
+        {
+            "stand" => session.ShowStand(work.Folder, new("a",null,null,null,null)),
+            "line" => session.GoToLine(work.Folder, "classic", "open"),
+            _ => session.PreviewLine(work.Folder, "classic", "open", intent == "seek" ? 123 : null)
+        };
+        Assert.True(result.Ok, result.Message);
+        var args = Assert.Single(starter.Arguments);
+        Assert.Contains(intent, args);
+        Assert.Contains(flag, args);
+        Assert.DoesNotContain("--story", args);
+        Assert.Equal("untouched", File.ReadAllText(file));
+        session.ObservePlayer(false);
+    }
+
+    [Fact]
+    public async Task HomeThenPreviewThenEditRequiresRealTicketPidLockAndRevision()
+    {
+        var project = Create(Install(classic));
+        string root = project.Folder;
+        Assert.True(session.StartGame(root, "classic").Ok);
+        var ticket = starter.StudioTicket!.Split(':');
+        string path = OperatingSystem.IsWindows() ? root.ToUpperInvariant() : root;
+        var home = new DisplayReport(2, ticket[1], CastingFile.Hash(System.Text.Encoding.UTF8.GetBytes(path)).ToUpperInvariant(),
+            ticket[2], 1, null, null, "home", false, 0, null, 1234);
+        using var locked = File.Open(Path.Combine(root, "player.lock"), FileMode.Create, FileAccess.Write, FileShare.None);
+        using var client = new System.Net.Sockets.TcpClient();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var token = timeout.Token;
+        await client.ConnectAsync(System.Net.IPAddress.Loopback, int.Parse(ticket[0]), token);
+        using var stream = client.GetStream();
+        async Task<string> Send(DisplayReport display)
+        {
+            byte[] body = JsonSerializer.SerializeToUtf8Bytes(display, JsonSerializerOptions.Web);
+            byte[] size = [(byte)(body.Length >> 8), (byte)body.Length];
+            await stream.WriteAsync(size, token);
+            await stream.WriteAsync(body, token);
+            await stream.ReadExactlyAsync(size, token);
+            var result = new byte[size[0] * 256 + size[1]];
+            await stream.ReadExactlyAsync(result, token);
+            return System.Text.Encoding.UTF8.GetString(result);
+        }
+        await Send(home with { Pid = 1235 });
+        Assert.False(session.PreviewLine(root, "classic", "open").Ok);
+        await Send(home);
+        Assert.Contains("홈 표시 확인", session.PositionLabel(GameState.Running).Label);
+        Assert.Equal(GameState.Running, session.EnterGame().State);
+        Assert.Single(starter.Started);
+        Assert.True(session.PreviewLine(root, "classic", "open").Ok);
+        Assert.False(session.PreviewLine(root, "classic", "open").Ok);
+        string file = Path.Combine(root, "player-request.json");
+        using var doc = JsonDocument.Parse(File.ReadAllBytes(file));
+        Assert.Equal("previewLine", doc.RootElement.GetProperty("kedLaunch").GetString());
+        var preview = home with { Revision = 2, Story = "classic", Mode = "preview", Line = "line:open", Editable = true,
+            Request = doc.RootElement.GetProperty("studioRequest").GetString() };
+        await Send(preview with { Request = ticket[2] });
+        Assert.Null(session.CurrentReading()!.Line);
+        await Send(preview);
+        var current = session.CurrentReading(true)!;
+        Assert.Equal("open", current.Line);
+        Assert.Null(session.TryDisplayText(current, "화면만 변경"));
+        Assert.Contains("text", await Send(preview));
+        await Send(preview with { Edit = 1, Result = "applied" });
+        Assert.Contains("원고 미저장", session.CurrentReading()!.Message);
+        await Send(preview with { Revision = 1 });
+        Assert.Equal(2, session.CurrentReading()!.Revision);
+        starter.ExitsAtOnce = true;
+        Assert.Equal(GameState.Unknown, session.InspectGame(root));
+        Assert.False(File.Exists(file));
+    }
+
+    [Theory]
+    [InlineData("classic")]
+    [InlineData("cycle")]
+    public void V01DistributionOpensHomeV02PreservesSaveIdentityAcrossEditions(string game)
+    {
+        var installed = Install(game == "cycle" ? cycle : classic);
+        var project = Create(installed);
+        string root = project.Folder;
+        var pin = session.SelectedPlayer(project).Binding!;
+        File.WriteAllText(Path.Combine(root, "player-request.json"), "private");
+        File.WriteAllText(Path.Combine(root, "save.json"), "private");
+        var images = Directory.CreateDirectory(Path.Combine(root, "game/theme/images"));
+        File.WriteAllBytes(Path.Combine(images.FullName, "box.png"), Convert.FromBase64String(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="));
+        var (review, problem) = session.ReviewDistribution(root, game);
+        Assert.Null(problem);
+        var editions = new HashSet<string>();
+        foreach (var title in new[] { "첫 배포", "두 번째" })
+        {
+            var zip = session.ExportDistribution(review!, temp.Root, title);
+            Assert.Null(zip.Problem);
+            string moved = temp.Sub("옮긴 " + title);
+            ZipFile.ExtractToDirectory(zip.File!, moved);
+            var start = GameStart.Prepare(moved);
+            Assert.Contains("distributionHome", start.ArgumentList);
+            Assert.DoesNotContain("--story", start.ArgumentList);
+            Assert.Contains(pin.ProjectId, start.ArgumentList);
+            Assert.Contains(pin.TargetId, start.ArgumentList);
+            Assert.Equal("1", start.Environment[GameStart.SkipRegistration]);
+            Assert.False(start.Environment.ContainsKey("KED_STUDIO_READING"));
+            Assert.Equal(game, File.ReadAllText(Path.Combine(start.WorkingDirectory, "KedPlayer_Data/globalgamemanagers")));
+            Assert.True(File.Exists(Path.Combine(moved, "Notices.txt")));
+            string content = start.ArgumentList[1];
+            Assert.True(editions.Add(Path.GetFileName(content)));
+            Assert.True(File.Exists(Path.Combine(content, "game/theme/images/box.png")));
+            Assert.DoesNotContain(temp.Root, File.ReadAllText(Path.Combine(moved, "start.json")));
+            Assert.Equal(start.ArgumentList.ToArray(), GameStart.Prepare(moved).ArgumentList.ToArray());
+            if (game == "cycle")
+            {
+                Assert.True(File.Exists(Path.Combine(content, "game/cycle/schedule.json")));
+                Assert.Equal(2, Directory.GetFiles(content, "*.progression.json", SearchOption.AllDirectories).Length);
+            }
+            Assert.DoesNotContain(Directory.GetFiles(moved, "*", SearchOption.AllDirectories),
+                file => Path.GetFileName(file) is "ked-player.json" or "player-request.json" or "save.json" or
+                    "ked-template.json" || file.Contains(".vnproject.") || file.Contains(".vnstory."));
+        }
+        byte[] previous = File.ReadAllBytes(Path.Combine(temp.Root, "첫 배포.zip"));
+        File.AppendAllText(Path.Combine(root, "game/story", game, "open.yarn"), "\n");
+        Assert.NotNull(session.ExportDistribution(review!, temp.Root, "변경됨").Problem);
+        Assert.False(File.Exists(Path.Combine(temp.Root, "변경됨.zip")));
+        Assert.NotNull(session.ExportDistribution(review!, temp.Root, "첫 배포").Problem);
+        Assert.Equal(previous, File.ReadAllBytes(Path.Combine(temp.Root, "첫 배포.zip")));
+        if (game == "cycle")
+        {
+            File.Delete(Path.Combine(root, "game/story/cycle/end.progression.json"));
+            Assert.NotNull(session.ReviewDistribution(root, game).Problem);
+            Assert.False(session.StartGame(root, game).Ok);
+        }
     }
 }

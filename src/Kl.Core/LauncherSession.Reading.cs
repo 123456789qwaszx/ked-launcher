@@ -17,13 +17,15 @@ public sealed partial class LauncherSession
         if (!enabled) _player.StopReading();
     }
 
-    private ReadingRequest? Track(ProjectView project, TargetPlayer target, string? story, string? line)
+    private ReadingRequest? Track(ProjectView project, TargetPlayer target, string? story, string? line, string intent = "studioHome")
     {
-        if (!_observe || target.Status.Template is not { Id: PlayerTemplate.BuiltIn, Version: "0.6.0" or "0.7.0" }) return null;
+        if (target.Binding == null && (!_observe || target.Status.Template is not
+            { Id: PlayerTemplate.BuiltIn, Version: "0.6.0" or "0.7.0" })) return null;
         string? source = null;
         try { if (story != null) source = SourceVersion(project.Folder, story); }
         catch (Exception e) when (ContentError(e)) { /* 원본을 확인하지 못해도 일반 실행은 허용한다. */ }
-        return new(Guid.NewGuid().ToString("N"), story, line, source);
+        return new(Guid.NewGuid().ToString("N"), story, line, source, target.Binding, intent,
+            target.Status.Package?.Manifest.Features.Contains("replaceText") == true);
     }
 
     // 줄 요청과 원고·재생본의 기준을 묶되 파일 이름, 경로, 원고는 전송하지 않는다.
@@ -78,6 +80,13 @@ public sealed partial class LauncherSession
         if (!current.Connected)
             return ("게임 실행 중 · 위치 응답 없음 · 스토리에서 직접 찾기", false);
         var report = current.Report;
+        if (current.Request.Binding != null)
+        {
+            if (report == null) return ("화면 표시 응답 대기 중", false);
+            if (report.Mode == "home") return ("게임 홈 표시 확인", false);
+            if (report.Mode == "stand") return ("인물 표시 확인", false);
+            if (report.Mode == "error") return ("게임이 요청을 거절했습니다", false);
+        }
         if (report?.Line == null || report.Mode is "idle" or "error" ||
             current.Request.Story is not { } story || _state.SelectedStory(channel.Folder) != story)
             return ("게임 실행 중 · 현재 대사 미확인", false);
@@ -97,7 +106,7 @@ public sealed partial class LauncherSession
         if (!PlayerLink.IsRunning(channel.Folder)) return Unknown("Player의 작품 잠금을 확인할 수 없습니다");
         if (state.Report == null) return Unknown("재생 요청을 보냈습니다 · 표시 위치 미확인");
         var report = state.Report;
-        if (report.Mode == "idle") return Unknown("현재 표시된 대사가 없습니다");
+        if (report.Mode is "idle" or "home" or "stand") return Unknown("현재 표시된 대사가 없습니다");
         if (report.Mode == "error") return Unknown("Player가 요청한 위치를 열지 못했습니다");
         if (_state.SelectedStory(channel.Folder) is { } selected && selected != request.Story)
             return Unknown("선택한 이야기와 재생 위치가 다릅니다");
@@ -111,7 +120,7 @@ public sealed partial class LauncherSession
             _ => ""
         };
         return new(request.Id, request.Story, report.Line![5..], report.Revision, report.Edit,
-            preview, report.Editable && !state.Pending, $"{label} · {report.Line[5..]}{suffix}");
+            preview, report.Editable && (request.Binding == null || request.Replace) && !state.Pending, $"{label} · {report.Line[5..]}{suffix}");
     }
 
     public string? TryDisplayText(PlayerReading expected, string body)

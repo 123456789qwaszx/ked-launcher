@@ -107,29 +107,51 @@ public sealed partial class LauncherSession
             return new(PlayOutcome.Failed, "작품과 재생할 이야기를 다시 확인하세요.");
         var target = TargetOf(project, true);
         if (target.Status.Problem is { } error) return Blocked(target, error);
-        try { StorySync.CheckCurrent(folder, story); }
-        catch (Exception e) when (ContentError(e)) { return new(PlayOutcome.Failed, e.Message); }
+        try
+        {
+            StorySync.CheckCurrent(folder, story);
+            if (target.Status.Package is { } package)
+            {
+                if (story != package.Manifest.Story) return Blocked(target, "템플릿에 고정한 이야기를 선택하세요.");
+                var data = new DistributionStory(folder, story);
+                data.Inspect(false);
+                TemplateContent.Extra(folder, package.Manifest, data);
+            }
+        }
+        catch (Exception e) when (CastingError(e)) { return new(PlayOutcome.Failed, e.Message); }
         var result = _player.Title(folder, target.Executable!, Track(project, target, story, null));
         if (!result.Ok) return result;
         _state.RecordUse(folder, Now);
         return result with { Message = "별도 게임 창에서 시작하세요. 스토리 탭으로 바로 이동할 수도 있습니다." };
     }
 
-    public PlayResult PreviewLine(string folder, string story, string id)
+    public PlayResult PreviewLine(string folder, string story, string id, long? atUs = null) =>
+        SendLine(folder, story, id, atUs == null ? PlayerFeature.PreviewLine : PlayerFeature.Seek, atUs);
+
+    public PlayResult GoToLine(string folder, string story, string id) =>
+        SendLine(folder, story, id, PlayerFeature.Line, null);
+
+    private PlayResult SendLine(string folder, string story, string id, PlayerFeature feature, long? atUs)
     {
         if (Project()?.Project is not { } project || project.Folder != folder ||
             !project.Stories.Any(s => s.Name == story && s.HasGame))
             return new(PlayOutcome.Failed, "작품과 이야기의 재생 데이터를 다시 확인하세요.");
         var target = TargetOf(project, true);
-        if (target.Status.Unavailable(PlayerFeature.PreviewLine) is { } reason) return Blocked(target, reason);
+        if (atUs < 0 || target.Binding is { } binding && (binding.Story != story || _state.SelectedStory(folder) != story))
+            return Blocked(target, "선택한 이야기와 미리보기 시간을 확인하세요.");
+        if (target.Status.Unavailable(feature) is { } reason) return Blocked(target, reason);
         try
         {
             StorySync.CheckCurrent(folder, story);
             string raw = id.StartsWith("line:", StringComparison.Ordinal) ? id[5..] : id;
             if (string.IsNullOrWhiteSpace(raw) || !DistributionStory.HasUniqueLine(project, story, raw))
                 return new(PlayOutcome.Failed, "선택한 줄을 재생본에서 한 곳으로 확인할 수 없습니다. 대본 합성 상태를 확인하세요.");
-            return _player.PreviewLine(project.Folder, "line:" + raw, target.Executable!,
-                Track(project, target, story, "line:" + raw));
+            string line = "line:" + raw;
+            if (feature == PlayerFeature.Line)
+                return _player.GoToLine(folder, line, target.Executable!, Track(project, target, story, null, "line"));
+            if (atUs is { } time)
+                return _player.Seek(folder, line, time, target.Executable!, Track(project, target, story, line, "seek"));
+            return _player.PreviewLine(folder, line, target.Executable!, Track(project, target, story, line, "previewLine"));
         }
         catch (Exception e) when (ContentError(e)) { return new(PlayOutcome.Failed, e.Message); }
     }
@@ -141,6 +163,6 @@ public sealed partial class LauncherSession
         var target = TargetOf(project, true);
         if (target.Status.Unavailable(PlayerFeature.Stand) is { } reason) return Blocked(target, reason);
         return _player.ShowStand(project.Folder, figure, target.Executable!, expected,
-            Track(project, target, null, null));
+            Track(project, target, null, null, "stand"));
     }
 }

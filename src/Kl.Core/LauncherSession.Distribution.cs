@@ -20,7 +20,8 @@ public sealed partial class LauncherSession
         digest.Equals("dbccfa3faae05fe53fe7feb6381f8fb58e00e424707dba0624b6cfd97c404053", StringComparison.OrdinalIgnoreCase);
 
     private sealed record ExportFile(string Source, string Name, string Hash, long Size);
-    private sealed record ExportPlan(DistributionReview Review, PlayerTemplate Player, string Run, ExportFile[] Files);
+    private sealed record ExportPlan(DistributionReview Review, string ProjectVersion, string Run, ExportFile[] Files,
+        TemplateBinding? Binding);
 
     public (DistributionReview? Review, string? Problem) ReviewDistribution(string project, string story, bool allAssets = false)
     {
@@ -61,14 +62,24 @@ public sealed partial class LauncherSession
 
         var target = TargetOf(view, true);
         if (target.Status.Problem != null) throw new InvalidDataException(target.Status.Problem);
-        var player = target.Status.Template ??
+        var player = target.Status.Template;
+        var package = target.Status.Package;
+        if (player == null && package == null)
             throw new InvalidDataException("도구 관리에서 Player를 설치하거나 프로젝트 편집 화면에서 외부 Player를 선택하세요.");
+        if (package != null)
+        {
+            if (target.Binding?.Story != story)
+                throw new InvalidDataException("템플릿의 배포 대상 이야기를 선택하세요.");
+            TemplateContent.Extra(project, package.Manifest, data);
+        }
         var executable = target.Executable!;
-        if (DistributionCommands.Check(player, data.Commands) is { } warning) data.Warnings.Add(warning);
+        if (player != null && DistributionCommands.Check(player, data.Commands) is { } warning) data.Warnings.Add(warning);
         string playerFolder = Path.GetDirectoryName(executable)!;
         string run = Path.GetFileName(executable);
-        string[] runtime = RuntimeFiles(playerFolder, run, player, data.Warnings);
-        string credits = DistributionCredits(view, story, player, data, sources);
+        string[] runtime = package == null ? RuntimeFiles(playerFolder, run, player!, data.Warnings) :
+            [.. package.Manifest.Files.Where(f => f.Path.StartsWith("Player/", StringComparison.Ordinal)).Select(f => f.Path[7..])];
+        string label = package?.Label ?? player!.Label;
+        string credits = DistributionCredits(view, story, label, player, data, sources);
         var files = new List<ExportFile>();
         void Include(string root, string relative, string name)
         {
@@ -83,10 +94,17 @@ public sealed partial class LauncherSession
         }
         Include(_paths.Root, "export/KedStart.exe", "start.exe");
         foreach (string relative in runtime) Include(playerFolder, relative, "Player/" + relative);
+        if (package != null)
+        {
+            Include(Path.GetDirectoryName(playerFolder)!, "Notices.txt", "Notices.txt");
+            var digests = package.Manifest.Files.ToDictionary(f => f.Path, f => f.Sha256);
+            if (files.Any(f => f.Name != "start.exe" && digests[f.Name] != f.Hash))
+                throw new InvalidDataException("검사하는 동안 템플릿 파일이 바뀌었습니다.");
+        }
         foreach (string relative in data.Files) Include(project, relative, "Content/" + relative);
         if (files.Select(f => f.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != files.Count)
             throw new InvalidDataException("Windows에서 이름이 겹치는 파일이 있습니다.");
-        if (player.ExeSha256 != null && files.Single(f => f.Name == "Player/" + run).Hash != player.ExeSha256)
+        if (player?.ExeSha256 != null && files.Single(f => f.Name == "Player/" + run).Hash != player.ExeSha256)
             throw new InvalidDataException("Player가 바뀌었습니다.");
         if (files.Any(f => ChangesPlayerRegistration(f.Name, f.Hash)))
             data.Warnings.Add("Player 0.6.0 · 수신자 PC의 공용 Player 경로가 바뀔 수 있습니다. 배포 전 등록 생략을 지원하는 빌드로 교체하세요.");
@@ -103,9 +121,9 @@ public sealed partial class LauncherSession
             credits,
             data.Warnings
         }));
-        var review = new DistributionReview(project, story, allAssets, view.Name, player.Label,
+        var review = new DistributionReview(project, story, allAssets, view.Name, label,
             data.Episodes, data.Lines, files.Sum(f => f.Size), [.. data.Files], runtime, credits, [.. data.Warnings], revision);
-        return new(review, player, run, [.. files]);
+        return new(review, package?.Manifest.ProjectVersion ?? player!.ProjectVersion, run, [.. files], target.Binding);
     }
 
     private static string[] RuntimeFiles(string folder, string run, PlayerTemplate player, SortedSet<string> warnings, bool requiredOnly = false)
@@ -154,18 +172,22 @@ public sealed partial class LauncherSession
         return [.. files];
     }
 
-    private static string DistributionCredits(ProjectView project, string story, PlayerTemplate player,
+    private static string DistributionCredits(ProjectView project, string story, string label, PlayerTemplate? player,
         DistributionStory data, ProjectSource[] sources)
     {
-        var targets = new SortedSet<string>(StringComparer.Ordinal) { "stories/" + story, player.Unit.Target };
+        var targets = new SortedSet<string>(StringComparer.Ordinal) { "stories/" + story };
+        if (player != null) targets.Add(player.Unit.Target);
         foreach (string file in data.Files)
         {
             if (file.StartsWith("assets/portraits/", StringComparison.Ordinal)) targets.Add(string.Join('/', file.Split('/').Take(3)));
+            else if (file.StartsWith("game/ui/", StringComparison.Ordinal) || file.StartsWith("game/theme/", StringComparison.Ordinal))
+                targets.Add(file);
             else if (file.StartsWith("assets/", StringComparison.Ordinal) || file.EndsWith("motions.json", StringComparison.Ordinal)
                 || file == "game/emojis.json") targets.Add(file);
         }
         StringBuilder text = new();
-        text.AppendLine(project.Name).AppendLine($"이야기 · {story}").AppendLine($"Player · {player.Label}");
+        text.AppendLine(project.Name).AppendLine($"이야기 · {story}").AppendLine($"Player · {label}");
+        if (player == null) text.AppendLine("게임 이용 조건 · Notices.txt");
         foreach (var target in targets)
         {
             var credit = sources.FirstOrDefault(c => c.Target == target);
@@ -224,19 +246,21 @@ public sealed partial class LauncherSession
                     using var stream = zip.CreateEntry(name).Open();
                     stream.Write(bytes);
                 }
-                Add(GameStart.FileName, JsonSerializer.SerializeToUtf8Bytes(new
+                var start = new Dictionary<string, object>
                 {
-                    format = GameStart.Format,
-                    edition,
-                    player = plan.Run,
-                    story = reviewed.Story,
-                    sha256 = plan.Files.Single(f => f.Name == "Player/" + plan.Run).Hash
-                }));
+                    ["format"] = plan.Binding == null ? GameStart.Format : GameStart.HomeFormat,
+                    ["edition"] = edition,
+                    ["player"] = plan.Run,
+                    ["story"] = reviewed.Story,
+                    ["sha256"] = plan.Files.Single(f => f.Name == "Player/" + plan.Run).Hash
+                };
+                if (plan.Binding != null) start["binding"] = plan.Binding;
+                Add(GameStart.FileName, JsonSerializer.SerializeToUtf8Bytes(start, PlayerTemplate.Json));
                 Add(content + KedProject.FileName, JsonSerializer.SerializeToUtf8Bytes(new
                 {
                     format = "ked-project/1",
                     name = title,
-                    player = plan.Player.ProjectVersion
+                    player = plan.ProjectVersion
                 }));
                 string credits = title + plan.Review.Credits[plan.Review.Title.Length..];
                 Add("Credits.txt", Encoding.UTF8.GetBytes(credits));

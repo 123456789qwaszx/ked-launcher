@@ -232,6 +232,7 @@ internal sealed class FakeStarter : IProcessStarter
 
     private sealed class FakeProcess(FakeStarter starter) : IStartedProcess
     {
+        public int Id => 1234;
         public bool HasExited => starter.ExitsAtOnce;
     }
 }
@@ -251,5 +252,31 @@ internal static class StarterFixture
         Directory.CreateDirectory(Path.Combine(assets, "audio"));
         File.WriteAllBytes(Path.Combine(assets, "audio/bazaar_theme.wav"), [.. "RIFF0000WAVE"u8, .. new byte[32]]);
         return assets;
+    }
+}
+
+internal static class TemplateFixture
+{
+    internal static string Package(TempFolder temp, string game)
+    {
+        string source = Path.Combine(AppContext.BaseDirectory, "templates", game);
+        string root = temp.Sub(game);
+        void Write(string relative, string value)
+        {
+            string file = Path.Combine(root, relative);
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            File.WriteAllText(file, value);
+        }
+        File.Copy(Path.Combine(source, "ked-template.json"), Path.Combine(root, "ked-template.json"));
+        Write("Player/KedPlayer.exe", "test-player");
+        Write("Player/UnityPlayer.dll", "unity");
+        Write("Player/GameAssembly.dll", "il2cpp");
+        Write("Player/KedPlayer_Data/globalgamemanagers", game);
+        Write("Notices.txt", "Test only\n");
+        string content = Path.Combine(source, "content");
+        foreach (var file in Directory.GetFiles(content, "*", SearchOption.AllDirectories))
+        foreach (var prefix in new[] { "sample-project", "Starter" })
+            Write(prefix + "/" + Path.GetRelativePath(content, file), File.ReadAllText(file));
+        return root;
     }
 }

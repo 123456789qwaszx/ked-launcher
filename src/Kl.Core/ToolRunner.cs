@@ -6,6 +6,7 @@ namespace Kl.Core;
 public interface IStartedProcess
 {
     bool HasExited { get; }
+    int Id => 0;
     bool ShowWindow() => false;
     nint Handle => 0;
     bool RequestClose() => false;
@@ -149,6 +150,7 @@ public sealed class SystemProcessStarter : IProcessStarter
 
     private sealed class Started(Process process) : IStartedProcess
     {
+        public int Id => process.Id;
         [System.Runtime.InteropServices.DllImport("user32.dll")]
         private static extern bool SetForegroundWindow(nint window);
         [System.Runtime.InteropServices.DllImport("user32.dll")]
