@@ -9,7 +9,8 @@ namespace Kl.Core;
 
 // 프로세스마다 임의의 세션을 하나 발급한다. 공유 요청 파일에는 요청 ID만 남긴다.
 internal sealed record ReadingRequest(string Id, string? Story, string? Line, string? Source,
-    TemplateBinding? Binding = null, string? Intent = null, bool Replace = false, Action<DialogueResult>? OnDialogue = null);
+    TemplateBinding? Binding = null, string? Intent = null, bool Replace = false, Action<DialogueResult>? OnDialogue = null,
+    string? FromHome = null);
 internal sealed record DisplayReport(int V, string Session, string Project, string? Request, long Revision,
     string? Story, string? Line, string Mode, bool Editable, long Edit, string? Result, int? Pid = null, SceneFrame? Scene = null,
     DialogueResult? Design = null);
@@ -58,6 +59,19 @@ internal sealed class ReadingChannel : IDisposable
             _latest = null;
             _queued = null;
             _pending = false;
+        }
+    }
+
+    // 홈을 떠난 사이의 재생 요청을 차단하고 파일 게시와 요청 전환 사이에 도착한 보고를 놓치지 않는다.
+    internal bool PublishFromHome(ReadingRequest next, Action publish)
+    {
+        lock (_gate)
+        {
+            if (!Fresh || _latest?.Mode != "home" || _request.Id != next.FromHome ||
+                _request.Binding != next.Binding || _process is not { HasExited: false }) return false;
+            publish();
+            Begin(next);
+            return true;
         }
     }
 

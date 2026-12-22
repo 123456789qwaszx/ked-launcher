@@ -13,14 +13,16 @@ public sealed record DialogueResult(string Screen, string Digest, string State, 
 
 public sealed class DialogueDocument
 {
-    internal DialogueDocument(ProjectView project, TemplateBinding binding, DialogueDesign design, DialogueData data)
+    internal DialogueDocument(ProjectView project, TemplateBinding binding, DialogueDesign design, DialogueData data, bool previewSupported)
     {
         Project = project;
         Binding = binding;
         Draft = new(design, data.Values);
         Data = data;
+        PreviewSupported = previewSupported;
     }
 
+    public bool PreviewSupported { get; }
     internal ProjectView Project { get; }
     internal TemplateBinding Binding { get; }
     internal DialogueData Data { get; set; }
@@ -67,8 +69,8 @@ public sealed partial class LauncherSession
                 DialoguePicture.Read(ContentUnit.Resolve(dir, DialogueData.FrameFile)),
                 DialoguePicture.Read(ContentUnit.Resolve(dir, DialogueData.PlateFile)),
                 Preview(spec.Background), Preview(spec.Portrait));
-            var data = DialogueData.Read(project.Folder, spec);
-            return (new(project, binding, design, data), null);
+            var data = DialogueData.Read(project.Folder, spec, forEditing: true);
+            return (new(project, binding, design, data, game.Manifest.Features.Contains("previewLine")), null);
         }
         catch (Exception e) when (CastingError(e)) { return (null, "게임 구성 확인 필요 · " + e.Message); }
     }
@@ -90,31 +92,32 @@ public sealed partial class LauncherSession
         {
             var package = Pinned(doc.Project, doc.Binding);
             if (package.Dialogue != doc.Draft.Design.Spec) return "대화 화면 명세가 변경되었습니다.";
-            var before = DialogueData.Read(doc.Project.Folder, package.Dialogue);
+            var before = DialogueData.Read(doc.Project.Folder, package.Dialogue, forEditing: true);
+            if (doc.Draft.Current.BrokenImage != null) return "손상된 대화창 그림을 교체하거나 기본값으로 복원하세요.";
             if (before.Hash != doc.Data.Hash) return "작품 설정이 외부에서 바뀌었습니다. 다시 열어 확인하세요.";
-            if (doc.Draft.Dirty) doc.Data = before.Write(doc.Project.Folder, doc.Draft.Current);
+            if (doc.Draft.Dirty) doc.Data = doc.Data.Write(doc.Project.Folder, doc.Draft.Current);
             doc.Draft.MarkSaved();
             return null;
         }
         catch (Exception e) when (CastingError(e)) { return "게임 구성 저장 실패 · " + e.Message; }
     }
 
-    private readonly ConcurrentDictionary<(TemplateBinding, string), DialogueResult> _results = new();
+    private sealed record DialogueReceipt(string? Request, DialogueResult Report);
+    private readonly ConcurrentDictionary<(TemplateBinding, string), DialogueReceipt> _results = new();
     private string FeedbackFile(TemplateBinding pin, string digest) => ContentUnit.Resolve(_paths.Root,
         $"cache/dialogue/{pin.ProjectId}/{pin.TargetId}/{pin.Fingerprint}/{digest}.json");
 
     // 표시 완료는 현재 실행에서 확인한다. 거절 결과는 작품 밖에 남겨 재시작 후 같은 수정본을 보호한다.
-    private void ReportDialogue(string folder, TemplateBinding pin, DialogueResult result)
+    private void ReportDialogue(string folder, TemplateBinding pin, string request, DialogueResult result)
     {
         var key = (pin, result.Digest);
-        if (_results.TryGetValue(key, out var previous) && (previous == result || result.State == "pending")) return;
+        if (result.State == "pending") return;
+        if (_results.TryGetValue(key, out var previous) && previous.Request == request && previous.Report == result) return;
         if (!PlayerLink.IsRunning(folder)) return;
         try
         {
-            var config = ContentUnit.Resolve(folder, DialogueData.FileName);
-            if (File.Exists(config) && new FileInfo(config).Length > 65536) return;
-            if ((CastingBatch.Fingerprint(config) ?? CastingFile.Hash([])) != result.Digest) return;
-            _results[key] = result;
+            if (!MatchesDialogue(folder, pin, result.Digest)) return;
+            _results[key] = new(request, result);
             var file = FeedbackFile(pin, result.Digest);
             if (result.State == "displayed") File.Delete(file);
             if (result.State != "rejected") return;
@@ -128,19 +131,24 @@ public sealed partial class LauncherSession
 
     private DialogueResult? Feedback(TemplateBinding binding, string digest)
     {
-        if (_results.TryGetValue((binding, digest), out var result) && result.State != "pending") return result;
+        if (_results.TryGetValue((binding, digest), out var receipt)) return receipt.Report;
         var file = FeedbackFile(binding, digest);
-        if (!File.Exists(file)) return result;
+        if (!File.Exists(file)) return null;
         if (new FileInfo(file).Length > 4096) throw new InvalidDataException("게임 구성 확인 기록이 손상되었습니다.");
         var saved = JsonSerializer.Deserialize<DialogueResult>(File.ReadAllBytes(file), PlayerTemplate.Json);
         if (saved is not { State: "rejected" } || !saved.Valid() || saved.Digest != digest)
             throw new InvalidDataException("게임 구성 확인 기록이 손상되었습니다.");
-        return _results[(binding, digest)] = saved;
+        return _results.GetOrAdd((binding, digest), new DialogueReceipt(null, saved)).Report;
     }
 
-    public DialogueResult? DialogueStatus(DialogueDocument doc)
+    private static bool MatchesDialogue(string root, TemplateBinding pin, string digest)
     {
-        try { return Feedback(doc.Binding, doc.Revision); }
-        catch (Exception e) when (ContentError(e)) { return null; }
+        if (!CheckTemplateMarker(root)) return false;
+        var file = ContentUnit.Resolve(root, SelectionFile);
+        if (new FileInfo(file) is not { Exists: true, Length: <= PlayerTemplate.Limit }) return false;
+        return TemplateBinding.Read(File.ReadAllBytes(file)) == pin &&
+            (DialogueData.CurrentHash(root) ?? CastingFile.Hash([])) == digest;
     }
+
+    public DialogueResult? DialogueStatus(DialogueDocument doc) => InspectDialogue(doc).Result;
 }

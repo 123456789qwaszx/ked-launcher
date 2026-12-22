@@ -194,11 +194,19 @@ public sealed class PlayerLink(IProcessStarter starter)
                         return new(PlayOutcome.Failed, "다른 요청이 있어 실시간 연결을 중단했습니다.");
                     if (pinned && (!Starting(project) || !IsRunning(project)))
                         return new(PlayOutcome.Failed, "실행 중인 Player가 종료되었습니다.");
-                    File.Move(temp, path, overwrite: true);
+                    if (reading?.FromHome != null)
+                    {
+                        if (channel?.PublishFromHome(reading, () => File.Move(temp, path, overwrite: true)) != true)
+                            return new(PlayOutcome.Failed, "게임 홈을 떠나 미리보기를 취소했습니다.");
+                    }
+                    else
+                    {
+                        File.Move(temp, path, overwrite: true);
+                        if (reading != null) channel?.Begin(reading);
+                        else if (channel != null) StopReading();
+                    }
                     if (reading?.Binding != null) _lastRequest = body;
                     if (owner != null) _preview[project] = owner;
-                    if (reading != null) channel?.Begin(reading);
-                    else if (channel != null) StopReading();
                 }
                 finally { File.Delete(temp); }
             }
@@ -210,7 +218,7 @@ public sealed class PlayerLink(IProcessStarter starter)
             return new PlayResult(PlayOutcome.Requested, reading == null ? $"플레이어에 보냈다 — {message}" : "재생 요청을 보냈습니다.");
         }
 
-        if (expected.HasValue) return new(PlayOutcome.Failed, "Player 연결이 종료되었습니다.");
+        if (expected.HasValue || reading?.FromHome != null) return new(PlayOutcome.Failed, "Player 연결이 종료되었습니다.");
         if (Starting(project))
         {
             return new PlayResult(

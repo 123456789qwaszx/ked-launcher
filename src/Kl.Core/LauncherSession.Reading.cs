@@ -28,10 +28,11 @@ public sealed partial class LauncherSession
         string? source = null;
         try { if (story != null) source = SourceVersion(project.Folder, story); }
         catch (Exception e) when (ContentError(e)) { /* 원본을 확인하지 못해도 일반 실행은 허용한다. */ }
-        return new(Guid.NewGuid().ToString("N"), story, line, source, target.Binding, intent,
+        string id = Guid.NewGuid().ToString("N");
+        return new(id, story, line, source, target.Binding, intent,
             target.Status.Package?.Manifest.Features.Contains("replaceText") == true,
             target.Binding is { } binding && target.Status.Package?.Dialogue != null
-                ? report => ReportDialogue(project.Folder, binding, report) : null);
+                ? report => ReportDialogue(project.Folder, binding, id, report) : null);
     }
 
     // 줄 요청과 원고·재생본의 기준을 묶되 파일 이름, 경로, 원고는 전송하지 않는다.

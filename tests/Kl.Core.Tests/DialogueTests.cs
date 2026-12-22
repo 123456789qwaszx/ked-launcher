@@ -85,6 +85,63 @@ public sealed partial class TemplateIntegrationTests
     }
 
     [Theory]
+    [InlineData("replace")]
+    [InlineData("repair")]
+    [InlineData("reset")]
+    public void DialogueReopensDamagedImageOnlyForReplacementOrReset(string action)
+    {
+        TemplateFixture.EnableEditor(classic);
+        var project = Create(Install(classic));
+        var pin = session.SelectedPlayer(project);
+        var doc = session.OpenDialogue(project, pin).Document!;
+        var picture = DialoguePicture.Read(Picture("all"));
+        doc.Draft.Change(new(picture, 104, 36));
+        Assert.Null(session.SaveDialogue(doc));
+        var config = Path.Combine(project.Folder, DialogueData.FileName);
+        var saved = File.ReadAllBytes(config);
+        var damaged = Path.Combine(project.Folder, DialogueData.ImagePath(picture.Hash));
+        File.WriteAllBytes(damaged, File.ReadAllBytes(Picture("reject")));
+        Assert.NotNull(session.ReviewDistribution(project.Folder, "classic").Problem);
+        doc = session.OpenDialogue(project, pin).Document!;
+        Assert.Equal(Path.GetFileName(damaged), doc.Draft.Current.BrokenImage);
+        doc.Draft.Change(doc.Draft.Current with { Size = 31 });
+        Assert.NotNull(session.SaveDialogue(doc));
+        Assert.Equal(saved, File.ReadAllBytes(config));
+        Assert.Equal(GameState.Closed, session.CheckInGame(doc).State);
+        Assert.Empty(starter.Started);
+        doc.Draft.Undo();
+        var replacement = action switch { "replace" => doc.Draft.Design.Plate, "repair" => picture, _ => null };
+        doc.Draft.Change(doc.Draft.Current with { Image = replacement, BrokenImage = null });
+        Assert.Null(session.SaveDialogue(doc));
+        var check = DialogueData.Read(project.Folder, doc.Draft.Design.Spec);
+        Assert.Equal(replacement?.Hash, check.Values.Image?.Hash);
+        Assert.Equal(104, check.Values.Bottom);
+        Assert.Equal(36, check.Values.Size);
+        Assert.Equal(File.ReadAllBytes(Picture(action == "repair" ? "all" : "reject")), File.ReadAllBytes(damaged));
+        Assert.Null(session.ReviewDistribution(project.Folder, "classic").Problem);
+    }
+
+    [Fact]
+    public void DialoguePreviewSkipsCaptionsAndChoicesAndPrefersSpokenLines()
+    {
+        var project = Create(Install(classic));
+        var file = Path.Combine(project.Folder, "game/story/classic/open.yarn");
+        File.WriteAllText(file, """
+            시작 #line:caption #caption
+            -> 선택 #line:choice
+            <<jump Next>> #line:jump
+            // 주석 #line:comment
+            독백 #line:alone
+            마루: 안녕! #line:greeting
+            """);
+        Assert.Equal("greeting", DistributionStory.DialogueExample(project.Folder, "classic"));
+        File.WriteAllText(file, "독백 #line:alone");
+        Assert.Equal("alone", DistributionStory.DialogueExample(project.Folder, "classic"));
+        File.WriteAllText(file, "제목 #caption #line:caption");
+        Assert.Null(DistributionStory.DialogueExample(project.Folder, "classic"));
+    }
+
+    [Theory]
     [InlineData("""{"formatVersion":1,"dialogue":{"image":"../box.png"}}""")]
     [InlineData("""{"formatVersion":1,"dialogue":{"size":32,"size":42}}""")]
     [InlineData("""{"formatVersion":1,"dialogue":{"bottom":361}}""")]

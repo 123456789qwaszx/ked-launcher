@@ -12,6 +12,7 @@ internal sealed record DialogueData(JsonObject Root, DialogueValues Values, stri
     internal const string FileName = "game/ui/overrides.json";
     internal static string ImagePath(string hash) => $"game/ui/images/{hash}.png";
     internal string Revision => Hash ?? CastingFile.Hash([]);
+    private string? DamagedHash { get; init; }
 
     private static byte[] Bytes(string file)
     {
@@ -53,7 +54,13 @@ internal sealed record DialogueData(JsonObject Root, DialogueValues Values, stri
         }
     }
 
-    internal static DialogueData Read(string root, DialogueSpec spec)
+    internal static string? CurrentHash(string root)
+    {
+        var file = ContentUnit.Resolve(root, FileName);
+        return Path.Exists(file) ? CastingFile.Hash(Bytes(file)) : null;
+    }
+
+    internal static DialogueData Read(string root, DialogueSpec spec, bool forEditing = false)
     {
         var path = ContentUnit.Resolve(root, FileName);
         if (!Path.Exists(path)) return new(new JsonObject { ["formatVersion"] = 1, ["dialogue"] = new JsonObject() }, new(), null, null);
@@ -69,23 +76,41 @@ internal sealed record DialogueData(JsonObject Root, DialogueValues Values, stri
             throw new InvalidDataException($"대화 화면 {key} 값은 {range.Min}–{range.Max} 범위의 정수여야 합니다.");
         }
         DialoguePicture? picture = null;
+        string? broken = null, damagedHash = null;
         if (props.ContainsKey("image"))
         {
             if (props["image"] is not JsonValue image || !image.TryGetValue<string>(out var relative) ||
                 relative.Split('/') is not ["game", "ui", "images", var name] ||
                 !TemplateBinding.Digest(Path.GetFileNameWithoutExtension(name)) || !name.EndsWith(".png", StringComparison.Ordinal))
                 throw new InvalidDataException("대화창 배경 그림 경로가 잘못되었습니다.");
-            picture = DialoguePicture.Read(ContentUnit.Resolve(root, relative));
-            if (relative != ImagePath(picture.Hash)) throw new InvalidDataException("대화창 배경 그림 지문이 다릅니다.");
+            // 경로·링크 검사는 복구 모드에도 적용한다. 재생·사본·배포는 손상된 참조를 허용하지 않는다.
+            var resolved = ContentUnit.Resolve(root, relative);
+            byte[]? png = null;
+            try
+            {
+                png = DialoguePicture.Load(resolved);
+                picture = DialoguePicture.Decode(resolved, png);
+                if (relative != ImagePath(picture.Hash)) throw new InvalidDataException("대화창 배경 그림 지문이 다릅니다.");
+            }
+            catch (Exception e) when (forEditing && e is InvalidDataException or FileNotFoundException or DirectoryNotFoundException or EndOfStreamException)
+            {
+                // 정상 PNG의 지문 불일치나 과대 파일은 덮어쓰지 않는다.
+                if (picture == null && png != null) damagedHash = CastingFile.Hash(png);
+                picture = null;
+                broken = name;
+            }
         }
         bool unknown = obj.Any(k => k.Key is not ("formatVersion" or "dialogue")) ||
             props.Any(k => k.Key is not ("image" or "bottom" or "size"));
-        return new(obj, new(picture, ReadNumber("bottom", spec.Bottom), ReadNumber("size", spec.Size)), CastingFile.Hash(bytes),
-            unknown ? "이 판이 지원하지 않는 항목을 보존했습니다. 해당 판에서 확인한 뒤 내보내세요." : null);
+        return new(obj, new(picture, ReadNumber("bottom", spec.Bottom), ReadNumber("size", spec.Size)) { BrokenImage = broken }, CastingFile.Hash(bytes),
+            unknown ? "이 판이 지원하지 않는 항목을 보존했습니다. 해당 판에서 확인한 뒤 내보내세요." : null)
+            { DamagedHash = damagedHash };
     }
 
     internal DialogueData Write(string root, DialogueValues next)
     {
+        if (next.BrokenImage != null)
+            throw new InvalidDataException("손상된 대화창 그림을 교체하거나 기본값으로 복원하세요.");
         var obj = (JsonObject)Root.DeepClone();
         var props = (JsonObject)obj["dialogue"]!;
         void Change(string key, JsonNode? value)
@@ -98,7 +123,8 @@ internal sealed record DialogueData(JsonObject Root, DialogueValues Values, stri
         {
             var path = ImagePath(image.Hash);
             string target = ContentUnit.Resolve(root, path);
-            if (File.Exists(target))
+            var repair = Values.BrokenImage == Path.GetFileName(path) ? DamagedHash : null;
+            if (File.Exists(target) && repair == null)
             {
                 if (DialoguePicture.Read(target).Hash != image.Hash)
                     throw new InvalidDataException("같은 경로의 대화창 그림이 변경되었습니다.");
@@ -108,7 +134,7 @@ internal sealed record DialogueData(JsonObject Root, DialogueValues Values, stri
                 var stage = Path.Combine(batch.Root, "picture.png");
                 File.WriteAllBytes(stage, image.Bytes);
                 if (DialoguePicture.Read(stage).Hash != image.Hash) throw new InvalidDataException("선택한 그림이 변경되었습니다.");
-                batch.Add(stage, target);
+                batch.Add(stage, target, repair);
             }
             Change("image", path);
         }

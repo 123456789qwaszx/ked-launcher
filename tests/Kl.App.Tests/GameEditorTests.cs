@@ -51,6 +51,12 @@ public sealed partial class ProjectWindowTests
             Press(Key.Enter, PhysicalKey.Enter);
             Assert.Equal("75", margin.Text);
             Assert.True(editor.Unsaved);
+            ClickTemplate(w, "게임에서 확인");
+            ClickTemplate(w.OwnedWindows.Single(), "취소");
+            Assert.True(editor.Unsaved);
+            Assert.Empty(bench.Starter.Started);
+            Assert.False(File.Exists(Path.Combine(project.Folder, "game/ui/overrides.json")));
+            Assert.False(TemplateButton(w, "대사 미리보기").IsVisible);
             ClickTemplate(w, "기본값 비교");
             Assert.Equal("46", margin.Text);
             Assert.False(font.IsEffectivelyEnabled);
@@ -90,6 +96,14 @@ public sealed partial class ProjectWindowTests
             Assert.Equal(75, saved.Bottom);
             Assert.NotNull(saved.Image);
             Assert.Null(saved.Size);
+            var views = editor.GetVisualDescendants().OfType<ComboBox>();
+            var sample = views.Single(c => c.Name == "DialogueSample");
+            sample.SelectedIndex = 1;
+            views.Single(c => c.Name == "DialogueAspect").SelectedIndex = 1;
+            ClickTemplate(w, "100%");
+            sample.SelectedIndex = 2;
+            ClickTemplate(w, "맞춤");
+            Assert.False(editor.Unsaved);
             margin.Focus();
             margin.Text = "93";
             editor.Focus();

@@ -157,6 +157,27 @@ internal sealed class DistributionStory(string root, string story)
         return tag < 0 ? null : line[(tag + 7)..].Split(' ')[0];
     }
 
+    // 자막에는 대화창이 없다. 이름이 있는 일반 대사를 우선하고 독백도 허용한다.
+    internal static string? DialogueExample(string root, string story)
+    {
+        string? fallback = null;
+        foreach (var file in Walk(root, "game/story/" + story))
+        {
+            if (!file.EndsWith(".yarn", StringComparison.OrdinalIgnoreCase)) continue;
+            foreach (var raw in File.ReadLines(ContentUnit.Resolve(root, file)))
+            {
+                var line = raw.Trim();
+                if (line.StartsWith("//", StringComparison.Ordinal) || line.StartsWith("<<", StringComparison.Ordinal) ||
+                    line.StartsWith("->", StringComparison.Ordinal) || line.Contains("#caption", StringComparison.Ordinal) ||
+                    LineId(line) is not { Length: > 0 and <= 507 } id || id.Any(char.IsWhiteSpace)) continue;
+                int colon = line.IndexOf(':');
+                if (colon > 0 && colon < line.IndexOf('#') && char.IsLetter(line[0])) return id;
+                fallback ??= id;
+            }
+        }
+        return fallback;
+    }
+
     // Player는 줄 ID만 받으므로 다른 이야기의 같은 ID에도 잘못 이동하지 않게 한다.
     internal static bool HasUniqueLine(ProjectView project, string story, string id)
     {

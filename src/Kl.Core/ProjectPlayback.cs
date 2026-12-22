@@ -140,7 +140,7 @@ public sealed partial class LauncherSession
     public PlayResult GoToLine(string folder, string story, string id) =>
         SendLine(folder, story, id, PlayerFeature.Line, null);
 
-    private PlayResult SendLine(string folder, string story, string id, PlayerFeature feature, long? atUs)
+    private PlayResult SendLine(string folder, string story, string id, PlayerFeature feature, long? atUs, string? homeRequest = null)
     {
         if (Project()?.Project is not { } project || project.Folder != folder ||
             !project.Stories.Any(s => s.Name == story && s.HasGame))
@@ -160,7 +160,13 @@ public sealed partial class LauncherSession
                 return _player.GoToLine(folder, line, target.Executable!, Track(project, target, story, null, "line"));
             if (atUs is { } time)
                 return _player.Seek(folder, line, time, target.Executable!, Track(project, target, story, line, "seek"));
-            return _player.PreviewLine(folder, line, target.Executable!, Track(project, target, story, line, "previewLine"));
+            var request = Track(project, target, story, line, "previewLine");
+            if (homeRequest != null)
+            {
+                if (request?.Binding == null) return Blocked(target, "작품의 게임을 다시 확인하세요.");
+                request = request with { FromHome = homeRequest };
+            }
+            return _player.PreviewLine(folder, line, target.Executable!, request);
         }
         catch (Exception e) when (ContentError(e)) { return new(PlayOutcome.Failed, e.Message); }
     }

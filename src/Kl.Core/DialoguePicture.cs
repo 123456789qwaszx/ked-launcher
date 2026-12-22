@@ -17,15 +17,22 @@ public sealed class DialoguePicture
     }
 
     public static DialoguePicture Read(string file) => Read(file, false);
-    internal static DialoguePicture Read(string file, bool preview)
+    internal static DialoguePicture Read(string file, bool preview) => Decode(file, Load(file), preview);
+
+    internal static byte[] Load(string file)
     {
         if (!file.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("PNG 파일을 선택하세요.");
         ContentUnit.RejectLink(file);
         using var input = File.OpenRead(file);
-        if (input.Length is < 57 or > 8388608) throw new InvalidDataException("8 MB 이하의 PNG를 선택하세요.");
+        if (input.Length > 8388608) throw new InvalidDataException("8 MB 이하의 PNG를 선택하세요.");
         var bytes = new byte[input.Length];
         input.ReadExactly(bytes);
+        return bytes;
+    }
+
+    internal static DialoguePicture Decode(string file, byte[] bytes, bool preview = false)
+    {
         Validate(bytes, preview);
         return new(Path.GetFileName(file), bytes);
     }

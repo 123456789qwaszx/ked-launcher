@@ -1,5 +1,13 @@
 # 게임 템플릿 구현 및 검증 기록
 
+## GE06과 GE07 · Classic 0.7.1
+
+Launcher `b110bb6`에서 시작해 Classic `982816b`과 공통 런타임 `0cd582e`의 dev 소스를 대조했다. Cycle `1998fb6`은 장면을 보고하며 대화 편집은 지원하지 않는다.
+
+- Classic의 PlayerRuntime 84건과 LauncherInterop의 실제 TCP 보고 10건을 확인했다. 같은 줄에서의 장면 갱신, 4096바이트를 넘는 보고와 PNG 거절을 포함한다.
+- Avalonia 창에서 Classic 견본 작품을 만들고 여백 104와 본문 36으로 편집했다. Linux 시험 프로세스에 Player의 실행 인수 판독기, 설정 판독기, Studio 송신기를 연결했다. 화면 표시 시점과 장면 데이터는 시험 입력을 사용했다. 홈 대기, 보호 미리보기, 거절된 그림 교체, 재실행, 사본과 별도 작품의 독립성을 확인했다. ZIP을 다른 경로에 풀고 Linux용 KedStart로 같은 설정 지문과 편집 연결 없는 distributionHome을 확인했다.
+- GE07 실물 수락은 보류한다. Unity Windows 설치 ZIP과 별도 ked-template.sha256이 필요하다. Windows에서 실제 대화창의 적용·원복, 16:9와 21:9 화면, 기존 슬롯 보존, 제작 도구 없는 PC의 배포본을 확인한다. 시험 프로세스는 공급하지 않는다.
+
 ## GE00~GE04 · Launcher
 
 원격 dev b7ca472와 미병합 릴리스 워크플로를 확인하고 로컬 L09를 이어서 구현했다. 두 게임과 공통 런타임의 기준은 [Player 인계](PLAYER-GE03.ko.md)에 기록했다. 템플릿 저장소와 기존 작품은 수정하지 않았다.

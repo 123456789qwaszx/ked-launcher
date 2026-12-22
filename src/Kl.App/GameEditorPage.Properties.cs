@@ -17,7 +17,7 @@ internal sealed partial class GameEditorPage
     private readonly TextBlock _filename = Text("", Look.Dim, 12);
     private readonly Dictionary<Part, (Border Panel, Button Restore, TextBlock Rejection)> _rows = [];
     private readonly Field _bottom = new(), _size = new();
-    private readonly TextBlock _imageError = ErrorLabel();
+    private readonly TextBlock _imageError = ErrorLabel(), _screenError = ErrorLabel();
     private bool _updating;
     private int? _dragValue;
 
@@ -38,6 +38,8 @@ internal sealed partial class GameEditorPage
     {
         static Border Heading(string title) => new() { Padding = new Thickness(15, 9), Child = Text(title, Look.Text, 14, true),
             Background = Look.PanelHead, BorderBrush = Look.Line, BorderThickness = new Thickness(0, 0, 0, 1) };
+        _screenError.Margin = new Thickness(14, 8);
+        _fields.Children.Add(_screenError);
         _fields.Children.Add(Heading("대화창"));
         _filename.TextTrimming = TextTrimming.CharacterEllipsis;
         var choose = Command("PNG 열기…", ChoosePicture, ButtonKind.Outline);
@@ -66,7 +68,7 @@ internal sealed partial class GameEditorPage
             Change(part switch
             {
                 Part.Bottom => Values with { Bottom = null }, Part.Size => Values with { Size = null },
-                _ => Values with { Image = null },
+                _ => Values with { Image = null, BrokenImage = null },
             });
         }, ButtonKind.Link, name + " 기본값 복원");
         restore.Padding = new Thickness(5, 1);
@@ -145,7 +147,7 @@ internal sealed partial class GameEditorPage
         {
             bool changed = part switch
             {
-                Part.Image => Values.Image != null, Part.Bottom => Values.Bottom.HasValue, _ => Values.Size.HasValue,
+                Part.Image => Values.Image != null || Values.BrokenImage != null, Part.Bottom => Values.Bottom.HasValue, _ => Values.Size.HasValue,
             };
             row.Panel.Background = part == _selected && !_compare ? Look.Selected : Look.Transparent;
             row.Panel.BorderBrush = changed ? Look.Accent : Look.Transparent;
@@ -159,8 +161,9 @@ internal sealed partial class GameEditorPage
         if (!_bottom.Pending) _bottom.Box.Text = Value(Part.Bottom).ToString();
         if (!_size.Pending) _size.Box.Text = Value(Part.Size).ToString();
         _updating = false;
-        var file = Values.Image?.Name ?? Design.Frame.Name;
-        _filename.Text = file;
+        var file = Values.BrokenImage ?? Values.Image?.Name ?? Design.Frame.Name;
+        _filename.Foreground = Values.BrokenImage == null ? Look.Dim : Look.Blocked;
+        _filename.Text = Values.BrokenImage == null ? file : "그림 손상 · 기본 그림으로 미리보기";
         ToolTip.SetTip(_filename, file);
         Highlight();
     }

@@ -316,11 +316,19 @@ public sealed partial class TemplateIntegrationTests : IDisposable
         }
         await Send(home with { Pid = 1235 });
         Assert.False(session.PreviewLine(root, "classic", "open").Ok);
-        await Send(home);
+        Assert.False(session.InspectDialogue(editor).CanPreview);
+        var pending = new DialogueResult("dialogue", editor.Revision, "pending");
+        await Send(home with { Design = pending with { State = "displayed" } });
+        Assert.Null(session.DialogueStatus(editor));
+        await Send(home with { Design = pending });
+        Assert.True(session.InspectDialogue(editor).CanPreview);
+        Assert.Equal(pending, session.DialogueStatus(editor));
         Assert.Contains("홈 표시 확인", session.PositionLabel(GameState.Running).Label);
         Assert.Equal(GameState.Running, session.EnterGame().State);
         Assert.Single(starter.Started);
-        Assert.True(session.PreviewLine(root, "classic", "open").Ok);
+        var sent = session.PreviewDialogue(editor);
+        Assert.True(sent.Ok, sent.Message);
+        Assert.False(session.PreviewDialogue(editor).Ok);
         Assert.False(session.PreviewLine(root, "classic", "open").Ok);
         string file = Path.Combine(root, "player-request.json");
         using var doc = JsonDocument.Parse(File.ReadAllBytes(file));
@@ -352,6 +360,22 @@ public sealed partial class TemplateIntegrationTests : IDisposable
         Assert.Contains("범위 오류", NewSession().CheckDistribution(root, "classic", false).Problem);
         await Send(preview with { Design = new("dialogue", editor.Revision, "displayed") });
         Assert.Equal("displayed", session.DialogueStatus(editor)!.State);
+        Assert.Equal("line:open", session.InspectDialogue(editor).Line);
+        Assert.False(session.PreviewDialogue(editor).Ok);
+        editor.Draft.Change(new(Bottom: 104));
+        Assert.True(editor.Draft.Dirty);
+        Assert.Equal("displayed", session.DialogueStatus(editor)!.State);
+        Assert.Contains("저장", session.CheckInGame(editor).Note);
+        Assert.Null(session.SaveDialogue(editor));
+        await Send(preview with { Design = pending with { State = "displayed" } });
+        Assert.Null(session.DialogueStatus(editor));
+        var displayed = new DialogueResult("dialogue", editor.Revision, "displayed");
+        await Send(preview with { Design = displayed });
+        Assert.Equal(displayed, session.DialogueStatus(editor));
+        await Send(preview with { Design = displayed with { State = "pending" } });
+        Assert.Equal("pending", session.DialogueStatus(editor)!.State);
+        await Send(preview);
+        Assert.Null(session.DialogueStatus(editor));
         Assert.Null(session.TryDisplayText(current, "화면만 변경"));
         Assert.Contains("문구 확인 중", session.PositionLabel(GameState.Running).Label);
         Assert.Contains("text", await Send(preview));
@@ -395,8 +419,13 @@ public sealed partial class TemplateIntegrationTests : IDisposable
         using var zip = ZipFile.OpenRead(exported.File!);
         using var reader = new StreamReader(zip.Entries.Single(e => e.FullName.EndsWith(yarn)).Open());
         Assert.Contains("저장한 대사", await reader.ReadToEndAsync(token));
+        await Send(preview with { Design = displayed });
+        Assert.Null(session.DialogueStatus(editor));
+        await Send(preview with { Revision = 3, Request = request, Design = displayed });
+        Assert.Equal(displayed, session.DialogueStatus(editor));
         starter.ExitsAtOnce = true;
         Assert.Equal(GameState.Unknown, session.InspectGame(root));
+        Assert.Null(session.DialogueStatus(editor));
         Assert.False(File.Exists(file));
     }
 

@@ -12,10 +12,10 @@ internal sealed partial class GameEditorPage : UserControl
 {
     private readonly Window _window;
     private readonly LauncherSession _session;
-    private readonly ProjectView _project;
     private readonly Action _back;
     private readonly DialogueDocument _document;
-    private readonly Button _play;
+    private readonly Button _play, _previewLine;
+    private DialogueResult? _lastRejection;
     private readonly DialogueDraft _draft;
     private DialogueDesign Design => _draft.Design;
     private DialogueSpec Spec => Design.Spec;
@@ -64,7 +64,6 @@ internal sealed partial class GameEditorPage : UserControl
     {
         _window = window;
         _session = session;
-        _project = project;
         _back = back;
         _document = document;
         _draft = document.Draft;
@@ -74,7 +73,11 @@ internal sealed partial class GameEditorPage : UserControl
         _redo = Command("다시 실행", () => History(false), hint: "Ctrl+Y");
         _store = Command("저장", () => Save(), ButtonKind.Outline, "Ctrl+S");
         _store.MinWidth = 66;
-        _play = Command("게임에서 확인", CheckGame, ButtonKind.Primary);
+        _play = Command("게임에서 확인", () => CheckGame(false), ButtonKind.Primary);
+        _previewLine = Command("대사 미리보기", () => CheckGame(true), ButtonKind.Link, "게임 홈에서 대화창이 있는 한 줄을 엽니다. 진행과 세이브를 변경하지 않습니다.");
+        _previewLine.IsVisible = false;
+        _previewLine.MinHeight = 24;
+        _previewLine.Padding = new Thickness(8, 1);
         _propsButton = Command("속성", () => { _collapsed = !_collapsed; ArrangeColumns(); });
         var title = Text(project.Name, Look.Text, 14, true);
         title.TextTrimming = TextTrimming.CharacterEllipsis;
@@ -99,7 +102,9 @@ internal sealed partial class GameEditorPage : UserControl
         DockPanel.SetDock(identity, Dock.Left);
         state.Children.Add(identity);
         state.Children.Add(_notice);
-        var bottom = Strip(state, Row(Divider(), _game), 30, true);
+        _game.TextTrimming = TextTrimming.CharacterEllipsis;
+        _game.MaxWidth = 310;
+        var bottom = Strip(state, Row(Divider(), _game, _previewLine), 30, true);
         var shell = new DockPanel();
         DockPanel.SetDock(top, Dock.Top);
         DockPanel.SetDock(bottom, Dock.Bottom);
@@ -129,29 +134,36 @@ internal sealed partial class GameEditorPage : UserControl
 
     private void RefreshGame()
     {
-        var status = _session.InspectGame(_project.Folder);
-        var result = _session.DialogueStatus(_document);
+        var status = _session.InspectDialogue(_document);
+        var result = status.Result;
         var rejected = result?.State == "rejected";
-        _game.Foreground = rejected ? Look.Blocked : Look.Soft;
-        var label = result?.State switch
+        _game.Foreground = rejected ? Look.Blocked : result?.State == "displayed" ? Look.OkText : Look.Soft;
+        _game.Text = status.Line == null ? status.Label : $"{status.Label} · {status.Line}";
+        ToolTip.SetTip(_game, result?.Reason ?? _game.Text);
+        _previewLine.IsVisible = status.CanPreview;
+        _previewLine.IsEnabled = !_compare;
+        Part? problem = result?.Property switch
         {
-            "rejected" => "저장본 거절",
-            "displayed" => "저장본 표시 확인",
-            "pending" => "표시 대기 중",
-            _ => "표시 미확인"
+            "bottom" => Part.Bottom, "size" => Part.Size, "image" => Part.Image, _ => null,
         };
+        _screenError.IsVisible = rejected && problem == null;
+        if (_screenError.IsVisible) _screenError.Text = "대화 화면 거절 · " + result!.Reason;
         foreach (var (part, row) in _rows)
         {
-            var key = part.ToString().ToLowerInvariant();
-            var error = rejected && (key == result!.Property || result.Property == "dialogue");
+            var error = rejected && part == problem;
             row.Rejection.IsVisible = error;
-            if (error) row.Rejection.Text = "저장본 · " + result!.Reason;
+            if (error) row.Rejection.Text = "저장본 거절 · " + result!.Reason;
         }
-        _game.Text = (status switch
+        if (rejected && !_compare && result != _lastRejection && _pointer == null)
         {
-            GameState.Running => "게임 실행 중", GameState.Closed => "게임 종료",
-            GameState.Starting => "게임 시작 중", _ => "연결 확인 중"
-        }) + "  ·  " + label;
+            _collapsed = false;
+            ArrangeColumns();
+            if (problem is { } part && !Unsaved) Select(part);
+            Control target = problem == null ? _screenError : _rows[problem.Value].Panel;
+            Dispatcher.UIThread.Post(() => target.BringIntoView());
+            _lastRejection = result;
+        }
+        if (!rejected) _lastRejection = null;
     }
 
     private void Notice(string message, bool error = false)
@@ -168,7 +180,7 @@ internal sealed partial class GameEditorPage : UserControl
         _undo.IsEnabled = !_compare && _draft.CanUndo;
         _redo.IsEnabled = !_compare && _draft.CanRedo;
         _store.IsEnabled = !_compare && Unsaved;
-        _play.IsEnabled = !_compare;
+        _play.IsEnabled = _previewLine.IsEnabled = !_compare;
         _reset.IsEnabled = !_compare && _draft.Current != new DialogueValues();
         _fields.IsEnabled = !_compare;
         _compareButton.Content = _compare ? "수정본 보기" : "기본값 비교";
@@ -204,14 +216,22 @@ internal sealed partial class GameEditorPage : UserControl
         return true;
     }
 
-    private async void CheckGame()
+    private async void CheckGame(bool preview)
     {
-        if (_compare || !CommitInputs()) return;
-        if (Unsaved && (await Ask("게임에서 확인", "변경 사항을 저장하고 게임을 열까요?", "저장 후 열기") != 1 || !Save())) return;
-        if (_session.Project()?.Project?.Folder != _project.Folder) { Notice("작품이 변경되었습니다.", true); return; }
-        if (_session.CheckDialogue(_document) is { } error) { Notice(error, true); return; }
-        var action = _session.EnterGame();
-        Notice(action.State == GameState.Starting ? "대화 화면이 표시되면 적용 결과를 확인합니다." : action.Note);
+        if (_compare || _pointer != null || !CommitInputs()) return;
+        if (Unsaved && (await Ask("게임에서 확인", "변경 사항을 저장하고 게임에서 확인할까요?", "저장 후 확인") != 1 || !Save())) return;
+        if (preview)
+        {
+            var sent = _session.PreviewDialogue(_document);
+            Notice(sent.Ok ? "대사 미리보기 요청 · 진행 저장 안 함" : sent.Message, !sent.Ok);
+        }
+        else
+        {
+            var action = _session.CheckInGame(_document);
+            Notice(action.State == GameState.Starting && _document.PreviewSupported
+                    ? "게임 홈이 열리면 이 창 오른쪽 아래에서 대사 미리보기를 선택하세요." : action.Note,
+                action.State is GameState.Closed or GameState.Unknown);
+        }
         RefreshGame();
     }
 

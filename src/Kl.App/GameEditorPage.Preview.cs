@@ -53,6 +53,7 @@ internal sealed partial class GameEditorPage
     private Control Preview()
     {
         _screenName.Margin = new Thickness(3, 0, 12, 0);
+        _aspect.Name = "DialogueAspect";
         _aspect.IsEnabled = Spec.Ultrawide;
         _sample.Name = "DialogueSample";
         _sample.SelectionChanged += (_, _) => Draw();

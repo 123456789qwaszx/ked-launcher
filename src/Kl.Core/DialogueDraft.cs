@@ -12,10 +12,13 @@ public sealed record DialogueDesign(DialogueSpec Spec, DialoguePicture Frame, Di
 
 public sealed record DialogueValues(DialoguePicture? Image = null, int? Bottom = null, int? Size = null)
 {
+    // 손상된 참조는 편집기에서만 자리 표시로 유지한다. 명시적 복원 또는 새 그림 선택으로 해소한다.
+    public string? BrokenImage { get; init; }
     public DialogueValues Inherit(DialogueDesign design) => new(Image?.Hash == design.Frame.Hash ? null : Image,
-        Bottom == design.Spec.Bottom.Default ? null : Bottom, Size == design.Spec.Size.Default ? null : Size);
+        Bottom == design.Spec.Bottom.Default ? null : Bottom, Size == design.Spec.Size.Default ? null : Size)
+        { BrokenImage = Image == null ? BrokenImage : null };
 
-    internal bool Same(DialogueValues other) => Image?.Hash == other.Image?.Hash && Bottom == other.Bottom && Size == other.Size;
+    internal bool Same(DialogueValues other) => BrokenImage == other.BrokenImage && Image?.Hash == other.Image?.Hash && Bottom == other.Bottom && Size == other.Size;
 }
 
 // 직접 입력과 드래그의 중간값은 확정 시점까지 이력에 넣지 않는다.
