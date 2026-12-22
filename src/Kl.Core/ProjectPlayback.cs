@@ -1,13 +1,21 @@
 namespace Kl.Core;
 
-public enum PlayerFeature { Story, Stand, PreviewLine }
+public enum PlayerFeature { Story, Stand, PreviewLine, Line, Seek }
 public enum FeatureSupport { Unknown, Unsupported, Supported }
 
 // 제품 버전이나 작품 파일에서 외부 실행본의 편집 기능을 추정하지 않는다.
 public sealed record PlayerStatus(PlayerTemplate? Template, string Label, string? Problem)
 {
+    public InstalledTemplate? Package { get; init; }
+
     public FeatureSupport Support(PlayerFeature feature)
     {
+        if (Package is { } package)
+            return package.Manifest.Features.Contains(feature switch
+            {
+                PlayerFeature.Story => "story", PlayerFeature.PreviewLine => "previewLine",
+                PlayerFeature.Stand => "stand", PlayerFeature.Seek => "seek", _ => "line"
+            }) ? FeatureSupport.Supported : FeatureSupport.Unsupported;
         if (feature == PlayerFeature.Story) return FeatureSupport.Supported;
         if (Template is not { Id: PlayerTemplate.BuiltIn } player) return FeatureSupport.Unknown;
         return (player.Version, feature) switch
@@ -22,7 +30,11 @@ public sealed record PlayerStatus(PlayerTemplate? Template, string Label, string
     public string? Unavailable(PlayerFeature feature)
     {
         if (Problem != null) return Problem;
-        var name = feature == PlayerFeature.Stand ? "인물 확인" : "저장 없는 줄 미리보기";
+        var name = feature switch
+        {
+            PlayerFeature.Stand => "인물 확인", PlayerFeature.Story => "이야기 직접 시작",
+            PlayerFeature.Line => "일반 줄 이동", PlayerFeature.Seek => "시간 미리보기", _ => "저장 없는 줄 미리보기"
+        };
         return Support(feature) switch
         {
             FeatureSupport.Supported => null,
@@ -37,10 +49,12 @@ public sealed record StandTarget(string Character, string? Outfit, string? Expre
 public sealed partial class LauncherSession
 {
     // 경로를 호스트 밖으로 내보내지 않는다. 표시 시에는 지문 계산을 생략하고 실행·배포 시 다시 확인한다.
-    private sealed record TargetPlayer(PlayerStatus Status, string? Executable, bool Missing = false, string? Revision = null);
+    private sealed record TargetPlayer(PlayerStatus Status, string? Executable, bool Missing = false, string? Revision = null, TemplateBinding? Binding = null);
     private TargetPlayer TargetOf(ProjectView project, bool verify)
     {
         var choice = SelectionOf(project, verify, out string? executable);
+        if (choice.Package is { } package)
+            return new(new(null, package.Label, null) { Package = package }, executable, Revision: choice.Revision, Binding: choice.Binding);
         if (choice.Template != null || choice.Problem != null)
             return new(new(choice.Template, choice.Template?.Label ?? "Player 선택 오류", choice.Problem), executable, Revision: choice.Revision);
         return DefaultTarget(project) with { Revision = choice.Revision };

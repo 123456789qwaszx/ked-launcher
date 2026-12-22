@@ -45,6 +45,7 @@ public sealed partial class LauncherSession
         _starter = starter;
         _locations = locations;
         _launcherVersion = launcherVersion;
+        _templates = new TemplateStore(paths, launcherVersion);
         _clock = clock ?? (() => DateTimeOffset.Now);
         _catalog = new ReleaseCatalog(source, paths, clock);
         _installed = new InstalledTools(paths);
@@ -58,6 +59,7 @@ public sealed partial class LauncherSession
         if (WriteProblem is null)
         {
             _installer.CleanLeftovers(_tools.Tools);
+            _templates.Recover();
         }
 
         foreach (string tool in _tools.Tools)
@@ -725,6 +727,7 @@ public sealed partial class LauncherSession
     {
         var choice = SelectedPlayer(project);
         if (choice.Problem != null) return new(false, choice.Problem, "Player 확인 필요") { Label = "Player 확인 필요" };
+        if (choice.Package is { } package) return new(true, package.Label, package.Label);
         if (choice.Template is { } template) return new(true, template.Label, template.Label);
         return project.Player is { } wanted ? PlayerMatch.Of(wanted, InstalledPlayer) : null;
     }
@@ -732,6 +735,7 @@ public sealed partial class LauncherSession
     // 폴더 열기, 최근 작품과 이전 상태 복원도 설치 원본을 편집기로 넘기지 않는다.
     private ProjectRead ReadEditableProject(string folder)
     {
+        if (IsInstalledTemplate(folder)) return new(null, "설치 원본은 열 수 없습니다. 템플릿에서 작품 사본을 만드세요.");
         if (_tools.ToolOf(ToolsFile.PlayerRole) is { } player)
         {
             var directory = new DirectoryInfo(folder);

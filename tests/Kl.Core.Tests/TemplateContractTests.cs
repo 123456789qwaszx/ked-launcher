@@ -1,0 +1,36 @@
+using System.Text.Json;
+
+namespace Kl.Core.Tests;
+
+public sealed class TemplateContractTests
+{
+    internal static string Fixtures => Path.Combine(AppContext.BaseDirectory, "templates");
+
+    [Theory]
+    [InlineData("classic")]
+    [InlineData("cycle")]
+    public void SameReaderChecksBothPackagesAndPins(string id)
+    {
+        string dir = Path.Combine(Fixtures, id);
+        byte[] bytes = File.ReadAllBytes(Path.Combine(dir, TemplateManifest.FileName));
+        var m = TemplateManifest.Parse(bytes, new(0, 8, 2));
+        var pin = TemplateBinding.Read(File.ReadAllBytes(Path.Combine(dir, "selection.json")));
+        var package = new InstalledTemplate(m, Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytes)));
+        package.Check(KedProject.Read(Path.Combine(dir, "content")).Project!, pin);
+        Assert.Equal("ked-template-" + id, m.TemplateId);
+        Assert.Throws<InvalidDataException>(() => TemplateManifest.Parse(bytes, new(0, 8, 1)));
+        Assert.Throws<InvalidDataException>(() => TemplateManifest.Parse(JsonSerializer.SerializeToUtf8Bytes(
+            m with { SaveVersion = 2 }, PlayerTemplate.Json), new(0, 8, 2)));
+    }
+
+    [Fact]
+    public void RefuseUntrustedPathsCommandsAndLegacyExtensions()
+    {
+        Assert.Throws<InvalidDataException>(() => TemplateManifest.Parse(File.ReadAllBytes(Path.Combine(Fixtures, "invalid-path.json")), default));
+        Assert.Throws<JsonException>(() => TemplateBinding.Read(File.ReadAllBytes(Path.Combine(Fixtures, "invalid-selection.json"))));
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<PlayerTemplate>(
+            """{"format":"ked-player/1","id":"x","version":"1.0.0","projectVersion":"0.6","exeSha256":null,"launch":"unknown"}""",
+            PlayerTemplate.Json));
+        Assert.Equal(1, KedProject.KnownFormat);
+    }
+}

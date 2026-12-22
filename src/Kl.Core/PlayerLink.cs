@@ -76,6 +76,9 @@ public sealed class PlayerLink(IProcessStarter starter)
         return false;
     }
 
+    internal bool Uses(string folder) => _started.Values.Any(e => !e.Process.HasExited &&
+        e.Exe.StartsWith(folder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
+
     internal bool Busy(string project) => Starting(Path.GetFullPath(project)) || IsRunning(project);
 
     /// <summary>

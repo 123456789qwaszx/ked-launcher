@@ -7,7 +7,7 @@ namespace Kl.Core;
 
 public sealed partial class LauncherSession
 {
-    private (string Parent, string Destination) ProjectDestination(string parent, string name)
+    private (string Parent, string Destination) ProjectDestination(string parent, string name, bool sample = false)
     {
         if (string.IsNullOrWhiteSpace(name) || name.Contains('/') || name.Length > 80)
             throw new InvalidDataException("작품 이름을 80자 이내로 입력하세요.");
@@ -19,7 +19,8 @@ public sealed partial class LauncherSession
         {
             ContentUnit.RejectLink(dir.FullName);
             if (dir.FullName.Equals(_paths.ToolsDirectory, StringComparison.OrdinalIgnoreCase) ||
-                dir.FullName.Equals(_paths.SamplesDirectory, StringComparison.OrdinalIgnoreCase))
+                dir.FullName.Equals(_templates.Root, StringComparison.OrdinalIgnoreCase) ||
+                !sample && dir.FullName.Equals(_paths.SamplesDirectory, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("설치 도구와 견본 밖에 저장하세요.");
         }
         if (KedProject.Find(parent) != null) throw new InvalidDataException("기존 작품 밖에 저장하세요.");
@@ -29,12 +30,15 @@ public sealed partial class LauncherSession
     }
 
     // 작품 사본은 새 폴더에서 완성한 뒤 공개한다. 작업 중인 작품과 최근 목록은 열기 전까지 건드리지 않는다.
-    public ProjectRead SaveProjectCopy(ProjectView source, string parent, string name)
+    public ProjectRead SaveProjectCopy(ProjectView source, string parent, string name) =>
+        CopyProject(source, parent, name, null, false);
+
+    private ProjectRead CopyProject(ProjectView source, string parent, string name, InstalledTemplate? package, bool sample)
     {
         string? stage = null;
         try
         {
-            (parent, string destination) = ProjectDestination(parent, name);
+            (parent, string destination) = ProjectDestination(parent, name, sample);
 
             if (KedProject.Read(source.Folder).Project == null) throw new InvalidDataException("원본을 다시 여세요.");
             var before = CopyInventory(source.Folder);
@@ -49,7 +53,20 @@ public sealed partial class LauncherSession
                 throw new IOException("복사 중 원본이 바뀌었습니다. 변경 내용을 확인하고 다시 저장하세요.");
 
             var copy = KedProject.Read(stage).Project ?? throw new InvalidDataException("사본의 프로젝트 파일을 읽을 수 없습니다.");
-            if (File.Exists(Path.Combine(stage, SelectionFile)))
+            string selectionPath = Path.Combine(stage, SelectionFile);
+            TemplateBinding? binding = package?.Bind();
+            if (File.Exists(selectionPath) && IsBound(File.ReadAllBytes(selectionPath)))
+                binding = TemplateBinding.Read(File.ReadAllBytes(selectionPath)).NewCopy();
+            if (binding != null)
+            {
+                var installed = _templates.Read(binding.TemplateId, binding.Version, binding.Fingerprint, true);
+                installed.Check(copy, binding);
+                File.WriteAllBytes(selectionPath, JsonSerializer.SerializeToUtf8Bytes(binding, PlayerTemplate.Json));
+                File.WriteAllText(Path.Combine(stage, RequiredSelection), TemplateBinding.Protocol);
+            }
+            else if (File.Exists(Path.Combine(stage, RequiredSelection)))
+                throw new InvalidDataException("작품의 템플릿 선택 파일을 복구하세요.");
+            else if (File.Exists(selectionPath))
             {
                 // 외부 실행 경로는 프로그램의 로컬 연결에만 둔다. 선택 파일은 정해진 명세만 받는다.
                 using var input = File.OpenRead(Path.Combine(stage, SelectionFile));
@@ -134,7 +151,7 @@ public sealed partial class LauncherSession
             foreach (var path in Directory.EnumerateFileSystemEntries(folder))
             {
                 string name = Path.GetFileName(path);
-                if (folder == root && name is not (KedProject.FileName or SelectionFile or "ked-sources.json" or
+                if (folder == root && name is not (KedProject.FileName or SelectionFile or RequiredSelection or "ked-sources.json" or
                     "stories" or "game" or "assets" or "motions" or "players" or "art-src" or ".gitignore" or
                     ".gitattributes" or "README.md" or "LICENSE" or "LICENSE.txt")) continue;
                 if (name.StartsWith(".ked-", StringComparison.OrdinalIgnoreCase) && name != ".ked-sync.json" ||

@@ -35,7 +35,7 @@ public sealed partial class LauncherSession
         if (story == null) return Error("게임 구성에서 재생할 이야기를 선택하세요.");
         var status = PlaybackStatus(project);
         if (status.Problem != null) return Error(status.Problem);
-        if (status.Template == null) return Error("게임 구성에서 검증된 Player를 작품에 연결하세요.");
+        if (status.Template == null && status.Package == null) return Error("게임 구성에서 검증된 Player를 작품에 연결하세요.");
         var result = StartGame(root, story);
         return result.Ok ? new(GameState.Starting, "실행 요청 중") : Error(result.Message);
     }

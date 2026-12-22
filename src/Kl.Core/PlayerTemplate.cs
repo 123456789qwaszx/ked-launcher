@@ -63,10 +63,23 @@ public sealed record PlayerTemplate(string Format, string Id, string Version, st
 }
 
 public sealed record PlayerChoice(PlayerTemplate Template, string? Problem);
-public sealed record PlayerSelection(PlayerTemplate? Template, string? Problem, string? Revision);
+public sealed record PlayerSelection(PlayerTemplate? Template, string? Problem, string? Revision)
+{
+    public TemplateBinding? Binding { get; init; }
+    public InstalledTemplate? Package { get; init; }
+}
 
 public sealed partial class LauncherSession
 {
+    private const string RequiredSelection = "ked-template.required";
+    private static bool IsBound(byte[] bytes)
+    {
+        using var data = JsonDocument.Parse(bytes);
+        return data.RootElement.ValueKind == JsonValueKind.Object &&
+            data.RootElement.TryGetProperty("format", out var format) && format.ValueKind == JsonValueKind.String &&
+            format.GetString() == TemplateBinding.Protocol;
+    }
+
     private const string SelectionFile = "ked-player.json";
     private sealed record Selection(string Format, PlayerTemplate? Template);
     private sealed record LocalLink(PlayerTemplate Template, string Executable);
@@ -211,15 +224,25 @@ public sealed partial class LauncherSession
         executable = null;
         string? revision = null;
         PlayerTemplate? template = null;
+        TemplateBinding? binding = null;
         try
         {
             string file = ContentUnit.Resolve(project.Folder, SelectionFile);
-            if (!Path.Exists(file)) return new(null, null, null);
+            bool required = Path.Exists(ContentUnit.Resolve(project.Folder, RequiredSelection));
+            if (!Path.Exists(file) && !required) return new(null, null, null);
             using var input = File.OpenRead(file);
             if (input.Length > PlayerTemplate.Limit) throw new InvalidDataException("선택 파일이 너무 큽니다.");
             byte[] bytes = new byte[input.Length];
             input.ReadExactly(bytes);
             revision = CastingFile.Hash(bytes);
+            if (required || IsBound(bytes))
+            {
+                binding = TemplateBinding.Read(bytes);
+                var package = _templates.Read(binding.TemplateId, binding.Version, binding.Fingerprint, verify);
+                package.Check(project, binding);
+                executable = ContentUnit.Resolve(_templates.Folder(binding.TemplateId, binding.Version), package.Manifest.Executable);
+                return new(null, null, revision) { Binding = binding, Package = package };
+            }
             if (JsonSerializer.Deserialize<Selection>(bytes, PlayerTemplate.Json) is not { Format: "ked-player-selection/1" } selection)
                 throw new InvalidDataException("선택 파일 형식을 확인하세요.");
             if (selection.Template is { } selected)
@@ -230,7 +253,11 @@ public sealed partial class LauncherSession
             }
             return new(template, null, revision);
         }
-        catch (Exception e) when (ContentError(e)) { return new(template, $"Player 선택 오류 · {e.Message}", revision); }
+        catch (Exception e) when (CastingError(e))
+        {
+            return new(template, $"Player 선택 오류 · {e.Message} · 선택 백업을 복구하거나 같은 판을 다시 설치하세요.", revision)
+                { Binding = binding };
+        }
     }
 
     public PlayerSelection SelectedPlayer(ProjectView project) => SelectionOf(project, false, out _);
@@ -240,6 +267,8 @@ public sealed partial class LauncherSession
         try
         {
             EnsureProject(project.Folder);
+            if (Path.Exists(ContentUnit.Resolve(project.Folder, RequiredSelection)) || SelectedPlayer(project).Binding != null)
+                return "템플릿 작품은 같은 게임의 판만 변경할 수 있습니다. 다른 게임은 새 작품으로 만드세요.";
             if (_player.Busy(project.Folder)) return "실행 중인 Player를 닫고 다시 선택하세요.";
             var current = KedProject.Read(project.Folder).Project;
             if (current == null || current.Player != project.Player || SelectedPlayer(current).Revision != previous.Revision)
