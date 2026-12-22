@@ -67,6 +67,7 @@ public sealed partial class LauncherSession
             {
                 var installed = _templates.Read(binding.TemplateId, binding.Version, binding.Fingerprint, true);
                 installed.Check(copy, binding);
+                if (installed.Dialogue is { } spec) DialogueData.Read(stage, spec);
                 File.WriteAllBytes(selectionPath, JsonSerializer.SerializeToUtf8Bytes(binding, PlayerTemplate.Json));
                 File.WriteAllText(Path.Combine(stage, RequiredSelection), TemplateBinding.Protocol);
             }

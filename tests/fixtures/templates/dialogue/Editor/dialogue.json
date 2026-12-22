@@ -1,0 +1,8 @@
+{
+  "format": "ked-dialogue/1",
+  "bottom": { "default": 46, "min": 0, "max": 360 },
+  "size": { "default": 27, "min": 16, "max": 60 },
+  "ultrawide": true,
+  "background": "assets/backgrounds/bazaar_street_day.png",
+  "portrait": "assets/portraits/maru/a/02.png"
+}

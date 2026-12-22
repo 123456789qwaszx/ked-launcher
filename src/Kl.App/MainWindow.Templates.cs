@@ -60,6 +60,8 @@ public sealed partial class MainWindow
         var note = head.AddLine(choice.Problem ?? "", Look.Detail, repair ? Look.TodoText : Look.Soft);
         detail.Children.Add(note);
         actions.Children.Add(head.AddButton(repair ? "설치 복구" : "버전 관리", () => ManageTemplates(true)));
+        _configure = head.AddButton("게임 구성", () => OpenEditor(bench.Project, choice));
+        actions.Children.Add(_configure);
         var panel = ActionBar(detail, actions);
         panel.Margin = new Thickness(16, 12);
         var card = Look.Frame(panel, repair ? Look.TodoPanel : Look.Panel);

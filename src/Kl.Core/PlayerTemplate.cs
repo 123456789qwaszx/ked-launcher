@@ -230,7 +230,7 @@ public sealed partial class LauncherSession
     private static byte[] SelectionBytes(PlayerTemplate? template) =>
         JsonSerializer.SerializeToUtf8Bytes(new Selection("ked-player-selection/1", template), PlayerTemplate.Json);
 
-    private PlayerSelection SelectionOf(ProjectView project, bool verify, out string? executable)
+    private PlayerSelection SelectionOf(ProjectView project, bool verify, out string? executable, bool refreshEditor = false)
     {
         executable = null;
         string? revision = null;
@@ -254,7 +254,7 @@ public sealed partial class LauncherSession
             {
                 CheckTemplateMarker(project.Folder);
                 binding = TemplateBinding.Read(bytes);
-                var package = _templates.Read(binding.TemplateId, binding.Version, binding.Fingerprint, verify);
+                var package = _templates.Read(binding.TemplateId, binding.Version, binding.Fingerprint, verify, refreshEditor);
                 package.Check(project, binding);
                 executable = ContentUnit.Resolve(_templates.Folder(binding.TemplateId, binding.Version), package.Manifest.Executable);
                 return new(null, null, revision) { RequiresTemplate = true, Binding = binding, Package = package };

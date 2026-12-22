@@ -85,7 +85,8 @@ public sealed partial class MainWindow : Window
 
         // 켜면 마지막 프로젝트의 작업대 — 읽을 수 없거나 없으면 목록.
         _screen = session?.Project()?.Project is not null ? Screen.Workbench : Screen.Projects;
-        Content = BuildShell();
+        Content = _shell = BuildShell();
+        Closing += EditorClosing;
 
         _selfNotice.Click += (_, _) => OpenSelfPage();
 
@@ -115,6 +116,7 @@ public sealed partial class MainWindow : Window
         // 창으로 돌아오면 프로젝트 폴더를 다시 읽는다 — 툴에서 이야기를 더했거나 저장했을 수 있다. 달라진 것이 있을 때만 다시 짓는다.
         Activated += (_, _) =>
         {
+            if (Editor != null) return;
             SelectCreatedStory();
             if (_session is not null && _screen != Screen.Tools && Signature() != _signature)
             {
@@ -316,6 +318,7 @@ public sealed partial class MainWindow : Window
     /// <summary>지금 화면을 통째로 다시 짓는다 — 세션이 말하는 그대로.</summary>
     private void Rebuild()
     {
+        if (Editor != null) return;
         ClearHandles();
 
         if (_session is null)

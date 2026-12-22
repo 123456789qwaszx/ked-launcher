@@ -95,7 +95,7 @@ internal sealed class TemplateStore(LauncherPaths paths, ToolVersion launcher)
             if (!files.TryGetValue(f.Path, out var file) || file.Size == 0 &&
                 (f.Path.EndsWith(".exe") || f.Path.EndsWith(".dll") || f.Path.EndsWith("/globalgamemanagers") || f.Path == "Notices.txt"))
                 throw new InvalidDataException($"필수 파일이 없거나 비었습니다 · {f.Path}");
-            if (!verify) continue;
+            if (!verify && !f.Path.StartsWith("Editor/", StringComparison.Ordinal)) continue;
             using var input = file.Open();
             string? path = stage == null ? null : Path.Combine(stage, f.Path);
             if (path != null) Directory.CreateDirectory(Path.GetDirectoryName(path)!);
@@ -103,16 +103,18 @@ internal sealed class TemplateStore(LauncherPaths paths, ToolVersion launcher)
             if (ContentPackage.Copy(input, output, file.Size, token) != f.Sha256)
                 throw new InvalidDataException($"파일 지문이 다릅니다 · {f.Path}");
         }
-        return new(m, hash);
+        if (m.EditVersion == 0) return new(m, hash);
+        var spec = DialogueData.Descriptor(stage ?? source, verify);
+        return new(m, hash) { Dialogue = spec };
     }
 
     internal Func<string, long> AvailableSpace { get; init; } = path => new DriveInfo(Path.GetPathRoot(path)!).AvailableFreeSpace;
 
-    internal InstalledTemplate Read(string id, string version, string? expected, bool verify)
+    internal InstalledTemplate Read(string id, string version, string? expected, bool verify, bool refreshEditor = false)
     {
         string folder = Folder(id, version);
         if (!Directory.Exists(folder)) throw new InvalidDataException($"{id} {version}을 다시 설치하세요.");
-        if (!verify && expected != null)
+        if (!verify && !refreshEditor && expected != null)
         {
             lock (_gate)
                 if (_display is { } cached && cached.Folder == folder && cached.Game.Fingerprint == expected &&
@@ -178,7 +180,7 @@ internal sealed class TemplateStore(LauncherPaths paths, ToolVersion launcher)
                 StorySync.CheckCurrent(root, m.Story);
                 var data = new DistributionStory(root, m.Story);
                 data.Inspect(false);
-                TemplateContent.Extra(root, m, data);
+                TemplateContent.Extra(root, item, data);
             }
             string folder = Folder(m.TemplateId, m.Version);
             token.ThrowIfCancellationRequested();

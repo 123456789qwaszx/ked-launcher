@@ -11,7 +11,7 @@ Launcher가 구현하는 첫 호환 범위다. 두 Player의 적용 확인 전�
 | version, minimumLauncher | 문자열 세 자리 숫자판 x.y.z. 앞자리 0 채우기 금지. 로컬 미지정 0.0.0 빌드는 개발 기준 0.8.2를 사용한다. |
 | projectVersion | 문자열 x.y. 작품 player가 요구하는 최소 호환 수준 이상 |
 | contentVersion, saveVersion | 양의 정수. 첫 판은 각 1을 읽고 쓴다. 세대가 다르면 실행·교체 중단 |
-| editVersion | 정수 0. 외부 UI 편집 미지원 |
+| editVersion | 정수 0이면 편집 미지원. 1은 아래 GE03 대화 화면 명세를 요구하는 Launcher 구현안 |
 | story | 문자열. 두 원본의 stories와 game/story 아래에 공통으로 존재하는 시작 이야기 폴더 이름 |
 | executable | 문자열 Player/파일명.exe. 그 폴더가 작업 디렉터리다. |
 | features | 중복 없는 문자열 배열. studioHome, distributionHome, display 필수. Cycle은 schedule 필수이며 story와 line 직접 시작을 선언할 수 없다. story, line, previewLine, seek, stand, replaceText는 지원할 때만 추가한다. seek에는 previewLine이 필요하다. |
@@ -54,7 +54,7 @@ Studio와 KedStart는 셸 없이 다음 쌍을 ArgumentList에 준다. 모든 �
 
 명시적 새 게임·이어하기·로드는 홈의 게임 UI에서만 결정한다. 미지원 기능을 일반 재생으로 바꾸지 않는다. 공용으로 등록된 기본판의 구형 실행 인수와 /1 표시 응답은 유지한다. Studio는 KED_STUDIO_READING=port:session:request를 전달한다. session과 request는 무작위 UUID(N)이다. Player는 작품 player.lock을 쓰기 잠금하고 로컬 TCP에 접속한다. 실행 중에는 동일 프로세스와 잠금을 확인한 뒤 player-request.json을 원자 교체한다. 기존 동작 키에 kedLaunch(intent), studioRequest(새 request)를 붙인다. 시작 전 파일과 중복 request를 무시한다. 새 세션에 지난 파일을 재생하지 않는다. 포커스 복귀에는 요청을 쓰지 않는다.
 
-기존 [표시 연결](../SPEC.md)을 재사용한다. 루프백 TCP, 길이 2바이트 big-endian, UTF-8 JSON 1~4096바이트, 한 보고마다 응답 한 개다. /2는 다음 키를 전부 보낸다. project는 끝 구분자를 뺀 절대 경로(Windows 대문자)의 UTF-8 SHA-256 대문자다. pid는 실제 자식 프로세스 ID다.
+기존 [표시 연결](../SPEC.md)을 재사용한다. 루프백 TCP, 길이 2바이트 big-endian, UTF-8 JSON 한 보고마다 응답 한 개다. 기존 4096바이트 한도를 유지하되 GE03의 Player → Launcher 보고는 최대 32768바이트로 확장한다. /2는 다음 키를 전부 보낸다. project는 끝 구분자를 뺀 절대 경로(Windows 대문자)의 UTF-8 SHA-256 대문자다. pid는 실제 자식 프로세스 ID다.
 
 ```json
 {"v":2,"session":"11111111111111111111111111111111","project":"<경로 지문>","request":"22222222222222222222222222222222","pid":1234,"revision":1,"story":null,"line":null,"mode":"home","editable":false,"edit":0,"result":null}
@@ -66,9 +66,11 @@ mode는 실제 표시 후 home, stand, play, preview 또는 idle, 거절은 erro
 
 사용자별 저장 루트 아래 templateId/projectId/targetId로 격리한다. 경로, 제품 패치, edition은 저장 키에서 제외한다. 슬롯·활성 회차·해금·읽음·일정·보상을 미리보기에서 기록하지 않는다. 복원 실패·구버전 불일치는 원본을 유지하고 이유를 알린다. 기존 경로 키에서의 이행은 별도 동의와 백업 후 Player가 수행한다. Cycle은 진행 중 이벤트를 복원하고 완료된 이벤트는 일정으로 한 번만 반환한다. Scenario → Chapter → Scene → Episode와 Progression을 유지한다.
 
-## 8~9. L15 이후 협의할 편집 형식
+## 8~9. 대화 화면 편집과 표시 보고 · GE03
 
-editVersion=0에서는 읽기·쓰기·반영을 약속하지 않는다. 후속안은 화면·요소·속성의 안정 문자열 ID, Variant ID, 기준 해상도·원점·축·단위·앵커, 타입·최소·최대·기본값·PNG 허용 여부를 생산자가 제공하는 방식이다. Messenger는 대화 레이아웃이다. game/ui/overrides.json에 정수 formatVersion과 revision, 변경한 필드만 저장하고 교체 그림은 game/ui/images/ 또는 game/theme/images/ 아래 상대 PNG로 둔다. 부분 초기화는 해당 키를 지운다. 없어진 키는 보존하고 표시 대상에서 뺀다. Player가 revision별 적용 또는 거절을 회신하고 실패하면 마지막 유효 상태를 유지한다. 첫 판은 선언된 폴더의 교체 PNG를 배포하고 모르는 편집 파일은 거절한다.
+현재 Classic과 Cycle의 editVersion=0은 기존 PNG 배포를 유지하고 편집을 열지 않는다. 세대 1의 [명세·화면 좌표·판독 및 회신 규칙](PLAYER-GE03.ko.md)과 [공통 시험 자료](../../tests/fixtures/templates/dialogue/)를 Launcher에서 구현했다. 운영 확정은 Player 판독 결과 대기 중이다.
+
+세대 1은 Editor/dialogue.json, Editor/dialogue_box.png와 Editor/speaker_nameplate.png를 manifest에 포함한다. 작품의 game/ui/overrides.json에는 formatVersion=1과 dialogue의 image, bottom, size 중 수정한 키만 둔다. 교체 그림을 game/ui/images/ 아래 내용 지문으로 먼저 게시하고 설정을 마지막에 교체한다. 배포는 현재 수정본이 참조한 그림만 포함한다. 설정 지문 design.digest, 실시간 장면의 scene.sequence와 기존 대사 revision, edit는 각각 독립이다. 표시 미확인은 배포를 허용하며 현재 수정본의 명시적 거절은 배포를 보류한다.
 
 ## 10. Windows 배포
 

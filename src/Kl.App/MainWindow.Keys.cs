@@ -32,6 +32,7 @@ public sealed partial class MainWindow
     /// <summary>키 하나를 받는다 — 단축키면 그 일을 하고 <c>true</c>. 시험이 부른다.</summary>
     internal bool OnKey(Key key, KeyModifiers modifiers)
     {
+        if (Editor != null) return Editor.HandleKey(key, modifiers);
         if (_session is null)
         {
             return false;

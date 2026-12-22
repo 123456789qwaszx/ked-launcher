@@ -44,7 +44,7 @@ public sealed record PlayerStatus(PlayerTemplate? Template, string Label, string
         return Support(feature) switch
         {
             FeatureSupport.Supported => null,
-            FeatureSupport.Unsupported when Package != null => $"{Label}에서 {name} 기능을 지원하지 않습니다. 게임 홈에서 확인하세요.",
+            FeatureSupport.Unsupported when Package != null => $"{Label} · {name} 미지원. 게임 홈에서 확인하세요.",
             FeatureSupport.Unsupported => $"{Label}은 {name}를 지원하지 않습니다. Player 템플릿을 변경하세요.",
             _ => $"{Label}의 {name} 지원을 확인하지 못했습니다. 일반 재생은 작업대에서 직접 선택하세요."
         };
@@ -123,7 +123,7 @@ public sealed partial class LauncherSession
                 if (story != package.Manifest.Story) return Blocked(target, "템플릿에 고정한 이야기를 선택하세요.");
                 var data = new DistributionStory(folder, story);
                 data.Inspect(false);
-                TemplateContent.Extra(folder, package.Manifest, data);
+                TemplateContent.Extra(folder, package, data);
             }
         }
         catch (Exception e) when (CastingError(e)) { return new(PlayOutcome.Failed, e.Message); }

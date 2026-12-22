@@ -9,12 +9,13 @@ namespace Kl.Core;
 
 // 프로세스마다 임의의 세션을 하나 발급한다. 공유 요청 파일에는 요청 ID만 남긴다.
 internal sealed record ReadingRequest(string Id, string? Story, string? Line, string? Source,
-    TemplateBinding? Binding = null, string? Intent = null, bool Replace = false);
+    TemplateBinding? Binding = null, string? Intent = null, bool Replace = false, Action<DialogueResult>? OnDialogue = null);
 internal sealed record DisplayReport(int V, string Session, string Project, string? Request, long Revision,
-    string? Story, string? Line, string Mode, bool Editable, long Edit, string? Result, int? Pid = null);
+    string? Story, string? Line, string Mode, bool Editable, long Edit, string? Result, int? Pid = null, SceneFrame? Scene = null,
+    DialogueResult? Design = null);
 internal sealed record ReadingState(ReadingRequest Request, DisplayReport? Report, bool Pending, bool Connected);
 
-// Studio가 연 한 Player만 응답할 수 있다. 스레드는 화면과 파일을 만지지 않는다.
+// Studio가 연 한 Player만 응답할 수 있다. 화면 조작과 게임 구성 확인 기록을 분리한다.
 internal sealed class ReadingChannel : IDisposable
 {
     private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
@@ -102,12 +103,18 @@ internal sealed class ReadingChannel : IDisposable
             }
             else if (r.Line != null || r.Story != null || r.Editable) return new { };
 
+            if (r.Scene is { } scene && (!package || r.Line == null || !scene.Valid())) return new { };
+            if (r.Design is { } design && (_request.OnDialogue == null || !design.Valid() ||
+                design.State == "displayed" && r.Line == null)) return new { };
             if (_latest is { } old && r.Revision <= old.Revision)
             {
-                if (r != old)
+                if (r.Revision < old.Revision) return new { };
+                if (r.Scene != null && old.Scene != null && r.Scene.Sequence < old.Scene.Sequence) return new { };
+                var previous = old with { Scene = r.Scene, Design = r.Design };
+                if (r != previous)
                 {
                     if (!_pending || _queued != null || r.Edit != old.Edit + 1 || r.Result is not ("applied" or "rejected")
-                        || r != (old with { Edit = r.Edit, Result = r.Result })) return new { };
+                        || r != (previous with { Edit = r.Edit, Result = r.Result })) return new { };
                     _pending = false;
                 }
             }
@@ -122,6 +129,7 @@ internal sealed class ReadingChannel : IDisposable
                 _queued = null;
                 _pending = false;
             }
+            if (r.Design != null) _request.OnDialogue?.Invoke(r.Design);
             _latest = r;
             _received = Environment.TickCount64;
             if (_queued == null) return new { };
@@ -147,7 +155,7 @@ internal sealed class ReadingChannel : IDisposable
                 _stop.CancelAfter(TimeSpan.FromSeconds(15));
                 await stream.ReadExactlyAsync(size, stop).ConfigureAwait(false);
                 int count = BinaryPrimitives.ReadUInt16BigEndian(size);
-                if (count is < 1 or > 4096) break;
+                if (count is < 1 or > 32768) break;
                 var data = new byte[count];
                 await stream.ReadExactlyAsync(data, stop).ConfigureAwait(false);
                 var report = JsonSerializer.Deserialize<DisplayReport>(data, Json);

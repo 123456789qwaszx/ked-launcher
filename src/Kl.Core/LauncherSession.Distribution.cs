@@ -70,7 +70,9 @@ public sealed partial class LauncherSession
         {
             if (target.Binding?.Story != story)
                 throw new InvalidDataException("템플릿의 배포 대상 이야기를 선택하세요.");
-            TemplateContent.Extra(project, package.Manifest, data);
+            if (TemplateContent.Extra(project, package, data) is { } digest &&
+                Feedback(target.Binding, digest) is { State: "rejected" } rejection)
+                throw new InvalidDataException($"Player가 이 게임 구성을 거절했습니다 · {rejection.Property} · {rejection.Reason}");
         }
         var executable = target.Executable!;
         if (player != null && DistributionCommands.Check(player, data.Commands) is { } warning) data.Warnings.Add(warning);

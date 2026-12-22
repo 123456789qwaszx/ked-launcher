@@ -21,8 +21,10 @@ public sealed record TemplateManifest(string Format, string TemplateId, string N
     internal static TemplateManifest Parse(byte[] bytes, ToolVersion launcher)
     {
         var m = JsonSerializer.Deserialize<TemplateManifest>(bytes, PlayerTemplate.Json);
+        if (m is { EditVersion: not (0 or 1) })
+            throw new InvalidDataException("이 버전에서는 대화 화면을 편집할 수 없습니다. 편집 세대를 확인하세요.");
         if (m is not { Format: "ked-template/1", Platform: "win-x64", Launch: "ked-launch/1",
-                ContentVersion: 1, SaveVersion: 1, EditVersion: 0 } || !TemplateBinding.ValidId(m.TemplateId) ||
+                ContentVersion: 1, SaveVersion: 1, EditVersion: 0 or 1 } || !TemplateBinding.ValidId(m.TemplateId) ||
             !Label(m.Name) || !Label(m.Publisher) || !ToolVersion.TryParse(m.Version, out _) ||
             !ToolVersion.TryParse(m.MinimumLauncher, out var minimum) || !ToolVersion.TryParse(m.ProjectVersion + ".0", out _))
             throw new InvalidDataException("템플릿 형식·게임·플랫폼 또는 호환 세대가 맞지 않습니다. 지원하는 패키지를 선택하세요.");
@@ -45,6 +47,8 @@ public sealed record TemplateManifest(string Format, string TemplateId, string N
             if (f == null || !TemplateBinding.Digest(f.Sha256) || !paths.Add(f.Path))
                 throw new InvalidDataException("템플릿 목록의 중복 이름 또는 지문을 확인하세요.");
             CheckPath(f.Path);
+            if (m.EditVersion == 1 && f.Path is DialogueData.SpecFile or DialogueData.FrameFile or DialogueData.PlateFile)
+                continue;
             if (f.Path is not ("Notices.txt" or "Cover.png") &&
                 f.Path.Split('/') is not ["Player" or "Starter" or "sample-project", _, ..])
                 throw new InvalidDataException($"템플릿 구성에 없는 경로입니다 · {f.Path}");
@@ -64,6 +68,12 @@ public sealed record TemplateManifest(string Format, string TemplateId, string N
             Require(data + "Managed/Assembly-CSharp.dll");
         }
         Require("Notices.txt");
+        if (m.EditVersion == 1)
+        {
+            Require(DialogueData.SpecFile);
+            Require(DialogueData.FrameFile);
+            Require(DialogueData.PlateFile);
+        }
         foreach (string prefix in new[] { "Starter/", "sample-project/" })
         {
             Require(prefix + KedProject.FileName);
@@ -94,6 +104,7 @@ public sealed record TemplateManifest(string Format, string TemplateId, string N
 
 public sealed record InstalledTemplate(TemplateManifest Manifest, string Fingerprint)
 {
+    internal DialogueSpec? Dialogue { get; init; }
     public string Label => $"{Manifest.Name} {Manifest.Version}";
     internal TemplateBinding Bind() => new TemplateBinding(TemplateBinding.Protocol, "", "", Manifest.TemplateId,
         Manifest.Version, Fingerprint, Manifest.ContentVersion, Manifest.SaveVersion, Manifest.Story).NewCopy();
@@ -114,8 +125,9 @@ internal static class TemplateContent
 {
     internal const string Schedule = "game/cycle/schedule.json";
 
-    internal static void Extra(string root, TemplateManifest manifest, DistributionStory data)
+    internal static string? Extra(string root, InstalledTemplate package, DistributionStory data)
     {
+        var manifest = package.Manifest;
         if (manifest.TemplateId == TemplateBinding.Cycle)
         {
             var chapters = new HashSet<string>(StringComparer.Ordinal);
@@ -148,13 +160,26 @@ internal static class TemplateContent
             if (ids.Count == 0) throw new InvalidDataException($"{Schedule} · 일정이 비었습니다.");
             data.Files.Add(Schedule);
         }
+        string? digest = null;
+        if (package.Dialogue is { } spec)
+        {
+            var state = DialogueData.Read(root, spec);
+            if (state.Warning != null) throw new InvalidDataException(state.Warning);
+            digest = state.Revision;
+            if (state.Hash != null) data.Files.Add(DialogueData.FileName);
+            if (state.Values.Image != null) data.Files.Add(DialogueData.ImagePath(state.Values.Image.Hash));
+        }
         foreach (string folder in new[] { "game/ui", "game/theme" })
         foreach (string file in DistributionStory.Walk(root, folder))
         {
+            if (package.Dialogue != null && folder == "game/ui" && file == DialogueData.FileName) continue;
             if (!file.StartsWith(folder + "/images/", StringComparison.Ordinal) || !file.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException($"지원하지 않는 화면 수정 자료입니다 · {file}");
+            // 편집 이력에서만 참조하는 그림은 작품에 남긴다.
+            if (package.Dialogue != null && folder == "game/ui") continue;
             CastingMedia.Check(root, new(CastingKind.Background, file, file));
             data.Files.Add(file);
         }
+        return digest;
     }
 }

@@ -15,6 +15,7 @@ public sealed partial class LauncherSession
     public const string PlayerLocationName = "player";
 
     private readonly LauncherPaths _paths;
+    private bool Offline { get; init; }
     private readonly ToolsFile _tools;
     private readonly ReleaseCatalog _catalog;
     private readonly InstalledTools _installed;
@@ -84,13 +85,16 @@ public sealed partial class LauncherSession
         LauncherPaths paths = new(root);
         ToolsFile tools = ToolsFile.Read(paths.ToolsFile);
 
-        IReleaseSource source = Environment.GetEnvironmentVariable(FolderReleaseSource.EnvironmentVariable) is { Length: > 0 } folder
+        string? folder = Environment.GetEnvironmentVariable(FolderReleaseSource.EnvironmentVariable);
+        bool offline = string.IsNullOrEmpty(folder) && File.Exists(Path.Combine(paths.Root, "studio", "offline"));
+        IReleaseSource source = !string.IsNullOrEmpty(folder)
             ? new FolderReleaseSource(folder)
+            : offline ? new FolderReleaseSource(Path.Combine(paths.Root, "offline-feed"))
             : new GitHubReleaseSource(tools.Owner, launcherVersion);
 
         return new LauncherSession(
             paths, tools, source, new SystemProcessStarter(), launcherVersion,
-            locations: new ProgramLocations(ProgramLocations.DefaultDirectory()));
+            locations: new ProgramLocations(ProgramLocations.DefaultDirectory())) { Offline = offline };
     }
 
     public ToolVersion LauncherVersion => _launcherVersion;
@@ -149,6 +153,7 @@ public sealed partial class LauncherSession
     /// <summary>모든 툴(과 런처 자신)의 릴리스를 다시 묻는다. 한 툴이 닿지 않아도 나머지는 간다.</summary>
     public async Task RefreshAsync(CancellationToken cancellation)
     {
+        if (Offline) return;
         List<string> names = [.. _tools.Tools, SelfTool];
         ToolReleases[] results = await Task.WhenAll(names.Select(name => _catalog.RefreshAsync(name, cancellation))).ConfigureAwait(false);
 

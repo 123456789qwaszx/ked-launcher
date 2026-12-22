@@ -1,6 +1,7 @@
 using Kl.Core;
 
 // 생산자가 건넨 사본을 실제 설치기와 배포 검사로 확인한다. 게임이나 편집기를 실행하지 않는다.
+if (args.FirstOrDefault() == "--offline") return await Offline.Build(args);
 if (args.Length != 3)
 {
     Console.Error.WriteLine("사용법 · dotnet run --project tests/TemplateCheck -c Release -- <폴더 또는 ZIP> <manifest SHA-256> <KedStart.exe>");

@@ -16,7 +16,7 @@ public sealed partial class LauncherSession
             (role == ToolsFile.AssetsRole || _state.SelectedStory(editor.Folder) == editor.Story) ? editor.Process : null;
     }
 
-    private RunResult LaunchEditor(WorkbenchView bench, WorkbenchTool button, string path)
+    private RunResult LaunchEditor(WorkbenchView bench, WorkbenchTool button, string path, PlayerReading? location = null)
     {
         string role = button.Role;
         if (Saving) return new(false, "저장·합성을 마친 뒤 여세요.");
@@ -48,7 +48,9 @@ public sealed partial class LauncherSession
         var sync = role == ToolsFile.WriterRole && bench.Current != null ?
             new StorySync(bench.Project.Folder, bench.Current.Name) : null;
         string session = WorkspaceWire.NewId();
-        var result = _starter.StartEditor(exe, picked.Directory, [path], session);
+        if (location != null && (role != ToolsFile.StagerRole || !Verified(location))) return new(false, "대사 위치가 바뀌었습니다.");
+        string[] arguments = location == null ? [path] : [path, "--line", location.Line!];
+        var result = _starter.StartEditor(exe, picked.Directory, arguments, session);
         if (result.Process == null || !result.Ok) return new(false, result.Problem ?? "도구를 실행할 수 없습니다.");
         _editors[role] = new(bench.Project.Folder, bench.Current?.Name, path, result.Process, new WorkspaceWire(session, role, path));
         if (sync != null) ListenForSave(session,_editors[role],sync);
@@ -73,7 +75,7 @@ public sealed partial class LauncherSession
         if (command == "hello") return "completed";
         if (command == "locate")
         {
-            if (role != ToolsFile.WriterRole || !Verified(reading)) return "stale";
+            if (role is not (ToolsFile.WriterRole or ToolsFile.StagerRole) || !Verified(reading)) return "stale";
         }
         else if (command != "focus") return "unsupported";
         var answer = await wire.Send(wire.Create(command, reading?.Line, reading?.Revision ?? 0,

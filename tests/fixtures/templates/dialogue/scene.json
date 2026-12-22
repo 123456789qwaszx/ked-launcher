@@ -1,0 +1,14 @@
+{
+  "sequence": 2,
+  "background": "bazaar_street_day",
+  "bgm": "market",
+  "camera": { "x": 1, "y": 2, "zoom": 1.2, "roll": 0 },
+  "slots": [
+    {
+      "slot": "A", "place": "main", "character": "maru", "sprite": "a/02",
+      "depth": 2, "x": 1, "y": 0, "scale": 1, "rotation": 0, "visible": true
+    }
+  ],
+  "stats": { "호감": 3 },
+  "conditions": { "편지": true, "재회": false }
+}

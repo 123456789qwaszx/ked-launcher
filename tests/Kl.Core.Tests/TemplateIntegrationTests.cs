@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace Kl.Core.Tests;
 
-public sealed class TemplateIntegrationTests : IDisposable
+public sealed partial class TemplateIntegrationTests : IDisposable
 {
     private readonly TempFolder temp = new();
     private readonly LauncherPaths paths;
@@ -20,7 +20,7 @@ public sealed class TemplateIntegrationTests : IDisposable
         File.WriteAllText(Path.Combine(temp.Sub("launcher/export"), "KedStart.exe"), "stub");
     }
 
-    private LauncherSession NewSession() => new(paths, new ToolsFile("owner", [Fake.Tool]),
+    private LauncherSession NewSession() => new(paths, new ToolsFile("owner", [Fake.Tool], Roles: new Dictionary<string, string> { [ToolsFile.StagerRole] = Fake.Tool }),
         new FolderReleaseSource(temp.Root), starter, new(0, 8, 2));
 
     public void Dispose() => temp.Dispose();
@@ -278,6 +278,10 @@ public sealed class TemplateIntegrationTests : IDisposable
     [Fact]
     public async Task HomeThenPreviewThenEditRequiresRealTicketPidLockAndRevision()
     {
+        TemplateFixture.EnableEditor(classic);
+        Fake.Release(temp.Root, Fake.Tool, "0.4.0", withHash: true);
+        await session.RefreshAsync(default);
+        Assert.True((await session.InstallAsync(Fake.Tool, null, default)).Ok);
         var project = Create(Install(classic));
         string root = project.Folder;
         const string yarn = "game/story/classic/open.yarn";
@@ -285,6 +289,8 @@ public sealed class TemplateIntegrationTests : IDisposable
         Directory.CreateDirectory(Path.Combine(root, "stories/classic/exported"));
         File.Copy(Path.Combine(root, "game/story/classic/open.progression.json"),
             Path.Combine(root, "stories/classic/exported/open.progression.json"));
+        Directory.CreateDirectory(Path.Combine(root, "stories/classic/staging"));
+        var editor = session.OpenDialogue(project, session.SelectedPlayer(project)).Document!;
         var sync = new StorySync(root, "classic");
         Assert.True(session.StartGame(root, "classic").Ok);
         var ticket = starter.StudioTicket!.Split(':');
@@ -326,6 +332,26 @@ public sealed class TemplateIntegrationTests : IDisposable
         await Send(preview);
         var current = session.CurrentReading(true)!;
         Assert.Equal("open", current.Line);
+        var scene = JsonSerializer.Deserialize<SceneFrame>(
+            File.ReadAllBytes(Path.Combine(TemplateFixture.Dialogue, "scene.json")), PlayerTemplate.Json)!;
+        await Send(preview with { Scene = scene });
+        var live = session.InspectScene()!.Live!;
+        Assert.Equal(3, live.Stats["호감"]);
+        Assert.True(live.Conditions["편지"]);
+        Assert.Equal("main", Assert.Single(live.Slots).Place);
+        Assert.Equal(1.2, live.Camera!.Zoom);
+        await Send(preview with { Scene = scene with { Sequence = 1, Background = "stale" } });
+        Assert.Equal("bazaar_street_day", session.InspectScene()!.Live!.Background);
+        var reject = new DialogueResult("dialogue", editor.Revision, "rejected", "bottom", "범위 오류");
+        await Send(preview with { Design = reject, Pid = 1 });
+        await Send(preview with { Design = reject with { Digest = new string('1', 64) } });
+        Assert.Null(session.DialogueStatus(editor));
+        await Send(preview with { Design = reject });
+        Assert.Equal(reject, session.DialogueStatus(editor));
+        Assert.Contains("범위 오류", session.CheckDistribution(root, "classic", false).Problem);
+        Assert.Contains("범위 오류", NewSession().CheckDistribution(root, "classic", false).Problem);
+        await Send(preview with { Design = new("dialogue", editor.Revision, "displayed") });
+        Assert.Equal("displayed", session.DialogueStatus(editor)!.State);
         Assert.Null(session.TryDisplayText(current, "화면만 변경"));
         Assert.Contains("문구 확인 중", session.PositionLabel(GameState.Running).Label);
         Assert.Contains("text", await Send(preview));
@@ -359,6 +385,10 @@ public sealed class TemplateIntegrationTests : IDisposable
         await Send(preview with { Revision = 3, Request = request });
         Assert.Equal("open", session.CurrentReading(true)!.Line);
         Assert.Single(starter.Started);
+        session.Workspace = true;
+        Assert.Contains("바뀌었습니다", await session.LocateStage(current));
+        Assert.Contains("연출 열기 요청", await session.LocateStage(session.CurrentReading(true)!));
+        Assert.Equal(new[] { "--line", "open" }, starter.Arguments.Last().Skip(1));
         var review = session.CheckDistribution(root, "classic", false).Review!;
         var exported = session.ExportDistribution(review, temp.Root, "원고 변경본");
         Assert.Null(exported.Problem);

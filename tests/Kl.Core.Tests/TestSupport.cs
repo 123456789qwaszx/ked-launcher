@@ -257,6 +257,27 @@ internal static class StarterFixture
 
 internal static class TemplateFixture
 {
+    internal static string Dialogue => Path.Combine(AppContext.BaseDirectory, "templates", "dialogue");
+
+    internal static void EnableEditor(string root)
+    {
+        var path = Path.Combine(root, "ked-template.json");
+        var json = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllBytes(path))!;
+        json["editVersion"] = 1;
+        Directory.CreateDirectory(Path.Combine(root, "Editor"));
+        foreach (var file in Directory.EnumerateFiles(Path.Combine(Dialogue, "Editor")))
+        {
+            string entry = "Editor/" + Path.GetFileName(file);
+            File.Copy(file, Path.Combine(root, entry));
+            json["files"]!.AsArray().Add(new System.Text.Json.Nodes.JsonObject
+            {
+                ["path"] = entry,
+                ["sha256"] = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(file)))
+            });
+        }
+        File.WriteAllText(path, json.ToJsonString());
+    }
+
     internal static string Package(TempFolder temp, string game)
     {
         string source = Path.Combine(AppContext.BaseDirectory, "templates", game);

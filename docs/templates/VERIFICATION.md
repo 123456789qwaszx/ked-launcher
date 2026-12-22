@@ -1,5 +1,23 @@
 # 게임 템플릿 구현 및 검증 기록
 
+## GE00~GE04 · Launcher
+
+원격 dev b7ca472와 미병합 릴리스 워크플로를 확인하고 로컬 L09를 이어서 구현했다. 두 게임과 공통 런타임의 기준은 [Player 인계](PLAYER-GE03.ko.md)에 기록했다. 템플릿 저장소와 기존 작품은 수정하지 않았다.
+
+- 실제 관리 창과 편집 페이지를 Avalonia Headless와 Skia로 1280×800, 1008×620에 렌더링했다. Classic의 견본, 대화창과 이름표를 별도 시험 폴더에서 세대 1 명세로 묶었다. 관리 창에서 진입하고 수정·저장·복귀·재진입을 확인했다. Unity 캡처는 남아 있다.
+- R11은 설치 명세 검사, 여백 드래그와 취소, 숫자 검증, PNG 교체, 본문만 복원, 실행 취소와 다시 실행, 저장, 작품 복제와 배포 ZIP의 참조 검사까지 확인했다. 공통 예시의 손상된 그림은 거절했다. 실제 Windows Player의 적용과 원복은 GE05 공급 뒤에 확인한다.
+- 기존 표시 채널에서 TCP 대역을 사용해 장면 순서, 스탯과 조건, 다른 PID와 설정 지문, 거절 후 재시작과 배포 보류를 검사했다. 연출 도구의 새 프로세스 인수를 확인했다. 열린 도구의 locate는 별도 지원이 필요하다.
+
+### 오프라인 조립
+
+릴리스 도구의 게시 폴더에 KedLauncher.exe, tools.json과 export/KedStart.exe를 준비한다. 공급 폴더의 ked-story-director, ked-story-assets, ked-story-tools 아래에 각각 v0.14.0, v0.7.0, v0.4.0 Windows 릴리스의 release.json과 ZIP을 둔다. 공급 폴더 루트에 Pretendard-LICENSE.txt를 둔다. tests/TemplateCheck/Offline.cs가 manifest와 글꼴 고지의 원문 지문을 고정하며 실제 도구 설치기가 압축 파일을 검사한다.
+
+~~~text
+dotnet run -c Release --project tests/TemplateCheck -- --offline 게시폴더 공급폴더 새파일.zip Classic.zip Classic지문 Cycle.zip Cycle지문
+~~~
+
+마지막 네 인수를 모두 생략하면 편집 도구만 동봉한다. 포함할 때는 각 게임의 별도 ked-template.sha256에 적힌 지문 문자열을 전달한다. 두 설치본과 세 도구를 함께 넣는 경로는 Unity 파일만 대역인 비공개 시험 ZIP으로 확인했다. 실제 공급용 도구 묶음에는 대역을 넣지 않았다. studio/offline 표시가 있는 설치본은 네트워크 업데이트를 조회하지 않는다. KED_LAUNCHER_SOURCE로 지정한 로컬 공급 폴더가 우선한다.
+
 ## L09
 
 Launcher `dev`의 `b7ca472`에서 시작했다. 미병합 `release/studio-v0.8.2`의 릴리스 워크플로는 가져오지 않았다. Classic `395a1cab`, Cycle `a1812c56`, 공통 런타임 `a8688373`의 dev 소스를 대조했다. 아래 L01~L08의 공급 대기 및 기능 표기는 당시 기준이다.
@@ -89,7 +107,7 @@ Classic 루트에서 `dotnet test tests/PlayerRuntime -c Release`와 `dotnet run
 
 ## 수락 항목별 결과
 
-R01~R05는 Launcher 범위에서 통과했다. R06~R10과 R12의 실기 6개는 미실시다. R11은 L14 이후 범위다. 자동 시험의 건너뜀 수와 분리한다.
+R01~R05는 Launcher 범위에서 통과했다. R06~R10과 R12의 실기 6개는 미실시다. R11의 최신 진행은 위 GE00~GE04 기록을 따른다. 자동 시험의 건너뜀 수와 분리한다.
 
 | ID | 확인한 내용 | 남은 확인 |
 |---|---|---|
@@ -103,7 +121,7 @@ R01~R05는 Launcher 범위에서 통과했다. R06~R10과 R12의 실기 6개는 
 | R08 | V01 회귀를 먼저 작성했다. 두 게임 모두 초기 내보내기에서 실패했고 수정 후 /2 홈에 --story가 없음을 확인했다. /1은 유지했다. | 홈 15초 대기, 설정, 새 게임 취소, 이어하기와 슬롯 복구가 필요하다. |
 | R09 | V02에서 재배포 edition 변경과 영구 ID 유지, 별도 작품 분리를 확인했다. | Classic 경로 기반 저장에서의 이동·이행과 Player 복원은 미확인이다. |
 | R10 | CycleSmoke에서 진행 중 복귀와 완료 정산 1회를 확인했다. | Unity에서 두 시점에 종료 후 복귀를 확인한다. |
-| R11 | 교체 PNG의 배포 경계를 검사했다. | 실제 UI 편집·초기화·울트라와이드는 L14 이후다. |
+| R11 | GE04에서 대화 편집과 설정·PNG 배포 경계를 검사했다. | Unity 실제 표시·원복·울트라와이드 검증은 남아 있다. |
 | R12 | Windows x64 Launcher와 KedStart를 게시했다. Linux 대역 실행 4회가 통과했다. | 제작 도구 없는 Windows PC에서 두 게임의 오프라인 분기·엔딩·재개가 필요하다. |
 
 ## 첫 통합을 막는 사항과 다음 순서

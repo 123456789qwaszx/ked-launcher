@@ -61,6 +61,11 @@ internal sealed partial class CompanionWindow : Window
                 Note(_session.Saving ? "저장 중입니다. 저장이 끝난 뒤 다시 종료하세요."
                     : "저장 연결 유지 중 · 스토리에서 저장한 뒤 스토리 창을 닫으세요.");
             }
+            else if (_manager is { Editor.Unsaved: true } manager)
+            {
+                e.Cancel = true;
+                Dispatcher.UIThread.Post(() => manager.LeaveEditor(true, Close));
+            }
         };
         Closed += (_, _) => { session.ConfirmBackup = null; session.SaveStatus -= ShowSave; session.StopWorkspaceSave(); };
         Title = "KED Studio";
@@ -82,6 +87,7 @@ internal sealed partial class CompanionWindow : Window
         AddTemplate();
         _game = Add("게임 열기", () => Play(), true);
         _locate = Add("이 대사 고치기", Locate);
+        Add("현재 장면", ShowScene);
         BindShortcut(_game, "게임 열기 / 게임으로");
         BindShortcut(_locate, "이 대사 고치기");
         BindShortcut(Add("스토리", () => OpenEditor(ToolsFile.WriterRole)), "스토리");
