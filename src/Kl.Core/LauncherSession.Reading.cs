@@ -94,7 +94,7 @@ public sealed partial class LauncherSession
         if (report?.Line == null || report.Mode is "idle" or "error" ||
             current.Request.Story is not { } story || _state.SelectedStory(channel.Folder) != story)
             return ("게임 실행 중 · 현재 대사 미확인", false);
-        return ("게임 실행 중 · 위치 수신 · " + report.Line, true);
+        return ("게임 실행 중 · " + report.Line + EditStatus(current, report), true);
     }
 
     public PlayerReading? CurrentReading(bool verify = false)
@@ -117,15 +117,17 @@ public sealed partial class LauncherSession
         if (Project()?.Project is not { } project || !ConfirmSource(project, request, report, verify))
             return Unknown("원고·재생본 또는 줄 ID를 다시 확인하세요");
         string label = preview ? "줄 미리보기" : "현재 대사";
-        string suffix = state.Pending ? " · 문구 확인 중" : report.Result switch
+        return new(request.Id, request.Story, report.Line![5..], report.Revision, report.Edit,
+            preview, report.Editable && (request.Binding == null || request.Replace) && !state.Pending, $"{label} · {report.Line[5..]}{EditStatus(state, report)}");
+    }
+
+    private static string EditStatus(ReadingState state, DisplayReport report) =>
+        state.Pending ? " · 문구 확인 중" : report.Result switch
         {
             "applied" => " · 화면에만 반영됨 · 원고 미저장",
             "rejected" => " · 문구 반영 실패",
             _ => ""
         };
-        return new(request.Id, request.Story, report.Line![5..], report.Revision, report.Edit,
-            preview, report.Editable && (request.Binding == null || request.Replace) && !state.Pending, $"{label} · {report.Line[5..]}{suffix}");
-    }
 
     public string? TryDisplayText(PlayerReading expected, string body)
     {

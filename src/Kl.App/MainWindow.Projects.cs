@@ -144,7 +144,7 @@ public sealed partial class MainWindow
         page.Children.Add(Look.Label("폴더를 끌어 놓아 추가할 수 있습니다. 프로젝트 이름을 두 번 누르면 편집 화면이 열립니다.", Look.Detail, Look.Dim));
 
         // 견본은 처음 목록을 열 때도 찾을 수 있게 한다.
-        if (!_rows.Any(row => row.IsSample))
+        if (!_rows.Any(row => row.IsSample) && _session!.HasPlayerSample)
         {
             page.Children.Add(SampleOffer(head));
         }
@@ -203,11 +203,12 @@ public sealed partial class MainWindow
         _projectsEmpty = view;
         StackPanel page = new() { Spacing = 24 };
 
-        if (!_session!.HasInstalledTools)
+        bool games = _session!.TemplateList().Any(entry => entry.Package != null);
+        if (!_session.HasInstalledTools && !games)
         {
             StackPanel text = new() { Orientation = Orientation.Horizontal, Spacing = 12 };
             text.Children.Add(Look.Icon(Look.DownloadIcon, Look.Todo, 18, 2));
-            text.Children.Add(view.AddLine("도구 관리에서 필요한 도구를 설치하세요. Player를 설치하면 견본을 열 수 있습니다.", 14, Look.Brush("#F3D3A6")));
+            text.Children.Add(view.AddLine("편집 도구와 기존 Player는 도구 관리에서 설치할 수 있습니다.", 14, Look.Brush("#F3D3A6")));
 
             DockPanel line = new();
             TextBlock go = view.AddLine("도구 관리 열기", 13, Look.TodoText, FontWeight.Bold);
@@ -247,7 +248,10 @@ public sealed partial class MainWindow
 
         Grid choices = new() { ColumnDefinitions = new ColumnDefinitions("*,12,*,12,*") };
         choices.Children.Add(Choice(view, 0, "새 프로젝트", "새 폴더에서 시작하기", Look.AddIcon, PickNewProject, primary: true));
-        choices.Children.Add(Choice(view, 2, "견본 열기", "모래 시장 예제 살펴보기", Look.SampleIcon, OpenSample));
+        if (games && !_session.HasPlayerSample)
+            choices.Children.Add(Choice(view, 2, "견본 플레이", "설치한 게임 체험하기", Look.SampleIcon, () => ManageTemplates()));
+        else
+            choices.Children.Add(Choice(view, 2, "견본 열기", "기존 Player 견본 편집하기", Look.SampleIcon, OpenSample));
         choices.Children.Add(Choice(view, 4, "폴더 추가", "기존 프로젝트 불러오기", Look.FolderAddIcon, AddFolder));
         middle.Children.Add(choices);
         middle.Children.Add(TemplateOffer());
@@ -303,7 +307,7 @@ public sealed partial class MainWindow
 
         StackPanel text = new() { Orientation = Orientation.Horizontal, Spacing = 12 };
         text.Children.Add(Look.Icon(Look.SampleIcon, Look.Soft, 18));
-        text.Children.Add(head.AddLine("견본은 런처의 samples 폴더에 사본으로 열립니다.", Look.Detail, Look.Soft));
+        text.Children.Add(head.AddLine("기존 Player의 견본은 samples 폴더에 편집용 사본으로 열립니다.", Look.Detail, Look.Soft));
         line.Children.Add(text);
 
         return new Border

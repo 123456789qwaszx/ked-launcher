@@ -7,10 +7,11 @@ public sealed record ProductionMaterial(CastingField Field, MaterialState State,
 public sealed record ProductionReport(CastingPlan Plan, IReadOnlyList<ProductionMaterial> Materials,
     IReadOnlyList<ProjectSource> Sources, string? SourceProblem, bool HasGameFiles, string? PlayerProblem)
 {
+    public string? StoryProblem { get; init; }
     public bool Exported => Plan.HasDialogue && Plan.DraftProblem == null;
     public bool HasBrokenBindings => Materials.Any(m => m.State is MaterialState.Missing or MaterialState.Invalid);
     public bool ReadyToPreview => Exported && !HasBrokenBindings && !Plan.NeedsReview &&
-        Plan.State == DraftState.Applied && HasGameFiles && PlayerProblem == null;
+        Plan.State == DraftState.Applied && HasGameFiles && PlayerProblem == null && StoryProblem == null;
 
     public string Next => !Exported ? Plan.DraftProblem ?? "시나리오 편집에서 원고를 저장해 대사와 재생 데이터를 내보내세요."
         : Plan.NeedsReview || HasBrokenBindings ? "캐릭터·배경 설정에서 이전 연결과 누락된 파일을 확인하세요."
@@ -18,7 +19,7 @@ public sealed record ProductionReport(CastingPlan Plan, IReadOnlyList<Production
         : Plan.State == DraftState.None ? "캐릭터·배경 설정에서 원하는 인물과 배경, 음악을 골라 주세요. 빈 칸은 남겨도 됩니다."
         : Plan.State == DraftState.Pending ? "저장한 배정을 반영하려면 캐릭터·배경 설정에서 연출 초안을 적용하세요."
         : !HasGameFiles ? "재생용 장면이 없거나 비어 있습니다. 시나리오 편집과 연출 편집에서 다시 확인하세요."
-        : PlayerProblem ?? "초안이 현재 배정과 일치합니다. 미리보기로 확인하세요.";
+        : PlayerProblem ?? StoryProblem ?? "초안이 현재 배정과 일치합니다. 미리보기로 확인하세요.";
 
     public string Draft => Plan.State switch
     {
@@ -70,9 +71,12 @@ public sealed partial class LauncherSession
             var scenes = plan.Fields.Where(f => f.Kind == CastingKind.Background).ToArray();
             bool game = scenes.Length > 0 && scenes.All(f =>
                 new FileInfo(ContentUnit.Resolve(root, $"game/story/{story}/" + f.Key["background/".Length..])) is { Exists: true, Length: > 0 });
-            string? player = KedProject.Read(root).Project is { } view
-                ? TargetOf(view, true).Status.Problem : "프로젝트를 다시 확인하세요.";
-            return (new(plan, materials, sources, plan.SourceProblem, game, player), null);
+            if (KedProject.Read(root).Project is not { } view) return (null, "프로젝트를 다시 확인하세요.");
+            var player = TargetOf(view, true).Status;
+            return (new(plan, materials, sources, plan.SourceProblem, game, player.Problem)
+            {
+                StoryProblem = player.StoryStartProblem(story, _state.SelectedStory(root))
+            }, null);
         }
         catch (Exception ex) when (CastingError(ex)) { return (null, ex.Message); }
     }

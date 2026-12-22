@@ -123,19 +123,29 @@ internal static class TemplateContent
             {
                 using var input = File.OpenRead(ContentUnit.Resolve(root, file));
                 using var doc = JsonDocument.Parse(input);
-                if (doc.RootElement.GetProperty("ChapterId").GetString() is not { Length: > 0 } chapter || !chapters.Add(chapter))
-                    throw new InvalidDataException("Cycle의 ChapterId가 없거나 중복됩니다.");
+                if (doc.RootElement.ValueKind != JsonValueKind.Object || !doc.RootElement.TryGetProperty("ChapterId", out var key) ||
+                    key.ValueKind != JsonValueKind.String || key.GetString() is not { Length: > 0 } chapter)
+                    throw new InvalidDataException($"{file} · Cycle의 ChapterId가 없습니다.");
+                if (!chapters.Add(chapter)) throw new InvalidDataException($"{file} · ChapterId가 중복됩니다 · {chapter}");
             }
             using var schedule = File.OpenRead(ContentUnit.Resolve(root, Schedule));
             using var records = JsonDocument.Parse(schedule);
             var ids = new HashSet<string>(StringComparer.Ordinal);
+            if (records.RootElement.ValueKind != JsonValueKind.Array)
+                throw new InvalidDataException($"{Schedule} · 일정 목록이 필요합니다.");
             foreach (var row in records.RootElement.EnumerateArray())
             {
-                if (row.GetProperty("Id").GetString() is not { Length: > 0 } id || !ids.Add(id) ||
-                    row.GetProperty("ChapterId").GetString() is not { } chapter || !chapters.Contains(chapter))
-                    throw new InvalidDataException("Cycle 일정 ID 또는 연결된 ChapterId를 확인하세요.");
+                if (row.ValueKind != JsonValueKind.Object || !row.TryGetProperty("Id", out var key) ||
+                    key.ValueKind != JsonValueKind.String || key.GetString() is not { Length: > 0 } id)
+                    throw new InvalidDataException($"{Schedule} · {ids.Count + 1}번째 일정의 ID가 없습니다.");
+                if (!ids.Add(id)) throw new InvalidDataException($"{Schedule} · 일정 ID가 중복됩니다 · {id}");
+                if (!row.TryGetProperty("ChapterId", out var target) || target.ValueKind != JsonValueKind.String ||
+                    target.GetString() is not { Length: > 0 } chapter)
+                    throw new InvalidDataException($"{Schedule} · 일정 {id}에 ChapterId가 없습니다.");
+                if (!chapters.Contains(chapter))
+                    throw new InvalidDataException($"{Schedule} · 일정 {id}의 ChapterId({chapter})를 game/story/{manifest.Story}에서 찾을 수 없습니다.");
             }
-            if (ids.Count == 0) throw new InvalidDataException("Cycle 일정이 비었습니다.");
+            if (ids.Count == 0) throw new InvalidDataException($"{Schedule} · 일정이 비었습니다.");
             data.Files.Add(Schedule);
         }
         foreach (string folder in new[] { "game/ui", "game/theme" })

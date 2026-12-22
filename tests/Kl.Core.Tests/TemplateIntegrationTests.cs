@@ -77,6 +77,78 @@ public sealed class TemplateIntegrationTests : IDisposable
         Assert.Empty(starter.Started);
     }
 
+    [Fact]
+    public void DamagedMarkerCannotBeResetByChoosingAnotherPlayerOrCopying()
+    {
+        var work = Create(Install(classic));
+        var file = Path.Combine(work.Folder, "ked-template.required");
+        var pin = session.SelectedPlayer(work).Binding;
+        File.WriteAllText(file, "ked-player-selection/1");
+        var broken = session.SelectedPlayer(work);
+        Assert.True(broken.RequiresTemplate);
+        Assert.Contains("ked-template.required", broken.Problem);
+        Assert.NotNull(session.SelectPlayer(work, broken, null));
+        Assert.Contains("ked-template.required", session.SaveProjectCopy(work, temp.Root, "잘못된 사본").Problem);
+        Assert.False(Directory.Exists(Path.Combine(temp.Root, "잘못된 사본")));
+        Assert.False(session.StartGame(work.Folder, "classic").Ok);
+        Assert.NotNull(session.ReviewDistribution(work.Folder, "classic").Problem);
+        Assert.Empty(starter.Started);
+        File.WriteAllText(file, TemplateBinding.Protocol + Environment.NewLine);
+        Assert.Equal(pin, session.SelectedPlayer(work).Binding);
+    }
+
+    [Theory]
+    [InlineData("""[{"Id":"dawn","ChapterId":"gone"}]""", "gone")]
+    [InlineData("""[{"Id":"dawn"}]""", "ChapterId")]
+    [InlineData("""[{"Id":"dawn","ChapterId":"ch_open"},{"Id":"dawn","ChapterId":"ch_end"}]""", "중복")]
+    public void CycleReportsSchedulePathAndEntryAtLaunchAndExport(string content, string issue)
+    {
+        var work = Create(Install(cycle));
+        File.WriteAllText(Path.Combine(work.Folder, TemplateContent.Schedule), content);
+        var play = session.StartGame(work.Folder, "cycle");
+        Assert.False(play.Ok);
+        foreach (string? problem in new[] { play.Message, session.ReviewDistribution(work.Folder, "cycle").Problem })
+        {
+            Assert.Contains(TemplateContent.Schedule, problem);
+            Assert.Contains("dawn", problem);
+            Assert.Contains(issue, problem);
+        }
+        Assert.Empty(starter.Started);
+    }
+
+    [Theory]
+    [InlineData("classic")]
+    [InlineData("cycle")]
+    public void HomeAndLinePreviewDoNotGrantStoryStart(string game)
+    {
+        string source = game == "classic" ? classic : cycle;
+        var manifest = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Manifest(source)))!;
+        var features = new System.Text.Json.Nodes.JsonArray("studioHome", "distributionHome", "display", "stand", "previewLine", "seek", "replaceText");
+        if (game == "cycle") features.Add("schedule");
+        manifest["features"] = features;
+        File.WriteAllText(Manifest(source), manifest.ToJsonString());
+        var work = Create(Install(source));
+        var player = session.PlaybackStatus(work);
+        Assert.Null(player.Unavailable(PlayerFeature.PreviewLine));
+        Assert.Contains("이야기 직접 시작", player.StoryStartProblem(game, game));
+        Assert.False(session.Play(game).Ok);
+        Assert.False(session.GoToLine(work.Folder, game, "open").Ok);
+        Assert.Empty(starter.Started);
+        // 시험용 원고에는 화자나 장면이 없다. 검사 화면을 열 수 있는 최소 화자를 추가한다.
+        string file = Path.Combine(work.Folder, "stories", game, game + ".vnproject.json");
+        var manuscript = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(file))!;
+        manuscript["speakers"] = System.Text.Json.Nodes.JsonNode.Parse("""[{"name":"여행자"}]""");
+        File.WriteAllText(file, manuscript.ToJsonString());
+        var check = session.CheckProduction(work.Folder, game);
+        Assert.Null(check.Problem);
+        Assert.Null(check.Report!.PlayerProblem);
+        Assert.Contains("이야기 직접 시작", check.Report.StoryProblem);
+        Assert.False(check.Report.ReadyToPreview);
+        Assert.True(session.StartGame(work.Folder, game).Ok);
+        Assert.Contains("studioHome", Assert.Single(starter.Arguments));
+        session.ObservePlayer(false);
+    }
+
     [Theory]
     [InlineData("../escape")]
     [InlineData("C:/escape")]
@@ -255,9 +327,14 @@ public sealed class TemplateIntegrationTests : IDisposable
         var current = session.CurrentReading(true)!;
         Assert.Equal("open", current.Line);
         Assert.Null(session.TryDisplayText(current, "화면만 변경"));
+        Assert.Contains("문구 확인 중", session.PositionLabel(GameState.Running).Label);
         Assert.Contains("text", await Send(preview));
         await Send(preview with { Edit = 1, Result = "applied" });
         Assert.Contains("원고 미저장", session.CurrentReading()!.Message);
+        var position = session.PositionLabel(GameState.Running);
+        Assert.True(position.Available);
+        Assert.Contains("line:open", position.Label);
+        Assert.Contains("화면에만 반영됨 · 원고 미저장", position.Label);
         await Send(preview with { Revision = 1 });
         Assert.Equal(2, session.CurrentReading()!.Revision);
         Assert.DoesNotContain("화면만 변경", File.ReadAllText(Path.Combine(root, yarn)));

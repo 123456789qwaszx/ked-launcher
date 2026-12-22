@@ -14,7 +14,7 @@ public sealed partial class MainWindow
     private async void OpenPlayers(ProjectView project, PlayerTemplate? focus = null)
     {
         if (Players != null || _session == null) return;
-        if (_session.SelectedPlayer(project).Binding != null) { ManageTemplates(); return; }
+        if (_session.SelectedPlayer(project).RequiresTemplate) { ManageTemplates(true); return; }
         Players = new PlayerDialog(_session, project, focus);
         var message = await Players.ShowDialog<string?>(this);
         Players = null;

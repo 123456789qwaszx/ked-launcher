@@ -25,7 +25,6 @@ public sealed partial class MainWindow
         button.Resources["ButtonBackground"] = Gold;
         button.Resources["ButtonBackgroundPointerOver"] = Look.Brush("#FFE2A0");
         var note = Look.Label("", Look.Detail, Look.Soft);
-        var package = _session!.PlaybackStatus(bench.Project).Package;
         note.TextWrapping = TextWrapping.Wrap;
         bool showing = false;
         void Refresh()
@@ -38,7 +37,6 @@ public sealed partial class MainWindow
             note.Text = busy ? "게임 창 보기는 현재 화면을 유지합니다. 미리보기는 선택한 이야기를 처음부터 재생합니다."
                 : bench.Play.CanPlay ? "게임 실행은 별도 창에서 타이틀을 엽니다. 미리보기는 선택한 이야기부터 시작합니다."
                 : bench.Play.Sub;
-            if (package != null) note.Text = package.Label + (busy ? " · 현재 게임 창으로 돌아갑니다." : " · 게임 홈을 엽니다.");
         }
         _refreshGame = Refresh;
         Refresh();
@@ -54,7 +52,6 @@ public sealed partial class MainWindow
     {
         var project = bench.Project;
         var status = _session!.PlaybackStatus(project);
-        if (status.Package != null) return GameCommand(bench);
         var options = _session.ProjectPlayers(project);
         var section = new StackPanel { Spacing = 12 };
         var title = new StackPanel { Spacing = 4 };

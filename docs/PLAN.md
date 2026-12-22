@@ -522,4 +522,9 @@ Wine 10에서 공개 Player 0.6.0 타이틀의 처음부터 항목에 다시 초
 
 - L01~L03에서 [실행 경로](templates/L01-launcher-current.md)와 [공급 상태](templates/L02-player-matrix.md)를 대조했다. [공통 계약](templates/CONTRACT.md)과 두 게임의 시험 벡터를 Launcher에서 구현했다. Player 측 확인은 [인수인계](templates/PLAYER-HANDOFF.md)를 따른다.
 - L04~L06에서 로컬 폴더·ZIP을 검사하고 판별 설치와 사본 생성, 작품별 고정을 연결했다. 기존 작품은 변환하지 않는다.
-- L07~L08은 Studio 요청과 화면 응답, 배포 홈과 영구 대상 ID를 구현했다. [검증 기록](templates/VERIFICATION.md)에서 대역과 실물을 구분한다. 다음은 L07·L08 실물 수락, V01·V02 저장 검증과 L09 게임 구성 정리다.
+- L07~L08은 Studio 요청과 화면 응답, 배포 홈과 영구 대상 ID를 구현했다. [검증 기록](templates/VERIFICATION.md)에서 대역과 실물을 구분한다. L07·L08의 실물 수락과 V01·V02 저장 검증은 Windows 빌드에서 진행한다.
+
+## L09 · 게임 구성과 Studio 상태
+
+- 게임별 설치 목록과 작품 생성 단계를 나누고, 기존 작품의 버전 전환과 설치 복구를 별도로 제공한다. 실행 및 편집 가능 여부는 설치 명세와 현재 선택에서 읽는다.
+- Studio와 작업대에서 게임 실행 요청, 홈 응답, 대사 위치와 화면에만 적용한 문구를 구분한다. [검증 결과](templates/VERIFICATION.md#l09)는 두 게임의 실제 견본 자료와 공통 런타임 판독 코드를 기준으로 한다. 자동 동봉 설치와 Windows 실물 수락은 남아 있다.

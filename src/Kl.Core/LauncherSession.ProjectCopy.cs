@@ -54,6 +54,7 @@ public sealed partial class LauncherSession
 
             var copy = KedProject.Read(stage).Project ?? throw new InvalidDataException("사본의 프로젝트 파일을 읽을 수 없습니다.");
             string selectionPath = Path.Combine(stage, SelectionFile);
+            bool required = CheckTemplateMarker(stage);
             TemplateBinding? binding = package?.Bind();
             if (File.Exists(selectionPath))
             {
@@ -69,7 +70,7 @@ public sealed partial class LauncherSession
                 File.WriteAllBytes(selectionPath, JsonSerializer.SerializeToUtf8Bytes(binding, PlayerTemplate.Json));
                 File.WriteAllText(Path.Combine(stage, RequiredSelection), TemplateBinding.Protocol);
             }
-            else if (File.Exists(Path.Combine(stage, RequiredSelection)))
+            else if (required)
                 throw new InvalidDataException("작품의 템플릿 선택 파일을 복구하세요.");
             else if (File.Exists(selectionPath))
             {

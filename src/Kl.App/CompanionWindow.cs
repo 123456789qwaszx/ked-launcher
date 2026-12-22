@@ -181,9 +181,9 @@ internal sealed partial class CompanionWindow : Window
 
     private void Play(bool initial = false)
     {
-        var result = _session.EnterGame(initial);
+        var result = _session.EnterGame(initial, !initial && _state != GameState.Closed ? _folder : null);
         Refresh();
-        Note(result.Note);
+        if (result.State != GameState.Starting) Note(result.Note);
         if (!initial && _folder == null) Manage();
     }
 
@@ -208,7 +208,7 @@ internal sealed partial class CompanionWindow : Window
         _game.Content = state == GameState.Closed ? "게임 열기" : "게임으로";
         Note(state switch
         {
-            GameState.Starting => "실행 요청 중", GameState.Running => "실행 중",
+            GameState.Starting or GameState.Running => $"작품 · {project!.Name}",
             GameState.Unknown => "외부 게임 확인 필요 · Alt+Tab으로 전환",
             _ when _display?.Color != Look.Ok => _display?.Detail ?? "게임 구성에서 작품을 확인하세요.",
             _ => "게임 열기로 시작하세요."

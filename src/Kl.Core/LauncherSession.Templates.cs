@@ -105,6 +105,24 @@ public sealed partial class LauncherSession
     private readonly PlayerLink _samplePlayer;
     private string? _sampleFolder;
 
+    // 임시 견본은 현재 작품의 위치·편집 채널과 섞이지 않는다.
+    public string? TemplateSampleStatus()
+    {
+        if (_sampleFolder is not { } folder || !_samplePlayer.Alive(folder)) return null;
+        if (!PlayerLink.IsRunning(folder)) return "견본 실행 요청 중";
+        if (_samplePlayer.Channel is not { } channel || channel.Folder != folder)
+            return "견본 실행 중 · 표시 응답 없음";
+        var state = channel.Read();
+        return state switch
+        {
+            { Connected: false } => "견본 실행 중 · 표시 응답 없음",
+            { Report.Mode: "home" } => "견본 홈 표시 확인",
+            { Report.Mode: "error" } => "견본 실행 거절 · 게임 창을 확인하세요.",
+            { Report.Mode: "play" } => "견본 플레이 중",
+            _ => "견본 실행 중 · 화면 표시 응답 대기 중"
+        };
+    }
+
     public PlayResult PlayTemplateSample(InstalledTemplate selected)
     {
         try

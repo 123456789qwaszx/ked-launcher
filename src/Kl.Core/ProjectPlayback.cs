@@ -27,6 +27,12 @@ public sealed record PlayerStatus(PlayerTemplate? Template, string Label, string
         };
     }
 
+    // 작품 홈은 열 수 있어도 이야기 직행은 지원하지 않을 수 있다.
+    public string? StoryStartProblem(string story, string? selected) =>
+        Unavailable(PlayerFeature.Story) ??
+        (Package != null && (story != Package.Manifest.Story || story != selected)
+            ? "템플릿에 고정한 이야기를 선택하세요." : null);
+
     public string? Unavailable(PlayerFeature feature)
     {
         if (Problem != null) return Problem;
@@ -124,7 +130,8 @@ public sealed partial class LauncherSession
         var result = _player.Title(folder, target.Executable!, Track(project, target, story, null));
         if (!result.Ok) return result;
         _state.RecordUse(folder, Now);
-        return result with { Message = "별도 게임 창에서 시작하세요. 스토리 탭으로 바로 이동할 수도 있습니다." };
+        return result with { Message = target.Binding != null ? "게임 홈을 요청했습니다." :
+            "별도 게임 창에서 시작하세요. 스토리 탭으로 바로 이동할 수도 있습니다." };
     }
 
     public PlayResult PreviewLine(string folder, string story, string id, long? atUs = null) =>

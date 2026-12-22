@@ -1,4 +1,7 @@
 using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Threading;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Kl.Core;
@@ -26,23 +29,38 @@ public sealed partial class ProjectWindowTests
             {
                 ClickBar(bar, "게임 구성");
                 var manager = Assert.IsType<MainWindow>(bar.Manager);
-                static void Click(Window window, string name) => window.GetVisualDescendants().OfType<Button>()
-                    .Single(b => b.Content as string == name).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                Click(manager, "게임 템플릿");
+                ClickTemplate(manager, "게임 템플릿");
                 var dialog = Assert.IsType<TemplateWindow>(manager.Templates);
                 HeadlessUi.Pump(dialog.Import(path));
                 dialog.Width = sample ? 420 : 640;
+                HeadlessUi.Pump(Task.Delay(80));
+                RenderShots.Save(dialog, "library-" + game);
+                ClickTemplate(dialog, "이 템플릿으로 만들기");
+                Dispatcher.UIThread.RunJobs();
                 string title = sample ? "오늘의 선택" : "여름의 끝";
                 var fields = dialog.GetVisualDescendants().OfType<TextBox>();
-                fields.Single(b => b.Name == "WorkName").Text = title;
-                fields.Single(b => b.Name == "ParentFolder").Text = bench.Work;
+                var name = fields.Single(b => b.Name == "WorkName");
+                Assert.True(name.IsFocused);
+                name.Text = title;
+                string parent = Directory.CreateDirectory(Path.Combine(bench.Work, "내 작품 모음")).FullName;
+                fields.Single(b => b.Name == "ParentFolder").Text = parent;
+                EscapeTemplate(dialog);
+                Assert.Empty(fields);
+                Assert.True(TemplateButton(dialog, "견본 플레이").IsFocused);
+                ClickTemplate(dialog, "이 템플릿으로 만들기");
+                Assert.Equal(title, fields.Single(b => b.Name == "WorkName").Text);
+                Assert.Equal(parent, fields.Single(b => b.Name == "ParentFolder").Text);
                 HeadlessUi.Pump(Task.Delay(80));
                 RenderShots.Save(dialog, sample ? "templates-narrow" : "templates");
-                Click(dialog, sample ? "견본 사본 만들기" : "새 작품 만들기");
+                ClickTemplate(dialog, sample ? "견본 사본 만들기" : "새 작품 만들기");
                 for (int i = 0; i < 100 && manager.Templates != null; i++) HeadlessUi.Pump(Task.Delay(30));
                 Assert.Null(manager.Templates);
                 Assert.Equal(title, session.Project()!.Project!.Name);
+                Assert.Equal(Path.Combine(parent, title), session.Project()!.Project!.Folder);
                 Assert.Equal(game, session.Workbench()!.Current!.Name);
+                Assert.Contains("버전 관리", manager.WorkbenchHead.Buttons);
+                Assert.DoesNotContain("Player 템플릿", manager.WorkbenchHead.Buttons);
+                Assert.False(manager.WorkbenchHead.IsEnabled("게임 열기"));
                 Assert.Contains("studioHome", Assert.Single(bench.Starter.Arguments));
                 Assert.Equal(!sample, manager.ToolRow.IsEnabled("미리보기"));
                 HeadlessUi.Pump(Task.Delay(350));
@@ -51,8 +69,187 @@ public sealed partial class ProjectWindowTests
                 HeadlessUi.Pump(Task.Delay(60));
                 CheckTemplate(bar, sample ? "Cycle" : "Classic", Look.Ok);
                 RenderShots.Save(bar, "toolbar-" + game);
+                // 새로고침 사이 Player가 종료되면 ‘게임으로’에서 다시 켜지 않는다.
+                bench.Starter.ExitsAtOnce = true;
+                ClickBar(bar, "게임으로");
+                Assert.Single(bench.Starter.Arguments);
+                Assert.True(TemplateButton(bar, "게임 열기").IsEnabled);
+                Assert.False(File.Exists(Path.Combine(parent, title, "player-request.json")));
             }
             finally { bar.Manager?.Templates?.Close(); bar.Close(); }
+        });
+    }
+
+    private static Button TemplateButton(Window window, string name) => window.GetVisualDescendants().OfType<Button>()
+        .Single(b => b.Content as string == name);
+
+    private static void ClickTemplate(Window window, string name)
+    {
+        var button = TemplateButton(window, name);
+        Assert.True(button.IsEffectivelyEnabled);
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private static void EscapeTemplate(Window window)
+    {
+        window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+        if (window.IsVisible) window.KeyRelease(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    [Fact]
+    public void TemplateSampleEntryNeedsNoLegacyPlayerAndNeverAutostarts()
+    {
+        using Bench bench = new();
+        using TempFolder temp = new();
+        var session = new LauncherSession(bench.Paths, new ToolsFile("owner", [Fake.Tool]),
+            new FolderReleaseSource(bench.Source), bench.Starter, new(0, 8, 2));
+        Assert.Null(session.InstallTemplate(TemplateFixture.Package(temp, "cycle")).Problem);
+        HeadlessUi.Run(() =>
+        {
+            var bar = new CompanionWindow(session, manage: true);
+            bar.Show();
+            try
+            {
+                var manager = bar.Manager!;
+                Assert.DoesNotContain("견본 열기", manager.ProjectsEmpty!.Buttons);
+                manager.ProjectsEmpty.Click("견본 플레이");
+                var dialog = Assert.IsType<TemplateWindow>(manager.Templates);
+                Assert.Empty(bench.Starter.Started);
+                ClickTemplate(dialog, "이 템플릿으로 만들기");
+                ClickTemplate(dialog, "새 작품 만들기");
+                Assert.True(dialog.GetVisualDescendants().OfType<TextBox>().Single(b => b.Name == "WorkName").IsFocused);
+                EscapeTemplate(dialog);
+                EscapeTemplate(dialog);
+                Assert.Null(manager.Templates);
+                Assert.Null(session.Project());
+                Assert.Empty(bench.Starter.Started);
+            }
+            finally { bar.Manager?.Templates?.Close(); bar.Close(); }
+        });
+    }
+
+    [Fact]
+    public void TemplateRecoveryChecksPinnedManifestAndNeverResetsToLegacy()
+    {
+        using Bench bench = new();
+        using TempFolder temp = new();
+        string path = TemplateFixture.Package(temp, "cycle");
+        string other = TemplateFixture.Package(temp, "classic");
+        var session = new LauncherSession(bench.Paths, new ToolsFile("owner", [Fake.Tool]),
+            new FolderReleaseSource(bench.Source), bench.Starter, new(0, 8, 2));
+        var game = session.InstallTemplate(path).Package!;
+        var project = session.CreateTemplateProject(game, bench.Work, "우리의 여름").Project!;
+        FakeProject.AddStory(project.Folder, "extra", game: true);
+        session.OpenProject(project.Folder);
+        session.SelectStory(project.Folder, "cycle");
+        var pin = session.SelectedPlayer(project).Binding!;
+        Assert.Null(session.RemoveTemplate(pin.TemplateId, pin.Version));
+        HeadlessUi.Run(() =>
+        {
+            var bar = new CompanionWindow(session, manage: true);
+            bar.Show();
+            try
+            {
+                var manager = bar.Manager!;
+                CheckTemplate(bar, "Cycle " + pin.Version, Look.Blocked);
+                Assert.DoesNotContain("게임 열기", manager.WorkbenchHead.Buttons);
+                manager.WorkbenchHead.Click("설치 복구");
+                var dialog = Assert.IsType<TemplateWindow>(manager.Templates);
+                dialog.Width = 420;
+                HeadlessUi.Pump(Task.Delay(60));
+                Assert.True(TemplateButton(dialog, "폴더로 복구").IsFocused);
+                RenderShots.Save(dialog, "template-repair");
+                HeadlessUi.Pump(dialog.Import(other));
+                Assert.Empty(session.TemplateList());
+                Assert.Equal(pin, session.SelectedPlayer(project).Binding);
+                Assert.NotNull(session.SelectedPlayer(project).Problem);
+                HeadlessUi.Pump(dialog.Import(path));
+                Assert.Equal(pin, session.SelectedPlayer(project).Binding);
+                Assert.Null(session.SelectedPlayer(project).Problem);
+                ClickTemplate(dialog, "닫기");
+                Assert.True(manager.WorkbenchHead.IsEnabled("게임 열기"));
+                Assert.False(manager.ToolRow.IsEnabled("미리보기"));
+                Assert.False(Assert.Single(manager.StoryViews).IsEnabled("비교 재생"));
+                File.Delete(Path.Combine(project.Folder, "ked-player.json"));
+                manager.Close();
+                ClickBar(bar, "게임 구성");
+                manager = bar.Manager!;
+                Assert.DoesNotContain("Player 템플릿", manager.WorkbenchHead.Buttons);
+                manager.WorkbenchHead.Click("설치 복구");
+                dialog = Assert.IsType<TemplateWindow>(manager.Templates);
+                Assert.Contains(dialog.GetVisualDescendants().OfType<TextBlock>(), b => b.Text?.Contains("ked-player.json") == true);
+                Assert.DoesNotContain(dialog.GetVisualDescendants().OfType<Button>(), b => b.Content is "기존 Player로 만들기" or "견본 플레이");
+                Assert.Empty(bench.Starter.Started);
+            }
+            finally { bar.Manager?.Templates?.Close(); bar.Close(); }
+        });
+    }
+
+    [Fact]
+    public void TemplateVersionChangeRequiresConfirmationAndSampleKeepsTheCurrentWork()
+    {
+        using Bench bench = new();
+        using TempFolder temp = new();
+        string path = TemplateFixture.Package(temp, "classic");
+        var session = new LauncherSession(bench.Paths, new ToolsFile("owner", [Fake.Tool]),
+            new FolderReleaseSource(bench.Source), bench.Starter, new(0, 8, 2));
+        var game = session.InstallTemplate(path).Package!;
+        var project = session.CreateTemplateProject(game, bench.Work, "여행 일지").Project!;
+        session.OpenProject(project.Folder);
+        session.SelectStory(project.Folder, "classic");
+        var pin = session.SelectedPlayer(project).Binding!;
+        string manifest = Path.Combine(path, "ked-template.json");
+        File.WriteAllText(manifest, File.ReadAllText(manifest).Replace("1.0.0", "1.1.0"));
+        var next = session.InstallTemplate(path).Package!;
+        Assert.Null(session.InstallTemplate(TemplateFixture.Package(temp, "cycle")).Problem);
+        HeadlessUi.Run(() =>
+        {
+            var bar = new CompanionWindow(session, manage: true);
+            bar.Show();
+            try
+            {
+                var manager = bar.Manager!;
+                manager.WorkbenchHead.Click("버전 관리");
+                var dialog = Assert.IsType<TemplateWindow>(manager.Templates);
+                dialog.Width = 400;
+                dialog.Height = 440;
+                HeadlessUi.Pump(Task.Delay(80));
+                Assert.Empty(dialog.GetVisualDescendants().OfType<TextBox>());
+                Assert.Single(dialog.GetVisualDescendants().OfType<TextBlock>(), l => l.Text == "이 작품에 적용 중");
+                Assert.DoesNotContain(dialog.GetVisualDescendants().OfType<Button>(), b => b.Content as string == "이 템플릿으로 만들기");
+                ClickTemplate(dialog, "모든 게임 보기 · 새 작품 만들기");
+                Assert.Equal(3, dialog.GetVisualDescendants().OfType<Button>().Count(b => b.Content as string == "이 템플릿으로 만들기"));
+                EscapeTemplate(dialog);
+                ClickTemplate(dialog, "현재 작품에 이 버전 적용");
+                Assert.True(TemplateButton(dialog, "목록으로").IsFocused);
+                EscapeTemplate(dialog);
+                Assert.Equal(pin, session.SelectedPlayer(project).Binding);
+                ClickTemplate(dialog, "현재 작품에 이 버전 적용");
+                ClickTemplate(dialog, "버전 변경 확인");
+                var updated = pin with { Fingerprint = next.Fingerprint, Version = next.Manifest.Version };
+                Assert.Equal(updated, session.SelectedPlayer(project).Binding);
+                var remove = dialog.GetVisualDescendants().OfType<Button>().First(b => b.Content as string == "설치 제거");
+                remove.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                EscapeTemplate(dialog);
+                Assert.Equal(3, session.TemplateList().Count);
+                var sample = dialog.GetVisualDescendants().OfType<Button>().First(b => b.Content as string == "견본 플레이");
+                sample.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                for (int i = 0; i < 100 && !sample.IsEffectivelyEnabled; i++) HeadlessUi.Pump(Task.Delay(25));
+                Assert.True(sample.IsEffectivelyEnabled);
+                Assert.Contains("studioHome", Assert.Single(bench.Starter.Arguments));
+                Assert.NotEqual(project.Folder, bench.Starter.Arguments[0][1]);
+                Assert.Equal(project.Folder, session.Project()!.Project!.Folder);
+                Assert.Equal(updated, session.SelectedPlayer(project).Binding);
+                Assert.Equal("견본 실행 요청 중", session.TemplateSampleStatus());
+                Assert.Equal(GameState.Closed, session.InspectGame(project.Folder));
+                bench.Starter.ExitsAtOnce = true;
+                Assert.Null(session.TemplateSampleStatus());
+                ClickTemplate(dialog, "닫기");
+                Assert.Contains(next.Label, manager.WorkbenchHead.Lines);
+            }
+            finally { bench.Starter.ExitsAtOnce = true; bar.Manager?.Templates?.Close(); bar.Close(); }
         });
     }
 }

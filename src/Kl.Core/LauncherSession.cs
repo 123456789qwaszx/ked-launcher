@@ -511,9 +511,8 @@ public sealed partial class LauncherSession
         }
 
         var target = TargetOf(project, true);
-        if (target.Status.Unavailable(PlayerFeature.Story) is { } error) return Blocked(target, error);
-        if (target.Binding != null && (story != target.Binding.Story || _state.SelectedStory(project.Folder) != story))
-            return Blocked(target, "템플릿에 고정한 이야기를 선택하세요.");
+        if (target.Status.StoryStartProblem(story, _state.SelectedStory(project.Folder)) is { } error)
+            return Blocked(target, error);
         if (_observe || target.Binding != null)
         {
             try { StorySync.CheckCurrent(project.Folder, story); }
@@ -657,7 +656,7 @@ public sealed partial class LauncherSession
         }
 
         var choice = SelectedPlayer(bench.Project);
-        if (choice.Binding != null && choice.Problem != null)
+        if (choice.RequiresTemplate && choice.Problem != null)
             return new(false, choice.Problem + " · 원고는 작품 폴더에서 읽기 전용으로 확인하세요.");
         if (choice.Binding != null && bench.Current?.Name != choice.Binding.Story)
             return new(false, "템플릿에서 사용하는 대상 이야기를 먼저 선택하세요.");
@@ -772,6 +771,8 @@ public sealed partial class LauncherSession
     }
 
     // 현재 고른 Player와 사본을 가져온 판은 다를 수 있다.
+    public bool HasPlayerSample => Directory.Exists(_paths.SampleProject) || BundledSample(out _) != null;
+
     public string SampleCopyPath => Path.GetRelativePath(_paths.Root, _paths.SampleProject);
 
     public string? SampleSourcePath => SampleOrigin() is { } version && _tools.ToolOf(ToolsFile.PlayerRole) is { } player

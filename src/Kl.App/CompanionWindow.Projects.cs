@@ -38,6 +38,9 @@ internal sealed partial class CompanionWindow
                 : new(empty, TemplateWarning, "게임 구성에서 견본이나 기존 작품을 여세요.");
         var status = _session.PlaybackStatus(project);
         if (status.Package is { } game) return new(game.Manifest.Name, Look.Ok, game.Label);
+        if (status.Problem != null && _session.SelectedPlayer(project) is { RequiresTemplate: true } selected)
+            return new(selected.Binding is { } pin ? TemplateLabel.Missing(pin) : "선택 확인 필요",
+                Look.Blocked, "게임 구성 → 설치 복구 · " + status.Problem);
         var name = status.Template switch
         {
             { Id: PlayerTemplate.BuiltIn } => "정통 비주얼 노벨",

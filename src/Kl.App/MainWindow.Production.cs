@@ -68,7 +68,17 @@ internal sealed class ProductionDialog : Window
         {
             var button = Actions.AddButton(name, () => Close(name == "닫기" ? (string?)null : name));
             button.Margin = new Thickness(3);
-            button.IsEnabled = name switch { "시나리오 편집" => writer != null, "미리보기" => bench.Play.CanPlay && report.HasGameFiles && report.PlayerProblem == null, _ => true };
+            button.IsEnabled = name switch
+            {
+                "시나리오 편집" => writer != null,
+                "미리보기" => bench.Play.CanPlay && report.HasGameFiles && report.PlayerProblem == null && report.StoryProblem == null,
+                _ => true
+            };
+            if (name == "미리보기" && report.StoryProblem != null)
+            {
+                ToolTip.SetShowOnDisabled(button, true);
+                ToolTip.SetTip(button, report.StoryProblem);
+            }
             buttons.Children.Add(button);
         }
         DockPanel.SetDock(buttons, Dock.Bottom); page.Children.Add(buttons);
@@ -84,6 +94,7 @@ internal sealed class ProductionDialog : Window
             "     /     연출 · " + report.Draft + "     /     재생 파일 · " + (report.HasGameFiles ? "있음" : "미완성"));
         Line("Story Director · " + (writer?.Installed == true ? "설치됨" : "설치 필요") + "     /     Story Tools 합성 · " +
             (plan.CanCompose ? "사용 가능" : "설치 또는 경로 확인") + "     /     Player · " + (report.PlayerProblem ?? "사용 가능"));
+        if (report.StoryProblem is { } reason && reason != report.PlayerProblem && reason != report.Next) Line(reason, true);
         Section($"배정 {report.Materials.Count(m => m.State == MaterialState.Assigned)} / {report.Materials.Count}    ·    빈 칸은 선택 사항입니다");
         foreach (var m in report.Materials)
         {
