@@ -1,0 +1,11 @@
+{
+  "ChapterId": "ch_open",
+  "StartEpisodeId": "open",
+  "Nodes": [
+    {
+      "EpisodeId": "open",
+      "DialogueEntryId": "open",
+      "NextOptions": []
+    }
+  ]
+}

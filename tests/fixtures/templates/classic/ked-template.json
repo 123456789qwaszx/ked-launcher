@@ -1,0 +1,89 @@
+{
+  "format": "ked-template/1",
+  "templateId": "ked-template-classic",
+  "name": "Classic",
+  "version": "1.0.0",
+  "publisher": "ked-test",
+  "platform": "win-x64",
+  "minimumLauncher": "0.8.2",
+  "launch": "ked-launch/1",
+  "projectVersion": "0.6",
+  "contentVersion": 1,
+  "saveVersion": 1,
+  "editVersion": 0,
+  "story": "classic",
+  "executable": "Player/KedPlayer.exe",
+  "features": [
+    "studioHome",
+    "distributionHome",
+    "display",
+    "story",
+    "line",
+    "previewLine",
+    "seek",
+    "stand",
+    "replaceText"
+  ],
+  "files": [
+    {
+      "path": "Notices.txt",
+      "sha256": "08f171aff9e6ef6b61be4b25cfdae77418a7010b0b8959f3b9460fdcbb26d147"
+    },
+    {
+      "path": "Player/GameAssembly.dll",
+      "sha256": "fb8e53e5d2641c4665e6db8ff928679bfbec3ea27059c537476de8752ce91e81"
+    },
+    {
+      "path": "Player/KedPlayer.exe",
+      "sha256": "75cf8c44940818b8369a78ff37a1eb40f2f8f4decc63c4575534aad74b61a707"
+    },
+    {
+      "path": "Player/KedPlayer_Data/globalgamemanagers",
+      "sha256": "b002a634647c3350c37b15a376bae6867d9034e9aa36a06002e3e335229c91db"
+    },
+    {
+      "path": "Player/UnityPlayer.dll",
+      "sha256": "a5790b06f63b7c1646f0de34b44fc108377a02fb07aa60b83aaff44deed06398"
+    },
+    {
+      "path": "Starter/game/story/classic/open.progression.json",
+      "sha256": "11de47a70fbf31ebf1642fc61747125a087bfa1647749e811fc1664d143a09fd"
+    },
+    {
+      "path": "Starter/game/story/classic/open.yarn",
+      "sha256": "bb73d71c9f6c1eb0c98112606b75350cd514ab876eb4ff9a160f676dd01f7404"
+    },
+    {
+      "path": "Starter/ked-project.json",
+      "sha256": "a8be4423c2dca187284dccf9c0d8b22fb6fbf008c44641e0c887a93ee19ff910"
+    },
+    {
+      "path": "Starter/stories/classic/classic.vnproject.json",
+      "sha256": "930cce5a4914325db2c81a828c80b22e8b0c039b535d3b7ae057ea81ed2e0259"
+    },
+    {
+      "path": "Starter/stories/classic/story/sf_a.vnstory.json",
+      "sha256": "1da4e450c4ec1a757ac4a24a6c165b9af4f88ae43562fc01f42f03dbac722697"
+    },
+    {
+      "path": "sample-project/game/story/classic/open.progression.json",
+      "sha256": "11de47a70fbf31ebf1642fc61747125a087bfa1647749e811fc1664d143a09fd"
+    },
+    {
+      "path": "sample-project/game/story/classic/open.yarn",
+      "sha256": "bb73d71c9f6c1eb0c98112606b75350cd514ab876eb4ff9a160f676dd01f7404"
+    },
+    {
+      "path": "sample-project/ked-project.json",
+      "sha256": "a8be4423c2dca187284dccf9c0d8b22fb6fbf008c44641e0c887a93ee19ff910"
+    },
+    {
+      "path": "sample-project/stories/classic/classic.vnproject.json",
+      "sha256": "930cce5a4914325db2c81a828c80b22e8b0c039b535d3b7ae057ea81ed2e0259"
+    },
+    {
+      "path": "sample-project/stories/classic/story/sf_a.vnstory.json",
+      "sha256": "1da4e450c4ec1a757ac4a24a6c165b9af4f88ae43562fc01f42f03dbac722697"
+    }
+  ]
+}

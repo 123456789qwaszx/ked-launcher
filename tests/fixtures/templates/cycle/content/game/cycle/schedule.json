@@ -1,0 +1,10 @@
+[
+  {
+    "Id": "open",
+    "ChapterId": "ch_open"
+  },
+  {
+    "Id": "end",
+    "ChapterId": "ch_end"
+  }
+]

@@ -1,0 +1,12 @@
+{
+  "format": "ked-player-selection/2",
+  "projectId": "11111111111111111111111111111111",
+  "targetId": "22222222222222222222222222222222",
+  "templateId": "ked-template-classic",
+  "version": "1.0.0",
+  "fingerprint": "0a30688fe74f921db6927d4034a34a0ba6601f48dda18c856f40a80bb4c8ce5c",
+  "contentVersion": 1,
+  "saveVersion": 1,
+  "story": "classic",
+  "command": "unexpected"
+}

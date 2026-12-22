@@ -1,0 +1,11 @@
+{
+  "ChapterId": "ch_end",
+  "StartEpisodeId": "end",
+  "Nodes": [
+    {
+      "EpisodeId": "end",
+      "DialogueEntryId": "end",
+      "NextOptions": []
+    }
+  ]
+}
