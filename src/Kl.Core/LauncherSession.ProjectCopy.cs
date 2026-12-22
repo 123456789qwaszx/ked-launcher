@@ -55,8 +55,13 @@ public sealed partial class LauncherSession
             var copy = KedProject.Read(stage).Project ?? throw new InvalidDataException("사본의 프로젝트 파일을 읽을 수 없습니다.");
             string selectionPath = Path.Combine(stage, SelectionFile);
             TemplateBinding? binding = package?.Bind();
-            if (File.Exists(selectionPath) && IsBound(File.ReadAllBytes(selectionPath)))
-                binding = TemplateBinding.Read(File.ReadAllBytes(selectionPath)).NewCopy();
+            if (File.Exists(selectionPath))
+            {
+                if (new FileInfo(selectionPath).Length > PlayerTemplate.Limit)
+                    throw new InvalidDataException("선택 파일이 너무 큽니다.");
+                byte[] bytes = File.ReadAllBytes(selectionPath);
+                if (IsBound(bytes)) binding = TemplateBinding.Read(bytes).NewCopy();
+            }
             if (binding != null)
             {
                 var installed = _templates.Read(binding.TemplateId, binding.Version, binding.Fingerprint, true);

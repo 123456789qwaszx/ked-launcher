@@ -23,6 +23,15 @@ public sealed class TemplateContractTests
             m with { SaveVersion = 2 }, PlayerTemplate.Json), new(0, 8, 2)));
     }
 
+    [Theory]
+    [InlineData("Player/sample-project/ked-project.json")]
+    [InlineData("Player/secret/saves/entry.json")]
+    [InlineData("Player/player-request.json")]
+    [InlineData("Player/Original.vnproject.json")]
+    [InlineData("Starter/stories/work/../other")]
+    public void RefusePrivateOrUnsafeEntriesEvenWhenListed(string path)
+        => Assert.Throws<InvalidDataException>(() => TemplateManifest.CheckPath(path));
+
     [Fact]
     public void RefuseUntrustedPathsCommandsAndLegacyExtensions()
     {

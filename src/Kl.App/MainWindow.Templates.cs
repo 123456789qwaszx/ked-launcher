@@ -19,6 +19,7 @@ public sealed partial class MainWindow
         Templates = null;
         if (!IsVisible) return;
         Rebuild();
+        if (dialog.UseLegacy) { NewLegacyProject(); return; }
         if (dialog.Created is not { } created) return;
         var read = _session.OpenProject(created.Folder);
         if (read.Project != null) _session.SelectStory(created.Folder, created.Story);
@@ -59,6 +60,7 @@ internal sealed class TemplateWindow : Window
     private TemplateEntry? Chosen => _games.SelectedIndex is var i && i >= 0 && i < _entries.Count ? _entries[i] : null;
     private CancellationTokenSource? _install;
     private bool _busy;
+    internal bool UseLegacy { get; private set; }
     internal (string Folder, string Story, bool Play)? Created { get; private set; }
 
     private static Button Command(string label, ButtonKind kind = ButtonKind.Outline) =>
@@ -96,7 +98,9 @@ internal sealed class TemplateWindow : Window
         var addZip = Command("ZIP 가져오기");
         addFolder.Click += async (_, _) => await Pick(true);
         addZip.Click += async (_, _) => await Pick(false);
-        _body.Children.Add(Row(addFolder, addZip));
+        var legacy = Command("기존 Player로 만들기", ButtonKind.Text);
+        legacy.Click += (_, _) => { UseLegacy = true; Close(); };
+        _body.Children.Add(Row(addFolder, addZip, legacy));
         var trust = Look.Label("직접 신뢰하는 제작자의 게임만 설치하세요. 설치할 때 파일과 버전을 확인합니다.", Look.Detail, Look.Dim);
         trust.TextWrapping = TextWrapping.Wrap;
         _body.Children.Add(trust);
@@ -150,6 +154,8 @@ internal sealed class TemplateWindow : Window
     {
         _entries = _session.TemplateList();
         _games.ItemsSource = _entries.Select(e => e.Package?.Label ?? $"{e.Id} {e.Version} · 확인 필요").ToArray();
+        if (fingerprint == null && _session.Project()?.Project is { } current)
+            fingerprint = _session.SelectedPlayer(current).Binding?.Fingerprint;
         _games.SelectedIndex = _entries.Count == 0 ? -1 :
             Math.Max(0, _entries.ToList().FindIndex(e => e.Package?.Fingerprint == fingerprint));
         Explain();
@@ -168,8 +174,10 @@ internal sealed class TemplateWindow : Window
         _switch.IsVisible = game != null && pin?.Binding is { } b && b.TemplateId == item?.Id && b.Version != item.Version;
         string info = game == null ? item?.Problem ?? "먼저 게임 폴더나 ZIP을 가져오세요." :
             game.Manifest.Features.Contains("schedule") ? "장소와 일정을 선택해 하루를 보냅니다." : "대사와 선택지로 이야기를 진행합니다.";
-        if (pin?.Binding != null)
+        if (pin?.Binding != null || pin?.Problem != null)
             info += $"\n현재 작품 · {project!.Name}  /  " + (pin.Package?.Label ?? pin.Problem);
+        if (pin?.Problem != null)
+            info += "\n작품 폴더에서 원고를 읽기 전용으로 확인할 수 있습니다.";
         if (pin?.Binding != null && item != null && pin.Binding.TemplateId != item.Id)
             info += "\n게임 규칙이 다릅니다. 아래에서 별도 작품을 만드세요.";
         _description.Text = info;

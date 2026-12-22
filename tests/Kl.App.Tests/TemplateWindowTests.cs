@@ -47,8 +47,10 @@ public sealed partial class ProjectWindowTests
                 Assert.Equal(!sample, manager.ToolRow.IsEnabled("미리보기"));
                 HeadlessUi.Pump(Task.Delay(350));
                 RenderShots.Save(manager, "work-" + game);
-                RenderShots.Save(bar, "toolbar-" + game);
                 manager.Close();
+                HeadlessUi.Pump(Task.Delay(60));
+                CheckTemplate(bar, sample ? "Cycle" : "Classic", Look.Ok);
+                RenderShots.Save(bar, "toolbar-" + game);
             }
             finally { bar.Manager?.Templates?.Close(); bar.Close(); }
         });

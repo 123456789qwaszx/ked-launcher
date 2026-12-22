@@ -208,6 +208,12 @@ public sealed class TemplateIntegrationTests : IDisposable
     {
         var project = Create(Install(classic));
         string root = project.Folder;
+        const string yarn = "game/story/classic/open.yarn";
+        const string manuscript = "stories/classic/story/sf_a.vnstory.json";
+        Directory.CreateDirectory(Path.Combine(root, "stories/classic/exported"));
+        File.Copy(Path.Combine(root, "game/story/classic/open.progression.json"),
+            Path.Combine(root, "stories/classic/exported/open.progression.json"));
+        var sync = new StorySync(root, "classic");
         Assert.True(session.StartGame(root, "classic").Ok);
         var ticket = starter.StudioTicket!.Split(':');
         string path = OperatingSystem.IsWindows() ? root.ToUpperInvariant() : root;
@@ -254,6 +260,34 @@ public sealed class TemplateIntegrationTests : IDisposable
         Assert.Contains("원고 미저장", session.CurrentReading()!.Message);
         await Send(preview with { Revision = 1 });
         Assert.Equal(2, session.CurrentReading()!.Revision);
+        Assert.DoesNotContain("화면만 변경", File.ReadAllText(Path.Combine(root, yarn)));
+
+        // Director와 합성 도구만 대역으로 둔다. 실제 원고 교체·합성 확인·재요청·배포를 잇는다.
+        var saved = sync.Save("open", "저장한 대사", null,
+            copy => File.WriteAllText(Path.Combine(copy, manuscript), """{"nodes":[{"text":"저장한 대사"}]}"""),
+            copy =>
+            {
+                string output = Path.Combine(copy, yarn);
+                File.WriteAllText(output, File.ReadAllText(output).Replace("안녕", "저장한 대사"));
+                return new([], null, []);
+            });
+        Assert.True(saved.Saved);
+        Assert.Null(session.CurrentReading(true)!.Line);
+        Assert.True(session.PreviewLine(root, "classic", "open").Ok);
+        using var updated = JsonDocument.Parse(File.ReadAllBytes(file));
+        string? request = updated.RootElement.GetProperty("studioRequest").GetString();
+        Assert.NotEqual(preview.Request, request);
+        await Send(preview);
+        Assert.Null(session.CurrentReading()!.Line);
+        await Send(preview with { Revision = 3, Request = request });
+        Assert.Equal("open", session.CurrentReading(true)!.Line);
+        Assert.Single(starter.Started);
+        var review = session.CheckDistribution(root, "classic", false).Review!;
+        var exported = session.ExportDistribution(review, temp.Root, "원고 변경본");
+        Assert.Null(exported.Problem);
+        using var zip = ZipFile.OpenRead(exported.File!);
+        using var reader = new StreamReader(zip.Entries.Single(e => e.FullName.EndsWith(yarn)).Open());
+        Assert.Contains("저장한 대사", await reader.ReadToEndAsync(token));
         starter.ExitsAtOnce = true;
         Assert.Equal(GameState.Unknown, session.InspectGame(root));
         Assert.False(File.Exists(file));
@@ -301,6 +335,9 @@ public sealed class TemplateIntegrationTests : IDisposable
                 Assert.True(File.Exists(Path.Combine(content, "game/cycle/schedule.json")));
                 Assert.Equal(2, Directory.GetFiles(content, "*.progression.json", SearchOption.AllDirectories).Length);
             }
+            string meta = Path.Combine(moved, GameStart.FileName);
+            File.WriteAllText(meta, File.ReadAllText(meta).Replace(pin.TargetId, pin.ProjectId));
+            Assert.Throws<InvalidDataException>(() => GameStart.Prepare(moved));
             Assert.DoesNotContain(Directory.GetFiles(moved, "*", SearchOption.AllDirectories),
                 file => Path.GetFileName(file) is "ked-player.json" or "player-request.json" or "save.json" or
                     "ked-template.json" || file.Contains(".vnproject.") || file.Contains(".vnstory."));

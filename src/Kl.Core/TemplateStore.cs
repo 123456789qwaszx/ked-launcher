@@ -6,11 +6,15 @@ namespace Kl.Core;
 // 폴더와 ZIP을 동일한 파일 집합으로 검사한다. 원본에 쓰거나 링크를 따라가지 않는다.
 internal sealed class TemplateStore(LauncherPaths paths, ToolVersion launcher)
 {
+    // 도구 모음이 같은 작품을 주기적으로 표시한다. 짧은 표시 캐시는 실행과 복사·배포 검사에서 사용하지 않는다.
+    private readonly Lock _gate = new();
+    private (string Folder, long At, InstalledTemplate Game)? _display;
+
     private const string Stage = ".incoming-";
     internal string Root => ContentUnit.Resolve(paths.Root, "templates");
     internal string Folder(string id, string version)
     {
-        if (!TemplateManifest.ValidId(id) || !ToolVersion.TryParse(version, out _))
+        if (!TemplateBinding.ValidId(id) || !ToolVersion.TryParse(version, out _))
             throw new InvalidDataException("게임과 버전을 확인하세요.");
         return ContentUnit.Resolve(Root, id + "/" + version);
     }
@@ -108,9 +112,18 @@ internal sealed class TemplateStore(LauncherPaths paths, ToolVersion launcher)
     {
         string folder = Folder(id, version);
         if (!Directory.Exists(folder)) throw new InvalidDataException($"{id} {version}을 다시 설치하세요.");
+        if (!verify && expected != null)
+        {
+            lock (_gate)
+                if (_display is { } cached && cached.Folder == folder && cached.Game.Fingerprint == expected &&
+                    Environment.TickCount64 - cached.At < 3000 && File.Exists(ContentUnit.Resolve(folder, cached.Game.Manifest.Executable)))
+                    return cached.Game;
+        }
         var result = Inspect(folder, expected, verify, null, default);
         if (result.Manifest.TemplateId != id || result.Manifest.Version != version)
             throw new InvalidDataException("설치 폴더와 게임이 다릅니다. 같은 판을 다시 설치하세요.");
+        if (expected != null)
+            lock (_gate) _display = (folder, Environment.TickCount64, result);
         return result;
     }
 
@@ -183,6 +196,7 @@ internal sealed class TemplateStore(LauncherPaths paths, ToolVersion launcher)
         string folder = Folder(id, version);
         string stage = Path.Combine(Root, Stage + Guid.NewGuid().ToString("N"));
         Directory.Move(folder, stage);
+        lock (_gate) _display = null;
         Discard(stage);
     }
 }

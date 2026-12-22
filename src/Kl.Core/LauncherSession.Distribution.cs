@@ -214,7 +214,7 @@ public sealed partial class LauncherSession
             if (title.Length > 80 || title.Contains('/')) throw new InvalidDataException("작품 이름은 1~80자로 입력하세요.");
             parent = Path.GetFullPath(parent);
             ContentUnit.RejectLink(parent);
-            if (!Directory.Exists(parent) || KedProject.Find(parent) != null)
+            if (IsInstalledTemplate(parent) || !Directory.Exists(parent) || KedProject.Find(parent) != null)
                 throw new InvalidDataException("프로젝트 밖의 저장 위치를 선택하세요.");
             string destination = ContentUnit.Resolve(parent, title + ".zip");
             if (Path.Exists(destination)) throw new InvalidDataException("같은 이름의 ZIP이 이미 있습니다. 이름이나 저장 위치를 바꾸세요.");

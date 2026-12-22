@@ -548,10 +548,16 @@ public sealed partial class MainWindow
     private void AddFolder() => PickAndRun("프로젝트 폴더(ked-project.json이 있는 폴더)를 고른다", OpenProjectFolder);
 
     /// <summary>「새 프로젝트」 — Studio에서는 첫 장면까지 준비한다.</summary>
+    private void PickNewProject()
+    {
+        if (_session?.TemplateList().Count > 0) ManageTemplates();
+        else NewLegacyProject();
+    }
+
 #if K05_MODULES
-    private void PickNewProject() => ShowStarterDialog();
+    private void NewLegacyProject() => ShowStarterDialog();
 #else
-    private void PickNewProject() => PickAndRun("새 프로젝트가 될 빈 폴더를 고른다 — 폴더 이름이 프로젝트의 이름이 된다", NewProject);
+    private void NewLegacyProject() => PickAndRun("새 프로젝트가 될 빈 폴더를 고른다 — 폴더 이름이 프로젝트의 이름이 된다", NewProject);
 #endif
 
     /// <summary>「다시 찾기…」 — 사라진 프로젝트의 옮긴 자리를 연다. 열었으면 옛 자리는 목록에서 빠진다.</summary>

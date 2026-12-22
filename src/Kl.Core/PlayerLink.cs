@@ -246,13 +246,15 @@ public sealed class PlayerLink(IProcessStarter starter)
                 if (reading.Binding != null) return new(PlayOutcome.Failed, "게임 응답 연결을 열 수 없습니다.");
             }
             if (reading.Binding is { } b)
-                args = [.. GameStart.LaunchArguments(reading.Intent!, b.ProjectId, b.TargetId, b.TemplateId, b.Version, b.Story), .. args];
+                args = [.. b.LaunchArguments(reading.Intent!), .. args];
         }
         StartResult started = starter.StartStudioPlayer(
             executable,
             Path.GetDirectoryName(executable) ?? string.Empty,
             ["--project", project, .. args], Channel?.Ticket);
         if (started.Process == null || !started.Ok) StopReading();
+        if (reading?.Binding != null && started.Process == null && started.Ok)
+            return new(PlayOutcome.Failed, "시작한 게임 프로세스를 확인할 수 없습니다.");
 
         if (started.Problem is { } problem)
         {

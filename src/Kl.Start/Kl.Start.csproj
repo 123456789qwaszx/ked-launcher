@@ -8,6 +8,8 @@
     <UseSystemResourceKeys>true</UseSystemResourceKeys>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../Kl.Core/TemplateBinding.cs" Link="TemplateBinding.cs" />
+    <Compile Include="../Kl.Core/ToolVersion.cs" Link="ToolVersion.cs" />
     <Compile Include="../Kl.Core/GameStart.cs" Link="GameStart.cs" />
   </ItemGroup>
 </Project>

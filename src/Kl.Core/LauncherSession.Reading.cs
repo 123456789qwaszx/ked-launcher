@@ -14,7 +14,11 @@ public sealed partial class LauncherSession
     {
         _observe = enabled;
         _player.ExclusivePreview = enabled;
-        if (!enabled) _player.StopReading();
+        if (!enabled)
+        {
+            _player.StopReading();
+            _samplePlayer.StopReading();
+        }
     }
 
     private ReadingRequest? Track(ProjectView project, TargetPlayer target, string? story, string? line, string intent = "studioHome")

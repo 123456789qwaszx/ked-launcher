@@ -293,6 +293,8 @@ public sealed partial class MainWindow
 
         var reason = _session!.PlaybackStatus(bench.Project).Unavailable(PlayerFeature.Story);
         Button play = StoryAction("미리보기", bench.Play.CanPlay && reason == null, primary: true);
+        if (reason != null) hint = reason;
+        ToolTip.SetShowOnDisabled(play, true);
         ToolTip.SetTip(play, reason ?? bench.Play.Sub);
         actions.Children.Add(_toolRow.Track("미리보기", play, () => PlayStory(bench, current)));
         var toolbar = ActionBar(target, actions);

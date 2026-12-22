@@ -38,6 +38,7 @@ public sealed record PlayerStatus(PlayerTemplate? Template, string Label, string
         return Support(feature) switch
         {
             FeatureSupport.Supported => null,
+            FeatureSupport.Unsupported when Package != null => $"{Label}에서 {name} 기능을 지원하지 않습니다. 게임 홈에서 확인하세요.",
             FeatureSupport.Unsupported => $"{Label}은 {name}를 지원하지 않습니다. Player 템플릿을 변경하세요.",
             _ => $"{Label}의 {name} 지원을 확인하지 못했습니다. 일반 재생은 작업대에서 직접 선택하세요."
         };
@@ -80,6 +81,7 @@ public sealed partial class LauncherSession
     {
         if (tool != PlayerTool || Project()?.Project is not { } project || !_player.Busy(project.Folder)) return null;
         var selected = SelectedPlayer(project);
+        if (selected.Binding != null) return null;
         if (removing == null && selected.Template != null) return null;
         if (removing != null && (selected.Template != null
             ? selected.Template != PlayerTemplate.Standard(removing.Value)

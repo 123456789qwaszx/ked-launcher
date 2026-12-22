@@ -12,37 +12,18 @@ internal static class GameStart
     public const string Format = "ked-start/1";
     public const string HomeFormat = "ked-start/2";
 
-    private static string[] DistributionArguments(JsonElement root, string story)
+    internal static void CheckName(string name)
     {
-        static bool Id(string text) => Guid.TryParseExact(text, "N", out var id) && id != Guid.Empty && text == id.ToString("N");
-        var b = root.GetProperty("binding");
-        string Value(string key) => b.GetProperty(key).GetString() ?? "";
-        string projectId = Value("projectId"), targetId = Value("targetId"), templateId = Value("templateId");
-        string version = Value("version"), fingerprint = Value("fingerprint");
-        if (root.EnumerateObject().Count() != 6 || b.EnumerateObject().Count() != 9 ||
-            Value("format") != "ked-player-selection/2" || story != Value("story") ||
-            !Id(projectId) || !Id(targetId) || projectId == targetId ||
-            templateId is not ("ked-template-classic" or "ked-template-cycle") ||
-            version.Split('.') is not { Length: 3 } parts || parts.Any(part => !int.TryParse(part, out var n) ||
-                n < 0 || n.ToString(System.Globalization.CultureInfo.InvariantCulture) != part) ||
-            fingerprint.Length != 64 || !fingerprint.All(char.IsAsciiHexDigitLower) ||
-            b.GetProperty("contentVersion").GetInt32() != 1 || b.GetProperty("saveVersion").GetInt32() != 1)
-            throw new InvalidDataException("배포 대상과 게임의 저장 정보를 확인하세요.");
-        return LaunchArguments("distributionHome", projectId, targetId, templateId, version, story);
+        if (string.IsNullOrWhiteSpace(name) || name.Length > 255 || name.StartsWith('.') || name.EndsWith('.') ||
+            name.Trim() != name || name.Any(char.IsControl) || name.IndexOfAny(['/', '\\', ':', '*', '?', '"', '<', '>', '|']) >= 0)
+            throw new InvalidDataException("배포 파일 이름을 확인하세요.");
     }
-
-    internal static string[] LaunchArguments(string intent, string projectId, string targetId, string templateId,
-        string version, string story) =>
-        ["--ked-launch", intent, "--project-id", projectId, "--target-id", targetId, "--template-id", templateId,
-            "--template-version", version, "--target-story", story, "--content-version", "1", "--save-version", "1"];
 
     public static ProcessStartInfo Prepare(string root)
     {
         static string Child(string parent, string name)
         {
-            if (string.IsNullOrWhiteSpace(name) || name.Length > 255 || name.StartsWith('.') || name.EndsWith('.') ||
-                name.Trim() != name || name.Any(char.IsControl) || name.IndexOfAny(['/', '\\', ':', '*', '?', '"', '<', '>', '|']) >= 0)
-                throw new InvalidDataException("배포 파일 이름을 확인하세요.");
+            CheckName(name);
             string path = Path.Combine(parent, name);
             if (File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint))
                 throw new InvalidDataException("배포 폴더 안에 링크가 있습니다.");
@@ -56,7 +37,8 @@ internal static class GameStart
         string Get(string key) => document.RootElement.GetProperty(key).GetString() ?? "";
         string id = Get("edition"), run = Get("player"), story = Get("story");
         bool home = Get("format") == HomeFormat;
-        if (!home && (Get("format") != Format || document.RootElement.TryGetProperty("binding", out _)) || !Guid.TryParseExact(id, "N", out _) || !run.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+        if ((!home && (Get("format") != Format || document.RootElement.TryGetProperty("binding", out _))) ||
+            !Guid.TryParseExact(id, "N", out _) || !run.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("작품의 시작 정보가 잘못되었습니다.");
         string player = Child(root, "Player");
         string exe = Child(player, run);
@@ -78,10 +60,20 @@ internal static class GameStart
         };
         start.Environment.Remove("KED_STUDIO_READING");
         start.Environment.Remove("KED_WORKSPACE_SESSION");
-        string[] args = home ? DistributionArguments(document.RootElement, story) : ["--story", story];
-        if (home && args.Contains("ked-template-cycle"))
-            _ = Child(Child(Child(project, "game"), "cycle"), "schedule.json");
-        foreach (string arg in args) start.ArgumentList.Add(arg);
+        if (home)
+        {
+            var binding = TemplateBinding.Read(document.RootElement.GetProperty("binding"));
+            if (document.RootElement.EnumerateObject().Count() != 6 || binding.Story != story)
+                throw new InvalidDataException("시작 정보와 배포 대상이 다릅니다.");
+            if (binding.TemplateId == TemplateBinding.Cycle)
+                _ = Child(Child(Child(project, "game"), "cycle"), "schedule.json");
+            foreach (string arg in binding.LaunchArguments("distributionHome")) start.ArgumentList.Add(arg);
+        }
+        else
+        {
+            start.ArgumentList.Add("--story");
+            start.ArgumentList.Add(story);
+        }
         return start;
     }
 }

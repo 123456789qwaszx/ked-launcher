@@ -656,6 +656,12 @@ public sealed partial class LauncherSession
             return new RunResult(false, "열 대상이 바뀌었다 — 새로 고침 후 다시 선택한다");
         }
 
+        var choice = SelectedPlayer(bench.Project);
+        if (choice.Binding != null && choice.Problem != null)
+            return new(false, choice.Problem + " · 원고는 작품 폴더에서 읽기 전용으로 확인하세요.");
+        if (choice.Binding != null && bench.Current?.Name != choice.Binding.Story)
+            return new(false, "템플릿에서 사용하는 대상 이야기를 먼저 선택하세요.");
+
         RunResult Record(RunResult result)
         {
             if (result.Ok)

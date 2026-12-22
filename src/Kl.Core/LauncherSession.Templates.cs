@@ -24,7 +24,7 @@ public sealed partial class LauncherSession
             foreach (string folder in Directory.EnumerateDirectories(_templates.Root).Order(StringComparer.Ordinal))
             {
                 string id = Path.GetFileName(folder);
-                if (!TemplateManifest.ValidId(id)) continue;
+                if (!TemplateBinding.ValidId(id)) continue;
                 ContentUnit.RejectLink(folder);
                 foreach (string path in Directory.EnumerateDirectories(folder).Order(StringComparer.Ordinal))
                 {
@@ -81,11 +81,15 @@ public sealed partial class LauncherSession
             var selection = SelectedPlayer(project);
             if (selection.Binding is not { } old || selection.Revision != previous.Revision || old != previous.Binding)
                 return "작품의 선택을 다시 확인하세요. 구형 작품은 변환하지 않습니다.";
+            if (old.Version == selected.Manifest.Version && old.TemplateId == selected.Manifest.TemplateId &&
+                old.Fingerprint != selected.Fingerprint) return "고정한 판과 다른 지문입니다. 원래 설치본을 복구하세요.";
             if (old.TemplateId != selected.Manifest.TemplateId) return "게임 규칙이 다릅니다. 별도 작품을 만드세요.";
             if (WorkspaceInUse(project.Folder)) return "게임과 편집기를 먼저 닫으세요.";
             var next = old with { Version = selected.Manifest.Version, Fingerprint = selected.Fingerprint };
             var package = _templates.Read(next.TemplateId, next.Version, next.Fingerprint, true);
-            package.Check(KedProject.Read(project.Folder).Project!, next);
+            var current = KedProject.Read(project.Folder).Project;
+            if (current == null) return "작품을 다시 여세요.";
+            package.Check(current, next);
             using var batch = new CastingBatch(project.Folder);
             string file = Path.Combine(batch.Root, SelectionFile);
             File.WriteAllBytes(file, System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(next, PlayerTemplate.Json));

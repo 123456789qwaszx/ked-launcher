@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using System.Text.Json;
 
 namespace Kl.Core;
@@ -12,9 +11,6 @@ public sealed record TemplateManifest(string Format, string TemplateId, string N
     internal const string FileName = "ked-template.json";
     internal const int MaxFiles = 50000;
     internal const int MaxManifest = 16 * 1024 * 1024;
-    internal const string Cycle = "ked-template-cycle";
-    internal static bool ValidId(string id) => id is "ked-template-classic" or Cycle;
-    internal static bool Digest(string hash) => hash.Length == 64 && hash.All(char.IsAsciiHexDigitLower);
     internal static bool Label(string value) => value.Length is > 0 and <= 80 && value.Trim() == value && !value.Any(char.IsControl);
     internal static void StoryName(string name)
     {
@@ -26,7 +22,7 @@ public sealed record TemplateManifest(string Format, string TemplateId, string N
     {
         var m = JsonSerializer.Deserialize<TemplateManifest>(bytes, PlayerTemplate.Json);
         if (m is not { Format: "ked-template/1", Platform: "win-x64", Launch: "ked-launch/1",
-                ContentVersion: 1, SaveVersion: 1, EditVersion: 0 } || !ValidId(m.TemplateId) ||
+                ContentVersion: 1, SaveVersion: 1, EditVersion: 0 } || !TemplateBinding.ValidId(m.TemplateId) ||
             !Label(m.Name) || !Label(m.Publisher) || !ToolVersion.TryParse(m.Version, out _) ||
             !ToolVersion.TryParse(m.MinimumLauncher, out var minimum) || !ToolVersion.TryParse(m.ProjectVersion + ".0", out _))
             throw new InvalidDataException("템플릿 형식·게임·플랫폼 또는 호환 세대가 맞지 않습니다. 지원하는 패키지를 선택하세요.");
@@ -34,10 +30,10 @@ public sealed record TemplateManifest(string Format, string TemplateId, string N
             throw new InvalidDataException($"Launcher {minimum} 이상이 필요합니다. 먼저 업데이트하세요.");
         StoryName(m.Story);
         var features = m.Features.ToHashSet(StringComparer.Ordinal);
-        if (features.Count != m.Features.Length || !features.IsSupersetOf(["studioHome","distributionHome","display"]) ||
-            !features.IsSubsetOf(["studioHome","distributionHome","display","schedule","story","line","previewLine","seek","stand","replaceText"]) ||
-            features.Contains("schedule") != (m.TemplateId == Cycle) || features.Contains("seek") && !features.Contains("previewLine") ||
-            m.TemplateId == Cycle && (features.Contains("story") || features.Contains("line")))
+        if (features.Count != m.Features.Length || !features.IsSupersetOf(["studioHome", "distributionHome", "display"]) ||
+            !features.IsSubsetOf(["studioHome", "distributionHome", "display", "schedule", "story", "line", "previewLine", "seek", "stand", "replaceText"]) ||
+            features.Contains("schedule") != (m.TemplateId == TemplateBinding.Cycle) || features.Contains("seek") && !features.Contains("previewLine") ||
+            m.TemplateId == TemplateBinding.Cycle && (features.Contains("story") || features.Contains("line")))
             throw new InvalidDataException("지원 기능을 확인하세요. Cycle은 일정 홈에서 시작합니다.");
 
         if (m.Files.Length is 0 or > MaxFiles || m.Executable.Split('/') is not ["Player", var exe] ||
@@ -46,7 +42,7 @@ public sealed record TemplateManifest(string Format, string TemplateId, string N
         var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var f in m.Files)
         {
-            if (f == null || !Digest(f.Sha256) || !paths.Add(f.Path))
+            if (f == null || !TemplateBinding.Digest(f.Sha256) || !paths.Add(f.Path))
                 throw new InvalidDataException("템플릿 목록의 중복 이름 또는 지문을 확인하세요.");
             CheckPath(f.Path);
             if (f.Path is not ("Notices.txt" or "Cover.png") &&
@@ -71,7 +67,7 @@ public sealed record TemplateManifest(string Format, string TemplateId, string N
         foreach (string prefix in new[] { "Starter/", "sample-project/" })
         {
             Require(prefix + KedProject.FileName);
-            if (m.TemplateId == Cycle) Require(prefix + TemplateContent.Schedule);
+            if (m.TemplateId == TemplateBinding.Cycle) Require(prefix + TemplateContent.Schedule);
         }
         return m;
     }
@@ -83,30 +79,17 @@ public sealed record TemplateManifest(string Format, string TemplateId, string N
             ["Starter" or "sample-project", "stories", _, "exported", ".delivered.json"])
             path = path[..path.LastIndexOf('/')] + "/record.json";
         ContentUnit.CheckPath(path);
+        string[] parts = path.ToLowerInvariant().Split('/');
+        if (parts[0] == "player" && (parts.Any(part => part is "starter" or "sample-project" or "player-links" or
+            "saves" or "saves-project" or "stories" or "art-src" or "logs" or "ked-project.json" or "ked-template.json" or
+            "ked-template.required" or "player.txt" or "save.json") ||
+            Path.GetExtension(parts[^1]) is ".log" or ".pdb" or ".tmp" or ".lock" or ".vnproject" ||
+            parts[^1].EndsWith(".vnproject.json") || parts[^1].EndsWith(".vnstory.json")))
+            throw new InvalidDataException($"게임 배포 폴더에서 제작·저장 파일을 빼세요 · {path}");
         if (path.Count(c => c == '/') > 48 || Path.GetFileName(path).ToLowerInvariant() is
-            "player.lock" or "player-request.json" or "player-trace.json" or "ked-player.json" or "runtime.target.json")
+            "ked-template.required" or "player.lock" or "player-request.json" or "player-trace.json" or "ked-player.json" or "runtime.target.json")
             throw new InvalidDataException($"템플릿에 포함할 수 없는 파일입니다 · {path}");
     }
-}
-
-public sealed record TemplateBinding(string Format, string ProjectId, string TargetId, string TemplateId, string Version,
-    string Fingerprint, int ContentVersion, int SaveVersion, string Story)
-{
-    public const string Protocol = "ked-player-selection/2";
-
-    internal static TemplateBinding Read(byte[] bytes)
-    {
-        static bool Id(string id) => Guid.TryParseExact(id, "N", out var g) && g != Guid.Empty && id == g.ToString("N");
-        var b = JsonSerializer.Deserialize<TemplateBinding>(bytes, PlayerTemplate.Json);
-        if (b is not { Format: Protocol, ContentVersion: 1, SaveVersion: 1 } || !Id(b.ProjectId) || !Id(b.TargetId) ||
-            b.ProjectId == b.TargetId || !TemplateManifest.ValidId(b.TemplateId) || !ToolVersion.TryParse(b.Version, out _) ||
-            !TemplateManifest.Digest(b.Fingerprint))
-            throw new InvalidDataException("작품의 템플릿 선택이 손상되었습니다. 백업한 ked-player.json을 복구하세요.");
-        TemplateManifest.StoryName(b.Story);
-        return b;
-    }
-
-    internal TemplateBinding NewCopy() => this with { ProjectId = Guid.NewGuid().ToString("N"), TargetId = Guid.NewGuid().ToString("N") };
 }
 
 public sealed record InstalledTemplate(TemplateManifest Manifest, string Fingerprint)
@@ -133,7 +116,7 @@ internal static class TemplateContent
 
     internal static void Extra(string root, TemplateManifest manifest, DistributionStory data)
     {
-        if (manifest.TemplateId == TemplateManifest.Cycle)
+        if (manifest.TemplateId == TemplateBinding.Cycle)
         {
             var chapters = new HashSet<string>(StringComparer.Ordinal);
             foreach (string file in data.Files.Where(f => f.EndsWith(KedProject.ProgressionSuffix, StringComparison.OrdinalIgnoreCase)))
