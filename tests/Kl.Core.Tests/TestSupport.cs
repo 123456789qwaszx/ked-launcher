@@ -208,6 +208,7 @@ internal sealed class FakeStarter : IProcessStarter
 
     /// <summary>켠 프로세스가 곧바로 끝난 것으로 보이게 한다 — 꺼 두면 아직 도는 것이다(켜지는 중).</summary>
     public bool ExitsAtOnce { get; set; }
+    public Func<bool>? CloseRequested { get; set; }
 
     /// <summary>켜지 못한 까닭 — 있으면 켜지 않는다.</summary>
     public string? Problem { get; set; }
@@ -234,6 +235,7 @@ internal sealed class FakeStarter : IProcessStarter
     {
         public int Id => 1234;
         public bool HasExited => starter.ExitsAtOnce;
+        public bool RequestClose() => starter.CloseRequested?.Invoke() ?? false;
     }
 }
 

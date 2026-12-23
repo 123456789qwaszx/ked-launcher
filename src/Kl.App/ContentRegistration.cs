@@ -22,6 +22,9 @@ internal sealed class ContentRegistration : Window
     private readonly TextBlock _feedback = Look.Label("", Look.Detail, Look.Blocked);
     private readonly CardView _controls = new("registration");
     private readonly Button _submit;
+    private readonly Button? _copy;
+    private readonly ProjectView? _target;
+    internal bool Copied { get; private set; }
     private readonly TextBox _key = Field("저장 이름", 80);
     private readonly ComboBox _kind = Look.PaintCombo(new ComboBox { Width = 120, MinHeight = 36 });
     private string? _path;
@@ -34,7 +37,8 @@ internal sealed class ContentRegistration : Window
     internal ContentRegistration(LauncherSession session)
     {
         _session = session;
-        Title = "보관함에 가져오기";
+        _target = session.Project()?.Project;
+        Title = "파일 가져오기";
         Width = 528;
         Height = 360;
         MinHeight = 310;
@@ -42,7 +46,11 @@ internal sealed class ContentRegistration : Window
         Background = Look.Body;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         _page.Children.Add(_controls.AddLine(Title, 20, Look.Text, FontWeight.Bold));
-        _page.Children.Add(_controls.AddLine("이 PC의 보관함에 사본을 저장합니다. 원본 파일은 그대로 유지됩니다.", Look.Detail, Look.Dim));
+        var destination = _target == null ? "이 PC의 보관함에 사본을 저장합니다." : $"대상 작품　{_target.Name}";
+        var line = _controls.AddLine(destination, Look.Detail, Look.Dim);
+        line.TextTrimming = TextTrimming.CharacterEllipsis;
+        ToolTip.SetTip(line, _target?.Folder ?? destination);
+        _page.Children.Add(line);
 
         _file.TextTrimming = TextTrimming.CharacterEllipsis;
         _hint.TextWrapping = TextWrapping.Wrap;
@@ -75,13 +83,18 @@ internal sealed class ContentRegistration : Window
         });
         _feedback.TextWrapping = TextWrapping.Wrap;
         _feedback.Margin = new Thickness(24, 0, 24, 4);
-        _submit = _controls.AddButton("보관함에 담기", Submit, ButtonKind.Primary);
+        _submit = _controls.AddButton("보관함에 담기", () => Submit(false), _target == null ? ButtonKind.Primary : ButtonKind.Outline);
         var buttons = new StackPanel
         {
             Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right,
             Spacing = 8, Margin = new Thickness(24, 8, 24, 18),
             Children = { _controls.AddButton("취소", Close), _submit },
         };
+        if (_target != null)
+        {
+            _copy = _controls.AddButton("이 작품에 복사", () => Submit(true), ButtonKind.Primary);
+            buttons.Children.Add(_copy);
+        }
         DockPanel.SetDock(buttons, Dock.Bottom);
         DockPanel.SetDock(_feedback, Dock.Bottom);
         _feedback.MaxHeight = 64;
@@ -174,37 +187,48 @@ internal sealed class ContentRegistration : Window
             error = "PNG, WAV 또는 .vnproject.json 파일을 선택하세요.";
         ShowError(error);
         _submit.IsEnabled = file != null && error == null;
+        if (_copy != null) _copy.IsEnabled = _submit.IsEnabled;
     }
 
-    private void Submit()
+    private void Submit(bool copy)
     {
         if (_saving || !_submit.IsEnabled) return;
-        var task = SaveAsync();
+        if (copy && (_target == null || _session.Project()?.Project?.Folder != _target.Folder || _session.Saving))
+        {
+            ShowError("작업 대상과 저장 상태를 다시 확인하세요.");
+            return;
+        }
+        var task = SaveAsync(copy);
         Started?.Invoke(task);
     }
 
-    private async Task SaveAsync()
+    private async Task SaveAsync(bool copy)
     {
         if (Source() is not { } source) return;
         _saving = true;
         _page.IsEnabled = _submit.IsEnabled = false;
-        _submit.Content = "저장 중…";
+        if (_copy != null) _copy.IsEnabled = false;
+        var pressed = copy ? _copy! : _submit;
+        pressed.Content = "저장 중…";
         try
         {
-            var result = await Task.Run(() => _session.ImportContent(source));
+            var result = await Task.Run(() => copy ? _session.CopyFileContent(source, _target!.Folder) : _session.ImportContent(source));
             if (result.Problem != null)
             {
                 if (result.Item != null) Notice = result.Problem;
                 ShowError(result.Problem);
                 return;
             }
-            Notice = $"{result.Item!.Unit.Name} · 보관함에 담았습니다.";
+            Copied = copy;
+            Notice = copy ? $"{result.Item!.Unit.Name} · ‘{_target!.Name}’에 복사했습니다."
+                : $"{result.Item!.Unit.Name} · 보관함에 담았습니다.";
         }
         finally
         {
             _saving = false;
             _page.IsEnabled = _submit.IsEnabled = true;
-            _submit.Content = "보관함에 담기";
+            if (_copy != null) _copy.IsEnabled = true;
+            pressed.Content = copy ? "이 작품에 복사" : "보관함에 담기";
         }
         Close(true);
     }

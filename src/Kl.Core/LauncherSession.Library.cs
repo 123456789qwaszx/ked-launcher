@@ -69,15 +69,15 @@ public sealed partial class LauncherSession
     {
         EnsureProject(project);
         ContentPackage.Pack(project, unit, output);
-    });
+    }, sourceProject: project);
 
-    public LibraryResult ImportPackage(string path) => Register(output =>
+    public LibraryResult ImportPackage(string path, StudioPart? expected = null) => Register(output =>
     {
         ContentUnit.RejectLink(path);
         using var input = File.OpenRead(path);
         if (input.Length > ContentPackage.MaxArchive) throw new InvalidDataException("패키지가 너무 큽니다.");
         input.CopyTo(output);
-    }, importPath: path);
+    }, importPath: path, expected: expected);
 
     // 사용자가 직접 고른 옛 패키지 곁의 출처만 읽는다. 원본 디렉터리는 검색하거나 수정하지 않는다.
     private static MarketOffer? ImportedCredit(string path, LibraryItem item)
@@ -100,7 +100,8 @@ public sealed partial class LauncherSession
         return Path.Exists(receipt) ? new(item, ReadCredit(receipt, item.Id)) : null;
     }
 
-    private LibraryResult Register(Action<Stream> write, MarketOffer? offer = null, Listing? listing = null, string? importPath = null)
+    private LibraryResult Register(Action<Stream> write, MarketOffer? offer = null, Listing? listing = null, string? importPath = null,
+        string? sourceProject = null, StudioPart? expected = null)
     {
         string folder = _paths.LibraryDirectory;
         string temp = Path.Combine(folder, $".{Guid.NewGuid():N}.part");
@@ -117,7 +118,7 @@ public sealed partial class LauncherSession
                 {
                     write(output);
                     output.Position = 0;
-                    item = ContentPackage.Read(output, verify: true, expected: offer?.Item);
+                    item = ContentPackage.Read(output, verify: true, expected: offer?.Item ?? expected?.Item);
                 }
                 string target = Path.Combine(folder, item.FileName);
                 if (listing != null)
@@ -131,6 +132,9 @@ public sealed partial class LauncherSession
                 }
                 if (Path.Exists(target)) return new(null, "같은 내용의 패키지가 이미 보관함에 있습니다.");
                 if (importPath != null) offer = ImportedCredit(importPath, item);
+                if (expected != null && expected.Source != offer?.Info)
+                    throw new InvalidDataException("출처가 바뀌었습니다. 패키지를 다시 선택하세요.");
+                if (sourceProject != null && SourceFor(sourceProject, item.Unit) is { } info) offer = new(item, info);
                 if (offer == null) File.Move(temp, target);
                 else SaveCollected(temp, target, offer);
                 return new(item, null);
@@ -167,6 +171,77 @@ public sealed partial class LauncherSession
             return (exists ? ExistingContent : null, exists);
         }
         catch (Exception e) when (ContentError(e)) { return (e.Message, false); }
+    }
+
+    private static Listing? SourceFor(string project, ContentUnit unit) =>
+        ReadSources(project, out _).FirstOrDefault(s => s.Target.Equals(unit.Target, StringComparison.OrdinalIgnoreCase))?.Source;
+
+    public static (StudioPart? Part, string? Problem) InspectPackage(string path)
+    {
+        try
+        {
+            ContentUnit.RejectLink(path);
+            using var input = File.OpenRead(path);
+            var item = ContentPackage.Read(input, verify: false);
+            return (new(item, ImportedCredit(path, item)?.Info), null);
+        }
+        catch (Exception e) when (ContentError(e)) { return (null, e.Message); }
+    }
+
+    // 보관함을 거치지 않는 사본도 같은 패키지 검증과 출처 기록을 거친다.
+    public LibraryResult CopyProjectContent(string source, string project, ContentUnit unit) =>
+        CopyToProject(project, unit, (batch, stage) =>
+        {
+            EnsureProject(source);
+            if (ReadEditableProject(source).Problem is { } error) throw new InvalidDataException(error);
+            return PackCopy(batch, stage, output => ContentPackage.Pack(source, unit, output), SourceFor(source, unit));
+        });
+
+    public LibraryResult CopyFileContent(ContentImport file, string project)
+    {
+        if (file.Problem() is { } error) return new(null, error);
+        return CopyToProject(project, file.Unit(), (batch, stage) => PackCopy(batch, stage, file.Pack, null));
+    }
+
+    private static StudioPart PackCopy(CastingBatch batch, string stage, Action<Stream> pack, Listing? credit)
+    {
+        using var stream = File.Create(Path.Combine(batch.Root, "transfer.kedpack"));
+        pack(stream);
+        stream.Position = 0;
+        return new(ContentPackage.Read(stream, verify: true, stage), credit);
+    }
+
+    public LibraryResult CopyPackage(string path, string project, StudioPart expected) =>
+        CopyToProject(project, expected.Item.Unit, (_, stage) =>
+        {
+            ContentUnit.RejectLink(path);
+            using var input = File.OpenRead(path);
+            var item = ContentPackage.Read(input, verify: true, stage, expected.Item);
+            if (expected.Source != ImportedCredit(path, item)?.Info)
+                throw new InvalidDataException("출처가 바뀌었습니다. 패키지를 다시 선택하세요.");
+            return expected;
+        });
+
+    private LibraryResult CopyToProject(string project, ContentUnit unit, Func<CastingBatch, string, StudioPart> copy)
+    {
+        try
+        {
+            EnsureProject(project);
+            if (ReadEditableProject(project).Problem is { } error) throw new InvalidDataException(error);
+            string target = Destination(project, unit, out bool exists);
+            if (exists) return new(null, ExistingContent);
+            using var batch = new CastingBatch(project);
+            string stage = Path.Combine(batch.Root, "content");
+            var part = copy(batch, stage);
+            if (part.Item.Unit != unit) throw new InvalidDataException("자료 경로가 바뀌었습니다.");
+            Destination(project, unit, out exists);
+            if (exists) return new(null, ExistingContent);
+            batch.Add(stage, target);
+            TrackImports(project, batch, new Dictionary<string, LibraryItem> { [unit.Target] = part.Item }, part);
+            batch.Commit();
+            return new(part.Item, null);
+        }
+        catch (Exception e) when (ContentError(e)) { return new(null, e.Message); }
     }
 
     // 창고에서 직접 꺼낼 때도 재료와 출처 정보를 함께 확정한다.

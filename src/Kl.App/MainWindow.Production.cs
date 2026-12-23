@@ -21,7 +21,7 @@ public sealed partial class MainWindow
     {
         SetStatus("원고, 배정표와 재생 파일을 확인하고 있습니다…");
         var (report, problem) = await Task.Run(() => session.CheckProduction(root, story));
-        if (!IsVisible || _screen != Screen.Workbench || OwnedWindows.Count > 0 || session.Workbench() is not { } bench ||
+        if (!IsVisible || _screen is not (Screen.Workbench or Screen.Projects) || OwnedWindows.Count > 0 || session.Workbench() is not { } bench ||
             bench.Project.Folder != root || bench.Current?.Name != story) return;
         SetStatus(problem ?? "");
         if (report != null) ShowProduction(bench, report);
@@ -32,17 +32,17 @@ public sealed partial class MainWindow
         Production = new ProductionDialog(bench, report);
         string? action = await Production.ShowDialog<string?>(this);
         Production = null;
-        if (!IsVisible || action == null || _screen != Screen.Workbench || _session!.Workbench() is not { } current ||
+        if (!IsVisible || action == null || _screen is not (Screen.Workbench or Screen.Projects) || _session!.Workbench() is not { } current ||
             current.Project.Folder != report.Plan.Project || current.Current?.Name != report.Plan.Story) return;
         switch (action)
         {
             case "다시 검사": OpenProduction(current); break;
-            case "캐릭터·배경 설정": OpenCasting(current); break;
+            case "캐릭터·배경 설정": Go(Screen.Workbench); OpenCasting(current); break;
             case "미리보기": PlayStory(current, current.Current); break;
-            case "보관함": Navigate(Screen.Library); break;
-            case "도구": Navigate(Screen.Tools); break;
+            case "자료 가져오기": Navigate(Screen.Library); break;
+            case "도구 관리": Navigate(Screen.Tools); break;
             case "시나리오 편집" when current.Tools.FirstOrDefault(t => t.Role == ToolsFile.WriterRole) is { } tool:
-                OpenTool(current, tool, null); break;
+                Go(Screen.Workbench); OpenTool(current, tool, null); break;
         }
     }
 }
@@ -64,7 +64,7 @@ internal sealed class ProductionDialog : Window
         DockPanel.SetDock(top, Dock.Top); page.Children.Add(top);
         var buttons = new WrapPanel { Margin = new Thickness(0, 12, 0, 0), HorizontalAlignment = HorizontalAlignment.Right };
         var writer = bench.Tools.FirstOrDefault(t => t.Role == ToolsFile.WriterRole);
-        foreach (string name in new[] { "다시 검사", "도구", "보관함", "시나리오 편집", "캐릭터·배경 설정", "미리보기", "닫기" })
+        foreach (string name in new[] { "다시 검사", "도구 관리", "자료 가져오기", "시나리오 편집", "캐릭터·배경 설정", "미리보기", "닫기" })
         {
             var button = Actions.AddButton(name, () => Close(name == "닫기" ? (string?)null : name));
             button.Margin = new Thickness(3);

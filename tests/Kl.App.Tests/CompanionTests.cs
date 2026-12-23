@@ -107,6 +107,7 @@ public sealed partial class ProjectWindowTests
             manager.Show();
             try
             {
+                manager.ProjectDetails.Click("프로젝트 편집");
                 manager.WorkbenchHead.Click("내 작품으로 저장");
                 var copy = Assert.IsType<Window>(manager.CopyDialog);
                 var fields = copy.GetVisualDescendants().OfType<TextBox>().ToArray();

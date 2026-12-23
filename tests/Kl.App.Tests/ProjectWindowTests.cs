@@ -16,6 +16,19 @@ namespace Kl.App.Tests;
 /// </summary>
 public sealed partial class ProjectWindowTests
 {
+    private static void OpenMaterials(MainWindow window)
+    {
+        if (window.Screen == Screen.Workbench)
+            window.WorkbenchHead.Click("자료 가져오기…");
+        else
+        {
+            window.Navigate(Screen.Projects);
+            var source = window.ProjectsHead.Buttons.Contains("자료 가져오기…") ? window.ProjectsHead : window.ProjectDetails;
+            source.Click("자료 가져오기…");
+        }
+        Assert.Equal(Screen.Library, window.Screen);
+    }
+
     private const string Writer = "ked-fake-writer";
     private const string Stager = "ked-fake-stager";
     private const string Rigger = "ked-fake-rigger";
@@ -115,7 +128,7 @@ public sealed partial class ProjectWindowTests
             window.Show();
             try
             {
-                window.Nav.Click("보관함");
+                OpenMaterials(window);
                 window.LibraryHead.Click("보관함에서 조합…");
                 window.AssemblyRows.Single(r => r.Tool == "stories/moon").Click("선택");
                 window.AssemblyRows.Single(r => r.Tool.Contains("first@")).Click("선택");
@@ -239,7 +252,7 @@ public sealed partial class ProjectWindowTests
             try
             {
                 Assert.DoesNotContain("마켓", window.Nav.Buttons);
-                window.Nav.Click("보관함");
+                OpenMaterials(window);
                 window.LibrarySearch.Text = "마루";
                 Dispatcher.UIThread.RunJobs();
                 Assert.Single(window.LibraryRows);
@@ -373,7 +386,7 @@ public sealed partial class ProjectWindowTests
             window.Show();
             try
             {
-                window.Nav.Click("보관함");
+                OpenMaterials(window);
                 window.LibraryHead.Click("파일 가져오기");
                 Dispatcher.UIThread.RunJobs();
                 var dialog = Assert.IsType<ContentRegistration>(Assert.Single(window.OwnedWindows));
@@ -420,7 +433,7 @@ public sealed partial class ProjectWindowTests
             window.Show();
             try
             {
-                window.Nav.Click("보관함");
+                OpenMaterials(window);
                 window.LibraryHead.Click("파일 가져오기");
                 Dispatcher.UIThread.RunJobs();
                 var dialog = Assert.IsType<ContentRegistration>(Assert.Single(window.OwnedWindows));
@@ -479,7 +492,7 @@ public sealed partial class ProjectWindowTests
             try
             {
                 Assert.DoesNotContain("마켓", window.Nav.Buttons);
-                window.Nav.Click("보관함");
+                OpenMaterials(window);
                 Assert.Contains("패키지 열기…", window.LibraryHead.Buttons);
                 Assert.DoesNotContain("마켓 둘러보기", window.LibraryHead.Buttons);
                 window.OpenLibrarySource(bench.Work);
@@ -491,7 +504,7 @@ public sealed partial class ProjectWindowTests
                 window.OpenLibrarySource(art);
                 Assert.Single(window.LibraryRows).Click("보관함에 담기");
                 HeadlessUi.Pump(window.LibraryTask);
-                window.LibraryHead.Click("보관한 항목");
+                window.LibraryHead.Click("보관한 자료");
                 Assert.DoesNotContain("마켓 등록", Assert.Single(window.LibraryRows).Buttons);
                 Assert.DoesNotContain("보관함에서 조합…", window.LibraryHead.Buttons);
                 Assert.DoesNotContain(window.LibraryHead.Lines, line => line.Contains("원고 한 편"));
@@ -522,12 +535,12 @@ public sealed partial class ProjectWindowTests
             window.Show();
             try
             {
-                window.Nav.Click("보관함");
+                OpenMaterials(window);
                 Assert.True(window.LibraryHead.IsEnabled("프로젝트 폴더 선택…"));
                 window.OpenProjectFolder(target);
                 window.OpenProjectFolder(source);
-                window.Nav.Click("보관함");
-                window.LibraryHead.Click("프로젝트에서 담기");
+                OpenMaterials(window);
+                window.OpenLibrarySource(source);
                 Assert.Equal(5, window.LibraryRows.Count);
                 RenderShots.Save(window, "library-source");
                 ClearMissingSearch(window, window.LibrarySearch);
@@ -539,21 +552,26 @@ public sealed partial class ProjectWindowTests
                 Assert.Contains("담았습니다", window.StatusText);
                 foreach (var unit in session.ProjectContents(source).Items.Where(u => u.Kind != "인물"))
                     Assert.Null(session.StoreContent(source, unit).Problem);
-                window.LibraryHead.Click("보관한 항목");
+                window.LibraryHead.Click("보관한 자료");
                 Assert.All(window.LibraryRows, row => Assert.False(row.IsEnabled("같은 이름 있음")));
-                window.LibraryHead.Click("별이 내리는 밤");
+                window.LibraryHead.Click("돌아가기");
+                window.OpenProjectFolder(target);
+                OpenMaterials(window);
+                window.LibraryHead.Click("보관한 자료");
                 Assert.Equal(5, window.LibraryRows.Count);
                 RenderShots.Save(window, "library");
                 window.Width = 820;
                 window.Height = 610;
                 Dispatcher.UIThread.RunJobs();
                 RenderShots.Save(window, "library-820");
-                window.LibraryRows.Single(r => r.Tool.EndsWith("/서리")).Click("꺼내기");
+                var portrait = window.LibraryRows.Single(r => r.Tool.EndsWith("/서리"));
+                portrait.Open();
+                portrait.Click("이 작품에 복사");
                 HeadlessUi.Pump(window.LibraryTask);
                 Assert.Contains("별이 내리는 밤", window.StatusText);
                 Assert.True(File.Exists(Path.Combine(target, "assets/portraits/서리/a/01.png")));
                 Assert.False(window.LibraryRows.Single(r => r.Tool.EndsWith("/서리")).IsEnabled("같은 이름 있음"));
-                window.LibraryHead.Click("프로젝트 편집");
+                window.LibraryHead.Click("돌아가기");
                 Assert.Equal(Screen.Workbench, window.Screen);
                 Assert.Equal(target, session.Project()!.Project!.Folder);
             }
@@ -821,8 +839,9 @@ public sealed partial class ProjectWindowTests
 
                 RenderShots.Save(window, "workbench-stories");
 
-                // 툴은 길잡이의 「툴」에 있다.
-                window.Nav.Click("도구");
+                // 설치와 버전 관리는 설정에서 연다.
+                window.Nav.Click("설정");
+                window.SettingsHead.Click("도구 관리…");
                 Assert.Equal(Screen.Tools, window.Screen);
                 Assert.Equal(4, window.CardViews.Count);
 
@@ -970,10 +989,10 @@ public sealed partial class ProjectWindowTests
 
                 Assert.False(story.IsEnabled("연출 편집"));
 
-                // 툴 줄의 깔리지 않은 툴은 열지 않고 툴 화면의 그 줄로 간다.
+                // 설치본을 찾을 수 없어도 현재 작품을 유지한다.
                 window.ToolRow.Click("에셋 관리");
-                Assert.Equal(Screen.Tools, window.Screen);
-                Assert.Equal($"{Assets} — 설치할 도구를 선택하세요.", window.StatusText);
+                Assert.Equal(Screen.Workbench, window.Screen);
+                Assert.Contains("설정 → 도구 관리", window.StatusText);
                 Assert.Empty(bench.Starter.Started);
             }
             finally
@@ -1256,12 +1275,14 @@ public sealed partial class ProjectWindowTests
                 Assert.Equal(new[] { "시나리오 편집", "캐릭터·배경 설정", "연출 편집", "미리보기" },
                     window.ToolRow.Root.GetVisualDescendants().OfType<Button>()
                         .Where(button => button.Flyout is null).Select(AutomationProperties.GetName));
-                window.Nav.Click("도구");
+                window.Nav.Click("설정");
+                window.SettingsHead.Click("도구 관리…");
                 RenderShots.Save(window, "tools-installed");
                 Assert.DoesNotContain("마켓", window.Nav.Buttons);
-                window.Nav.Click("보관함");
+                OpenMaterials(window);
                 RenderShots.Save(window, "library-empty");
-                window.LibraryHead.Click("프로젝트 편집");
+                window.LibraryHead.Click("돌아가기");
+                window.ProjectDetails.Click("프로젝트 편집");
                 window.StoryViews.Single(v => v.Tool == "02. 호숫가에서").Open();
                 Assert.False(window.ToolRow.IsEnabled("미리보기"));
                 Assert.False(window.OnKey(Key.R, KeyModifiers.Control));

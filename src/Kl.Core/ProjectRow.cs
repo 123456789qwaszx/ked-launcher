@@ -19,6 +19,7 @@ public sealed record ProjectRow(
     bool IsSample,
     ToolVersion? NewerSample)
 {
+    public TemplateBinding? Binding { get; init; }
     public bool IsPinned { get; init; }
     public string? Story { get; init; }
     public bool StoryMissing { get; init; }

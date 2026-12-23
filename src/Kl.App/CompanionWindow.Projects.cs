@@ -10,7 +10,7 @@ namespace Kl.App;
 internal sealed partial class CompanionWindow
 {
     internal static readonly IBrush TemplateWarning = Look.Brush("#F2CE55");
-    private readonly TextBlock _templateName = Look.Label("", 13, Look.Text);
+    private readonly TextBlock _templateName = Look.Label("", 13, Look.Text, FontWeight.SemiBold);
     private readonly Avalonia.Controls.Shapes.Ellipse _light = Look.Dot(TemplateWarning, 9);
     private readonly StackPanel _template = new()
     {

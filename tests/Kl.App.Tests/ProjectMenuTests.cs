@@ -70,7 +70,8 @@ public sealed partial class ProjectWindowTests
                 Assert.Equal("첫 작품", window.ProjectTitle);
                 window.Nav.Click("스토리");
                 Assert.Null(window.ActiveView);
-                window.Nav.Click("도구");
+                window.Nav.Click("설정");
+                window.SettingsHead.Click("도구 관리…");
                 Assert.Equal(first, session.Project()!.Project!.Folder);
                 Assert.Equal("첫 작품", window.ProjectTitle);
                 window.ProjectChoices();

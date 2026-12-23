@@ -29,6 +29,29 @@ public sealed class MarketTests : IDisposable
     }
 
     [Fact]
+    public void 외부_패키지와_작품_간_직접_복사도_창작자와_이용조건을_유지한다()
+    {
+        var offer = Prepare();
+        string package = Path.Combine(paths.Root, "market", offer.Item.Id, "content.kedpack");
+        var selected = LauncherSession.InspectPackage(package).Part!;
+        Assert.Equal(info, selected.Source);
+        string one = FakeProject.Make(temp.Root, "one");
+        string two = FakeProject.Make(temp.Root, "two");
+        Assert.Null(session.CopyPackage(package, one, selected).Problem);
+        Assert.Null(session.CopyProjectContent(one, two, manuscript.Unit).Problem);
+        Assert.Empty(session.LibraryContents().Items);
+        foreach (string folder in new[] { one, two })
+        {
+            using var sources = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(folder, "ked-sources.json")));
+            var source = Assert.Single(sources.RootElement.GetProperty("credits").EnumerateArray()).GetProperty("source");
+            Assert.Equal(info.Creator, source.GetProperty("creator").GetString());
+            Assert.Equal(info.Terms, source.GetProperty("terms").GetString());
+        }
+        Assert.Null(session.StoreContent(two, manuscript.Unit).Problem);
+        Assert.Equal(info, Assert.Single(session.StudioContents().Items).Source);
+    }
+
+    [Fact]
     public void 이전_패키지를_직접_열면_출처를_확인하고_다른_보관함으로도_가져온다()
     {
         var offer = Prepare();

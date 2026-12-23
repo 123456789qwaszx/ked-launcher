@@ -171,6 +171,7 @@ public sealed partial class ProjectWindowTests
                 Assert.Equal(pin, session.SelectedPlayer(project).Binding);
                 Assert.Null(session.SelectedPlayer(project).Problem);
                 ClickTemplate(dialog, "닫기");
+                manager.ProjectDetails.Click("프로젝트 편집");
                 Assert.True(manager.WorkbenchHead.IsEnabled("게임 열기"));
                 Assert.False(manager.ToolRow.IsEnabled("미리보기"));
                 Assert.False(Assert.Single(manager.StoryViews).IsEnabled("비교 재생"));
@@ -179,7 +180,7 @@ public sealed partial class ProjectWindowTests
                 ClickBar(bar, "게임 구성");
                 manager = bar.Manager!;
                 Assert.DoesNotContain("Player 템플릿", manager.WorkbenchHead.Buttons);
-                manager.WorkbenchHead.Click("설치 복구");
+                manager.ProjectDetails.Click("설치 복구…");
                 dialog = Assert.IsType<TemplateWindow>(manager.Templates);
                 Assert.Contains(dialog.GetVisualDescendants().OfType<TextBlock>(), b => b.Text?.Contains("ked-player.json") == true);
                 Assert.DoesNotContain(dialog.GetVisualDescendants().OfType<Button>(), b => b.Content is "기존 Player로 만들기" or "견본 플레이");
@@ -213,7 +214,7 @@ public sealed partial class ProjectWindowTests
             try
             {
                 var manager = bar.Manager!;
-                manager.WorkbenchHead.Click("버전 관리");
+                manager.ProjectDetails.Click("버전 관리…");
                 var dialog = Assert.IsType<TemplateWindow>(manager.Templates);
                 dialog.Width = 400;
                 dialog.Height = 440;
@@ -249,6 +250,8 @@ public sealed partial class ProjectWindowTests
                 bench.Starter.ExitsAtOnce = true;
                 Assert.Null(session.TemplateSampleStatus());
                 ClickTemplate(dialog, "닫기");
+                Assert.Contains("Classic 1.1.0", manager.ProjectDetails.Lines);
+                manager.ProjectDetails.Click("프로젝트 편집");
                 Assert.Contains(next.Label, manager.WorkbenchHead.Lines);
             }
             finally { bench.Starter.ExitsAtOnce = true; bar.Manager?.Templates?.Close(); bar.Close(); }

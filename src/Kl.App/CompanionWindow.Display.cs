@@ -62,6 +62,15 @@ internal sealed partial class CompanionWindow
     {
         nint foreground = OperatingSystem.IsWindows() ? GetForegroundWindow() : 0;
         TrackFocus(foreground);
+        foreach (var (role, button) in _editors)
+        {
+            bool active = foreground != 0 && Child(role)?.Handle == foreground;
+            var background = active ? Look.Selected : Look.Transparent;
+            if (button.Resources["ButtonBackground"] == background) continue;
+            button.Resources["ButtonBackground"] = background;
+            button.Resources["ButtonForeground"] = active ? Look.LinkText : Look.Text;
+            Avalonia.Automation.AutomationProperties.SetItemStatus(button, active ? "활성 편집기" : "");
+        }
         bool ked = IsActive || foreground != 0 && OwnedProcesses().Any(p => p.Handle == foreground);
         Topmost = IsEnabled && _manager?.IsActive != true && (_pin == Pin.Always || _pin == Pin.Ked && ked);
     }

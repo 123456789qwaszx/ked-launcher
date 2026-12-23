@@ -63,6 +63,12 @@ internal sealed partial class CompanionWindow
         tools.Children.Add(ActionButton("단축키…", () => Leave(EditKeys)));
         tools.Children.Add(always);
         body.Children.Add(tools);
+        body.Children.Add(ActionButton("도구 관리…", () => Leave(() =>
+        {
+            Manage();
+            if (_manager is { Editor: null } manager && manager.OwnedWindows.Count == 0)
+                manager.Navigate(Screen.Tools);
+        })));
         body.Children.Add(new Separator());
         body.Children.Add(Look.Label("작업 공간 배치", 16, Look.Text, FontWeight.Bold));
 

@@ -20,7 +20,7 @@ internal static class WorkspaceStart
         if (session == null || args.Contains("--classic"))
             return new MainWindow(session, problem, refreshOnOpen: true);
 
-        return new CompanionWindow(session, manage: args.Contains("--manage"));
+        return new CompanionWindow(session, manage: args.Contains("--manage"), refreshManager: true);
     }
 
     private static string Pipe => "ked-window-" + Id;

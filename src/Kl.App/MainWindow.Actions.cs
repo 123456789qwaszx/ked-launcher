@@ -31,9 +31,9 @@ public sealed partial class MainWindow
 
     private Task _refreshTask = Task.CompletedTask;
 
-    internal Task RefreshAsync() => _refreshing ? _refreshTask : _refreshTask = RefreshCoreAsync();
+    internal Task RefreshAsync(bool quiet = false) => _refreshing ? _refreshTask : _refreshTask = RefreshCoreAsync(quiet);
 
-    private async Task RefreshCoreAsync()
+    private async Task RefreshCoreAsync(bool quiet)
     {
         if (_session is null || !CanChange)
         {
@@ -44,7 +44,7 @@ public sealed partial class MainWindow
         _confirmRemove = null;
         _refreshing = true;
         const string checking = "업데이트 확인 중…";
-        SetStatus(checking);
+        if (!quiet) SetStatus(checking);
 
         if (_screen == Screen.Tools)
         {
@@ -55,7 +55,7 @@ public sealed partial class MainWindow
         {
             await _session.RefreshAsync(CancellationToken.None);
             _checkedAt = DateTime.Now;
-            if (StatusText == checking)
+            if (!quiet && StatusText == checking)
             {
                 int unknown = _session.Cards().Count(card => card.CheckFailed);
                 SetStatus(unknown == 0 ? $"업데이트 확인 완료 · {_checkedAt:HH:mm}"
@@ -66,7 +66,13 @@ public sealed partial class MainWindow
         {
             _refreshing = false;
             _confirmRemove = null;
-            Rebuild();
+            // 시작할 때의 자동 조회가 프로젝트 선택이나 자료 검색을 끊지 않게 한다.
+            if (quiet && _screen is not (Screen.Tools or Screen.Workbench))
+            {
+                PaintToolsDot();
+                ShowUpdateNotice();
+            }
+            else Rebuild();
         }
     }
 

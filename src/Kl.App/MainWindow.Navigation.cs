@@ -57,8 +57,8 @@ public sealed partial class MainWindow
                 VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left,
             };
             var panel = new Grid { Children = { face, marker } };
-            bool utility = screen is Screen.Tools or Screen.Library;
-            if (screen == Screen.Tools)
+            bool utility = screen is Screen.Settings or Screen.Templates;
+            if (screen == Screen.Settings)
             {
                 _toolsDot.HorizontalAlignment = HorizontalAlignment.Right;
                 _toolsDot.VerticalAlignment = VerticalAlignment.Top;
@@ -84,8 +84,8 @@ public sealed partial class MainWindow
         Step("리소스", "그림과 소리 바꾸기", Look.AssetsIcon, Screen.ModuleAssets);
         Step("연출", "장면 다듬기", "M3 10H21V20H3Z M3 10L2 6L20 2L21 6Z M8 5L11 8 M14 4L17 7", Screen.ModuleTools);
         Step("배포", "확인하고 내보내기", "M12 16V3 M7 8L12 3L17 8 M4 14V20H20V14", Screen.Distribution);
-        Step("보관함", "로컬 파일 가져오기", Look.LibraryIcon, Screen.Library);
-        Step("도구", "설치와 업데이트", Look.ToolsIcon, Screen.Tools);
+        Step("템플릿", "설치한 템플릿", Look.LibraryIcon, Screen.Templates);
+        Step("설정", "도구 설치와 업데이트", Look.ToolsIcon, Screen.Settings);
 
         var foot = new StackPanel { Margin = new Thickness(0, 0, 0, 6) };
         foot.Children.Add(new Border { Height = 1, Background = Look.Line, Margin = new Thickness(12, 0) });

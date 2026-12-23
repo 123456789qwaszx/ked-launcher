@@ -14,10 +14,70 @@ public sealed partial class MainWindow
 {
     internal TemplateWindow? Templates { get; private set; }
 
-    internal async void ManageTemplates(bool forCurrent = false, bool create = false)
+    internal CardView TemplateHead { get; private set; } = new("templates");
+    internal List<CardView> TemplateRows { get; } = [];
+
+    private Control BuildTemplates()
+    {
+        var session = _session!;
+        var head = TemplateHead = new("templates");
+        TemplateRows.Clear();
+        var page = new StackPanel { Spacing = 16, Margin = new Thickness(20, 16) };
+        var actions = Across(8);
+        actions.Children.Add(head.AddButton("설치 관리", () => ManageTemplates()));
+        actions.Children.Add(head.AddButton("템플릿 설치…", () => ManageTemplates(install: true)));
+        page.Children.Add(ActionBar(head.AddLine("설치한 템플릿", 18, Look.Text, FontWeight.SemiBold), actions));
+        var rows = new StackPanel();
+        foreach (var entry in session.TemplateList(refresh: false))
+        {
+            var row = new CardView(entry.Id + "/" + entry.Version);
+            TemplateRows.Add(row);
+            var title = new StackPanel { Spacing = 4 };
+            var commands = Across(6);
+            if (entry.Package is { } game)
+            {
+                title.Children.Add(row.AddLine($"{TemplateLabel.Family(entry.Id)}　{entry.Version}", 15, Look.Text, FontWeight.SemiBold));
+                title.Children.Add(Trim(row.AddLine($"견본　{game.Manifest.Name}", Look.Detail, Look.Dim)));
+                commands.Children.Add(row.AddButton("견본 실행", async () =>
+                {
+                    if (_startingSample) return;
+                    _startingSample = true;
+                    SetStatus("견본을 준비하고 있습니다…");
+                    try
+                    {
+                        var play = await Task.Run(() => session.PlayTemplateSample(game));
+                        if (IsVisible) SetStatus(play.Ok ? "견본 실행 중 · 최근 프로젝트는 유지됩니다." : play.Message);
+                    }
+                    finally { _startingSample = false; }
+                }));
+                commands.Children.Add(row.AddButton("새 프로젝트…", () => ManageTemplates(create: true, game: game)));
+                commands.Children.Add(row.AddButton("버전 관리…", () => ManageTemplates(game: game)));
+            }
+            else
+            {
+                title.Children.Add(row.AddLine($"{entry.Id}　{entry.Version} · 설치 확인 필요", 14, Look.TodoText));
+                title.Children.Add(Trim(row.AddLine(entry.Problem ?? "", Look.Detail, Look.Soft)));
+                commands.Children.Add(row.AddButton("설치 관리", () => ManageTemplates()));
+            }
+            row.Root = new Border { Child = ActionBar(title, commands), Padding = new Thickness(16, 12),
+                BorderBrush = Look.Line, BorderThickness = new Thickness(0, rows.Children.Count == 0 ? 0 : 1, 0, 0) };
+            rows.Children.Add(row.Root);
+        }
+        if (rows.Children.Count == 0)
+            rows.Children.Add(new Border { Padding = new Thickness(18), Child = head.AddLine("설치한 템플릿이 없습니다. 폴더 또는 ZIP 파일을 선택하세요.", 14, Look.Soft) });
+        page.Children.Add(Look.Frame(rows, Look.Panel));
+        return new ScrollViewer { Content = page };
+    }
+
+    private bool _startingSample;
+
+    internal async void ManageTemplates(bool forCurrent = false, bool create = false, InstalledTemplate? game = null, bool install = false)
     {
         if (_session == null || Templates != null || !CanChangeProject()) return;
         var dialog = Templates = new TemplateWindow(_session, forCurrent, create);
+        if (game != null && create) dialog.Creation(game);
+        else if (game != null) dialog.Versions(game);
+        else if (install) dialog.InstallPage();
         await dialog.ShowDialog(this);
         Templates = null;
         if (!IsVisible) return;
@@ -60,7 +120,7 @@ public sealed partial class MainWindow
         var note = head.AddLine(choice.Problem ?? "", Look.Detail, repair ? Look.TodoText : Look.Soft);
         detail.Children.Add(note);
         actions.Children.Add(head.AddButton(repair ? plan.Command : "버전 관리", () => ManageTemplates(true)));
-        _configure = head.AddButton("게임 구성", () => OpenEditor(bench.Project, choice));
+        _configure = head.AddButton("화면 설정", () => OpenEditor(bench.Project, choice));
         actions.Children.Add(_configure);
         var panel = ActionBar(detail, actions);
         panel.Margin = new Thickness(16, 12);
@@ -287,8 +347,8 @@ internal sealed partial class TemplateWindow : Window
             _body.Children.Add(list);
         }
         if (_repair == null) _body.Children.Add(add);
-        if (current == null) _body.Children.Add(Examples());
-        else if (_repair == null)
+        if (current == null && !_create) _body.Children.Add(Examples());
+        else if (current != null && _repair == null)
             _body.Children.Add(Command("모든 게임 보기 · 새 작품 만들기", ButtonKind.Link,
                 () => { _browse = true; _focus = null; Library(); }));
         string hint = current == null ? "견본은 임시 사본으로 열며 최근 작품을 바꾸지 않습니다." :
@@ -370,7 +430,28 @@ internal sealed partial class TemplateWindow : Window
         FocusOn(_close);
     }
 
-    private void Creation(InstalledTemplate game)
+    internal void InstallPage()
+    {
+        Page("템플릿 설치", true);
+        _body.Children.Add(Line("신뢰하는 제작자가 제공한 템플릿을 선택하세요.", Look.Soft));
+        var folder = Command("폴더 가져오기");
+        var zip = Command("ZIP 가져오기");
+        folder.Click += async (_, _) => await Pick(true);
+        zip.Click += async (_, _) => await Pick(false);
+        _body.Children.Add(Row(folder, zip));
+    }
+
+    internal void Versions(InstalledTemplate game)
+    {
+        Page(TemplateLabel.Family(game.Manifest.TemplateId) + " · 설치한 버전", true);
+        Control? focus = null;
+        foreach (var entry in _session.TemplateList(refresh: false).Where(e => e.Id == game.Manifest.TemplateId))
+            _body.Children.Add(GameCard(entry, null, ref focus));
+        _body.Children.Add(Command("다른 버전 설치…", action: InstallPage));
+        Report("프로젝트에 적용할 버전은 프로젝트의 버전 관리에서 변경하세요.");
+    }
+
+    internal void Creation(InstalledTemplate game)
     {
         _focus = game.Fingerprint;
         Page("작품 만들기", true);

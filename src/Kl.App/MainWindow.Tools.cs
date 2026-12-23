@@ -29,6 +29,31 @@ public sealed partial class MainWindow
         _pinNotice = null;
     }
 
+    internal CardView SettingsHead { get; private set; } = new("settings");
+    internal Action? ShowWorkspaceSettings { get; set; }
+
+    private Control BuildSettings()
+    {
+        var head = SettingsHead = new("settings");
+        var page = new StackPanel { Spacing = 16, Margin = new Thickness(20, 16) };
+        page.Children.Add(ActionBar(head.AddLine("설정", 18, Look.Text, FontWeight.SemiBold),
+            head.AddButton("돌아가기", () => Navigate(_settingsReturn))));
+        void Row(string label, string text, Button action)
+        {
+            var lines = new StackPanel { Spacing = 4 };
+            lines.Children.Add(head.AddLine(label, 14, Look.Text, FontWeight.SemiBold));
+            lines.Children.Add(head.AddLine(text, 13, Look.Dim));
+            var frame = Look.Frame(ActionBar(lines, action), Look.Panel);
+            frame.Padding = Look.RowPadding;
+            page.Children.Add(frame);
+        }
+        if (ShowWorkspaceSettings is { } workspace)
+            Row("워크스페이스", "도구 모음 · 단축키 · 창 배치", head.AddButton("작업 공간 설정…", workspace));
+        Row("도구 설치 및 업데이트", _session!.AutoInstallEditors ? "처음 사용할 때 자동 설치" : "처음 사용할 때 설치 확인",
+            head.AddButton("도구 관리…", () => Navigate(Screen.Tools)));
+        return new ScrollViewer { Content = page };
+    }
+
     private Control BuildTools()
     {
         IReadOnlyList<ToolCard> cards = _session!.Cards();
@@ -67,7 +92,10 @@ public sealed partial class MainWindow
         DockPanel.SetDock(right, Dock.Right);
         header.Children.Add(right);
         StackPanel title = new() { Spacing = 4 };
-        title.Children.Add(Look.Label("도구 관리", Look.PageTitle, Look.Text, FontWeight.Bold));
+        var path = Across(6);
+        path.Children.Add(_toolsHead.AddButton("설정", () => Navigate(Screen.Settings), ButtonKind.Link));
+        path.Children.Add(Look.Label(" /  도구 관리", 17, Look.Text, FontWeight.SemiBold));
+        title.Children.Add(path);
         string counts = $"설치 {cards.Count(card => card.Picked is not null)}개  ·  업데이트 {updates.Count}개";
         if (!_narrow && _checkedAt is { } checkedAt)
         {
@@ -76,6 +104,16 @@ public sealed partial class MainWindow
         title.Children.Add(Look.Label(counts, Look.Detail, Look.Dim));
         header.Children.Add(title);
         page.Children.Add(header);
+        var automatic = new CheckBox
+        {
+            Content = "처음 사용하는 편집기 자동 설치", IsChecked = _session.AutoInstallEditors,
+            Foreground = Look.Text, IsEnabled = _session.WriteProblem == null,
+        };
+        automatic.IsCheckedChanged += (_, _) => _session.AutoInstallEditors = automatic.IsChecked == true;
+        page.Children.Add(new StackPanel { Spacing = 3, Children =
+        {
+            automatic, Look.Label("설치된 도구의 버전은 직접 변경할 때까지 유지됩니다.", Look.Caption, Look.Dim),
+        } });
 
         if (_pending is { } plan)
         {
@@ -406,8 +444,8 @@ public sealed partial class MainWindow
     private void PaintToolsDot()
     {
         ToolsAttention attention = _session is null ? ToolsAttention.None : ToolCard.Attention(_session.Cards());
-        _toolsDot.IsVisible = attention != ToolsAttention.None;
-        _toolsDot.Fill = attention == ToolsAttention.NothingInstalled ? Look.Todo : Look.Accent;
-        ToolTip.SetTip(_toolsDot, attention == ToolsAttention.NothingInstalled ? "설치된 도구가 없습니다" : "업데이트 가능");
+        _toolsDot.IsVisible = attention == ToolsAttention.Update;
+        _toolsDot.Fill = Look.Accent;
+        ToolTip.SetTip(_toolsDot, "도구 업데이트 가능");
     }
 }

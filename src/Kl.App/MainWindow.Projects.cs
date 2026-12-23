@@ -18,7 +18,6 @@ public sealed partial class MainWindow
     private readonly List<CardView> _projectRows = [];
     private readonly TextBox _search = Look.PaintBox(new TextBox
     {
-        PlaceholderText = "프로젝트 · 이야기 · 경로 검색",
         Width = 240,
         Height = Look.CommandHeight,
         FontSize = 13,
@@ -32,6 +31,10 @@ public sealed partial class MainWindow
     private StackPanel? _rowsHost;
     private IReadOnlyList<ProjectRow> _rows = [];
     private bool _searchWired;
+    private Border? _properties;
+    private string? _selectedFolder;
+    private string? _workingFolder;
+    internal CardView ProjectDetails { get; private set; } = new("properties");
 
     /// <summary>목록의 머리와 최근 작품 복구 안내.</summary>
     internal CardView ProjectsHead => _projectsHead;
@@ -52,6 +55,7 @@ public sealed partial class MainWindow
         _projectsEmpty = null;
         _selectedRow = null;
         _rowsHost = null;
+        _properties = null;
     }
 
     private Control BuildProjects()
@@ -111,6 +115,7 @@ public sealed partial class MainWindow
     private Control BuildProjectList()
     {
         _rows = _session!.ProjectRows();
+        _workingFolder = _session.Project()?.Project?.Folder;
 
         if (_rows.Count == 0)
         {
@@ -118,7 +123,7 @@ public sealed partial class MainWindow
         }
 
         CardView head = _projectsHead;
-        StackPanel page = new() { Spacing = Look.SectionGap };
+        StackPanel page = new() { Spacing = 10, Margin = new Thickness(18, 14) };
 
         if (!_searchWired)
         {
@@ -129,16 +134,19 @@ public sealed partial class MainWindow
 
         (_search.Parent as Panel)?.Children.Remove(_search);
 
-        // 머리 — 제목 · 찾기 · 폴더 추가 · 새 프로젝트(주된 동작).
+        // 목록에서 작품을 고르는 동안 현재 작업 대상은 그대로 둔다.
         DockPanel header = new();
         StackPanel actions = new() { Orientation = Orientation.Horizontal, Spacing = 12 };
         _search.Width = _narrow ? 204 : 268;
+        _search.PlaceholderText = _narrow ? "이름 · 이야기 · 경로" : "프로젝트 · 이야기 · 경로 검색";
         actions.Children.Add(_search);
+        if (_workingFolder == null)
+            actions.Children.Add(head.AddButton("자료 가져오기…", () => Navigate(Screen.Library), ButtonKind.Text));
         actions.Children.Add(head.AddButton("폴더 추가", AddFolder));
         actions.Children.Add(head.AddButton("새 프로젝트", PickNewProject, ButtonKind.Primary));
         DockPanel.SetDock(actions, Dock.Right);
         header.Children.Add(actions);
-        header.Children.Add(head.AddLine("프로젝트", Look.PageTitle, Look.Text, FontWeight.Bold));
+        header.Children.Add(head.AddLine("최근 프로젝트", 18, Look.Text, FontWeight.SemiBold));
         page.Children.Add(header);
         var plan = _session.Startup();
         if (plan.Action == StartAction.FindProject)
@@ -151,14 +159,21 @@ public sealed partial class MainWindow
         else if (plan.Action == StartAction.RepairProject)
             page.Children.Add(ActionBar(head.AddLine(plan.Title, Look.Detail, Look.TodoText),
                 head.AddButton(plan.Command, () => OpenStartAction(plan))));
-        else page.Children.Add(TemplateOffer());
-        page.Children.Add(Look.Label("폴더를 끌어 놓아 추가할 수 있습니다. 프로젝트 이름을 두 번 누르면 편집 화면이 열립니다.", Look.Detail, Look.Dim));
-
         _rowsHost = new StackPanel();
+        _properties = new Border { Background = Look.Panel, BorderBrush = Look.Line, BorderThickness = new Thickness(1, 0, 0, 0) };
+        Grid.SetColumn(_properties, 1);
+        var list = new DockPanel();
+        var columns = TableHead();
+        DockPanel.SetDock(columns, Dock.Top);
+        list.Children.Add(columns);
+        list.Children.Add(new ScrollViewer { Content = _rowsHost });
+        var split = new Grid
+        {
+            ColumnDefinitions = new(_narrow ? "*,300" : "1.65*,*"), Children = { list, _properties },
+        };
         FillProjectRows();
-        page.Children.Add(Look.Frame(_rowsHost));
-
-        return Page(page);
+        DockPanel.SetDock(page, Dock.Top);
+        return new DockPanel { Children = { page, split } };
     }
 
     /// <summary>목록의 줄을 찾기 칸에 맞춰 다시 채운다 — 머리와 찾기 칸은 그대로.</summary>
@@ -172,7 +187,7 @@ public sealed partial class MainWindow
         host.Children.Clear();
         _projectRows.Clear();
         _selectedRow = null;
-        host.Children.Add(TableHead());
+        if (_properties != null) _properties.Child = null;
 
         foreach (ProjectRow row in _rows.Where(row => row.Matches(_search.Text)))
         {
@@ -186,8 +201,12 @@ public sealed partial class MainWindow
             }
         }
 
-        if (_projectRows.Count == 0)
+        var chosen = _projectRows.FirstOrDefault(r => r.Tool == _selectedFolder)
+            ?? _projectRows.FirstOrDefault(r => r.Tool == _workingFolder) ?? _projectRows.FirstOrDefault();
+        if (chosen != null) SelectRow(chosen, focus: false);
+        else
         {
+            ProjectDetails = new("properties");
             host.Children.Add(new Border
             {
                 Padding = new Thickness(16, 16),
@@ -209,40 +228,36 @@ public sealed partial class MainWindow
         var plan = _session!.Startup();
         CardView view = new("empty");
         _projectsEmpty = view;
-        StackPanel middle = new() { Spacing = 28, MaxWidth = 720, Margin = new Thickness(0, 48, 0, 0) };
+        StackPanel middle = new() { Spacing = 16, MaxWidth = 680, Margin = new Thickness(0, 32, 0, 0) };
         StackPanel words = new() { Spacing = 10, HorizontalAlignment = HorizontalAlignment.Center };
-        Control icon = Look.Icon(Look.FolderIcon, Look.Dim, 48, 1.4);
-        icon.HorizontalAlignment = HorizontalAlignment.Center;
-        words.Children.Add(icon);
-        TextBlock title = view.AddLine(plan.Title, 26, Look.Text, FontWeight.Bold);
+        bool playable = plan.Action is StartAction.ChooseSample or StartAction.ShowSample;
+        TextBlock title = view.AddLine(playable ? "프로젝트" : plan.Title, 18, Look.Text, FontWeight.SemiBold);
         title.TextAlignment = TextAlignment.Center;
         title.TextWrapping = TextWrapping.Wrap;
         words.Children.Add(title);
-        TextBlock about = view.AddLine(plan.Reason, 14, Look.Dim);
+        TextBlock about = view.AddLine(playable ? "새 프로젝트를 만들거나 작업하던 폴더를 여세요." : plan.Reason, 14, Look.Dim);
         about.TextAlignment = TextAlignment.Center;
         about.TextWrapping = TextWrapping.Wrap;
         words.Children.Add(about);
         middle.Children.Add(words);
 
-        bool playable = plan.Action is StartAction.ChooseSample or StartAction.ShowSample;
-        Grid choices = new() { ColumnDefinitions = new ColumnDefinitions(playable ? "*,12,*,12,*" : "*,12,*") };
-        var hint = plan.Action switch
-        {
-            StartAction.ChooseSample => "설치한 게임 체험하기",
-            StartAction.ShowSample => "열린 견본 창으로 이동",
-            StartAction.RepairInstall => "손상된 설치 확인하기",
-            StartAction.RecoverState => "폴더에서 작품 다시 열기",
-            _ => "폴더 또는 ZIP으로 설치"
-        };
-        choices.Children.Add(Choice(view, 0, plan.Command, hint, playable ? Look.SampleIcon : Look.DownloadIcon,
-            () => OpenStartAction(plan), primary: true));
-        if (playable)
-            choices.Children.Add(Choice(view, 2, "새 작품", "설치한 게임으로 만들기", Look.AddIcon, PickNewProject));
+        var choices = Across(8);
+        choices.HorizontalAlignment = HorizontalAlignment.Center;
+        var primary = view.AddButton(plan.Command, () => OpenStartAction(plan), playable ? ButtonKind.Text : ButtonKind.Primary);
+        if (!playable) choices.Children.Add(primary);
         if (plan.Action == StartAction.RecoverState)
-            choices.Children.Add(Choice(view, 2, "게임 템플릿", "설치한 게임 확인하기", Look.SampleIcon, () => ManageTemplates()));
+            choices.Children.Add(view.AddButton("게임 템플릿", () => ManageTemplates()));
         else
-            choices.Children.Add(Choice(view, playable ? 4 : 2, "폴더 추가", "작품 폴더 열기", Look.FolderAddIcon, AddFolder));
+            choices.Children.Add(view.AddButton("폴더 추가", AddFolder));
+        if (playable)
+        {
+            choices.Children.Add(view.AddButton("새 프로젝트", PickNewProject, ButtonKind.Primary));
+            choices.Children.Add(primary);
+        }
         middle.Children.Add(choices);
+        var import = _projectsHead.AddButton("자료 가져오기…", () => Navigate(Screen.Library), ButtonKind.Link);
+        import.HorizontalAlignment = HorizontalAlignment.Center;
+        middle.Children.Add(import);
         return Page(middle);
     }
 
@@ -262,48 +277,10 @@ public sealed partial class MainWindow
         }
     }
 
-    /// <summary>빈 상태의 큰 단추 하나 — 그림 · 이름 · 한 줄.</summary>
-    private static Button Choice(CardView view, int column, string label, string line, string icon, Action action, bool primary = false)
-    {
-        StackPanel words = new() { Spacing = 4, VerticalAlignment = VerticalAlignment.Bottom };
-        words.Children.Add(new TextBlock { Text = label, FontSize = 16, FontWeight = FontWeight.Bold });
-        words.Children.Add(new TextBlock { Text = line, FontSize = 12, Foreground = primary ? Look.OnAccentSoft : Look.Dim, TextWrapping = TextWrapping.Wrap });
-
-        Control mark = Look.Icon(icon, primary ? Look.OnAccent : Look.Soft);
-        mark.HorizontalAlignment = HorizontalAlignment.Left;
-        mark.VerticalAlignment = VerticalAlignment.Top;
-
-        Grid face = new() { RowDefinitions = new RowDefinitions("*,Auto") };
-        face.Children.Add(mark);
-        Grid.SetRow(words, 1);
-        face.Children.Add(words);
-
-        Button button = Look.Paint(new Button
-        {
-            Content = face,
-            Height = 132,
-            Padding = new Thickness(18),
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            VerticalContentAlignment = VerticalAlignment.Stretch,
-        }, primary ? ButtonKind.Primary : ButtonKind.Outline);
-
-        if (!primary)
-        {
-            button.Resources["ButtonBackground"] = Look.Tile;
-            button.Resources["ButtonBackgroundPointerOver"] = Look.TileHover;
-            button.Resources["ButtonBorderBrush"] = Look.TileLine;
-        }
-
-        Grid.SetColumn(button, column);
-        return view.Track(label, button, action);
-    }
-
-
     private Control TableHead()
     {
         Grid grid = RowGrid();
-        string[] labels = ["프로젝트", "작업한 이야기", "플레이어", "최근 사용"];
+        string[] labels = ["프로젝트", "템플릿", "최근 작업"];
         for (int i = 0; i < labels.Length; i++)
         {
             TextBlock label = Look.Label(labels[i], Look.Caption, Look.Dim, FontWeight.Medium);
@@ -318,7 +295,7 @@ public sealed partial class MainWindow
 
     private Grid RowGrid() => new()
     {
-        ColumnDefinitions = new(_narrow ? "1.6*,8,*,8,128,8,92,8,32" : "1.65*,16,*,16,160,16,108,16,32"),
+        ColumnDefinitions = new(_narrow ? "*,6,90,6,80,6,32" : "*,10,118,10,92,8,32"),
     };
 
     private static Control Cell(Control control, int column)
@@ -341,6 +318,13 @@ public sealed partial class MainWindow
             DockPanel.SetDock(badge, Dock.Right);
             badge.Margin = new Thickness(8, 0, 0, 0);
             name.Children.Add(badge);
+        }
+        if (row.Folder == _workingFolder)
+        {
+            var active = view.AddLine("작업 중", Look.Caption, Look.LinkText);
+            DockPanel.SetDock(active, Dock.Right);
+            active.Margin = new Thickness(8, 0, 0, 0);
+            name.Children.Add(active);
         }
         name.Children.Add(title);
 
@@ -365,6 +349,12 @@ public sealed partial class MainWindow
             ToolTip.SetTip(reason, problem);
             player = reason;
         }
+        else if (row.Binding is { } binding)
+        {
+            var warning = row.Player?.Ok == false;
+            player = Trim(view.AddLine(warning ? "설치 확인 필요" : TemplateLabel.Family(binding.TemplateId),
+                Look.Detail, warning ? Look.TodoText : Look.Soft), warning ? row.Player?.Line : TemplateLabel.Missing(binding));
+        }
         else if (row.Player is { } match)
         {
             DockPanel line = new();
@@ -386,9 +376,6 @@ public sealed partial class MainWindow
         {
             ToolTip.SetTip(when, $"런처에서 마지막으로 사용한 시각 · {used.ToLocalTime():yyyy-MM-dd HH:mm:ss}");
         }
-        string story = row.Story ?? "—";
-        TextBlock recent = Trim(view.AddLine(story, Look.Detail, row.StoryMissing ? Look.TodoText : Look.Soft),
-            row.StoryMissing ? $"{story} · 이야기 폴더를 찾을 수 없습니다." : story);
         string pinLabel = row.IsPinned ? "고정 해제" : "상단에 고정";
         void TogglePin()
         {
@@ -424,10 +411,9 @@ public sealed partial class MainWindow
 
         Grid grid = RowGrid();
         grid.Children.Add(Cell(project, 0));
-        grid.Children.Add(Cell(recent, 1));
-        grid.Children.Add(Cell(player, 2));
-        grid.Children.Add(Cell(when, 3));
-        grid.Children.Add(Cell(more, 4));
+        grid.Children.Add(Cell(player, 1));
+        grid.Children.Add(Cell(when, 2));
+        grid.Children.Add(Cell(more, 3));
 
         Border root = new()
         {
@@ -436,16 +422,16 @@ public sealed partial class MainWindow
             BorderBrush = Look.Line,
             BorderThickness = new Thickness(0, 1, 0, 0),
             ContextFlyout = menu,
-            Focusable = row.CanOpen,
+            Focusable = true,
             Cursor = row.CanOpen ? new Cursor(StandardCursorType.Hand) : Cursor.Default,
             Child = grid,
         };
 
+        static bool OnButton(object? source) => source is Visual visual && visual.GetSelfAndVisualAncestors().OfType<Button>().Any();
+        root.Tapped += (_, e) => { if (!OnButton(e.Source)) SelectRow(view); };
         if (row.CanOpen)
         {
-            view.Primary = () => OpenProjectFolder(row.Folder);
-            static bool OnButton(object? source) => source is Visual visual && visual.GetSelfAndVisualAncestors().OfType<Button>().Any();
-            root.Tapped += (_, e) => { if (!OnButton(e.Source)) SelectRow(view); };
+            view.Primary = () => OpenRecent(row);
             root.DoubleTapped += (_, e) => { if (!OnButton(e.Source)) view.Open(); };
             root.KeyDown += (_, e) =>
             {
@@ -465,7 +451,7 @@ public sealed partial class MainWindow
     }
 
     /// <summary>줄 하나를 고른다 — 고른 줄은 바탕이 서고 Enter를 받는다.</summary>
-    private void SelectRow(CardView view)
+    private void SelectRow(CardView view, bool focus = true)
     {
         if (_selectedRow?.Root is Border previous)
         {
@@ -473,13 +459,88 @@ public sealed partial class MainWindow
         }
 
         _selectedRow = view;
+        if (focus) _selectedFolder = view.Tool;
+        if (_properties != null) _properties.Child = ProjectInspector(_rows.First(row => row.Folder == view.Tool));
 
         if (view.Root is Border root)
         {
             root.Background = Look.Selected;
-            root.Focus();
-            root.BringIntoView();
+            if (focus)
+            {
+                root.Focus();
+                root.BringIntoView();
+            }
         }
+    }
+
+    private Control ProjectInspector(ProjectRow row)
+    {
+        var head = ProjectDetails = new CardView(row.Folder);
+        bool active = row.Folder == _workingFolder;
+        var body = new StackPanel { Spacing = 14, Margin = new Thickness(16) };
+        Control headingAction = active
+            ? head.AddButton("프로젝트 편집", () => Navigate(Screen.Workbench), ButtonKind.Link)
+            : head.AddLine("선택한 프로젝트", Look.Caption, Look.Dim);
+        body.Children.Add(ActionBar(Trim(head.AddLine(row.Name, 16, Look.Text, FontWeight.SemiBold), row.Name), headingAction));
+        void Detail(string key, string text, IBrush? color = null)
+        {
+            var label = head.AddLine(key, Look.Detail, Look.Dim);
+            label.TextWrapping = TextWrapping.NoWrap;
+            label.Width = 68;
+            label.VerticalAlignment = VerticalAlignment.Top;
+            var value = head.AddLine(text, Look.Detail, color ?? Look.Text);
+            value.TextWrapping = TextWrapping.Wrap;
+            if (key == "폴더") ToolTip.SetTip(value, row.Folder);
+            body.Children.Add(new DockPanel { Children = { label, value } });
+        }
+        var bench = active ? _session!.Workbench() : null;
+        if (row.CanOpen)
+        {
+            Detail("템플릿", row.Binding is { } b ? TemplateLabel.Missing(b) : row.Player?.Brief ?? "—");
+            var story = bench?.Current?.Name ?? row.Story ?? row.Binding?.Story ?? "—";
+            Detail("이야기", story, row.StoryMissing ? Look.TodoText : Look.Text);
+        }
+        Detail("폴더", ProjectRow.ShortPath(row.Folder, _narrow ? 34 : 58), Look.Soft);
+        var actions = new WrapPanel();
+        void Command(string label, Action action, ButtonKind kind = ButtonKind.Outline, bool enabled = true)
+        {
+            var button = head.AddButton(label, action, kind);
+            button.IsEnabled = enabled;
+            button.Padding = new Thickness(9, 5);
+            button.Margin = new Thickness(0, 0, 6, 6);
+            if (label == "화면 설정…") _configure = button;
+            actions.Children.Add(button);
+        }
+        if (row.Problem != null)
+        {
+            Detail("상태", row.Problem, Look.TodoText);
+            if (row.IsMissing) Command("다시 찾기…", () => PickAndRun("프로젝트 폴더 선택", folder => RelocateProject(row.Folder, folder)));
+            Command("목록에서 빼기", () => ForgetProject(row.Folder));
+        }
+        else if (bench == null)
+        {
+            Command("이 프로젝트 열기", () => OpenRecent(row), ButtonKind.Primary);
+            if (_workingFolder != null && _session!.WorkspaceInUse(_workingFolder))
+                Detail("전환", _session.ActiveEditors || _session.Saving ? "저장 후 편집기를 먼저 닫으세요." :
+                    "전환하기 전에 현재 게임을 종료해야 합니다.", Look.TodoText);
+        }
+        else
+        {
+            var choice = _session!.SelectedPlayer(bench.Project);
+            if (choice.Problem != null) Detail("상태", choice.Problem, Look.TodoText);
+            if (choice.Package != null)
+                Command("화면 설정…", () => OpenEditor(bench.Project, choice));
+            if (choice.RequiresTemplate)
+                Command(choice.Problem == null ? "버전 관리…" : "설치 복구…", () => ManageTemplates(true));
+            Command("자료 가져오기…", () => Navigate(Screen.Library));
+            body.Children.Add(actions);
+            body.Children.Add(new Border { Height = 1, Background = Look.Line });
+            actions = new WrapPanel();
+            Command("프로젝트 검사", () => OpenProduction(bench), enabled: bench.Current?.Manuscript != null);
+            Command("내보내기…", () => OpenDistribution(bench), enabled: bench.Current != null);
+        }
+        body.Children.Add(actions);
+        return new ScrollViewer { Content = body };
     }
 
     /// <summary>견본 줄 아래의 알림 줄 — 새 견본이 있다 · 「견본 새로 받기」(옛것은 이름만 바꿔 남긴다).</summary>
@@ -539,6 +600,61 @@ public sealed partial class MainWindow
         if (CanChangeProject()) ShowProject(_session?.RelocateProject(missing, folder), "옮긴 자리를 찾았다");
     }
 
+    private bool _switching;
+    private async void OpenRecent(ProjectRow row)
+    {
+        if (_session == null || _switching) return;
+        if (!_session.Workspace || _workingFolder is not { } current || current == row.Folder ||
+            _session.OwnedGame(current) is not { } game)
+        {
+            OpenProjectFolder(row.Folder);
+            return;
+        }
+        if (_session.ActiveEditors || _session.Saving)
+        {
+            SetStatus("저장 후 편집기를 먼저 닫으세요.");
+            return;
+        }
+        _switching = true;
+        try
+        {
+            var dialog = new Window
+            {
+                Title = "프로젝트 전환", Width = 410, SizeToContent = SizeToContent.Height, CanResize = false,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Look.Panel,
+            };
+            var commands = new CardView("switch");
+            var question = commands.AddLine($"현재 게임을 종료하고 ‘{row.Name}’ 프로젝트를 여시겠습니까?", 14, Look.Text);
+            question.TextWrapping = TextWrapping.Wrap;
+            var buttons = Across(8);
+            buttons.HorizontalAlignment = HorizontalAlignment.Right;
+            var cancel = commands.AddButton("취소", () => dialog.Close(false));
+            cancel.IsCancel = true;
+            buttons.Children.Add(cancel);
+            buttons.Children.Add(commands.AddButton("게임 종료 후 전환", () => dialog.Close(true), ButtonKind.Primary));
+            dialog.Content = new StackPanel { Margin = new Thickness(20), Spacing = 18, Children = { question, buttons } };
+            if (!await dialog.ShowDialog<bool>(this)) return;
+            bool Current() => IsVisible && _screen == Screen.Projects && _selectedRow?.Tool == row.Folder &&
+                _session.RecentProjects.FirstOrDefault() == current;
+            if (!Current() || _session.Saving || _session.ActiveEditors) return;
+            if (_session.OwnedGame(current) == game && !game.RequestClose())
+            {
+                SetStatus("게임 창에서 종료한 뒤 다시 열어 주세요.");
+                return;
+            }
+            SetStatus("게임 종료를 기다리고 있습니다…");
+            for (int i = 0; !game.HasExited && i < 50 && Current(); i++) await Task.Delay(100);
+            if (!Current())
+            {
+                if (IsVisible && StatusText == "게임 종료를 기다리고 있습니다…") SetStatus("프로젝트 전환을 취소했습니다.");
+                return;
+            }
+            if (_session.GameRunning(current)) { SetStatus("게임을 종료한 뒤 다시 열어 주세요."); return; }
+            OpenProjectFolder(row.Folder);
+        }
+        finally { _switching = false; }
+    }
+
     /// <summary>프로젝트를 연다 — 「폴더 추가」로 고른 것 · 목록에서 연 줄. 열면 그 작업대로 간다.</summary>
     internal void OpenProjectFolder(string folder)
     {
@@ -579,6 +695,7 @@ public sealed partial class MainWindow
 
         if (read.Project is { } project)
         {
+            _selectedFolder = project.Folder;
             Go(Screen.Workbench);
             SetStatus($"{project.Name} — {done}");
         }

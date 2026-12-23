@@ -85,7 +85,7 @@ public sealed partial class MainWindow
         AssemblyRows.Clear();
         var page = new StackPanel { Spacing = 16 };
         var back = Across(6);
-        back.Children.Add(head.AddButton("보관함", () => Navigate(Screen.Library), ButtonKind.Text));
+        back.Children.Add(head.AddButton("자료 가져오기", () => Navigate(Screen.Library), ButtonKind.Text));
         page.Children.Add(ActionBar(head.AddLine("새 작품 만들기", Look.PageTitle, Look.Text, FontWeight.Bold), back));
         page.Children.Add(head.AddLine("원고 한 편을 고르고 필요한 에셋을 추가하세요. 배역과 장면은 프로젝트 편집 화면에서 지정합니다.", Look.BodySize, Look.Dim));
         var title = StudioName = Look.PaintBox(new TextBox

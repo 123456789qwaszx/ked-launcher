@@ -33,6 +33,47 @@ public sealed class ContentLibraryTests : IDisposable
     }
 
     [Fact]
+    public void 직접_복사는_보관함과_현재_작품을_바꾸지_않고_덮어쓰기를_막는다()
+    {
+        var path = Put("assets/portraits/서리/a/01.png");
+        Put("assets/portraits/서리/b/02.png");
+        var unit = Assert.Single(_session.ProjectContents(_source).Items);
+        _session.OpenProject(_target);
+        var result = _session.CopyProjectContent(_source, _target, unit);
+        Assert.Null(result.Problem);
+        Assert.Equal(2, result.Item!.Count);
+        Assert.Equal(_target, Assert.Single(_session.RecentProjects));
+        Assert.Empty(_session.LibraryContents().Items);
+        Assert.Contains(result.Item.Id, File.ReadAllText(Path.Combine(_target, "ked-sources.json")));
+        File.WriteAllText(path, "edited");
+        Assert.NotNull(_session.CopyProjectContent(_source, _target, unit).Problem);
+        Assert.Equal("original", File.ReadAllText(Path.Combine(_target, unit.Target, "a/01.png")));
+        Assert.Equal("edited", File.ReadAllText(path));
+    }
+
+    [Fact]
+    public void 직접_복사는_출처_파일_오류와_선택한_패키지의_변경을_거절한다()
+    {
+        string path = Put("assets/backgrounds/sea.png");
+        var unit = Assert.Single(_session.ProjectContents(_source).Items);
+        string sources = Path.Combine(_target, "ked-sources.json");
+        File.WriteAllText(sources, "{");
+        Assert.NotNull(_session.CopyProjectContent(_source, _target, unit).Problem);
+        Assert.False(File.Exists(Path.Combine(_target, unit.Target)));
+        Assert.Equal("{", File.ReadAllText(sources));
+        File.Delete(sources);
+        var item = _session.StoreContent(_source, unit).Item!;
+        var file = Path.Combine(_paths.LibraryDirectory, item.FileName);
+        var selection = LauncherSession.InspectPackage(file).Part!;
+        File.WriteAllText(path, "changed");
+        var other = _session.StoreContent(_source, unit).Item!;
+        Assert.NotNull(_session.CopyPackage(Path.Combine(_paths.LibraryDirectory, other.FileName), _target, selection).Problem);
+        Assert.False(File.Exists(Path.Combine(_target, unit.Target)));
+        Assert.False(File.Exists(sources));
+        Assert.Empty(Directory.EnumerateDirectories(_target, ".ked-cast-*"));
+    }
+
+    [Fact]
     public void 다른_런처에서_원고를_받아_목차에_있는_판만_꺼낸다()
     {
         Put("stories/dawn/project.vnproject.json", """{"files":[{"path":"story/sf_one.vnstory.json"}]}""");

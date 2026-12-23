@@ -87,11 +87,12 @@ public sealed partial class ProjectWindowTests
                 Assert.DoesNotContain("모션 편집", window.ToolRow.Buttons);
                 Assert.DoesNotContain("마켓", window.Nav.Buttons);
 #if K05_MODULES
-                Assert.Equal(new[] { "게임", "스토리", "리소스", "연출", "배포", "보관함", "도구", "사용 가이드" }, window.Nav.Buttons);
+                Assert.Equal(new[] { "게임", "스토리", "리소스", "연출", "배포", "템플릿", "설정", "사용 가이드" }, window.Nav.Buttons);
 #endif
                 Assert.False(window.OnKey(Key.M, KeyModifiers.Control));
                 Assert.False(window.OnKey(Key.R, KeyModifiers.Control));
-                window.Nav.Click("도구");
+                window.Nav.Click("설정");
+                window.SettingsHead.Click("도구 관리…");
                 HeadlessUi.Pump(window.RefreshAsync());
                 Assert.Equal(new[] { Writer, Stager, Player, Assets }, window.CardViews.Select(c => c.Tool));
                 Assert.False(window.ToolsDotVisible);
@@ -101,7 +102,7 @@ public sealed partial class ProjectWindowTests
                 Assert.Null(session.Cards().Single(c => c.Tool == Stager).Picked);
                 Assert.Equal(version, session.Cards().Single(c => c.Tool == Writer).Picked);
                 if (available && last == "Market") RenderShots.Save(window, "K074-tools");
-                window.Nav.Click("보관함");
+                OpenMaterials(window);
                 Assert.Contains("파일 가져오기", window.LibraryHead.Buttons);
                 Assert.Contains("패키지 열기…", window.LibraryHead.Buttons);
                 Assert.Equal(credit, Assert.Single(session.StudioContents().Items).Source);

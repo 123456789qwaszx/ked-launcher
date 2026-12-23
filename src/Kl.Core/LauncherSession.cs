@@ -175,6 +175,16 @@ public sealed partial class LauncherSession
         }
     }
 
+    // 관리창을 거치지 않고 처음 연 편집기의 릴리스만 조회한다.
+    public async Task<ToolCard> EditorReleaseAsync(string tool, CancellationToken cancellation)
+    {
+        var card = Cards().Single(c => c.Tool == tool);
+        if (Offline || card.Picked != null || card.Available != null) return card;
+        var result = await _catalog.RefreshAsync(tool, cancellation).ConfigureAwait(false);
+        lock (_gate) _releases[tool] = result;
+        return Cards().Single(c => c.Tool == tool);
+    }
+
     /// <summary>선택한 업데이트를 모두 적용했을 때 같은 부품을 서로 다른 커밋에서 가져오는 툴을 확인한다.</summary>
     public IReadOnlyList<string> PreviewUpdates(IReadOnlyList<ToolChange> changes)
     {
@@ -215,8 +225,19 @@ public sealed partial class LauncherSession
         return Remove(change.Tool, change.Version);
     }
 
+    private readonly HashSet<string> _installing = new(StringComparer.Ordinal);
+
     /// <summary>받을 수 있는 최신 판을 깐다 — 끝나면 그 판을 고른다.</summary>
     public async Task<InstallResult> InstallAsync(string tool, IProgress<DownloadProgress>? progress, CancellationToken cancellation, ToolChange? expected = null)
+    {
+        lock (_gate)
+            if (!_installing.Add(tool)) return new InstallResult(InstallOutcome.Failed, "이미 설치 중인 도구입니다.");
+        try { return await InstallCoreAsync(tool, progress, cancellation, expected); }
+        finally { lock (_gate) _installing.Remove(tool); }
+    }
+
+    private async Task<InstallResult> InstallCoreAsync(string tool, IProgress<DownloadProgress>? progress,
+        CancellationToken cancellation, ToolChange? expected)
     {
         if (WriteProblem is { } problem)
         {
@@ -383,6 +404,13 @@ public sealed partial class LauncherSession
 
     // ── 프로젝트(docs/SPEC.md §8.4 · §8.5) ─────────────────────────────────
 
+    /// <summary>미설치 편집기의 최초 설치만 자동화한다.</summary>
+    public bool AutoInstallEditors
+    {
+        get => _state.AutoInstallEditors;
+        set => _state.SetAutoInstallEditors(value);
+    }
+
     /// <summary>연 프로젝트 폴더 — 마지막에 연 것이 맨 앞이다(지금 보이는 프로젝트).</summary>
     public IReadOnlyList<string> RecentProjects => _state.Projects;
 
@@ -481,9 +509,11 @@ public sealed partial class LauncherSession
             ProjectRead read = Directory.Exists(folder) ? ReadEditableProject(folder) : new ProjectRead(null, ProjectRow.MissingProblem);
             ProjectView? project = read.Project;
             string? story = _state.SelectedStory(folder) ?? _state.Played(folder);
+            var selection = project == null ? null : SelectedPlayer(project);
             rows.Add(new ProjectRow(folder, project?.Name ?? fallback, read.Problem,
-                project is null ? null : MatchPlayer(project), opened, sample, project is null ? null : NewerSample(project))
+                selection is null ? null : MatchPlayer(project!, selection), opened, sample, project is null ? null : NewerSample(project))
             {
+                Binding = selection?.Binding,
                 IsPinned = _state.IsPinned(folder),
                 Story = story,
                 StoryMissing = project is not null && story is not null && !project.Stories.Any(item => item.Name == story),
@@ -700,7 +730,7 @@ public sealed partial class LauncherSession
 
         return ToolCard.Pick(_installed.List(button.Tool), _state.Picked(button.Tool)) is { } picked
             ? Record(_runner.Run(picked))
-            : new RunResult(false, "도구 관리에서 해당 도구를 먼저 설치하세요.");
+            : new RunResult(false, "설정 → 도구 관리에서 설치 상태를 확인하세요.");
     }
 
     /// <summary>
@@ -737,9 +767,10 @@ public sealed partial class LauncherSession
     /// <summary>
     /// 프로젝트가 맞춘 플레이어의 판(<c>player</c> 칸)과 깐 플레이어를 견준 한 줄 — "맞음"이거나 "새 판이 필요함". 칸이 없으면 <c>null</c>.
     /// </summary>
-    public PlayerMatch? MatchPlayer(ProjectView project)
+    public PlayerMatch? MatchPlayer(ProjectView project) => MatchPlayer(project, SelectedPlayer(project));
+
+    private PlayerMatch? MatchPlayer(ProjectView project, PlayerSelection choice)
     {
-        var choice = SelectedPlayer(project);
         if (choice.Problem != null) return new(false, choice.Problem, "Player 확인 필요") { Label = "Player 확인 필요" };
         if (choice.Package is { } package) return new(true, package.Label, package.Label);
         if (choice.Template is { } template) return new(true, template.Label, template.Label);
@@ -747,7 +778,7 @@ public sealed partial class LauncherSession
     }
 
     // 폴더 열기, 최근 작품과 이전 상태 복원도 설치 원본을 편집기로 넘기지 않는다.
-    private ProjectRead ReadEditableProject(string folder)
+    public ProjectRead ReadEditableProject(string folder)
     {
         if (IsInstalledTemplate(folder)) return new(null, "설치 원본은 열 수 없습니다. 템플릿에서 작품 사본을 만드세요.");
         if (_tools.ToolOf(ToolsFile.PlayerRole) is { } player)

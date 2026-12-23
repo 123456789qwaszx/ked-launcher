@@ -30,7 +30,9 @@ public sealed partial class ProjectWindowTests
                 CheckTemplate(bar, "밤의 방송실 · Classic", Look.Ok, manage ? "게임 열기" : "게임으로");
                 if (manage)
                 {
-                    Assert.True(bar.Manager!.WorkbenchHead.IsEnabled("게임 열기"));
+                    Assert.Equal(Screen.Projects, bar.Manager!.Screen);
+                    bar.Manager.ProjectDetails.Click("프로젝트 편집");
+                    Assert.True(bar.Manager.WorkbenchHead.IsEnabled("게임 열기"));
                     Assert.Empty(bench.Starter.Started);
                 }
                 else
@@ -154,7 +156,7 @@ public sealed partial class ProjectWindowTests
                 CheckTemplate(bar, title, healthy == 0 ? Look.Blocked : Look.Ok, command);
                 ClickBar(bar, command);
                 var manager = bar.Manager!;
-                Assert.Contains(title, manager.ProjectsEmpty!.Lines);
+                Assert.Contains(healthy > 0 ? "프로젝트" : title, manager.ProjectsEmpty!.Lines);
                 Assert.Equal(command, manager.ProjectsEmpty.Buttons.First());
                 var dialog = Assert.IsType<TemplateWindow>(manager.Templates);
                 var buttons = dialog.GetVisualDescendants().OfType<Button>();
@@ -167,7 +169,7 @@ public sealed partial class ProjectWindowTests
                 RenderShots.Save(manager, $"projects-{healthy}-{damaged}");
                 if (healthy > 0)
                 {
-                    manager.ProjectsEmpty!.Click("새 작품");
+                    manager.ProjectsEmpty!.Click("새 프로젝트");
                     Dispatcher.UIThread.RunJobs();
                     Assert.True(manager.Templates!.GetVisualDescendants().OfType<Button>()
                         .First(b => b.Content is "이 템플릿으로 만들기").IsFocused);

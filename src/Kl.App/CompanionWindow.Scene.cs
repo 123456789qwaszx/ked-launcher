@@ -74,7 +74,13 @@ internal sealed partial class CompanionWindow
             if (shown == null || moving) return;
             moving = true;
             open.IsEnabled = false;
-            try { feedback.Text = await _session.LocateStage(shown.Reading); }
+            var reading = shown.Reading;
+            try
+            {
+                if (_session.Workbench() is { } bench && await PrepareEditor(bench, ToolsFile.StagerRole, window))
+                    feedback.Text = await _session.LocateStage(reading);
+                else feedback.Text = _note.Text;
+            }
             finally { moving = false; RefreshScene(); }
         };
         timer.Tick += (_, _) => RefreshScene();

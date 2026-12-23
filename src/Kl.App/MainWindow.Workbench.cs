@@ -154,8 +154,9 @@ public sealed partial class MainWindow
         heading.Children.Add(title);
         StackPanel right = Across(8);
         if (bench.Project.Stories.Count > 0 && bench.Tools.FirstOrDefault(t => t.Role == ToolsFile.WriterRole) is { } writer)
-            right.Children.Add(view.AddButton("새 이야기", () => PrepareTool(bench, writer, create: true)));
+            right.Children.Add(view.AddButton("새 이야기", () => PrepareStory(bench, writer)));
         if (!choice.RequiresTemplate) AddPlayerSelection(bench, choice, right);
+        right.Children.Add(view.AddButton("자료 가져오기…", () => Navigate(Screen.Library)));
         Button folder = view.AddButton("탐색기에서 보기", () => ShowFolder(project.Folder));
         StackPanel folderLabel = Across(7);
         folderLabel.Children.Add(Look.Icon(Look.FolderIcon, Look.Soft, 17));
@@ -259,7 +260,7 @@ public sealed partial class MainWindow
                 : "이름을 정하면 Story Director에서 첫 대사를 작성할 수 있습니다.";
             intro.Children.Add(_workbenchHead.AddLine(help, Look.Detail, Look.Soft));
             Control body = !bench.Missing && writer != null
-                ? ActionBar(intro, _workbenchHead.AddButton("첫 이야기 만들기", () => PrepareTool(bench, writer, create: true), ButtonKind.Primary))
+                ? ActionBar(intro, _workbenchHead.AddButton("첫 이야기 만들기", () => PrepareStory(bench, writer), ButtonKind.Primary))
                 : intro;
             return new Border { Background = Look.Tile, Padding = new Thickness(20, 18), Child = body };
         }
@@ -329,8 +330,6 @@ public sealed partial class MainWindow
             }
             bool choose = bench.Choices(tool.Role).Count > 1;
             string label = tool.Role == ToolsFile.StagerRole && current is { HasStaging: false, CanStage: true } ? "연출 시작" : tool.Label;
-            if (!tool.Installed && (tool.Problem == null || choose))
-                label = tool.Role == ToolsFile.WriterRole ? "시나리오 도구 설치" : "연출 도구 설치";
             Button button = StoryAction(label, tool.Problem is null || choose, dropdown: choose && tool.Installed);
             ToolTip.SetTip(button, choose ? tool.Sub : tool.Problem ?? tool.Sub);
             actions.Children.Add(_toolRow.Track(tool.Label, button, () => OpenTool(bench, tool, button)));
@@ -373,7 +372,7 @@ public sealed partial class MainWindow
             sub.Margin = new Thickness(0, 0, 8, 0);
             sub.IsVisible = !_narrow;
             _toolSubs.Add(sub);
-            string label = tool.Installed ? tool.Label : "에셋 도구 설치";
+            string label = tool.Label;
             StackPanel heading = Across(6);
             heading.Children.Add(Look.Label(label, Look.BodySize, Look.Text, FontWeight.SemiBold));
             StackPanel text = new() { Spacing = 4, Children = { heading, sub } };
@@ -531,12 +530,12 @@ public sealed partial class MainWindow
         }
         if (tool.Role == ToolsFile.WriterRole && bench.Current?.Manuscripts.Count is null or 0)
         {
-            PrepareTool(bench, tool, create: true, existing: bench.Current?.Name);
+            PrepareStory(bench, tool, existing: bench.Current?.Name);
             return;
         }
         if (!tool.Installed)
         {
-            PrepareTool(bench, tool, create: false, file: file);
+            InstallAndOpen(bench, tool, file);
             return;
         }
         if (file is null && anchor is not null && files.Count > 1)

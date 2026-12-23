@@ -24,7 +24,7 @@ public sealed partial class LauncherSession
             return process.ShowWindow() ? new(true) : new(false, "이미 연 도구입니다. Alt+Tab으로 전환하세요.");
         if (_editors.ContainsKey(role)) return new(false, "다른 작품이나 원고가 열려 있습니다. 입력을 저장하고 먼저 닫아 주세요.");
         var picked = ToolCard.Pick(_installed.List(button.Tool), _state.Picked(button.Tool));
-        if (picked == null) return new(false, "게임 구성의 도구 화면에서 해당 도구를 설치하세요.");
+        if (picked == null) return new(false, "설정 → 도구 관리에서 설치 상태를 확인하세요.");
         if (ToolRunner.Executable(picked, out var error) is not { } exe) return new(false, error);
         var presence = _starter.InspectEditor(exe, out var ids);
         if (presence != EditorPresence.None)
@@ -59,7 +59,7 @@ public sealed partial class LauncherSession
 
     public bool WorkspaceInUse(string folder) => Saving || ActiveEditors || GameRunning(folder);
 
-    internal bool ActiveEditors => _editors.Values.Any(e => !e.Process.HasExited);
+    public bool ActiveEditors => _editors.Values.Any(e => !e.Process.HasExited);
 
     public async Task<string> ContactEditor(string role, string command, PlayerReading? reading = null)
     {

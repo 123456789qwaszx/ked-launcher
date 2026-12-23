@@ -16,7 +16,8 @@ public sealed partial class MainWindow
         ContentRegistration.EnableDrop(page, files =>
         {
             if (files.Count != 1) { SetStatus("그림, 소리 또는 원고 파일을 한 개씩 끌어 놓으세요."); return; }
-            OpenRegistration(files[0]);
+            if (Path.GetExtension(files[0]).Equals(".kedpack", StringComparison.OrdinalIgnoreCase)) OpenPackage(files[0]);
+            else OpenRegistration(files[0]);
         });
         return page;
     }
@@ -32,8 +33,7 @@ public sealed partial class MainWindow
         bool done = await dialog.ShowDialog<bool>(this);
         if (dialog.Notice is not { } notice) return;
         SetStatus(notice);
-        _libraryQuery = "";
-        _fromProject = false;
+        if (!dialog.Copied) SelectSource();
         _libraryFailed = !done;
         _libraryNotice = notice;
         Go(Screen.Library);

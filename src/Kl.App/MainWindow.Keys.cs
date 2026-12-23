@@ -92,7 +92,7 @@ public sealed partial class MainWindow
                     return false;
                 }
 
-                CardView? target = _selectedRow ?? (_search.IsFocused ? _projectRows.FirstOrDefault(row => row.Primary is not null) : null);
+                CardView? target = _search.IsFocused ? _projectRows.FirstOrDefault(row => row.Primary is not null) : _selectedRow;
 
                 if (target?.Primary is null)
                 {

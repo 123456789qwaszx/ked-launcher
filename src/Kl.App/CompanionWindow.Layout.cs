@@ -21,7 +21,7 @@ internal sealed partial class CompanionWindow
     {
         if (role == Game) return Child(role) != null;
         if (_session.Workbench() is not { } bench || bench.Project.Folder != _folder) return false;
-        if (Child(role) == null && !_session.OpenTool(role, expected: bench).Ok) return false;
+        if (Child(role) == null && (!await PrepareEditor(bench, role) || !_session.OpenTool(role, expected: bench).Ok)) return false;
         return await _session.ContactEditor(role, "hello") == "completed";
     }
 

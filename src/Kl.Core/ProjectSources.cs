@@ -23,12 +23,12 @@ public sealed partial class LauncherSession
         if (input.Length > MaxSourcesBytes) throw new InvalidDataException("ked-sources.json이 너무 큽니다.");
         byte[] bytes = new byte[input.Length];
         input.ReadExactly(bytes);
-        if (JsonSerializer.Deserialize<Sources>(bytes, MarketJson) is not { Format: SourcesVersion } list)
+        if (JsonSerializer.Deserialize<Sources>(bytes, MarketJson) is not { Format: SourcesVersion, Credits: not null } list)
             throw new InvalidDataException("ked-sources.json 형식을 확인하세요.");
         HashSet<string> seen = new(StringComparer.OrdinalIgnoreCase);
         foreach (var part in list.Credits)
         {
-            if (part == null || part.Id.Length != 64 || !part.Id.All(char.IsAsciiHexDigit) || !seen.Add(part.Target))
+            if (part == null || part.Id is not { Length: 64 } || string.IsNullOrEmpty(part.Target) || !part.Id.All(char.IsAsciiHexDigit) || !seen.Add(part.Target))
                 throw new InvalidDataException("ked-sources.json의 패키지 번호와 중복 경로를 확인하세요.");
             new ContentUnit(part.Target).Validate();
             if (part.Source is { } info) ValidateListing(info);
@@ -45,14 +45,20 @@ public sealed partial class LauncherSession
     }
 
     // 실제 복사한 경로로 기록한다. 별도 사본은 같은 이름의 다른 버전과 구별한다.
-    private void TrackImports(string root, CastingBatch batch, IReadOnlyDictionary<string, LibraryItem> packages)
+    private void TrackImports(string root, CastingBatch batch, IReadOnlyDictionary<string, LibraryItem> packages,
+        StudioPart? direct = null)
     {
         if (packages.Count == 0) return;
         var sources = ReadSources(root, out string? hash).ToDictionary(c => c.Target, StringComparer.OrdinalIgnoreCase);
         foreach (var (target, item) in packages)
         {
-            string receipt = Receipt(item.Id);
-            var info = File.Exists(receipt) ? ReadCredit(receipt, item.Id) : null;
+            Listing? info;
+            if (direct != null && direct.Item == item) info = direct.Source;
+            else
+            {
+                string receipt = Receipt(item.Id);
+                info = File.Exists(receipt) ? ReadCredit(receipt, item.Id) : null;
+            }
             sources[target] = new(item.Id, target, info);
         }
         string pending = Path.Combine(batch.Root, "ked-sources.json");

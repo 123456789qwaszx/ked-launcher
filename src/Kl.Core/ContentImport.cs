@@ -36,6 +36,18 @@ public sealed record ContentImport(string FilePath, string Kind, string Name)
         return null;
     }
 
+    internal ContentUnit Unit() => new(Kind switch
+    {
+        "원고" => $"stories/{Name}",
+        "인물" => $"assets/portraits/{Name}",
+        "배경" => $"assets/backgrounds/{Name}.png",
+        "컷인" => $"assets/cutin-panels/{Name}.png",
+        "팝업" => $"assets/popups/{Name}.png",
+        "이모지" => $"assets/emojis/{Name}.png",
+        "소리" => $"assets/audio/{Name}.wav",
+        _ => throw new InvalidDataException("지원하지 않는 종류입니다."),
+    });
+
     internal void Pack(Stream output)
     {
         if (Problem() is { } problem) throw new InvalidDataException(problem);
@@ -43,17 +55,7 @@ public sealed record ContentImport(string FilePath, string Kind, string Name)
         string root = Path.GetDirectoryName(file)!;
         ContentUnit.RejectLink(root);
         ContentUnit.RejectLink(file);
-        ContentUnit unit = new(Kind switch
-        {
-            "원고" => $"stories/{Name}",
-            "인물" => $"assets/portraits/{Name}",
-            "배경" => $"assets/backgrounds/{Name}.png",
-            "컷인" => $"assets/cutin-panels/{Name}.png",
-            "팝업" => $"assets/popups/{Name}.png",
-            "이모지" => $"assets/emojis/{Name}.png",
-            "소리" => $"assets/audio/{Name}.wav",
-            _ => throw new InvalidDataException("지원하지 않는 종류입니다."),
-        });
+        var unit = Unit();
         string main = unit.IsStory ? $"{unit.Target}/{Name}{KedProject.ManuscriptSuffix}"
             : unit.IsPortrait ? $"{unit.Target}/a/01.png" : unit.Target;
         List<string> paths = [main];

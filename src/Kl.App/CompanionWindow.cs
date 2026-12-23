@@ -13,8 +13,11 @@ internal sealed partial class CompanionWindow : Window
 {
     private readonly LauncherSession _session;
     private MainWindow? _manager;
+    private readonly bool _refreshManager;
     private readonly TextBlock _note = Look.Label("", 12, Look.Dim);
     private readonly Button _game, _locate;
+    private readonly Dictionary<string, Button> _editors = [];
+    private bool _checkingEditor;
     private readonly TextBlock _position = Look.Label("", 12, Look.Soft);
     private readonly TextBlock _save = Look.Label("", 12, Look.Soft);
     private readonly StackPanel _commands = new() { Orientation = Orientation.Horizontal, Spacing = 5 };
@@ -48,9 +51,10 @@ internal sealed partial class CompanionWindow : Window
         return grip;
     }
 
-    internal CompanionWindow(LauncherSession session, bool manage = false)
+    internal CompanionWindow(LauncherSession session, bool manage = false, bool refreshManager = false)
     {
         _session = session;
+        _refreshManager = refreshManager;
         session.Workspace = true;
         session.SaveStatus += ShowSave;
         session.ConfirmBackup = ConfirmBackup;
@@ -93,9 +97,9 @@ internal sealed partial class CompanionWindow : Window
         Add("현재 장면", ShowScene);
         BindShortcut(_game, "게임 열기 / 견본 / 가져오기");
         BindShortcut(_locate, "이 대사 고치기");
-        BindShortcut(Add("스토리", () => OpenEditor(ToolsFile.WriterRole)), "스토리");
-        BindShortcut(Add("리소스", () => OpenEditor(ToolsFile.AssetsRole)), "리소스");
-        BindShortcut(Add("연출", () => OpenEditor(ToolsFile.StagerRole)), "연출");
+        BindShortcut(_editors[ToolsFile.WriterRole] = Add("스토리", () => OpenEditor(ToolsFile.WriterRole)), "스토리");
+        BindShortcut(_editors[ToolsFile.AssetsRole] = Add("리소스", () => OpenEditor(ToolsFile.AssetsRole)), "리소스");
+        BindShortcut(_editors[ToolsFile.StagerRole] = Add("연출", () => OpenEditor(ToolsFile.StagerRole)), "연출");
         BindShortcut(configure, "게임 구성");
         var settings = Add("설정", ShowSettings);
         const string gear = "M9 2h6l.5 3 2 1 3-1 2 5-2.5 2v1l2.5 2-2 5-3-1-2 1-.5 2H9l-.5-2-2-1-3 1-2-5L4 13v-1l-2.5-2 2-5 3 1 2-1z M8.5 12a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0";
@@ -235,6 +239,7 @@ internal sealed partial class CompanionWindow : Window
         var state = project == null ? GameState.Closed : _session.InspectGame(project.Folder);
         var location = _session.PositionLabel(state);
         _position.Text = location.Label;
+        _position.Foreground = location.Available ? Look.OkText : Look.Soft;
         _position.IsVisible = state != GameState.Closed;
         if (_locate.IsEnabled != (location.Available && !_locating))
         {
@@ -287,6 +292,25 @@ internal sealed partial class CompanionWindow : Window
         finally { _locating = false; }
     }
 
+    private async Task<bool> PrepareEditor(WorkbenchView bench, string role, Window? owner = null)
+    {
+        var tool = bench.Tools.FirstOrDefault(t => t.Role == role);
+        if (tool == null || tool.Installed || tool.Problem != null || tool.Path == null) return true;
+        if (_checkingEditor) return false;
+        _checkingEditor = true;
+        try
+        {
+            owner ??= SettingsWindow is { IsVisible: true } settings ? settings : this;
+            return await EditorInstall.Ensure(owner, _session, bench, tool, Note,
+                () => IsVisible && _folder == bench.Project.Folder);
+        }
+        finally
+        {
+            _checkingEditor = false;
+            _manager?.RefreshEditors();
+        }
+    }
+
     private async void OpenEditor(string role)
     {
         if (_session.Workbench() is not { } bench || bench.Project.Folder != _folder)
@@ -298,6 +322,7 @@ internal sealed partial class CompanionWindow : Window
         bool existing = _session.OwnedEditor(role) != null;
         if (!existing)
         {
+            if (!await PrepareEditor(bench, role)) return;
             var result = _session.OpenTool(role, expected: bench);
             if (!result.Ok) { Note(result.Reason ?? "게임 구성에서 설치 상태를 확인하세요."); return; }
         }
@@ -319,7 +344,7 @@ internal sealed partial class CompanionWindow : Window
     {
         if (_manager == null)
         {
-            var created = new MainWindow(_session, null, false, companion: true);
+            var created = new MainWindow(_session, null, _refreshManager, companion: true) { ShowWorkspaceSettings = ShowSettings };
             created.Closed += (_, _) => { _manager = null; Refresh(); };
             ListenForKeys(created);
             _manager = created;

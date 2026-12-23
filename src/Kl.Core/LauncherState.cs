@@ -38,6 +38,13 @@ public sealed class LauncherState
     public WindowPlacement? Window { get; private set; }
     internal bool LoadFailed { get; private set; }
     private bool _new;
+    public bool AutoInstallEditors { get; private set; }
+
+    public void SetAutoInstallEditors(bool enabled)
+    {
+        AutoInstallEditors = enabled;
+        Save();
+    }
 
     private LauncherState(string path)
     {
@@ -55,6 +62,7 @@ public sealed class LauncherState
                 && root["format"]!.GetValue<string>() == Format
                 && root["picked"] is JsonObject picked)
             {
+                state.AutoInstallEditors = root["autoInstallEditors"]?.GetValueKind() == JsonValueKind.True;
                 foreach ((string tool, JsonNode? value) in picked)
                 {
                     if (value?.GetValueKind() == JsonValueKind.String && ToolVersion.TryParse(value.GetValue<string>(), out ToolVersion version))
@@ -367,6 +375,7 @@ public sealed class LauncherState
 
         JsonObject root = new() { ["format"] = Format, ["picked"] = picked, ["projects"] = projects, ["opened"] = opened, ["played"] = played, ["selectedStory"] = selected };
 
+        root["autoInstallEditors"] = AutoInstallEditors;
         root["pinnedProjects"] = pins;
         root["activity"] = activity;
         if (Window is { } window)
