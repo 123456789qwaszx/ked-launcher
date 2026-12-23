@@ -257,6 +257,18 @@ internal static class StarterFixture
 
 internal static class TemplateFixture
 {
+    internal static string First(LauncherPaths paths, InstalledTemplate game, bool autoPlay = true)
+    {
+        string folder = Directory.CreateDirectory(Path.Combine(paths.Root, "studio")).FullName;
+        string path = Path.Combine(folder, "first-template.json");
+        File.WriteAllText(path, System.Text.Json.JsonSerializer.Serialize(new
+        {
+            format = "ked-first-template/1", templateId = game.Manifest.TemplateId,
+            version = game.Manifest.Version, fingerprint = game.Fingerprint, autoPlay
+        }));
+        return path;
+    }
+
     internal static string Dialogue => Path.Combine(AppContext.BaseDirectory, "templates", "dialogue");
 
     internal static void EnableEditor(string root, DialogueSpec? spec = null)

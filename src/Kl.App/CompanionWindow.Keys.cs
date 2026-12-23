@@ -61,6 +61,7 @@ internal sealed partial class CompanionWindow
         for (int i = 0; i < _targets.Count; i++)
         {
             var (label, button) = _targets[i];
+            if (button == _game && button.Content is string action) label = action;
             string tip = label + " · " + KeyLabel(_keys[i]);
             if (button == _locate && !button.IsEnabled) tip += " · 스토리에서 직접 찾으세요.";
             ToolTip.SetTip(button, tip);
@@ -93,7 +94,7 @@ internal sealed partial class CompanionWindow
         };
         if (code == 0 || Array.IndexOf(_keys, code) is not (>= 0 and var index)) return false;
         var button = _targets[index].Button;
-        if (!button.IsEnabled || !IsEnabled || !IsVisible) return false;
+        if (!button.IsEffectivelyEnabled || !IsEnabled || !IsVisible) return false;
         if (!_down.Add(key)) return true;
         button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         return true;

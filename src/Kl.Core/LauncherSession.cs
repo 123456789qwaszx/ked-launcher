@@ -98,6 +98,7 @@ public sealed partial class LauncherSession
     }
 
     public ToolVersion LauncherVersion => _launcherVersion;
+    public static ToolVersion DevelopmentVersion => new(0, 9, 1);
 
     /// <summary>처음 쓰는 사람의 안내(<c>tools.json</c>의 <c>guide</c>) — 없으면 <c>null</c>.</summary>
     public string? Guide => _tools.Guide;
@@ -754,7 +755,7 @@ public sealed partial class LauncherSession
             var directory = new DirectoryInfo(folder);
             if (directory.Name.Equals(SampleFolderName, StringComparison.OrdinalIgnoreCase) &&
                 string.Equals(directory.Parent?.Parent?.FullName, _paths.ToolDirectory(player), StringComparison.OrdinalIgnoreCase))
-                return new(null, "Player 설치 원본입니다. ‘견본 열기’로 작업 사본을 여세요.");
+                return new(null, "Player 설치 원본입니다. 게임 템플릿에서 작품 사본을 만드세요.");
         }
         if (IsSample(folder) && SampleLinkProblem() is { } problem) return new(null, problem);
         return KedProject.Read(folder);
@@ -786,23 +787,9 @@ public sealed partial class LauncherSession
 
     public bool IsStudioBundle => File.Exists(Path.Combine(_paths.Root, "studio", "first-sample"));
 
-    /// <summary>기본 묶음의 첫 실행에서만 작업 사본을 준비한다. 상태를 읽지 못한 경우에도 기존 선택을 존중한다.</summary>
-    public ProjectRead? OpenInitialSample()
-    {
-        if (!IsStudioBundle || WriteProblem != null || _state.Projects.Count != 0 || Path.Exists(_paths.StateFile) ||
-            Path.Exists(_paths.SampleProject) || Path.Exists(_paths.SampleOriginFile))
-            return null;
-
-        if (_tools.ToolOf(ToolsFile.PlayerRole) is not { } tool ||
-            ToolCard.Pick(_installed.List(tool), _state.Picked(tool)) is not { } player ||
-            ToolRunner.Executable(player, out _) == null)
-            return new(null, "기본 Player를 찾지 못했습니다. 도구 관리에서 설치 상태를 확인하세요.");
-
-        return CopySample(Path.Combine(player.Directory, SampleFolderName), player.Version);
-    }
 
     /// <summary>
-    /// 「견본 열기」(docs/SPEC.md §8.5) — 견본은 런처가 정한 한 자리(<c>samples\sample-project</c>)에 둔다. 있으면 그것을 열고,
+    /// 공용 Player 견본은 <c>samples\sample-project</c>에 둔다. 있으면 그것을 열고,
     /// 없으면 깐 플레이어(고른 판) 곁의 견본을 그 자리에 복사해 연다. 깐 폴더 안의 견본은 손대지 않는 본보기다(판을 갈면 잃는다) —
     /// 고쳐 볼 것은 이 사본이다. 있는 견본은 덮지 않는다 — 새 판의 견본은 <see cref="RenewSample"/>.
     /// </summary>

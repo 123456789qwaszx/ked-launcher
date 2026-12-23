@@ -615,7 +615,7 @@ public sealed partial class ProjectWindowTests
     }
 
     [Fact]
-    public async Task 처음_켜면_빈_상태가_새로_만들기_견본_폴더_추가를_보이고_툴이_없으면_툴로_먼저_안내한다()
+    public async Task 빈_상태는_Player_설치와_상관없이_게임_가져오기와_폴더_추가를_안내한다()
     {
         using Bench bench = new();
         LauncherSession session = bench.Open();
@@ -629,15 +629,18 @@ public sealed partial class ProjectWindowTests
             {
                 Assert.Equal(Screen.Projects, window.Screen);
                 CardView empty = window.ProjectsEmpty!;
-                Assert.Equal(new[] { "도구 관리 열기", "새 프로젝트", "견본 열기", "폴더 추가" }, empty.Buttons.ToArray());
-                Assert.Contains("아직 프로젝트가 없습니다", empty.Lines);
+                Assert.Equal(new[] { "게임 가져오기", "폴더 추가" }, empty.Buttons.ToArray());
+                Assert.Contains("플레이할 게임이 없습니다", empty.Lines);
                 Assert.Empty(window.ProjectRows);
 
                 RenderShots.Save(window, "projects-empty");
 
-                // 견본은 플레이어에 든다 — 플레이어가 없으면 까닭을 말하고 그대로다.
-                empty.Click("견본 열기");
-                Assert.Contains("도구 관리에서 Player를 먼저 설치하세요.", window.StatusText);
+                empty.Click("게임 가져오기");
+                var library = Assert.IsType<TemplateWindow>(window.Templates);
+                Dispatcher.UIThread.RunJobs();
+                Assert.True(TemplateButton(library, "폴더 가져오기").IsFocused);
+                Assert.DoesNotContain(library.GetVisualDescendants().OfType<Button>(), b => b.Content is "견본 플레이" or "기존 Player로 만들기");
+                EscapeTemplate(library);
                 Assert.Equal(Screen.Projects, window.Screen);
 
                 // 프로젝트가 아닌 폴더를 고르면 까닭을 말하고 그대로다.
@@ -645,8 +648,7 @@ public sealed partial class ProjectWindowTests
                 Assert.Contains("프로젝트가 아니다", window.StatusText);
                 Assert.Empty(window.ProjectRows);
 
-                window.ProjectsEmpty!.Click("도구 관리 열기");
-                Assert.Equal(Screen.Tools, window.Screen);
+                Assert.Empty(bench.Starter.Started);
             }
             finally
             {
@@ -663,7 +665,7 @@ public sealed partial class ProjectWindowTests
 
             try
             {
-                Assert.Equal(new[] { "새 프로젝트", "견본 열기", "폴더 추가" }, window.ProjectsEmpty!.Buttons.ToArray());
+                Assert.Equal(new[] { "게임 가져오기", "폴더 추가" }, window.ProjectsEmpty!.Buttons.ToArray());
             }
             finally
             {
@@ -1063,12 +1065,10 @@ public sealed partial class ProjectWindowTests
 
             try
             {
-                // 고를 폴더가 없다 — 런처 폴더의 samples에 받고 그 작업대로 간다.
-                window.ProjectsEmpty!.Click("견본 열기");
-
-                string copy = bench.Paths.SampleProject;
+                string copy = session.OpenSample().Project!.Folder;
+                window.OpenProjectFolder(copy);
                 Assert.Equal(Screen.Workbench, window.Screen);
-                Assert.StartsWith("견본 작품 — 견본을 열었습니다", window.StatusText);
+                Assert.StartsWith("견본 작품 — 열기 완료", window.StatusText);
                 Assert.Equal(new[] { "견본 작품", "견본" }, window.WorkbenchHead.Lines.Take(2).ToArray());
                 Assert.Equal("dune_bazaar", window.ToolRow.Lines[0]);
                 Assert.Empty(window.StoryViews);
@@ -1559,7 +1559,7 @@ public sealed partial class ProjectWindowTests
 
         public FakeStarter Starter { get; } = new();
 
-        public LauncherSession Open()
+        public LauncherSession Open(ToolVersion? launcher = null)
             => new(
                 Paths,
                 new ToolsFile(
@@ -1575,7 +1575,7 @@ public sealed partial class ProjectWindowTests
                     }),
                 new FolderReleaseSource(Source),
                 Starter,
-                new ToolVersion(0, 2, 0));
+                launcher ?? new ToolVersion(0, 2, 0));
 
         /// <summary>지어낸 릴리스를 내고 깐다.</summary>
         public async Task InstallAsync(LauncherSession session, string tool, string name, string version = "0.1.0")

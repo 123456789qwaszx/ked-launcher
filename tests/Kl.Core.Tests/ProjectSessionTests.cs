@@ -468,54 +468,23 @@ public sealed partial class ProjectSessionTests
     {
         string studio = Directory.CreateDirectory(Path.Combine(paths.Root, "studio")).FullName;
         File.WriteAllText(Path.Combine(studio, "first-sample"), "");
+        File.WriteAllText(Path.Combine(studio, "offline"), "games");
     }
 
     [Fact]
-    public async Task 기본_묶음은_처음에만_설치_원본에서_작업_사본을_연다()
+    public async Task Player와_이전_묶음_표식만으로_첫_견본을_실행하지_않는다()
     {
         using Bench bench = new();
         await bench.InstallAsync(bench.Open(), Player);
         Bundle(bench, "0.1.0", "chapter");
         File.Delete(bench.Paths.StateFile);
-        Assert.Null(bench.Open().OpenInitialSample());
         MarkBundle(bench.Paths);
         var session = bench.Open();
-        Assert.Equal(bench.Paths.SampleProject, session.OpenInitialSample()!.Project!.Folder);
-        Assert.Empty(bench.Starter.Started);
-        string draft = Path.Combine(bench.Paths.SampleProject, "draft.txt");
-        File.WriteAllText(draft, "edit");
-        string other = FakeProject.Make(bench.Work);
-        session.OpenProject(other);
-        Assert.Null(bench.Open().OpenInitialSample());
-        Assert.Equal(other, bench.Open().Project()!.Project!.Folder);
-        Directory.Move(other, other + "-moved");
-        Assert.Null(bench.Open().OpenInitialSample());
-        Assert.Equal(other, bench.Open().RecentProjects[0]);
-        File.Delete(bench.Paths.StateFile);
-        File.Delete(bench.Paths.SampleOriginFile);
-        Assert.Null(bench.Open().OpenInitialSample());
-        Assert.Equal("edit", File.ReadAllText(draft));
-    }
-
-    [Fact]
-    public async Task 손상된_상태나_Player는_자동으로_작업_사본을_만들지_않는다()
-    {
-        using Bench bench = new();
-        await bench.InstallAsync(bench.Open(), Player);
-        Bundle(bench, "0.1.0", "chapter");
-        MarkBundle(bench.Paths);
-        File.WriteAllText(bench.Paths.StateFile, "{");
-        Assert.Null(bench.Open().OpenInitialSample());
-        File.Delete(bench.Paths.StateFile);
-        string folder = bench.Paths.VersionDirectory(Player, new(0, 1, 0));
-        string project = Path.Combine(folder, LauncherSession.SampleFolderName, KedProject.FileName);
-        File.WriteAllText(project, "{");
-        Assert.NotNull(bench.Open().OpenInitialSample()!.Problem);
+        Assert.True(session.HasPlayerSample);
+        Assert.Equal(StartAction.Import, session.BeginStartup(manage: false).Action);
+        Assert.Null(session.Project());
         Assert.False(Directory.Exists(bench.Paths.SampleProject));
-        Assert.Empty(Directory.GetFileSystemEntries(bench.Paths.SamplesDirectory));
-        File.Delete(Path.Combine(folder, Fake.Run));
-        Assert.Contains("Player", bench.Open().OpenInitialSample()!.Problem);
-        Assert.False(File.Exists(bench.Paths.StateFile));
+        Assert.Empty(bench.Starter.Started);
     }
 
     [Theory]

@@ -29,9 +29,11 @@ public sealed partial class ProjectWindowTests
             {
                 ClickBar(bar, "게임 구성");
                 var manager = Assert.IsType<MainWindow>(bar.Manager);
-                ClickTemplate(manager, "게임 템플릿");
+                manager.ProjectsEmpty!.Click("게임 가져오기");
                 var dialog = Assert.IsType<TemplateWindow>(manager.Templates);
                 HeadlessUi.Pump(dialog.Import(path));
+                Assert.Empty(bench.Starter.Started);
+                Assert.Null(session.Project());
                 dialog.Width = sample ? 420 : 640;
                 HeadlessUi.Pump(Task.Delay(80));
                 RenderShots.Save(dialog, "library-" + game);
@@ -67,7 +69,7 @@ public sealed partial class ProjectWindowTests
                 RenderShots.Save(manager, "work-" + game);
                 manager.Close();
                 HeadlessUi.Pump(Task.Delay(60));
-                CheckTemplate(bar, sample ? "Cycle" : "Classic", Look.Ok);
+                CheckTemplate(bar, title + (sample ? " · Cycle" : " · Classic"), Look.Ok);
                 RenderShots.Save(bar, "toolbar-" + game);
                 // 새로고침 사이 Player가 종료되면 ‘게임으로’에서 다시 켜지 않는다.
                 bench.Starter.ExitsAtOnce = true;
@@ -153,9 +155,9 @@ public sealed partial class ProjectWindowTests
             try
             {
                 var manager = bar.Manager!;
-                CheckTemplate(bar, "Cycle " + pin.Version, Look.Blocked);
+                CheckTemplate(bar, project.Name + " · 설치 복구 필요", Look.Blocked, "설치 복구");
                 Assert.DoesNotContain("게임 열기", manager.WorkbenchHead.Buttons);
-                manager.WorkbenchHead.Click("설치 복구");
+                ClickBar(bar, "설치 복구");
                 var dialog = Assert.IsType<TemplateWindow>(manager.Templates);
                 dialog.Width = 420;
                 HeadlessUi.Pump(Task.Delay(60));

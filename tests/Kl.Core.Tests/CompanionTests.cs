@@ -9,11 +9,11 @@ public sealed partial class ProjectSessionTests
         var session = bench.Open();
         var project = Game(bench, session);
         await bench.InstallAsync(session, Player, "0.6.0");
-        Assert.Equal(GameState.Starting, session.EnterGame(true).State);
+        Assert.Equal(GameState.Starting, session.EnterGame().State);
         Assert.Equal(GameState.Starting, session.EnterGame().State);
         using var file = File.Open(Path.Combine(project.Folder, PlayerLink.LockFileName), FileMode.Create, FileAccess.Write, FileShare.None);
         Assert.Equal(GameState.Running, session.EnterGame().State);
-        Assert.Equal(GameState.Unknown, bench.Open().EnterGame(true).State);
+        Assert.Equal(GameState.Unknown, bench.Open().EnterGame().State);
         Assert.Equal(["--project", project.Folder], Assert.Single(bench.Starter.Arguments));
         Assert.False(File.Exists(Path.Combine(project.Folder, PlayerLink.RequestFileName)));
     }
@@ -23,7 +23,7 @@ public sealed partial class ProjectSessionTests
     {
         using Bench bench = new();
         var session = bench.Open();
-        Assert.Equal(GameState.Closed, session.EnterGame(true).State);
+        Assert.Equal(StartAction.Import, session.BeginStartup(manage: false).Action);
         var root = FakeProject.Make(bench.Work);
         FakeProject.AddStory(root, "a", game: true);
         FakeProject.AddStory(root, "b", game: true);
@@ -32,7 +32,7 @@ public sealed partial class ProjectSessionTests
         session.SelectStory(root, "a");
         Assert.Equal(GameState.Closed, session.EnterGame().State);
         Directory.Move(root, root + "-away");
-        Assert.Equal(GameState.Closed, session.EnterGame(true).State);
+        Assert.Equal(StartAction.FindProject, session.BeginStartup(manage: false).Action);
         Assert.Empty(bench.Starter.Started);
     }
 

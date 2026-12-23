@@ -6,6 +6,11 @@ namespace Kl.Core;
 internal sealed class DistributionStory(string root, string story)
 {
     internal HashSet<string> Commands { get; } = new(StringComparer.Ordinal);
+    internal HashSet<string> Music { get; } = new(StringComparer.OrdinalIgnoreCase);
+    internal bool HasNode(string title) => _nodes.Contains(title);
+    internal HashSet<string> Chapters { get; } = new(StringComparer.Ordinal);
+    internal bool ForDistribution { get; init; }
+    internal HashSet<string> Media { get; } = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _nodes = new(StringComparer.Ordinal);
     private readonly HashSet<string> _calls = new(StringComparer.Ordinal);
     private readonly HashSet<string> _lines = new(StringComparer.Ordinal);
@@ -85,6 +90,9 @@ internal sealed class DistributionStory(string root, string story)
         assetRoot ??= root;
         foreach (string file in Walk(assetRoot, "assets"))
         {
+            // Classic의 추가 참조도 같은 색인에서 찾는다. 원래 경로를 보존하고 선택한 파일만 검사한다.
+            if (ForDistribution && (file.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ||
+                file.EndsWith(".wav", StringComparison.OrdinalIgnoreCase))) Media.Add(file);
             if (!AllowedAsset(file)) continue;
             bool portrait = file.Split('/') is ["assets", "portraits", var actor, ..] && _characters.Contains(actor);
             if (!_assets.Remove(file) && !portrait && !allAssets) continue;
@@ -130,6 +138,8 @@ internal sealed class DistributionStory(string root, string story)
     {
         using var doc = Json(file);
         var chapter = doc.RootElement;
+        if (chapter.TryGetProperty("ChapterId", out var idValue) && idValue.ValueKind == JsonValueKind.String)
+            Chapters.Add(idValue.GetString()!);
         string start = Text(chapter, "StartEpisodeId");
         Dictionary<string, string[]> graph = new(StringComparer.Ordinal);
         foreach (var node in chapter.GetProperty("Nodes").EnumerateArray())
@@ -233,7 +243,9 @@ internal sealed class DistributionStory(string root, string story)
                 case ["cutin_open" or "cutin_panel", _, var panel, ..]: _assets.Add($"assets/cutin-panels/{panel}.png"); break;
                 case ["popup", _, var popup, ..]: _assets.Add($"assets/popups/{popup}.png"); break;
                 case ["bgm" or "sfx" or "voice", var sound, ..]:
-                    _assets.Add("assets/" + (sound.StartsWith("audio/", StringComparison.Ordinal) ? sound : "audio/" + sound) + ".wav");
+                    string key = sound.StartsWith("audio/", StringComparison.OrdinalIgnoreCase) ? sound[6..] : sound;
+                    _assets.Add($"assets/audio/{key}.wav");
+                    if (args[0] == "bgm") Music.Add(key);
                     break;
                 case ["cast", var slot, var actor, ..]:
                     string pose = args.ElementAtOrDefault(3) ?? "a";

@@ -22,7 +22,7 @@ internal sealed partial class CompanionWindow
 
     private void AddTemplate()
     {
-        _templateName.MaxWidth = 132;
+        _templateName.MaxWidth = 188;
         _templateName.TextTrimming = TextTrimming.CharacterEllipsis;
         _template.Children.Add(_light);
         _template.Children.Add(_templateName);
@@ -30,17 +30,22 @@ internal sealed partial class CompanionWindow
     }
 
     // 작품명과 실행할 템플릿은 별개다. 기본 Player도 실제 실행에 사용하는 방식으로 해석한다.
-    private TemplateDisplay DescribeTemplate(ProjectRead? read)
+    private TemplateDisplay DescribeTemplate(StartPlan plan)
     {
+        if (plan.Project is not { } project)
+        {
+            var color = plan.Action switch
+            {
+                StartAction.ShowSample or StartAction.PlaySample or StartAction.ChooseSample => Look.Ok,
+                StartAction.Import => TemplateWarning,
+                _ => Look.Blocked
+            };
+            return new(plan.Title, color, plan.Reason);
+        }
+        if (plan.Action == StartAction.RepairProject) return new(plan.Title, Look.Blocked, plan.Reason);
+        if (plan.Game is { } game) return new(project.Name + " · " + TemplateLabel.Family(game.Manifest.TemplateId), Look.Ok, game.Label);
         const string empty = "템플릿 미선택";
-        if (read?.Project is not { } project)
-            return read?.Problem is { } error ? new(empty, Look.Blocked, error)
-                : new(empty, TemplateWarning, "게임 구성에서 견본이나 기존 작품을 여세요.");
         var status = _session.PlaybackStatus(project);
-        if (status.Package is { } game) return new(game.Manifest.Name, Look.Ok, game.Label);
-        if (status.Problem != null && _session.SelectedPlayer(project) is { RequiresTemplate: true } selected)
-            return new(selected.Binding is { } pin ? TemplateLabel.Missing(pin) : "선택 확인 필요",
-                Look.Blocked, "게임 구성 → 설치 복구 · " + status.Problem);
         var name = status.Template switch
         {
             { Id: PlayerTemplate.BuiltIn } => "정통 비주얼 노벨",
@@ -52,10 +57,10 @@ internal sealed partial class CompanionWindow
         return new(name, Look.Ok, $"Player {status.Template.Version} · 호환성 및 필수 파일 확인");
     }
 
-    private bool UpdateTemplate(ProjectRead? read)
+    private bool UpdateTemplate(StartPlan plan)
     {
-        var next = DescribeTemplate(read) with { Project = read?.Project?.Name };
-        if (next == _display && read?.Project?.Folder == _folder) return false;
+        var next = DescribeTemplate(plan) with { Project = plan.Project?.Name };
+        if (next == _display && plan.Project?.Folder == _folder) return false;
         _display = next;
         _templateName.Text = next.Name;
         _light.Fill = next.Color;

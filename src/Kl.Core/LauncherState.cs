@@ -36,6 +36,8 @@ public sealed class LauncherState
 
     /// <summary>마지막으로 닫을 때의 창 — 모르면(처음 · 옛 파일) <c>null</c>.</summary>
     public WindowPlacement? Window { get; private set; }
+    internal bool LoadFailed { get; private set; }
+    private bool _new;
 
     private LauncherState(string path)
     {
@@ -48,7 +50,7 @@ public sealed class LauncherState
 
         try
         {
-            if (JsonNode.Parse(File.ReadAllText(path)) is JsonObject root
+            if (JsonNode.Parse(File.ReadAllText(path), documentOptions: new() { AllowDuplicateProperties = false }) is JsonObject root
                 && root["format"]?.GetValueKind() == JsonValueKind.String
                 && root["format"]!.GetValue<string>() == Format
                 && root["picked"] is JsonObject picked)
@@ -77,13 +79,12 @@ public sealed class LauncherState
                 {
                     foreach (JsonNode? value in projects)
                     {
-                        if (value?.GetValueKind() == JsonValueKind.String && value.GetValue<string>() is { Length: > 0 } folder
-                            && !state.Remembers(folder))
-                        {
-                            state._projects.Add(folder);
-                        }
+                        if (value?.GetValueKind() != JsonValueKind.String || value.GetValue<string>() is not { Length: > 0 } folder ||
+                            folder.Contains('\0')) throw new JsonException();
+                        if (!state.Remembers(folder)) state._projects.Add(folder);
                     }
                 }
+                else if (root.ContainsKey("projects")) throw new JsonException();
 
                 state._pinned.IntersectWith(state._projects);
                 state.TrimProjects();
@@ -138,13 +139,29 @@ public sealed class LauncherState
                     }
                 }
             }
+            else state.LoadFailed = true;
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
+        catch (FileNotFoundException) { state._new = true; }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException or ArgumentException)
         {
-            // 없거나 깨졌다 — 빈 것으로 시작한다.
+            return new(path) { LoadFailed = true };
         }
 
         return state;
+    }
+
+    // 관리창으로 시작하거나 견본을 닫아도 다음 실행에서 첫 체험을 반복하지 않는다.
+    internal bool BeginFirstRun()
+    {
+        if (!_new) return false;
+        _new = false;
+        try
+        {
+            using var file = File.Open(_path, FileMode.CreateNew, FileAccess.Write);
+            JsonSerializer.Serialize(file, new { format = Format, picked = new { }, projects = Array.Empty<string>() });
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
     }
 
     private static double? Number(JsonNode? node)
@@ -153,7 +170,7 @@ public sealed class LauncherState
     /// <summary>닫을 때의 창을 적는다 — 깨진 값이면 적지 않는다.</summary>
     public void RememberWindow(WindowPlacement placement)
     {
-        if (!placement.IsSane || placement == Window)
+        if (LoadFailed || !placement.IsSane || placement == Window)
         {
             return;
         }
@@ -195,6 +212,7 @@ public sealed class LauncherState
     /// <summary>그 프로젝트를 맨 앞에 두고 연 때를 적는다 — 열 때마다. 쓰지 못해도 던지지 않는다.</summary>
     public void TouchProject(string folder, DateTimeOffset when)
     {
+        LoadFailed = false;
         _projects.RemoveAll(known => Same(known, folder));
         _projects.Insert(0, folder);
         _opened.Remove(folder);

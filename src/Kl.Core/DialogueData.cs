@@ -10,6 +10,8 @@ internal sealed record DialogueData(JsonObject Root, DialogueValues Values, stri
     internal const string FrameFile = "Editor/dialogue_box.png";
     internal const string PlateFile = "Editor/speaker_nameplate.png";
     internal const string FileName = "game/ui/overrides.json";
+    // Player가 원문 바이트로 응답 지문을 계산한다. 공통 시험 자료와 같은 LF로 저장한다.
+    private static readonly JsonSerializerOptions OutputJson = new(PlayerTemplate.Json) { NewLine = "\n" };
     internal static string ImagePath(string hash) => $"game/ui/images/{hash}.png";
     internal string Revision => Hash ?? CastingFile.Hash([]);
     private string? DamagedHash { get; init; }
@@ -159,7 +161,7 @@ internal sealed record DialogueData(JsonObject Root, DialogueValues Values, stri
         else if (Values.DateTop.HasValue) obj.Remove("dateTop");
         if (next.InitialRapport.HasValue) obj["initialRapport"] = next.InitialRapport.Value;
         else if (Values.InitialRapport.HasValue) obj.Remove("initialRapport");
-        var bytes = JsonSerializer.SerializeToUtf8Bytes(obj, PlayerTemplate.Json);
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(obj, OutputJson);
         if (bytes.Length > 65536) throw new InvalidDataException("게임 구성 파일이 너무 큽니다.");
         var config = Path.Combine(batch.Root, "overrides.json");
         File.WriteAllBytes(config, bytes);

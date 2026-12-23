@@ -68,9 +68,7 @@ public sealed partial class MainWindow : Window
     {
         _session = session;
         _companion = companion;
-#if K05_MODULES
-        if (!companion) startProblem ??= session?.OpenInitialSample()?.Problem;
-#endif
+        if (!companion) session?.BeginStartup(manage: true);
         _refreshOnOpen = refreshOnOpen && startProblem == null;
 
         Title = "KED 런처";
@@ -393,6 +391,8 @@ public sealed partial class MainWindow : Window
 
         if (_screen == Screen.Projects)
         {
+            var plan = _session.Startup();
+            parts.AddRange([plan.Title, plan.Reason]);
             parts.AddRange(_session.ProjectRows().Select(row => $"{row.Folder}|{row.Name}|{row.Problem}|{row.Player?.Line}|{row.NewerSample}|{row.Story}|{row.StoryMissing}|{row.IsPinned}|{row.LastUsed}"));
         }
         else if (_session.Project() is { } read)

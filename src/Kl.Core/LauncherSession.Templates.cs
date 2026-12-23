@@ -5,17 +5,38 @@ public sealed record TemplateEntry(string Id, string Version, InstalledTemplate?
 public sealed partial class LauncherSession
 {
     private readonly TemplateStore _templates;
+    private readonly Lock _listGate = new();
+    private (long At, IReadOnlyList<TemplateEntry> Entries)? _displayList;
 
     // 공식 배포와 동봉본은 호출자가 따로 받은 manifest 지문을 반드시 대조한다.
     public (InstalledTemplate? Package, string? Problem) InstallTemplate(string source, string? expectedFingerprint = null,
         CancellationToken cancellation = default)
     {
-        try { return (_templates.Install(source, expectedFingerprint, cancellation), null); }
+        try
+        {
+            var game = _templates.Install(source, expectedFingerprint, cancellation);
+            _firstWarning = null;
+            lock (_listGate) _displayList = null;
+            return (game, null);
+        }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { return (null, "설치를 취소했습니다."); }
         catch (Exception e) when (CastingError(e)) { return (null, "템플릿 설치 실패 · " + e.Message); }
     }
 
-    public IReadOnlyList<TemplateEntry> TemplateList()
+    // 도구 모음의 주기적인 표시와 관리창이 목록을 공유한다. 실행과 복사는 별도로 전체 파일을 검사한다.
+    public IReadOnlyList<TemplateEntry> TemplateList(bool refresh = true)
+    {
+        lock (_listGate)
+        {
+            if (!refresh && _displayList is { } last && Environment.TickCount64 - last.At < 3000)
+                return last.Entries;
+            var entries = ReadTemplateList();
+            _displayList = (Environment.TickCount64, entries);
+            return entries;
+        }
+    }
+
+    private IReadOnlyList<TemplateEntry> ReadTemplateList()
     {
         var entries = new List<TemplateEntry>();
         try
@@ -49,6 +70,8 @@ public sealed partial class LauncherSession
                 b.TemplateId == id && b.Version == version))
                 return "이 판을 사용 중인 게임을 먼저 닫으세요.";
             _templates.Remove(id, version);
+            _firstWarning = null;
+            lock (_listGate) _displayList = null;
             return null;
         }
         catch (Exception e) when (CastingError(e)) { return "제거 실패 · " + e.Message; }
@@ -70,7 +93,11 @@ public sealed partial class LauncherSession
             var original = KedProject.Read(source);
             return original.Project == null ? original : CopyProject(original.Project, parent, name, package, temporary);
         }
-        catch (Exception e) when (CastingError(e)) { return new(null, e.Message); }
+        catch (Exception e) when (CastingError(e))
+        {
+            lock (_listGate) _displayList = null;
+            return new(null, e.Message);
+        }
     }
 
     public string? ChangeTemplateVersion(ProjectView project, PlayerSelection previous, InstalledTemplate selected)
@@ -104,11 +131,19 @@ public sealed partial class LauncherSession
     // 견본 체험은 최근 작품과 작업 사본을 변경하지 않는다.
     private readonly PlayerLink _samplePlayer;
     private string? _sampleFolder;
+    private InstalledTemplate? _sample;
+    private int _startingSample;
+
+    private InstalledTemplate? ActiveSample => Volatile.Read(ref _startingSample) == 0 &&
+        _sampleFolder is { } folder && _samplePlayer.Alive(folder) ? _sample : null;
+
+    public string ShowSample() => ActiveSample != null && _samplePlayer.ShowGame(_sampleFolder!)
+        ? "견본 창으로 이동했습니다." : "견본 창을 확인하세요.";
 
     // 임시 견본은 현재 작품의 위치·편집 채널과 섞이지 않는다.
     public string? TemplateSampleStatus()
     {
-        if (_sampleFolder is not { } folder || !_samplePlayer.Alive(folder)) return null;
+        if (ActiveSample == null || _sampleFolder is not { } folder) return null;
         if (!PlayerLink.IsRunning(folder)) return "견본 실행 요청 중";
         if (_samplePlayer.Channel is not { } channel || channel.Folder != folder)
             return "견본 실행 중 · 표시 응답 없음";
@@ -125,6 +160,8 @@ public sealed partial class LauncherSession
 
     public PlayResult PlayTemplateSample(InstalledTemplate selected)
     {
+        if (Interlocked.Exchange(ref _startingSample, 1) != 0)
+            return new(PlayOutcome.Failed, "견본을 준비하고 있습니다.");
         try
         {
             if (_sampleFolder != null && _samplePlayer.Busy(_sampleFolder))
@@ -134,6 +171,7 @@ public sealed partial class LauncherSession
             var copy = CreateTemplateCopy(selected, _paths.SamplesDirectory, "play-" + Guid.NewGuid().ToString("N"), true, true);
             if (copy.Project is not { } project) return new(PlayOutcome.Failed, copy.Problem!);
             _sampleFolder = project.Folder;
+            _sample = selected;
             var target = TargetOf(project, true);
             var result = target.Status.Problem is { } problem ? Blocked(target, problem) :
                 _samplePlayer.Title(project.Folder, target.Executable!, Track(project, target, selected.Manifest.Story, null));
@@ -141,6 +179,7 @@ public sealed partial class LauncherSession
             return result;
         }
         catch (Exception e) when (CastingError(e)) { return new(PlayOutcome.Failed, e.Message); }
+        finally { Volatile.Write(ref _startingSample, 0); }
     }
 
     private static async Task CleanSample(string folder, IStartedProcess? process)

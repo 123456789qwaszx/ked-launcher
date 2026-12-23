@@ -43,6 +43,111 @@ public sealed partial class TemplateIntegrationTests : IDisposable
 
     private static string Manifest(string root) => Path.Combine(root, TemplateManifest.FileName);
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ClassicExportsArtworkAndMusicOutsideTheScript(bool allAssets)
+    {
+        string root = Create(Install(classic)).Folder;
+        var required = new Dictionary<string, byte[]>
+        {
+            ["game/archive.json"] = """
+                {"version":1,"album":{"photo":"사진"},"scenes":{"open":{"picture":"scene"}},
+                 "notes":[{"picture":"note"}],"epilogues":[{"picture":"after"}]}
+                """u8.ToArray(),
+            ["game/ending.json"] = """{"version":1,"picture":"sunset","music":"reply","message":"끝"}"""u8.ToArray()
+        };
+        byte[] png = Convert.FromBase64String(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=");
+        foreach (string image in new[] { "backgrounds/cover", "title/logo", "backgrounds/photo", "backgrounds/scene",
+            "backgrounds/note", "backgrounds/after", "backgrounds/sunset", "music/title", "music/reply", "music/bgm/night" })
+            required[$"assets/{image}.png"] = png;
+        foreach (string sound in new[] { "title", "reply", "bgm/night" })
+            required[$"assets/audio/{sound}.wav"] = [.. "RIFF0000WAVE"u8, .. new byte[32]];
+        string yarn = Path.Combine(root, "game/story/classic/open.yarn");
+        File.WriteAllText(yarn, File.ReadAllText(yarn).Replace("---", "---\n<<at start bgm audio/bgm/night>>"));
+        foreach (var (path, bytes) in required)
+        {
+            string file = Path.Combine(root, path);
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            File.WriteAllBytes(file, bytes);
+        }
+        File.WriteAllBytes(Path.Combine(root, "assets/music/unrelated.png"), png);
+        File.WriteAllBytes(Path.Combine(root, "assets/title/draft.png"), png);
+        File.WriteAllBytes(Path.Combine(root, "assets/backgrounds/unused.png"), png);
+        var (review, issue) = session.ReviewDistribution(root, "classic", allAssets);
+        Assert.Null(issue);
+        var (fileName, problem) = session.ExportDistribution(review!, temp.Root, "배포");
+        Assert.Null(problem);
+        using var zip = ZipFile.OpenRead(fileName!);
+        using var startStream = zip.GetEntry("start.json")!.Open();
+        using var start = JsonDocument.Parse(startStream);
+        string prefix = $"Content/{start.RootElement.GetProperty("edition").GetString()}/";
+        var missing = required.Keys.Where(k => zip.GetEntry(prefix + k) == null).ToArray();
+        Assert.True(missing.Length == 0, string.Join(", ", missing));
+        foreach (var (path, bytes) in required)
+        {
+            using var stream = zip.GetEntry(prefix + path)!.Open();
+            using var actual = new MemoryStream();
+            stream.CopyTo(actual);
+            Assert.Equal(bytes, actual.ToArray());
+        }
+        Assert.Null(zip.GetEntry(prefix + "assets/music/unrelated.png"));
+        Assert.Null(zip.GetEntry(prefix + "assets/title/draft.png"));
+        Assert.Equal(allAssets, zip.GetEntry(prefix + "assets/backgrounds/unused.png") != null);
+        foreach (string path in new[] { "assets/backgrounds/cover.png", "assets/audio/reply.wav" })
+        {
+            File.AppendAllText(Path.Combine(root, path), "changed");
+            Assert.Contains("다시 검사", session.ExportDistribution(review!, temp.Root, "변경됨").Problem);
+            File.WriteAllBytes(Path.Combine(root, path), required[path]);
+        }
+    }
+
+    [Theory]
+    [InlineData("archive", """{"version":1,"album":{"absent":"사진"}}""", "album.absent")]
+    [InlineData("archive", """{"version":1,"scenes":{"intro":{"picture":"../outside"}}}""", "scenes.intro.picture")]
+    [InlineData("archive", """{"version":1,"notes":[{"picture":"C:/outside"}]}""", "notes[0].picture")]
+    [InlineData("archive", """{"version":1,"epilogues":[{"picture":"missing"}]}""", "epilogues[0].picture")]
+    [InlineData("ending", """{"version":1,"music":"reply","message":"끝"}""", "music")]
+    [InlineData("ending", """{"version":1,"music":"wrong.mp3","message":"끝"}""", "wrong.mp3")]
+    [InlineData("ending", """{"version":1,"picture":"folder/key","message":"끝"}""", "picture")]
+    [InlineData("ending", """{"version":2}""", "version")]
+    [InlineData("ending", "{", "JSON")]
+    public void BrokenClassicReferencesBlockOnlyExport(string section, string json, string key)
+    {
+        string relative = $"game/{section}.json";
+        var manifest = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllBytes(Manifest(classic)))!;
+        foreach (string folder in new[] { "sample-project", "Starter" })
+        {
+            string path = folder + "/" + relative;
+            File.WriteAllText(Path.Combine(classic, path), json);
+            manifest["files"]!.AsArray().Add(new System.Text.Json.Nodes.JsonObject
+            {
+                ["path"] = path, ["sha256"] = CastingFile.Hash(System.Text.Encoding.UTF8.GetBytes(json))
+            });
+        }
+        File.WriteAllText(Manifest(classic), manifest.ToJsonString());
+        var work = Create(Install(classic));
+        foreach (bool all in new[] { false, true })
+        {
+            var check = session.CheckDistribution(work.Folder, "classic", all);
+            Assert.Null(check.Review);
+            Assert.Contains(relative, check.Problem);
+            Assert.Contains(key, check.Problem);
+            if (key == "music") Assert.Equal("assets/audio/reply.wav", Assert.Single(check.Missing));
+        }
+        Assert.True(session.StartGame(work.Folder, "classic").Ok);
+    }
+
+    [Fact]
+    public void SummerMinimumRejectsPreFixLauncher()
+    {
+        byte[] manifest = System.Text.Encoding.UTF8.GetBytes(
+            File.ReadAllText(Manifest(classic)).Replace("0.8.2", "0.9.1"));
+        Assert.Throws<InvalidDataException>(() => TemplateManifest.Parse(manifest, new(0, 9, 0)));
+        Assert.Equal("0.9.1", TemplateManifest.Parse(manifest, LauncherSession.DevelopmentVersion).MinimumLauncher);
+    }
+
     [Fact]
     public void FolderZipExpectedDigestParallelVersionsAndNoSilentFallback()
     {

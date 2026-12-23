@@ -21,6 +21,8 @@ internal sealed partial class CompanionWindow : Window
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(650) };
     private GameState _state;
     private string? _folder;
+    private StartAction _action;
+    private bool _preparing;
 
     private readonly Border _grip = CreateGrip();
 
@@ -54,6 +56,7 @@ internal sealed partial class CompanionWindow : Window
         session.ConfirmBackup = ConfirmBackup;
         Closing += (_, e) =>
         {
+            if (_preparing) { e.Cancel = true; return; }
             if (_session.Saving || _session.OwnedEditor(ToolsFile.WriterRole) != null)
             {
                 // 연결형 Director가 살아 있는 동안 저장 수신기도 유지한다.
@@ -85,10 +88,10 @@ internal sealed partial class CompanionWindow : Window
         _grip.PointerReleased += (_, _) => PositionBar(false);
         var configure = Add("게임 구성", Manage);
         AddTemplate();
-        _game = Add("게임 열기", () => Play(), true);
+        _game = Add("게임 열기", Play, true);
         _locate = Add("이 대사 고치기", Locate);
         Add("현재 장면", ShowScene);
-        BindShortcut(_game, "게임 열기 / 게임으로");
+        BindShortcut(_game, "게임 열기 / 견본 / 가져오기");
         BindShortcut(_locate, "이 대사 고치기");
         BindShortcut(Add("스토리", () => OpenEditor(ToolsFile.WriterRole)), "스토리");
         BindShortcut(Add("리소스", () => OpenEditor(ToolsFile.AssetsRole)), "리소스");
@@ -125,8 +128,7 @@ internal sealed partial class CompanionWindow : Window
         Opened += (_, _) =>
         {
             _session.ObservePlayer(true);
-            if (manage) { Refresh(); Manage(); }
-            else { Play(true); _restoreFolder = _folder; }
+            Start(manage);
             PositionBar(true);
             _timer.Start();
         };
@@ -185,18 +187,51 @@ internal sealed partial class CompanionWindow : Window
         return dialog.ShowDialog<bool>(this);
     }
 
-    private void Play(bool initial = false)
+    private async void Start(bool manage)
     {
-        var result = _session.EnterGame(initial, !initial && _state != GameState.Closed ? _folder : null);
-        Refresh();
-        if (result.State != GameState.Starting) Note(result.Note);
-        if (!initial && _folder == null) Manage();
+        var plan = _session.BeginStartup(manage);
+        Refresh(plan);
+        if (manage) { Manage(); return; }
+        if (plan.Action == StartAction.OpenProject)
+        {
+            Play();
+            _restoreFolder = _folder;
+        }
+        else if (plan.Action == StartAction.PlaySample)
+        {
+            _preparing = true;
+            _commands.IsEnabled = false;
+            PlayResult result;
+            try { result = await Task.Run(() => _session.PlayTemplateSample(plan.Game!)); }
+            finally { _preparing = false; _commands.IsEnabled = true; }
+            Refresh();
+            if (!result.Ok) Note("견본을 열 수 없습니다 · " + result.Message);
+        }
     }
 
-    private void Refresh()
+    private void Play()
     {
-        var read = _session.Project();
-        var project = read?.Project;
+        var plan = _session.Startup();
+        // 화면이 바뀌는 사이 누른 단추로 다른 작품을 시작하지 않는다.
+        if (plan.Action != _action || plan.Project?.Folder != _folder) { Refresh(plan); return; }
+        if (_state == GameState.Closed && plan.Action != StartAction.OpenProject)
+        {
+            if (plan.Action == StartAction.ShowSample) { Note(_session.ShowSample()); return; }
+            Manage();
+            if (_manager is { } manager && !manager.OwnedWindows.Any(w => w.IsVisible))
+                manager.OpenStartAction(plan);
+            return;
+        }
+        var result = _session.EnterGame(_state != GameState.Closed ? _folder : null);
+        Refresh();
+        if (result.State != GameState.Starting) Note(result.Note);
+    }
+
+    private void Refresh(StartPlan? plan = null)
+    {
+        if (_preparing) return;
+        plan ??= _session.Startup();
+        var project = plan.Project;
         var state = project == null ? GameState.Closed : _session.InspectGame(project.Folder);
         var location = _session.PositionLabel(state);
         _position.Text = location.Label;
@@ -208,16 +243,19 @@ internal sealed partial class CompanionWindow : Window
         }
         ToolTip.SetShowOnDisabled(_locate, true);
         if (_folder != project?.Folder) ShowSave("");
-        bool changed = UpdateTemplate(read);
-        if (!changed && _folder == project?.Folder && _state == state && _note.Text?.Length > 0) return;
+        bool changed = UpdateTemplate(plan);
+        if (!changed && _action == plan.Action && _folder == project?.Folder && _state == state && _note.Text?.Length > 0) return;
+        _action = plan.Action;
         _folder = project?.Folder;
-        _game.Content = state == GameState.Closed ? "게임 열기" : "게임으로";
+        _game.Content = state == GameState.Closed ? plan.Command : "게임으로";
+        UpdateKeyHints();
+        _manager?.RefreshStart();
         Note(state switch
         {
             GameState.Starting or GameState.Running => $"작품 · {project!.Name}",
             GameState.Unknown => "외부 게임 확인 필요 · Alt+Tab으로 전환",
-            _ when _display?.Color != Look.Ok => _display?.Detail ?? "게임 구성에서 작품을 확인하세요.",
-            _ => "게임 열기로 시작하세요."
+            _ when _display?.Color != Look.Ok => _display?.Detail ?? plan.Reason,
+            _ => plan.Reason
         });
         _state = state;
     }
@@ -303,5 +341,6 @@ internal sealed partial class CompanionWindow : Window
         Activate();
         if (_folder != null && _session.InspectGame(_folder) == GameState.Running)
             Note(_session.ShowGame(_folder));
+        else if (_action == StartAction.ShowSample) Note(_session.ShowSample());
     }
 }

@@ -10,13 +10,13 @@ namespace Kl.App;
 
 internal sealed partial class TemplateWindow
 {
-    private Control Examples(out Button first)
+    private Control Examples()
     {
         var grid = new Grid { ColumnDefinitions = new("*,*"), ColumnSpacing = 14 };
         var panel = new StackPanel { Spacing = 10 };
-        panel.Children.Add(Line("편집 견본  ·  설치 없이 열기", Look.Soft, 14, FontWeight.SemiBold));
+        panel.Children.Add(Line("화면 편집 연습  ·  게임 실행 없이 열기", Look.Soft, 14, FontWeight.SemiBold));
         panel.Children.Add(grid);
-        Button Add(int column, string family, string name, string description)
+        void Add(int column, string family, string name, string description)
         {
             var button = Command(family + " 편집", ButtonKind.Outline, () => OpenExample(family, name));
             button.HorizontalAlignment = HorizontalAlignment.Stretch;
@@ -40,9 +40,8 @@ internal sealed partial class TemplateWindow
             var card = Look.Frame(new StackPanel { Children = { cover, text } }, Look.Panel);
             Grid.SetColumn(card, column);
             grid.Children.Add(card);
-            return button;
         }
-        first = Add(0, "Classic", "모래 시장", "대화창 그림 · 아래 여백 · 본문 크기");
+        Add(0, "Classic", "모래 시장", "대화창 그림 · 아래 여백 · 본문 크기");
         Add(1, "Cycle", "사흘의 책갈피", "대화 화면 · 날짜 표시 · 새 회차 규칙");
         return panel;
     }
@@ -51,7 +50,7 @@ internal sealed partial class TemplateWindow
     {
         var window = new Window
         {
-            Title = $"{name} · 편집 견본", Width = 1280, Height = 800, MinWidth = 800, MinHeight = 540,
+            Title = $"{name} · 화면 편집 연습", Width = 1280, Height = 800, MinWidth = 800, MinHeight = 540,
             WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Look.Body,
         };
         GameEditorPage page;

@@ -9,6 +9,7 @@ internal sealed class TemplateStore(LauncherPaths paths, ToolVersion launcher)
     // 도구 모음이 같은 작품을 주기적으로 표시한다. 짧은 표시 캐시는 실행과 복사·배포 검사에서 사용하지 않는다.
     private readonly Lock _gate = new();
     private (string Folder, long At, InstalledTemplate Game)? _display;
+    private readonly Dictionary<string, string> _failedFiles = new(StringComparer.OrdinalIgnoreCase);
 
     private const string Stage = ".incoming-";
     internal string Root => ContentUnit.Resolve(paths.Root, "templates");
@@ -89,20 +90,35 @@ internal sealed class TemplateStore(LauncherPaths paths, ToolVersion launcher)
                 if (f.Size < 0 || (space -= f.Size) < 0) throw new IOException("설치 공간이 부족합니다.");
             File.WriteAllBytes(Path.Combine(stage, TemplateManifest.FileName), bytes);
         }
+        // 전체 검사에서 지문이 달랐던 파일은 다음 목록에서도 확인한다.
+        string? failed;
+        lock (_gate) failed = _failedFiles.GetValueOrDefault(source);
         foreach (var f in m.Files)
         {
             token.ThrowIfCancellationRequested();
             if (!files.TryGetValue(f.Path, out var file) || file.Size == 0 &&
                 (f.Path.EndsWith(".exe") || f.Path.EndsWith(".dll") || f.Path.EndsWith("/globalgamemanagers") || f.Path == "Notices.txt"))
                 throw new InvalidDataException($"필수 파일이 없거나 비었습니다 · {f.Path}");
-            if (!verify && !f.Path.StartsWith("Editor/", StringComparison.Ordinal)) continue;
+            if (!verify && f.Path != failed && !f.Path.StartsWith("Editor/", StringComparison.Ordinal)) continue;
             using var input = file.Open();
             string? path = stage == null ? null : Path.Combine(stage, f.Path);
             if (path != null) Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             using Stream output = path == null ? Stream.Null : File.Open(path, FileMode.CreateNew, FileAccess.Write);
             if (ContentPackage.Copy(input, output, file.Size, token) != f.Sha256)
+            {
+                if (stage == null)
+                {
+                    lock (_gate)
+                    {
+                        _failedFiles[source] = f.Path;
+                        _display = null;
+                    }
+                }
                 throw new InvalidDataException($"파일 지문이 다릅니다 · {f.Path}");
+            }
         }
+        if (failed != null && stage == null)
+            lock (_gate) _failedFiles.Remove(source);
         if (m.EditVersion == 0) return new(m, hash);
         var spec = DialogueData.Descriptor(stage ?? source, verify);
         if ((spec.DateTop != null || spec.InitialRapport != null) && !m.Features.Contains("schedule"))
@@ -200,7 +216,11 @@ internal sealed class TemplateStore(LauncherPaths paths, ToolVersion launcher)
         string folder = Folder(id, version);
         string stage = Path.Combine(Root, Stage + Guid.NewGuid().ToString("N"));
         Directory.Move(folder, stage);
-        lock (_gate) _display = null;
+        lock (_gate)
+        {
+            _display = null;
+            _failedFiles.Remove(folder);
+        }
         Discard(stage);
     }
 }

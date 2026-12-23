@@ -46,7 +46,7 @@ public sealed partial class LauncherSession
             throw new InvalidDataException("선택한 이야기의 재생 데이터가 없습니다.");
         StorySync.CheckCurrent(project, story);
         string source = SourceVersion(project, story);
-        var data = new DistributionStory(project, story);
+        var data = new DistributionStory(project, story) { ForDistribution = true };
         data.Inspect(allAssets);
         var sources = ReadSources(project, out _);
         if (view.Stories.Single(s => s.Name == story).Manuscript != null)

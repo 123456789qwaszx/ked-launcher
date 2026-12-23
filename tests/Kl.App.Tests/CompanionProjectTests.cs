@@ -17,7 +17,7 @@ public sealed partial class ProjectWindowTests
         Dispatcher.UIThread.RunJobs();
     }
 
-    private static void CheckTemplate(CompanionWindow bar, string name, Avalonia.Media.IBrush color)
+    private static void CheckTemplate(CompanionWindow bar, string name, Avalonia.Media.IBrush color, string? command = null)
     {
         var label = Assert.Single(bar.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == name);
         var strip = Assert.IsType<StackPanel>(label.Parent);
@@ -25,7 +25,9 @@ public sealed partial class ProjectWindowTests
         var commands = Assert.IsType<StackPanel>(strip.Parent);
         Assert.Equal("게임 구성", Assert.IsType<Button>(commands.Children[0]).Content);
         Assert.Same(strip, commands.Children[1]);
-        Assert.True(Assert.IsType<Button>(commands.Children[2]).Content is "게임 열기" or "게임으로");
+        var button = Assert.IsType<Button>(commands.Children[2]);
+        if (command == null) Assert.True(button.Content is "게임 열기" or "게임으로");
+        else Assert.Equal(command, button.Content);
         Assert.Contains(name, ToolTip.GetTip(strip)?.ToString());
         Assert.Null(strip.ContextMenu);
         Assert.DoesNotContain(bar.GetVisualDescendants().OfType<Button>(), b =>
@@ -42,12 +44,13 @@ public sealed partial class ProjectWindowTests
             bar.Show();
             try
             {
-                CheckTemplate(bar, "템플릿 미선택", CompanionWindow.TemplateWarning);
+                CheckTemplate(bar, "플레이할 게임이 없습니다", CompanionWindow.TemplateWarning, "게임 가져오기");
                 RenderShots.Save(bar, "empty");
                 Assert.Null(bar.Manager);
-                ClickBar(bar, "게임 열기");
+                ClickBar(bar, "게임 가져오기");
                 var first = Assert.IsType<MainWindow>(bar.Manager);
                 Assert.Equal(Screen.Projects, first.Screen);
+                EscapeTemplate(Assert.IsType<TemplateWindow>(first.Templates));
                 first.Close();
                 Assert.Null(bar.Manager);
                 Assert.True(bar.InvokeShortcut(Key.D6, KeyModifiers.Control | KeyModifiers.Shift));
@@ -82,7 +85,8 @@ public sealed partial class ProjectWindowTests
             {
                 ClickBar(bar, "게임 구성");
                 var manager = Assert.IsType<MainWindow>(bar.Manager);
-                manager.ProjectsEmpty!.Click("견본 열기");
+                Assert.Equal("게임 가져오기", manager.ProjectsEmpty!.Buttons.First());
+                manager.OpenProjectFolder(session.OpenSample().Project!.Folder);
                 Assert.Equal(bench.Paths.SampleProject, session.Project()!.Project!.Folder);
                 manager.Close();
                 Dispatcher.UIThread.RunJobs();

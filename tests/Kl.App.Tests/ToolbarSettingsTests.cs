@@ -79,7 +79,7 @@ public sealed partial class ProjectWindowTests
             {
                 ClickBar(bar, "게임 구성");
                 var manager = Assert.IsType<MainWindow>(bar.Manager);
-                manager.ProjectsEmpty!.Click("견본 열기");
+                manager.OpenProjectFolder(session.OpenSample().Project!.Folder);
                 manager.Close();
                 Dispatcher.UIThread.RunJobs();
                 ClickBar(bar, "게임 열기");

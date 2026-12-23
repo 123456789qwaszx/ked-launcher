@@ -15,13 +15,12 @@ public sealed partial class LauncherSession
     }
 
     // 자동 시작은 타이틀 전용이다. 실행 중인 외부 창에는 요청 파일을 보내지 않는다.
-    public GameAction EnterGame(bool initial = false, string? returnTo = null)
+    public GameAction EnterGame(string? returnTo = null)
     {
         GameAction Error(string reason) => new(GameState.Closed, reason);
-        if (initial && OpenInitialSample()?.Problem is { } error) return Error(error);
         var read = Project();
         if (read?.Project is not { } project)
-            return Error(read?.Problem ?? "게임 구성에서 견본이나 기존 작품을 여세요.");
+            return Error(read?.Problem ?? "게임 구성에서 작품을 여세요.");
         var root = project.Folder;
         // ‘게임으로’를 누른 사이 작품이 바뀌거나 창이 닫혀도 새 게임을 실행하지 않는다.
         if (returnTo != null && returnTo != root) return Error("현재 작품이 바뀌었습니다. 게임 구성을 확인하세요.");

@@ -33,7 +33,7 @@ public sealed partial class MainWindow
     private IReadOnlyList<ProjectRow> _rows = [];
     private bool _searchWired;
 
-    /// <summary>목록의 머리 — 「폴더 추가」 · 「새 프로젝트」 · (견본이 목록에 없으면) 「견본 열기」.</summary>
+    /// <summary>목록의 머리와 최근 작품 복구 안내.</summary>
     internal CardView ProjectsHead => _projectsHead;
 
     /// <summary>목록의 줄 — 마지막에 연 차례, 찾기 칸에 맞는 것만. <see cref="CardView.Tool"/>이 프로젝트 폴더다.</summary>
@@ -42,7 +42,7 @@ public sealed partial class MainWindow
     /// <summary>찾기 칸 — 이름이나 자리로 줄을 거른다.</summary>
     internal TextBox ProjectSearch => _search;
 
-    /// <summary>빈 상태(기억하는 프로젝트가 없다) — 「새 프로젝트」 · 「견본 열기」 · 「폴더 추가」. 그 밖에는 <c>null</c>.</summary>
+    /// <summary>기억하는 프로젝트가 없을 때의 시작 안내.</summary>
     internal CardView? ProjectsEmpty => _projectsEmpty;
 
     private void ClearProjectHandles()
@@ -140,14 +140,19 @@ public sealed partial class MainWindow
         header.Children.Add(actions);
         header.Children.Add(head.AddLine("프로젝트", Look.PageTitle, Look.Text, FontWeight.Bold));
         page.Children.Add(header);
-        page.Children.Add(TemplateOffer());
-        page.Children.Add(Look.Label("폴더를 끌어 놓아 추가할 수 있습니다. 프로젝트 이름을 두 번 누르면 편집 화면이 열립니다.", Look.Detail, Look.Dim));
-
-        // 견본은 처음 목록을 열 때도 찾을 수 있게 한다.
-        if (!_rows.Any(row => row.IsSample) && _session!.HasPlayerSample)
+        var plan = _session.Startup();
+        if (plan.Action == StartAction.FindProject)
         {
-            page.Children.Add(SampleOffer(head));
+            var missing = _session.RecentProjects[0];
+            var reason = head.AddLine(plan.Title + " · " + missing, Look.Detail, Look.TodoText);
+            reason.TextWrapping = TextWrapping.Wrap;
+            page.Children.Add(ActionBar(reason, head.AddButton(plan.Command, () => OpenStartAction(plan))));
         }
+        else if (plan.Action == StartAction.RepairProject)
+            page.Children.Add(ActionBar(head.AddLine(plan.Title, Look.Detail, Look.TodoText),
+                head.AddButton(plan.Command, () => OpenStartAction(plan))));
+        else page.Children.Add(TemplateOffer());
+        page.Children.Add(Look.Label("폴더를 끌어 놓아 추가할 수 있습니다. 프로젝트 이름을 두 번 누르면 편집 화면이 열립니다.", Look.Detail, Look.Dim));
 
         _rowsHost = new StackPanel();
         FillProjectRows();
@@ -193,71 +198,68 @@ public sealed partial class MainWindow
         }
     }
 
-    /// <summary>
-    /// 빈 상태 — 처음 켰다(기억하는 프로젝트가 없다). 새로 만들거나 · 견본을 열어 보거나 · 이미 있는 폴더를 더한다.
-    /// 깔린 툴이 하나도 없으면 「툴」로 가는 안내를 먼저.
-    /// </summary>
+    internal void RefreshStart()
+    {
+        if (_screen == Screen.Projects && Templates == null && Editor == null && Signature() != _signature)
+            Rebuild();
+    }
+
     private Control BuildProjectsEmpty()
     {
+        var plan = _session!.Startup();
         CardView view = new("empty");
         _projectsEmpty = view;
-        StackPanel page = new() { Spacing = 24 };
-
-        bool games = _session!.TemplateList().Any(entry => entry.Package != null);
-        if (!_session.HasInstalledTools && !games)
-        {
-            StackPanel text = new() { Orientation = Orientation.Horizontal, Spacing = 12 };
-            text.Children.Add(Look.Icon(Look.DownloadIcon, Look.Todo, 18, 2));
-            text.Children.Add(view.AddLine("편집 도구와 기존 Player는 도구 관리에서 설치할 수 있습니다.", 14, Look.Brush("#F3D3A6")));
-
-            DockPanel line = new();
-            TextBlock go = view.AddLine("도구 관리 열기", 13, Look.TodoText, FontWeight.Bold);
-            DockPanel.SetDock(go, Dock.Right);
-            line.Children.Add(go);
-            line.Children.Add(text);
-
-            Button banner = Look.Paint(new Button
-            {
-                Content = line,
-                Padding = new Thickness(16, 14),
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                CornerRadius = Look.Radius,
-            }, ButtonKind.Outline);
-            banner.Resources["ButtonBackground"] = Look.TodoPanel;
-            banner.Resources["ButtonBackgroundPointerOver"] = Look.Brush("#33291D");
-            banner.Resources["ButtonBorderBrush"] = Look.TodoLine;
-            banner.Resources["ButtonBorderBrushPointerOver"] = Look.Todo;
-            page.Children.Add(view.Track("도구 관리 열기", banner, () => Navigate(Screen.Tools)));
-        }
-
-        StackPanel middle = new() { Spacing = 28, MaxWidth = 720, HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 48, 0, 0) };
-
+        StackPanel middle = new() { Spacing = 28, MaxWidth = 720, Margin = new Thickness(0, 48, 0, 0) };
         StackPanel words = new() { Spacing = 10, HorizontalAlignment = HorizontalAlignment.Center };
         Control icon = Look.Icon(Look.FolderIcon, Look.Dim, 48, 1.4);
         icon.HorizontalAlignment = HorizontalAlignment.Center;
         words.Children.Add(icon);
-        TextBlock title = view.AddLine("아직 프로젝트가 없습니다", 26, Look.Text, FontWeight.Bold);
-        title.HorizontalAlignment = HorizontalAlignment.Center;
+        TextBlock title = view.AddLine(plan.Title, 26, Look.Text, FontWeight.Bold);
+        title.TextAlignment = TextAlignment.Center;
+        title.TextWrapping = TextWrapping.Wrap;
         words.Children.Add(title);
-        TextBlock about = view.AddLine("새 프로젝트를 만들거나 견본을 열어 보세요.\n기존 프로젝트는 폴더를 이 창에 끌어 놓으면 열립니다.", 14, Look.Dim);
+        TextBlock about = view.AddLine(plan.Reason, 14, Look.Dim);
         about.TextAlignment = TextAlignment.Center;
-        about.LineHeight = 22;
+        about.TextWrapping = TextWrapping.Wrap;
         words.Children.Add(about);
         middle.Children.Add(words);
 
-        Grid choices = new() { ColumnDefinitions = new ColumnDefinitions("*,12,*,12,*") };
-        choices.Children.Add(Choice(view, 0, "새 프로젝트", "새 폴더에서 시작하기", Look.AddIcon, PickNewProject, primary: true));
-        if (games && !_session.HasPlayerSample)
-            choices.Children.Add(Choice(view, 2, "견본 플레이", "설치한 게임 체험하기", Look.SampleIcon, () => ManageTemplates()));
+        bool playable = plan.Action is StartAction.ChooseSample or StartAction.ShowSample;
+        Grid choices = new() { ColumnDefinitions = new ColumnDefinitions(playable ? "*,12,*,12,*" : "*,12,*") };
+        var hint = plan.Action switch
+        {
+            StartAction.ChooseSample => "설치한 게임 체험하기",
+            StartAction.ShowSample => "열린 견본 창으로 이동",
+            StartAction.RepairInstall => "손상된 설치 확인하기",
+            StartAction.RecoverState => "폴더에서 작품 다시 열기",
+            _ => "폴더 또는 ZIP으로 설치"
+        };
+        choices.Children.Add(Choice(view, 0, plan.Command, hint, playable ? Look.SampleIcon : Look.DownloadIcon,
+            () => OpenStartAction(plan), primary: true));
+        if (playable)
+            choices.Children.Add(Choice(view, 2, "새 작품", "설치한 게임으로 만들기", Look.AddIcon, PickNewProject));
+        if (plan.Action == StartAction.RecoverState)
+            choices.Children.Add(Choice(view, 2, "게임 템플릿", "설치한 게임 확인하기", Look.SampleIcon, () => ManageTemplates()));
         else
-            choices.Children.Add(Choice(view, 2, "견본 열기", "기존 Player 견본 편집하기", Look.SampleIcon, OpenSample));
-        choices.Children.Add(Choice(view, 4, "폴더 추가", "기존 프로젝트 불러오기", Look.FolderAddIcon, AddFolder));
+            choices.Children.Add(Choice(view, playable ? 4 : 2, "폴더 추가", "작품 폴더 열기", Look.FolderAddIcon, AddFolder));
         middle.Children.Add(choices);
-        middle.Children.Add(TemplateOffer());
+        return Page(middle);
+    }
 
-        page.Children.Add(middle);
-        return Page(page);
+    internal void OpenStartAction(StartPlan plan)
+    {
+        if (_session == null || Editor != null) return;
+        switch (plan.Action)
+        {
+            case StartAction.FindProject:
+                Navigate(Screen.Projects);
+                if (_session.RecentProjects.FirstOrDefault() is { } missing)
+                    PickAndRun("옮긴 작품 폴더를 고르세요.", folder => RelocateProject(missing, folder));
+                break;
+            case StartAction.RecoverState: AddFolder(); break;
+            case StartAction.ShowSample: SetStatus(_session.ShowSample()); break;
+            default: ManageTemplates(plan.Action == StartAction.RepairProject); break;
+        }
     }
 
     /// <summary>빈 상태의 큰 단추 하나 — 그림 · 이름 · 한 줄.</summary>
@@ -297,28 +299,6 @@ public sealed partial class MainWindow
         return view.Track(label, button, action);
     }
 
-    /// <summary>견본을 여는 한 줄 — 견본이 아직 목록에 없을 때.</summary>
-    private Control SampleOffer(CardView head)
-    {
-        DockPanel line = new();
-        Button open = head.AddButton("견본 열기", OpenSample, ButtonKind.Outline);
-        DockPanel.SetDock(open, Dock.Right);
-        line.Children.Add(open);
-
-        StackPanel text = new() { Orientation = Orientation.Horizontal, Spacing = 12 };
-        text.Children.Add(Look.Icon(Look.SampleIcon, Look.Soft, 18));
-        text.Children.Add(head.AddLine("기존 Player의 견본은 samples 폴더에 편집용 사본으로 열립니다.", Look.Detail, Look.Soft));
-        line.Children.Add(text);
-
-        return new Border
-        {
-            Padding = new Thickness(16, 8),
-            CornerRadius = Look.Radius,
-            BorderBrush = Look.Line,
-            BorderThickness = new Thickness(1),
-            Child = line,
-        };
-    }
 
     private Control TableHead()
     {
@@ -551,18 +531,7 @@ public sealed partial class MainWindow
     /// <summary>「폴더 추가」 — 이미 있는 프로젝트 폴더를 골라 목록에 더하고 연다.</summary>
     private void AddFolder() => PickAndRun("프로젝트 폴더(ked-project.json이 있는 폴더)를 고른다", OpenProjectFolder);
 
-    /// <summary>「새 프로젝트」 — Studio에서는 첫 장면까지 준비한다.</summary>
-    private void PickNewProject()
-    {
-        if (_session?.TemplateList().Count > 0) ManageTemplates();
-        else NewLegacyProject();
-    }
-
-#if K05_MODULES
-    private void NewLegacyProject() => ShowStarterDialog();
-#else
-    private void NewLegacyProject() => PickAndRun("새 프로젝트가 될 빈 폴더를 고른다 — 폴더 이름이 프로젝트의 이름이 된다", NewProject);
-#endif
+    private void PickNewProject() => ManageTemplates(create: true);
 
     /// <summary>「다시 찾기…」 — 사라진 프로젝트의 옮긴 자리를 연다. 열었으면 옛 자리는 목록에서 빠진다.</summary>
     internal void RelocateProject(string missing, string folder)
@@ -576,11 +545,6 @@ public sealed partial class MainWindow
         if (CanChangeProject(folder)) ShowProject(_session?.OpenProject(folder), "열기 완료");
     }
 
-    /// <summary>런처의 견본을 연다 — 없으면 깐 플레이어의 견본을 런처 폴더의 samples에 받고 연다.</summary>
-    internal void OpenSample()
-    {
-        if (CanChangeProject()) ShowProject(_session?.OpenSample(), "견본을 열었습니다. 미리보기로 확인하세요.");
-    }
 
     /// <summary>깐 플레이어의 새 견본을 받는다 — 지금 견본은 이름만 바꿔 samples에 남는다.</summary>
     internal void RenewSample()
