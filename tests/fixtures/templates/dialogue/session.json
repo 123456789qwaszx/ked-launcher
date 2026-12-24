@@ -1,0 +1,12 @@
+{
+  "format": "ked-template-edit-session/1",
+  "sessionId": "11111111111111111111111111111111",
+  "copyId": "22222222222222222222222222222222",
+  "displayName": "여름 사본",
+  "baseId": "ked-template-classic",
+  "baseVersion": "0.7.2",
+  "baseFingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "input": "input",
+  "draft": "draft",
+  "result": "result.json"
+}
