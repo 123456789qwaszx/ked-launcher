@@ -1,0 +1,31 @@
+using System.Security.Cryptography;
+using System.Text.Json;
+using Kl.Core.Tests;
+
+namespace Kl.App.Tests;
+
+public sealed class WorkbenchPackageTests
+{
+    [Fact]
+    public void RequiresCompleteCompatiblePair()
+    {
+        using TempFolder temp = new();
+        var exe = Path.Combine(temp.Root,"KedWorkbench.exe");
+        var manifest = Path.Combine(temp.Root,"workbench.json");
+        Assert.Throws<InvalidDataException>(() => WorkbenchPackage.Check(exe));
+        File.WriteAllText(exe,"test");
+        string sha256 = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(exe)));
+        void Write(int protocol,string version) =>
+            File.WriteAllText(manifest,JsonSerializer.Serialize(new {version,protocol,sha256}));
+        Write(2,"0.1.0");
+        Assert.Throws<InvalidDataException>(() => WorkbenchPackage.Check(exe));
+        Write(1,"0.0.0");
+        Assert.Throws<InvalidDataException>(() => WorkbenchPackage.Check(exe));
+        Write(1,"0.1.0");
+        WorkbenchPackage.Check(exe);
+        File.AppendAllText(exe,"!");
+        Assert.Throws<InvalidDataException>(() => WorkbenchPackage.Check(exe));
+        File.WriteAllText(manifest,"{");
+        Assert.Throws<InvalidDataException>(() => WorkbenchPackage.Check(exe));
+    }
+}

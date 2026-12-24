@@ -35,6 +35,19 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
+      - name: Pin Workbench
+        id: workbench
+        shell: pwsh
+        run: |
+          $pin = Get-Content workbench.lock.json -Raw | ConvertFrom-Json
+          "commit=$($pin.commit)" >> $env:GITHUB_OUTPUT
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/ked-workbench
+          ref: ${{ steps.workbench.outputs.commit }}
+          token: ${{ secrets.WORKBENCH_READ_TOKEN || github.token }}
+          persist-credentials: false
+          path: artifacts/workbench-source
       - name: Publish
         shell: pwsh
         run: |
@@ -47,6 +60,7 @@ jobs:
             -p:IncludeNativeLibrariesForSelfExtract=true -o publish/export
           if (-not (Test-Path publish/export/KedStart.exe)) { throw "작품 시작 프로그램이 없다" }
           if (-not (Test-Path publish/tools.json)) { throw "tools.json이 exe 곁에 없다" }
+          ./Prepare-Workbench.ps1 -Source artifacts/workbench-source -Destination publish/workbench -Pinned
       - name: Zip
         shell: pwsh
         run: |
