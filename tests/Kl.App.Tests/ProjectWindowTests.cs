@@ -1297,7 +1297,7 @@ public sealed partial class ProjectWindowTests
                 OpenMaterials(window);
                 RenderShots.Save(window, "library-empty");
                 window.LibraryHead.Click("돌아가기");
-                window.ProjectDetails.Click("프로젝트 편집");
+                window.ProjectDetails.Click("작업 공간 열기");
                 window.StoryViews.Single(v => v.Tool == "02. 호숫가에서").Open();
                 Assert.False(window.ToolRow.IsEnabled("미리보기"));
                 Assert.False(window.OnKey(Key.R, KeyModifiers.Control));

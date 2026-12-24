@@ -124,6 +124,14 @@ internal sealed record DialogueData(JsonObject Root, DialogueValues Values, stri
 
     internal DialogueData Write(string root, DialogueValues next)
     {
+        using var batch = new CastingBatch(root);
+        var result = Stage(root, next, batch);
+        batch.Commit();
+        return result;
+    }
+
+    internal DialogueData Stage(string root, DialogueValues next, CastingBatch batch)
+    {
         if (next.BrokenImage != null)
             throw new InvalidDataException("손상된 대화창 그림을 교체하거나 기본값으로 복원하세요.");
         var obj = (JsonObject)Root.DeepClone();
@@ -133,7 +141,6 @@ internal sealed record DialogueData(JsonObject Root, DialogueValues Values, stri
             if (value == null) props.Remove(key);
             else props[key] = value;
         }
-        using var batch = new CastingBatch(root);
         if (next.Image is { } image)
         {
             var path = ImagePath(image.Hash);
@@ -166,7 +173,6 @@ internal sealed record DialogueData(JsonObject Root, DialogueValues Values, stri
         var config = Path.Combine(batch.Root, "overrides.json");
         File.WriteAllBytes(config, bytes);
         batch.Add(config, ContentUnit.Resolve(root, FileName), Hash);
-        batch.Commit();
         return new(obj, next, CastingFile.Hash(bytes), Warning);
     }
 }

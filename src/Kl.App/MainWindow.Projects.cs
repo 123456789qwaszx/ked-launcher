@@ -446,7 +446,7 @@ public sealed partial class MainWindow
         bool active = row.Folder == _workingFolder;
         var body = new StackPanel { Spacing = 14, Margin = new Thickness(16) };
         Control headingAction = active
-            ? head.AddButton("프로젝트 편집", () => Navigate(Screen.Workbench), ButtonKind.Link)
+            ? head.AddButton("작업 공간 열기", () => Navigate(Screen.Workbench), ButtonKind.Link)
             : head.AddLine("선택한 프로젝트", Look.Caption, Look.Dim);
         body.Children.Add(ActionBar(Trim(head.AddLine(row.Name, 16, Look.Text, FontWeight.SemiBold), row.Name), headingAction));
         void Detail(string key, string text, IBrush? color = null)
@@ -464,6 +464,7 @@ public sealed partial class MainWindow
         if (row.CanOpen)
         {
             Detail("템플릿", row.Binding is { } b ? TemplateLabel.Missing(b) : row.Player?.Brief ?? "—");
+            if (LauncherSession.SelectedLayout(row.Folder) is { } applied) Detail("사용자 템플릿", applied.Label);
             var story = bench?.Current?.Name ?? row.Story ?? row.Binding?.Story ?? "—";
             Detail("이야기", story, row.StoryMissing ? Look.TodoText : Look.Text);
         }
@@ -475,7 +476,6 @@ public sealed partial class MainWindow
             button.IsEnabled = enabled;
             button.Padding = new Thickness(9, 5);
             button.Margin = new Thickness(0, 0, 6, 6);
-            if (label == "화면 설정…") _configure = button;
             actions.Children.Add(button);
         }
         if (row.Problem != null)
@@ -495,10 +495,8 @@ public sealed partial class MainWindow
         {
             var choice = _session!.SelectedPlayer(bench.Project);
             if (choice.Problem != null) Detail("상태", choice.Problem, Look.TodoText);
-            if (choice.Package != null)
-                Command("화면 설정…", () => OpenEditor(bench.Project, choice));
             if (choice.RequiresTemplate)
-                Command(choice.Problem == null ? "버전 관리…" : "설치 복구…", () => ManageTemplates(true));
+                Command(choice.Problem == null ? "템플릿 변경…" : "설치 복구…", () => ManageTemplates(true));
             Command("자료 가져오기…", () => Navigate(Screen.Library));
             body.Children.Add(actions);
             body.Children.Add(new Border { Height = 1, Background = Look.Line });
@@ -594,6 +592,17 @@ public sealed partial class MainWindow
             view.Track(item.Id, row, () => ManageTemplates(create: game));
             _templateChoices.Add(row);
             rows.Children.Add(new Border { BorderBrush = Look.Line, BorderThickness = new Thickness(0, 1, 0, 0), Child = row });
+        }
+        foreach (var item in _session.UserTemplates())
+        {
+            var game = catalog.SelectMany(t => t.Versions).FirstOrDefault(item.Uses);
+            if (game == null || _session.Releases(item).FirstOrDefault() is not { } release) continue;
+            var button = view.AddButton($"{release.Label}    ·    {game.Label}", () => ManageTemplates(create: game, release: release), ButtonKind.Text);
+            button.HorizontalAlignment = HorizontalAlignment.Stretch;
+            button.HorizontalContentAlignment = HorizontalAlignment.Left;
+            button.Padding = new Thickness(14, 10);
+            _templateChoices.Add(button);
+            rows.Children.Add(button);
         }
         if (rows.Children.Count == 0)
         {

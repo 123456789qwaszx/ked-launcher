@@ -18,10 +18,10 @@ public sealed partial class MainWindow
     internal List<CardView> TemplateRows { get; } = [];
 
     internal async void ManageTemplates(bool forCurrent = false, InstalledTemplate? create = null,
-        bool install = false, string? family = null)
+        bool install = false, string? family = null, UserRelease? release = null)
     {
         if (_session == null || Templates != null || !CanChangeProject()) return;
-        var dialog = Templates = new TemplateWindow(_session, forCurrent, create, install, family);
+        var dialog = Templates = new TemplateWindow(_session, forCurrent, create, install, family, release);
         await dialog.ShowDialog(this);
         Templates = null;
         if (!IsVisible) return;
@@ -39,7 +39,6 @@ public sealed partial class MainWindow
         var read = _session.OpenProject(created.Folder);
         if (read.Project != null) _session.SelectStory(created.Folder, created.Story);
         ShowProject(read, "새 프로젝트를 만들었습니다.");
-        if (created.Edit && read.Project is { } project) OpenEditor(project, _session.SelectedPlayer(project));
     }
 
     private Control BoundGame(WorkbenchView bench, PlayerSelection choice)
@@ -50,6 +49,7 @@ public sealed partial class MainWindow
         var actions = Across(8);
         var detail = new StackPanel { Spacing = 4 };
         string name = choice.Package?.Label ?? (choice.Binding is { } pin ? pin.Version + " · 설치 확인 필요" : "선택 정보 확인 필요");
+        if (LauncherSession.SelectedLayout(folder) is { } applied) name += " · " + applied.Label;
         var title = new DockPanel();
         if (choice.Binding is { } binding)
         {
@@ -64,9 +64,7 @@ public sealed partial class MainWindow
         bool repair = plan.Action == StartAction.RepairProject;
         var note = head.AddLine(choice.Problem ?? "", Look.Detail, repair ? Look.TodoText : Look.Soft);
         detail.Children.Add(note);
-        actions.Children.Add(head.AddButton(repair ? plan.Command : "버전 관리", () => ManageTemplates(true)));
-        _configure = head.AddButton("화면 설정", () => OpenEditor(bench.Project, choice));
-        actions.Children.Add(_configure);
+        actions.Children.Add(head.AddButton(repair ? plan.Command : "템플릿 변경", () => ManageTemplates(true)));
         var panel = ActionBar(detail, actions);
         panel.Margin = new Thickness(16, 12);
         var card = Look.Frame(panel, repair ? Look.TodoPanel : Look.Panel);
@@ -127,11 +125,13 @@ internal sealed partial class TemplateWindow : Window
     private CancellationTokenSource? _install;
     private bool _busy, _detail;
     private readonly string? _family;
+    private readonly UserRelease? _release;
+    private UserRelease? _applied;
     private readonly bool _installOnly;
     internal InstalledTemplate? Installed { get; private set; }
     private string? _focus;
     private string? _repair;
-    internal (string Folder, string Story, bool Edit)? Created { get; private set; }
+    internal (string Folder, string Story)? Created { get; private set; }
 
     private static TextBlock Line(string text, IBrush brush, double size = Look.Detail, FontWeight weight = FontWeight.Normal)
     {
@@ -155,10 +155,11 @@ internal sealed partial class TemplateWindow : Window
     }
 
     internal TemplateWindow(LauncherSession session, bool forCurrent = false, InstalledTemplate? create = null,
-        bool install = false, string? family = null)
+        bool install = false, string? family = null, UserRelease? release = null)
     {
         _session = session;
         _family = family;
+        _release = release;
         _installOnly = install;
         _project = forCurrent ? session.Project()?.Project : null;
         Title = create != null ? "새 프로젝트" : install ? "템플릿 가져오기" : "템플릿 관리";
@@ -238,11 +239,12 @@ internal sealed partial class TemplateWindow : Window
         var current = _project;
         var selection = current == null ? null : _session.SelectedPlayer(current);
         var pin = selection?.Binding;
+        _applied = current == null ? null : LauncherSession.SelectedLayout(current.Folder);
         bool repairing = selection?.Problem != null;
         var entries = _session.TemplateList(refresh: false).Where(e =>
             (_family == null || e.Id == _family) && (pin == null || e.Id.Length == 0 ||
             e.Id == pin.TemplateId && (!repairing || e.Version == pin.Version))).ToList();
-        Page(repairing ? "설치 복구" : current != null ? "버전 관리" : "설치 관리", false);
+        Page(repairing ? "설치 복구" : current != null ? "템플릿 변경" : "설치 관리", false);
         _repair = null;
         if (current != null && selection?.RequiresTemplate == true)
         {
@@ -291,16 +293,16 @@ internal sealed partial class TemplateWindow : Window
             }
             _body.Children.Add(list);
         }
-        if (_repair == null) _body.Children.Add(add);
+        if (_repair == null && current == null) _body.Children.Add(add);
         Report(message ?? "버전을 변경하거나 제거하려면 게임과 편집기를 먼저 닫으세요.", error);
-        FocusOn(focus ?? folder);
+        FocusOn(focus ?? (current == null ? folder : _close));
     }
 
     private Control GameCard(TemplateEntry entry, PlayerSelection? selection, ref Control? focus)
     {
         var pin = selection?.Binding;
         var game = entry.Package;
-        bool active = selection?.Package != null && selection.Package.Fingerprint == game?.Fingerprint;
+        bool active = _applied == null && selection?.Package != null && selection.Package.Fingerprint == game?.Fingerprint;
         var card = new StackPanel { Margin = new Thickness(15, 12), Spacing = 9 };
         string label = game?.Label ?? $"{entry.Id} {entry.Version} · 설치 확인 필요";
         var title = new DockPanel();
@@ -320,10 +322,10 @@ internal sealed partial class TemplateWindow : Window
             card.Children.Add(Line("작품에 기록된 지문과 다릅니다. 이 버전을 제거한 뒤 원래 설치본으로 복구하세요.", Look.TodoText));
 
         var actions = Row();
-        if (game != null && selection?.Problem == null && pin != null && pin.Version != entry.Version)
+        if (game != null && selection?.Problem == null && pin != null && (pin.Version != entry.Version || _applied != null))
         {
-            actions.Children.Add(Command("현재 작품에 이 버전 적용", ButtonKind.Outline, () =>
-                Confirm("버전 변경", $"‘{_project!.Name}’에 사용할 버전을 변경합니다.\n{pin.Version} → {game.Label}\n다른 작품은 그대로 유지됩니다.",
+            actions.Children.Add(Command(_applied != null && pin.Version == entry.Version ? "원본으로 복원" : "현재 작품에 이 버전 적용", ButtonKind.Outline, () =>
+                Confirm("버전 변경", $"‘{_project!.Name}’에 사용할 버전을 변경합니다.\n{_applied?.Label ?? pin.Version} → {game.Label} 원본\n다른 작품은 그대로 유지됩니다.",
                     "버전 변경 확인", () => _session.ChangeTemplateVersion(_project, selection!, game), game.Fingerprint)));
         }
         if (entry.Id.Length > 0)
@@ -336,6 +338,19 @@ internal sealed partial class TemplateWindow : Window
             if (_focus != null && _focus == game?.Fingerprint) focus = remove;
         }
         card.Children.Add(actions);
+        if (game != null && selection is { Problem: null, Binding: not null } && _project != null)
+        {
+            foreach (var item in _session.UserTemplates().Where(t => t.Uses(game)))
+            foreach (var release in _session.Releases(item))
+            {
+                if (_applied == release)
+                    card.Children.Add(Line(release.Label + " · 이 작품에 적용 중", Look.OkText));
+                else
+                    card.Children.Add(Command(release.Label + " 적용…", ButtonKind.Outline, () =>
+                        Confirm("템플릿 변경", $"{_project.Name}에 {release.Label} 화면을 적용합니다. 다른 작품은 그대로 유지됩니다.",
+                            "적용 확인", () => _session.ChangeTemplateVersion(_project, selection, game, release), game.Fingerprint)));
+            }
+        }
         return Look.Frame(card, active ? Look.Selected : Look.Panel);
     }
 
@@ -372,10 +387,10 @@ internal sealed partial class TemplateWindow : Window
         Page("새 프로젝트", false);
         _close.Content = "취소";
         _body.Children.Add(Line($"{CatalogTemplate.Describe(game).Name}　{game.Manifest.Version}", Look.LinkText, 16, FontWeight.SemiBold));
+        if (_release != null) _body.Children.Add(Line(_release.Label, Look.Text, 15));
         _body.Children.Add(_form);
         _body.Children.Add(Line("템플릿의 시작 자료를 복사합니다. 시작 자료에는 예시 대본이 포함될 수 있습니다.", Look.Soft));
-        bool editable = game.Manifest.EditVersion == 1;
-        var create = Command(editable ? "만들고 편집하기" : "새 프로젝트 만들기", ButtonKind.Primary);
+        var create = Command("새 프로젝트 만들기", ButtonKind.Primary);
         var copy = Command("견본 사본 만들기");
         create.Click += async (_, _) => await Create(game, false);
         copy.Click += async (_, _) => await Create(game, true);
@@ -454,10 +469,10 @@ internal sealed partial class TemplateWindow : Window
         Busy(true);
         Report("작품 사본을 확인하고 있습니다…");
         ProjectRead read;
-        try { read = await Task.Run(() => _session.CreateTemplateProject(game, parent, name, fromSample)); }
+        try { read = await Task.Run(() => _session.CreateTemplateProject(game, parent, name, fromSample, _release)); }
         finally { Busy(false); }
         if (read.Project == null) { Report(read.Problem!, true); FocusOn(_name); return; }
-        Created = (read.Project.Folder, game.Manifest.Story, !fromSample && game.Manifest.EditVersion == 1);
+        Created = (read.Project.Folder, game.Manifest.Story);
         Close();
     }
 }

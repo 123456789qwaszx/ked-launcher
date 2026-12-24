@@ -156,7 +156,55 @@ public sealed partial class ProjectWindowTests
     }
 
     [Fact]
-    public void CatalogCreatesIndependentProjectBeforeOpeningEditor()
+    public void TemplateCopyIsOnlySelectableAfterConfirmation()
+    {
+        using Bench bench = new();
+        using TempFolder temp = new();
+        var session = bench.Open(new(0, 9, 1));
+        var path = TemplateFixture.Package(temp, "classic");
+        TemplateFixture.EnableEditor(path);
+        var game = session.InstallTemplate(path).Package!;
+        var project = session.CreateTemplateProject(game, bench.Work, "작품").Project!;
+        session.OpenProject(project.Folder);
+        HeadlessUi.Run(() =>
+        {
+            var w = new MainWindow(session, null, false);
+            w.Show();
+            try
+            {
+                w.Nav.Click("템플릿");
+                w.TemplateRows[0].Open();
+                w.TemplateHead.Click("복사본 만들기…");
+                Dispatcher.UIThread.RunJobs();
+                var form = w.OwnedWindows.Single();
+                form.GetVisualDescendants().OfType<TextBox>().Single(t => t.Name == "TemplateCopyName").Text = "여름";
+                ClickTemplate(form, "복사본 만들기");
+                var item = Assert.Single(session.UserTemplates());
+                Assert.Empty(session.Releases(item));
+                ClickTemplate(w, "편집본 열기");
+                var edit = w.OwnedWindows.Single();
+                Assert.IsType<GameEditorPage>(edit.Content);
+                edit.Close();
+                Dispatcher.UIThread.RunJobs();
+                ClickTemplate(w, "새 버전 확정…");
+                ClickTemplate(w.OwnedWindows.Single(), "확정");
+                var version = Assert.Single(session.Releases(item));
+                Assert.Null(LauncherSession.SelectedLayout(project.Folder));
+                w.Nav.Click("프로젝트");
+                w.ProjectDetails.Click("템플릿 변경…");
+                Dispatcher.UIThread.RunJobs();
+                ClickTemplate(w.Templates!, "여름 · v1 적용…");
+                ClickTemplate(w.Templates!, "적용 확인");
+                Assert.Equal(version, LauncherSession.SelectedLayout(project.Folder));
+                ClickTemplate(w.Templates!, "닫기");
+                Assert.Contains(version.Label, w.ProjectDetails.Lines);
+            }
+            finally { w.Templates?.Close(); w.Close(); }
+        });
+    }
+
+    [Fact]
+    public void CatalogCreatesIndependentProjectWithoutOpeningEditor()
     {
         using Bench bench = new();
         using TempFolder temp = new();
@@ -182,13 +230,12 @@ public sealed partial class ProjectWindowTests
                 var fields = form.GetVisualDescendants().OfType<TextBox>();
                 fields.Single(t => t.Name == "WorkName").Text = "새 방송";
                 fields.Single(t => t.Name == "ParentFolder").Text = bench.Work;
-                ClickTemplate(form, "만들고 편집하기");
-                for (int i = 0; i < 100 && w.Editor == null; i++) HeadlessUi.Pump(Task.Delay(30));
-                Assert.NotNull(w.Editor);
+                ClickTemplate(form, "새 프로젝트 만들기");
+                for (int i = 0; i < 100 && w.Templates != null; i++) HeadlessUi.Pump(Task.Delay(30));
+                Assert.Null(w.Editor);
                 Assert.Equal(Path.Combine(bench.Work, "새 방송"), session.Project()!.Project!.Folder);
                 Assert.Equal("classic", session.Workbench()!.Current!.Name);
                 Assert.Empty(bench.Starter.Started);
-                w.LeaveEditor(false);
                 Assert.Equal(Screen.Workbench, w.Screen);
             }
             finally { w.Templates?.Close(); w.Close(); }

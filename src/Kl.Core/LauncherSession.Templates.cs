@@ -120,10 +120,10 @@ public sealed partial class LauncherSession
     private bool IsInstalledTemplate(string path) => Path.GetFullPath(path).StartsWith(
         Path.Combine(_paths.Root, "templates") + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
 
-    public ProjectRead CreateTemplateProject(InstalledTemplate selected, string parent, string name, bool fromSample = false)
-        => CreateTemplateCopy(selected, parent, name, fromSample, false);
+    public ProjectRead CreateTemplateProject(InstalledTemplate selected, string parent, string name, bool fromSample = false, UserRelease? release = null)
+        => CreateTemplateCopy(selected, parent, name, fromSample, false, release);
 
-    private ProjectRead CreateTemplateCopy(InstalledTemplate selected, string parent, string name, bool fromSample, bool temporary)
+    private ProjectRead CreateTemplateCopy(InstalledTemplate selected, string parent, string name, bool fromSample, bool temporary, UserRelease? release = null)
     {
         try
         {
@@ -131,7 +131,7 @@ public sealed partial class LauncherSession
             var package = _templates.Read(m.TemplateId, m.Version, selected.Fingerprint, true);
             string source = ContentUnit.Resolve(_templates.Folder(m.TemplateId, m.Version), fromSample ? SampleFolderName : "Starter");
             var original = KedProject.Read(source);
-            return original.Project == null ? original : CopyProject(original.Project, parent, name, package, temporary);
+            return original.Project == null ? original : CopyProject(original.Project, parent, name, package, temporary, release);
         }
         catch (Exception e) when (CastingError(e))
         {
@@ -140,7 +140,7 @@ public sealed partial class LauncherSession
         }
     }
 
-    public string? ChangeTemplateVersion(ProjectView project, PlayerSelection previous, InstalledTemplate selected)
+    public string? ChangeTemplateVersion(ProjectView project, PlayerSelection previous, InstalledTemplate selected, UserRelease? release = null)
     {
         try
         {
@@ -158,6 +158,7 @@ public sealed partial class LauncherSession
             if (current == null) return "작품을 다시 여세요.";
             package.Check(current, next);
             using var batch = new CastingBatch(project.Folder);
+            StageLayout(project.Folder, package, release, batch);
             string file = Path.Combine(batch.Root, SelectionFile);
             File.WriteAllBytes(file, System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(next, PlayerTemplate.Json));
             batch.Add(file, ContentUnit.Resolve(project.Folder, SelectionFile), selection.Revision);

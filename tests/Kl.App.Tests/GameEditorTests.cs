@@ -31,7 +31,9 @@ public sealed partial class ProjectWindowTests
         {
             var w = new MainWindow(session, null, false) { Width = 1280, Height = 800 };
             w.Show();
-            ClickTemplate(w, "화면 설정");
+            Assert.DoesNotContain("화면 설정…", w.ProjectDetails.Buttons);
+            w.OpenEditor(project, session.SelectedPlayer(project));
+            Dispatcher.UIThread.RunJobs();
             var editor = Assert.IsType<GameEditorPage>(w.Editor);
             TextBox Box(string name) => editor.GetVisualDescendants().OfType<TextBox>().Single(t => t.Name == name);
             var margin = Box("DialogueBottom");
@@ -116,7 +118,7 @@ public sealed partial class ProjectWindowTests
             Assert.Equal(75, session.OpenDialogue(project, session.SelectedPlayer(project)).Document!.Draft.Saved.Bottom);
             Assert.Null(w.Editor);
             Assert.Equal("classic", session.Workbench()!.Current!.Name);
-            Assert.True(TemplateButton(w, "화면 설정").IsFocused);
+            Assert.DoesNotContain("화면 설정", w.WorkbenchHead.Buttons);
             w.Close();
         });
     }

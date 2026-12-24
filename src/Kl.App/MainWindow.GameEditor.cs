@@ -7,11 +7,10 @@ namespace Kl.App;
 public sealed partial class MainWindow
 {
     private readonly Control _shell;
-    private Button? _configure;
     internal GameEditorPage? Editor { get; private set; }
     private bool _leaving;
 
-    private void OpenEditor(ProjectView project, PlayerSelection choice)
+    internal void OpenEditor(ProjectView project, PlayerSelection choice)
     {
         if (Editor != null || _session == null || !CanChangeProject()) return;
         var (document, problem) = _session.OpenDialogue(project, choice);
@@ -45,7 +44,6 @@ public sealed partial class MainWindow
             Content = _shell;
             Rebuild();
             if (close) { Close(); if (!IsVisible) after?.Invoke(); }
-            else Dispatcher.UIThread.Post(() => _configure?.Focus());
         }
         finally { _leaving = false; }
     }

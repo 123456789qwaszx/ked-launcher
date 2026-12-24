@@ -19,6 +19,7 @@ public sealed partial class LauncherSession
         {
             ContentUnit.RejectLink(dir.FullName);
             if (dir.FullName.Equals(_paths.ToolsDirectory, StringComparison.OrdinalIgnoreCase) ||
+                dir.FullName.Equals(UserRoot, StringComparison.OrdinalIgnoreCase) ||
                 dir.FullName.Equals(_templates.Root, StringComparison.OrdinalIgnoreCase) ||
                 !sample && dir.FullName.Equals(_paths.SamplesDirectory, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("설치 도구와 견본 밖에 저장하세요.");
@@ -33,7 +34,7 @@ public sealed partial class LauncherSession
     public ProjectRead SaveProjectCopy(ProjectView source, string parent, string name) =>
         CopyProject(source, parent, name, null, false);
 
-    private ProjectRead CopyProject(ProjectView source, string parent, string name, InstalledTemplate? package, bool sample)
+    private ProjectRead CopyProject(ProjectView source, string parent, string name, InstalledTemplate? package, bool sample, UserRelease? release = null)
     {
         string? stage = null;
         try
@@ -67,6 +68,12 @@ public sealed partial class LauncherSession
             {
                 var installed = _templates.Read(binding.TemplateId, binding.Version, binding.Fingerprint, true);
                 installed.Check(copy, binding);
+                if (release != null)
+                {
+                    using var batch = new CastingBatch(stage);
+                    StageLayout(stage, installed, release, batch);
+                    batch.Commit();
+                }
                 if (installed.Dialogue is { } spec) DialogueData.Read(stage, spec);
                 File.WriteAllBytes(selectionPath, JsonSerializer.SerializeToUtf8Bytes(binding, PlayerTemplate.Json));
                 File.WriteAllText(Path.Combine(stage, RequiredSelection), TemplateBinding.Protocol);
@@ -158,7 +165,7 @@ public sealed partial class LauncherSession
             foreach (var path in Directory.EnumerateFileSystemEntries(folder))
             {
                 string name = Path.GetFileName(path);
-                if (folder == root && name is not (KedProject.FileName or SelectionFile or RequiredSelection or "ked-sources.json" or
+                if (folder == root && name is not (LayoutPin or KedProject.FileName or SelectionFile or RequiredSelection or "ked-sources.json" or
                     "stories" or "game" or "assets" or "motions" or "players" or "art-src" or ".gitignore" or
                     ".gitattributes" or "README.md" or "LICENSE" or "LICENSE.txt")) continue;
                 if (name.StartsWith(".ked-", StringComparison.OrdinalIgnoreCase) && name != ".ked-sync.json" ||

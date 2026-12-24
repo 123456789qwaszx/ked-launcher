@@ -6,19 +6,19 @@ namespace Kl.App;
 
 public sealed partial class MainWindow
 {
-    private async void OpenExample(string family)
+    private async void OpenExample(string family, UserTemplate? item = null)
     {
         if (_session == null) return;
         var window = new Window
         {
-            Title = $"{family} · 화면 편집 연습", Width = 1280, Height = 800, MinWidth = 800, MinHeight = 540,
+            Title = item == null ? $"{family} · 화면 편집 연습" : item.Name + " · 편집본", Width = 1280, Height = 800, MinWidth = 800, MinHeight = 540,
             WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Look.Body,
         };
         GameEditorPage page;
-        try { page = new GameEditorPage(window, _session, "화면 편집 연습", family, _session.OpenExample(family), window.Close); }
+        try { page = new GameEditorPage(window, _session, item?.Name ?? "화면 편집 연습", family, item == null ? _session.OpenExample(family) : _session.OpenUserTemplate(item), window.Close); }
         catch (Exception e) when (e is IOException or ArgumentException or InvalidDataException or UnauthorizedAccessException or System.Text.Json.JsonException)
         {
-            SetStatus("편집 견본을 열 수 없습니다 · " + e.Message);
+            SetStatus("편집 화면을 열 수 없습니다 · " + e.Message);
             return;
         }
         window.Content = page;

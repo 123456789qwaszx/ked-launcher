@@ -65,7 +65,7 @@ internal sealed partial class GameEditorPage : UserControl
         : this(window, session, project.Name, label, document, null, back) { }
 
     internal GameEditorPage(Window window, LauncherSession session, string name, string family, TemplateExample example, Action back)
-        : this(window, session, name, family + " · 편집 견본", null, example, back) { }
+        : this(window, session, name, family + (example.Owner == null ? " · 편집 견본" : " · 편집본"), null, example, back) { }
 
     private GameEditorPage(Window window, LauncherSession session, string name, string label, DialogueDocument? document,
         TemplateExample? example, Action back)
@@ -157,7 +157,7 @@ internal sealed partial class GameEditorPage : UserControl
     {
         if (_document == null)
         {
-            _game.Text = "견본 전용 저장 · 게임 실행은 설치 후 가능";
+            _game.Text = _example?.Owner == null ? "견본 전용 저장 · 게임 실행은 설치 후 가능" : "편집본 저장 · 프로젝트에는 확정본만 적용";
             return;
         }
         var status = _session.InspectDialogue(_document);
@@ -219,7 +219,7 @@ internal sealed partial class GameEditorPage : UserControl
         _compareButton.Content = _compare ? "수정본 보기" : "기본값 비교";
         Look.Paint(_compareButton, _compare ? ButtonKind.Primary : ButtonKind.Outline);
         Notice(_compare ? "기본값 비교 중 · 읽기 전용" : Unsaved ? "저장하지 않은 변경 사항" :
-            _stored ? (_example == null ? "작품에 저장했습니다" : "견본에 저장했습니다") : "저장본과 일치");
+            _stored ? (_example == null ? "작품에 저장했습니다" : _example.Owner == null ? "견본에 저장했습니다" : "편집본에 저장했습니다") : "저장본과 일치");
         UpdateFields();
         Draw();
     }

@@ -10,6 +10,7 @@ public sealed class TemplateExample
         Draft = new(design, data.Values);
     }
 
+    public UserTemplate? Owner { get; internal init; }
     internal string Folder { get; }
     internal DialogueData Data { get; set; }
     public DialogueDraft Draft { get; }
@@ -76,13 +77,14 @@ public sealed partial class LauncherSession
         try
         {
             if (!example.Draft.Dirty) return null;
-            string path = ContentUnit.Resolve(_paths.Root, "examples/" + Path.GetFileName(example.Folder));
+            string path = example.Owner is { } owner ? DraftPath(owner) :
+                ContentUnit.Resolve(_paths.Root, "examples/" + Path.GetFileName(example.Folder));
             if (path != example.Folder || DialogueData.CurrentHash(path) != example.Data.Hash)
-                return "견본 설정이 변경되었습니다. 다시 열어 확인하세요.";
+                return "편집본이 변경되었습니다. 다시 열어 확인하세요.";
             example.Data = example.Data.Write(path, example.Draft.Current);
             example.Draft.MarkSaved();
             return null;
         }
-        catch (Exception e) when (CastingError(e)) { return "견본 저장 실패 · " + e.Message; }
+        catch (Exception e) when (CastingError(e)) { return "편집본 저장 실패 · " + e.Message; }
     }
 }

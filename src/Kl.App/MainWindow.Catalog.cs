@@ -42,6 +42,7 @@ public sealed partial class MainWindow
         if (!catalog.Any(t => t.Id == _catalogSelection?.Id)) _catalogSelection = null;
         page.Children.Add(head.AddLine("템플릿 카탈로그", 20, Look.Text, FontWeight.SemiBold));
         page.Children.Add(CatalogRows(catalog));
+        AddUserTemplates(page, entries);
         if (entries.Any(e => e.Problem != null))
             page.Children.Add(head.AddButton("설치 확인이 필요한 템플릿이 있습니다 · 설치 관리", () => ManageTemplates(), ButtonKind.Link));
         return new ScrollViewer { Content = page };
@@ -210,6 +211,7 @@ public sealed partial class MainWindow
         page.Children.Add(new Border { Height = 1, Background = Look.Line });
         if (game != null)
         {
+            if (game.Manifest.EditVersion == 1) Add("복사본 만들기…", () => CreateCopy(game));
             Add("견본 실행", () => PlayCatalogSample(game));
             Add("이 템플릿으로 만들기…", () => ManageTemplates(create: game), ButtonKind.Primary);
         }

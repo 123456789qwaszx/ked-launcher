@@ -31,7 +31,7 @@ public sealed partial class ProjectWindowTests
                 if (manage)
                 {
                     Assert.Equal(Screen.Projects, bar.Manager!.Screen);
-                    bar.Manager.ProjectDetails.Click("프로젝트 편집");
+                    bar.Manager.ProjectDetails.Click("작업 공간 열기");
                     Assert.True(bar.Manager.WorkbenchHead.IsEnabled("게임 열기"));
                     Assert.Empty(bench.Starter.Started);
                 }
