@@ -88,7 +88,7 @@ public sealed partial class LauncherSession
     public TemplateExample OpenUserTemplate(UserTemplate item)
     {
         var draft = DraftPath(item);
-        var game = _templates.Read(item.BaseId, item.BaseVersion, item.Fingerprint, false);
+        var game = _templates.Read(item.BaseId, item.BaseVersion, item.Fingerprint, false, refreshEditor: true);
         var spec = game.Dialogue ?? throw new InvalidDataException("편집 명세가 없습니다.");
         var dir = _templates.Folder(item.BaseId, item.BaseVersion);
         byte[]? Preview(string? path)

@@ -37,6 +37,12 @@ public sealed partial class TemplateIntegrationTests
         Assert.Equal(71, session.OpenUserTemplate(item).Draft.Saved.Bottom);
         edit = Start();
         SaveTransfer(edit, new(Bottom: 98));
+        var result = Path.Combine(edit.Folder, "result.json");
+        File.WriteAllText(result, File.ReadAllText(result).Replace(edit.Request.SessionId, Guid.NewGuid().ToString("N")));
+        Assert.Throws<InvalidDataException>(() => session.CompleteEdit(edit, 0));
+        Assert.Equal(71, session.OpenUserTemplate(item).Draft.Saved.Bottom);
+        edit = Start();
+        SaveTransfer(edit, new(Bottom: 98));
         var external = session.OpenUserTemplate(item);
         external.Draft.Change(new(Bottom: 84));
         Assert.Null(session.SaveExample(external));

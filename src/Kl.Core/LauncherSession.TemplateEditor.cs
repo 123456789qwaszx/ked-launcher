@@ -107,7 +107,9 @@ public sealed partial class LauncherSession
                 current.Data.Write(current.Folder, data.Values with { InitialRapport = current.Data.Values.InitialRapport });
                 message = "편집본을 저장했습니다.";
             }
-            Directory.Delete(folder, true);
+            try { Directory.Delete(folder, true); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            { return $"{message} 임시 폴더 정리 실패 · {folder}"; }
             return message;
         }
         finally { edit.Lease?.Dispose(); _editing.Remove(edit.Key); }
@@ -129,7 +131,7 @@ public sealed partial class LauncherSession
             await process.WaitForExitAsync();
             return CompleteEdit(edit, process.ExitCode);
         }
-        catch (Exception e) when (CastingError(e) || e is InvalidOperationException or System.ComponentModel.Win32Exception)
+        catch (Exception e) when (CastingError(e))
         {
             if (edit == null) return e.Message;
             edit.Lease?.Dispose();
