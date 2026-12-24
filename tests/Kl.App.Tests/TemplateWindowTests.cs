@@ -31,7 +31,7 @@ public sealed partial class ProjectWindowTests
                 var manager = Assert.IsType<MainWindow>(bar.Manager);
                 manager.ProjectsEmpty!.Click("새 프로젝트");
                 manager.DownloadedTemplates!.Click("템플릿 둘러보기");
-                manager.TemplateHead.Click("템플릿 가져오기…");
+                manager.ManageTemplates(install: true);
                 var dialog = Assert.IsType<TemplateWindow>(manager.Templates);
                 HeadlessUi.Pump(dialog.Import(path));
                 Assert.Empty(bench.Starter.Started);

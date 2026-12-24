@@ -26,7 +26,7 @@ public sealed partial class MainWindow
         if (shots.Length == 0) return;
         Stream? Open(CatalogScreenshot shot) => bundled
             ? typeof(MainWindow).Assembly.GetManifestResourceStream("Catalog." + shot.Path)
-            : _session!.OpenScreenshot(game!, shot);
+            : game == null ? _session!.OpenCatalogScreenshot(id, shot) : _session!.OpenScreenshot(game, shot);
 
         Bitmap? Load(CatalogScreenshot shot, int width)
         {

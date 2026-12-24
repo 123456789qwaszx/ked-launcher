@@ -2,6 +2,10 @@
   <Import Project="../../K05Assets.props" />
   <ItemGroup>
     <EmbeddedResource Include="Catalog/**/*.png" LogicalName="Catalog.%(Filename).png" />
+    <Content Include="../../artifacts/template-feed/**/*"
+             Link="template-feed/%(RecursiveDir)%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"
+             ExcludeFromSingleFile="true" />
   </ItemGroup>
   <!-- 그리기와 입력뿐이다. 읽기 · 받기 · 깔기 · 실행은 Kl.Core의 LauncherSession을 부른다. -->
   <PropertyGroup>

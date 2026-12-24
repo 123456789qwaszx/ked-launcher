@@ -1,14 +1,24 @@
 # 템플릿 탐색 정보
 
-## 카탈로그에서 다운로드하기
+## 런처에 템플릿 동봉하기
 
-Classic과 Cycle은 목록을 펼쳐 **다운로드**를 눌렀을 때만 배포본을 조회합니다. 기본 공급처는 `tools.json`의 소유자가 관리하는 `ked-template-classic`, `ked-template-cycle` 저장소의 공개 정식 릴리스입니다. 태그는 `v1.0.0` 형식이며 아래 세 파일을 같은 릴리스에 첨부합니다.
+현재 런처는 실행 파일 옆의 `template-feed/`에서 원본을 읽습니다. 일반 도구의 업데이트 설정과 독립적이며 템플릿을 찾으러 GitHub에 접속하지 않습니다. 사용자가 **추가**를 누르면 ZIP과 명세의 지문, 템플릿 ID와 버전, 호환성, 내부 파일을 확인하고 `templates/<id>/<버전>/`에 설치합니다. **제거**는 해당 설치본만 지웁니다. 원본과 작품은 유지되며 기존 작품을 다시 실행하려면 같은 버전과 지문의 패키지가 필요합니다.
 
-- `release.json`은 `ked-release/1` 형식입니다. `tool`은 템플릿 ID와 같아야 합니다. `packages.win-x64`에 ZIP 파일명, 실행 경로, ZIP의 SHA-256을 지정합니다.
-- `ked-template.sha256`에는 ZIP 루트에 든 `ked-template.json` 원본의 SHA-256을 64자리 16진수로 적습니다.
-- ZIP에는 템플릿 명세와 명세가 가리키는 파일을 담습니다. 템플릿 ID와 버전이 저장소 이름 및 태그와 일치해야 합니다.
+1. 빌드 전에 `artifacts/template-feed/ked-template-classic/v0.7.2/`처럼 템플릿 ID와 버전별 폴더를 만듭니다. 버전 폴더에 아래 세 파일을 넣습니다.
+2. 새 종류라면 `artifacts/template-feed/<id>/catalog.json`에 아래 예시의 `catalog` 객체 안쪽 내용만 저장합니다. 추가 전에도 스크린샷을 보여주려면 같은 위치에 `screenshots/`를 둡니다. 추가 후에는 ZIP 내부의 설명과 이미지를 사용합니다. Classic과 Cycle은 기본 설명이 있으며 패키지가 없으면 **준비 중**으로 표시됩니다.
+3. 빌드 및 publish 시 이 폴더가 출력의 `template-feed/`로 복사됩니다. 이 자료는 Git 추적 대상에서 제외되므로 새 PC나 CI에서 빌드할 때도 별도로 준비합니다. 배포할 때는 빈 출력 폴더를 사용하고 원본을 함께 포함하세요.
 
-로컬 검수용으로 실행 파일 옆 `template-feed/ked-template-classic/v0.7.2/` 등에 세 파일을 놓으면 해당 템플릿은 GitHub 대신 이 폴더에서 받습니다. 전체 공급처를 지정한 `KED_LAUNCHER_SOURCE`와 오프라인 모드가 우선합니다. 정상적으로 추가하면 프로젝트 탭에서 선택할 수 있습니다. 다운로드만으로 게임을 실행하지 않습니다.
+| 버전 폴더에 넣는 파일 | 내용 |
+|---|---|
+| `release.json` | `ked-release/1` 형식. `tool`은 템플릿 ID, `version`은 v를 뺀 버전입니다. `packages.win-x64`에 ZIP 파일명, 실행 경로, ZIP의 SHA-256을 지정합니다. |
+| `ked-template.sha256` | ZIP 루트에 든 `ked-template.json` 원본의 SHA-256을 64자리 16진수로 적습니다. |
+| 템플릿 ZIP | 템플릿 명세와 명세가 가리키는 파일을 담습니다. |
+
+여러 버전이 있으면 공급 파일이 갖춰진 가장 높은 버전부터 선택합니다. 기존 작품에 고정된 버전은 자동으로 변경하지 않습니다.
+
+## 공급처 확장
+
+`ITemplateSource`는 목록, 미리보기 이미지, 검증할 로컬 ZIP과 지문을 제공합니다. 현재 구현은 `BundledTemplateSource`입니다. 온라인 공급처를 추가할 때는 목록과 이미지는 로컬 캐시에서 읽고 `ResolveAsync`에서 필요한 ZIP을 준비할 수 있습니다. 설치 검증, 제거, 작품 연결은 기존 `LauncherSession`과 `TemplateStore`에서 처리합니다.
 
 ## 템플릿 설명
 

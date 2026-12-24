@@ -116,7 +116,7 @@ public sealed partial class ProjectWindowTests
             {
                 ClickBar(bar, "새 프로젝트");
                 bar.Manager!.DownloadedTemplates!.Click("템플릿 둘러보기");
-                bar.Manager!.TemplateHead.Click("템플릿 가져오기…");
+                bar.Manager!.ManageTemplates(install: true);
                 var dialog = bar.Manager!.Templates!;
                 HeadlessUi.Pump(dialog.Import(zip));
                 Dispatcher.UIThread.RunJobs();

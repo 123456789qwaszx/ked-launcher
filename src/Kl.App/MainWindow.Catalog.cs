@@ -14,7 +14,8 @@ public sealed partial class MainWindow
     private TemplateSelection? _catalogSelection;
     private string? _returnToRow;
     private bool _startingSample;
-    private readonly Dictionary<string, CancellationTokenSource> _templateDownloads = [];
+    private string? _confirmTemplateRemoval;
+    private readonly Dictionary<string, CancellationTokenSource> _templateAdds = [];
     private readonly Dictionary<string, string> _templateErrors = [];
 
     private void SelectTemplate(string id, string? fingerprint = null)
@@ -34,16 +35,12 @@ public sealed partial class MainWindow
     private Control BuildTemplates()
     {
         var entries = _session!.TemplateList(refresh: false);
-        var catalog = CatalogTemplate.From(entries);
+        var catalog = _session.TemplateCatalog();
         var head = TemplateHead = new("templates");
         TemplateRows.Clear();
         var page = new StackPanel { Spacing = 12, MaxWidth = 1100, Margin = new Thickness(30, 26) };
         if (!catalog.Any(t => t.Id == _catalogSelection?.Id)) _catalogSelection = null;
-        var tools = Across(8);
-        if (entries.Count != 0 && _catalogSelection == null)
-            tools.Children.Add(head.AddButton("설치 관리", () => ManageTemplates(), ButtonKind.Text));
-        tools.Children.Add(head.AddButton("템플릿 가져오기…", () => ManageTemplates(install: true)));
-        page.Children.Add(ActionBar(head.AddLine("템플릿 카탈로그", 20, Look.Text, FontWeight.SemiBold), tools));
+        page.Children.Add(head.AddLine("템플릿 카탈로그", 20, Look.Text, FontWeight.SemiBold));
         page.Children.Add(CatalogRows(catalog));
         if (entries.Any(e => e.Problem != null))
             page.Children.Add(head.AddButton("설치 확인이 필요한 템플릿이 있습니다 · 설치 관리", () => ManageTemplates(), ButtonKind.Link));
@@ -152,14 +149,29 @@ public sealed partial class MainWindow
             context.Children.Add(head.AddLine("추가됨", Look.Detail, Look.OkText));
         }
         else if (item.NeedsRepair) context.Children.Add(head.AddLine("설치 확인 필요", Look.Detail, Look.Soft));
-        if (game != null || item.NeedsRepair)
+        if (item.NeedsRepair || item.Versions.Count > 1 || (game != null && !item.Available))
             context.Children.Add(head.AddButton("설치 관리", () => ManageTemplates(family: item.Id), ButtonKind.Link));
-        if (game == null && item.Id is CatalogTemplate.Classic or CatalogTemplate.Cycle)
+        if (game == null)
         {
-            if (_templateDownloads.TryGetValue(item.Id, out var pending))
-                context.Children.Add(head.AddButton("다운로드 취소", () => pending.Cancel()));
-            else
-                context.Children.Add(head.AddButton("다운로드", () => DownloadTemplate(item.Id), ButtonKind.Primary));
+            if (_templateAdds.TryGetValue(item.Id, out var pending))
+                context.Children.Add(head.AddButton("추가 취소", () => pending.Cancel()));
+            else if (item.Available)
+                context.Children.Add(head.AddButton("추가", () => AddTemplate(item), ButtonKind.Primary));
+            else if (!item.NeedsRepair)
+                context.Children.Add(head.AddLine("준비 중", Look.Detail, Look.Soft));
+        }
+        else if (item.Available)
+        {
+            if (_confirmTemplateRemoval == game.Fingerprint)
+            {
+                context.Children.Add(head.AddButton("취소", () => { _confirmTemplateRemoval = null; Rebuild(); }));
+                context.Children.Add(head.AddButton("제거 확인", () => RemoveFromCatalog(game), ButtonKind.Danger));
+            }
+            else context.Children.Add(head.AddButton("제거", () =>
+            {
+                _confirmTemplateRemoval = game.Fingerprint;
+                Rebuild();
+            }, ButtonKind.Text));
         }
         Control DetailLine(string label, string text)
         {
@@ -171,6 +183,8 @@ public sealed partial class MainWindow
         }
         void Detail(string label, string text) => page.Children.Add(DetailLine(label, text));
         page.Children.Add(ActionBar(DetailLine("설명", info.SuitableFor), context));
+        if (game != null && _confirmTemplateRemoval == game.Fingerprint)
+            page.Children.Add(head.AddLine("작품 파일은 유지됩니다. 이 버전을 쓰는 작품은 다시 추가할 때까지 실행할 수 없습니다.", 13, Look.TodoText));
         if (game == null && _templateErrors.TryGetValue(item.Id, out var problem))
             page.Children.Add(head.AddLine(problem, 13, Look.TodoText));
         Detail("진행 방식", info.Flow);
@@ -199,7 +213,6 @@ public sealed partial class MainWindow
             Add("견본 실행", () => PlayCatalogSample(game));
             Add("이 템플릿으로 만들기…", () => ManageTemplates(create: game), ButtonKind.Primary);
         }
-        else Add("ZIP·폴더에서 가져오기…", () => ManageTemplates(install: true, family: item.Id), ButtonKind.Link);
         Control hint = item.Id is CatalogTemplate.Classic or CatalogTemplate.Cycle
             ? head.AddButton("화면 편집 연습…", () => OpenExample(CatalogTemplate.Family(item.Id)), ButtonKind.Link)
             : new Border();
@@ -207,34 +220,34 @@ public sealed partial class MainWindow
 
     }
 
-    private async void DownloadTemplate(string id)
+    private void RemoveFromCatalog(InstalledTemplate game)
     {
-        if (_session == null || _templateDownloads.ContainsKey(id)) return;
+        _confirmTemplateRemoval = null;
+        if (_session == null || !CanChangeProject()) return;
+        var id = game.Manifest.TemplateId;
+        var problem = _session.RemoveTemplate(id, game.Manifest.Version);
+        if (problem == null) _catalogSelection = new(id, null);
+        Rebuild();
+        SetStatus(problem ?? $"{game.Label} 제거 완료");
+    }
+
+    private async void AddTemplate(CatalogTemplate item)
+    {
+        string id = item.Id;
+        if (_session == null || _templateAdds.ContainsKey(id)) return;
         using var cancel = new CancellationTokenSource();
-        _templateDownloads.Add(id, cancel);
+        _templateAdds.Add(id, cancel);
         _templateErrors.Remove(id);
         Rebuild();
-        string name = CatalogTemplate.Family(id);
-        SetStatus($"{name} 다운로드 중…");
-        long lastPercent = -1;
-        var progress = new Progress<DownloadProgress>(p =>
-        {
-            if (_screen == Screen.Templates && _catalogSelection?.Id == id &&
-                _templateDownloads.GetValueOrDefault(id) == cancel && p.Total is > 0)
-            {
-                long percent = p.Received * 100 / p.Total.Value;
-                if (lastPercent == percent) return;
-                lastPercent = percent;
-                SetStatus(percent == 100 ? $"{name} 파일 확인 중…" : $"{name} 다운로드 중 · {percent}%");
-            }
-        });
-        var result = await Task.Run(() => _session.DownloadTemplateAsync(id, progress, cancel.Token));
-        _templateDownloads.Remove(id);
+        string name = item.Info.Name;
+        SetStatus($"{name} 추가 중…");
+        var result = await Task.Run(() => _session.AddTemplateAsync(id, cancel.Token));
+        _templateAdds.Remove(id);
         if (result.Problem != null && !cancel.IsCancellationRequested) _templateErrors[id] = result.Problem;
         if (!IsVisible) return;
         if (_screen == Screen.Templates || (_screen == Screen.Projects && _choosingTemplate)) Rebuild();
         if (_screen == Screen.Templates && _catalogSelection?.Id == id)
-            SetStatus(result.Problem ?? $"{name} 다운로드 완료");
+            SetStatus(result.Problem ?? $"{name} 추가 완료");
     }
 
     private async void PlayCatalogSample(InstalledTemplate game)

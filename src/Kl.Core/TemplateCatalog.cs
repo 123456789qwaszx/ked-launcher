@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 namespace Kl.Core;
 
 // 탐색 정보는 패키지의 실행 경로나 설치 권한을 결정하지 않는다.
@@ -49,17 +51,102 @@ public sealed record CatalogTemplate(string Id, TemplateInfo Info, IReadOnlyList
     public static TemplateInfo Describe(InstalledTemplate package) =>
         package.Manifest.Catalog ?? BuiltIn[package.Manifest.TemplateId];
 
-    public static IReadOnlyList<CatalogTemplate> From(IReadOnlyList<TemplateEntry> entries)
+    public bool Available { get; init; }
+
+    public static IReadOnlyList<CatalogTemplate> From(IReadOnlyList<TemplateEntry> entries,
+        IReadOnlyDictionary<string, TemplateInfo?>? offers = null)
     {
         var groups = entries.ToLookup(e => e.Id, StringComparer.Ordinal);
         var result = new List<CatalogTemplate>();
-        foreach (var id in BuiltIn.Keys.Concat(groups.Select(g => g.Key)).Distinct(StringComparer.Ordinal))
+        foreach (var id in BuiltIn.Keys.Concat(offers?.Keys ?? []).Concat(groups.Select(g => g.Key)).Distinct(StringComparer.Ordinal))
         {
             var versions = groups[id].Select(e => e.Package).OfType<InstalledTemplate>()
                 .OrderByDescending(p => ToolVersion.TryParse(p.Manifest.Version, out var v) ? v : default).ToArray();
-            var info = versions.Length == 0 ? BuiltIn.GetValueOrDefault(id) : Describe(versions[0]);
-            if (info != null) result.Add(new(id, info, versions, groups[id].Any(e => e.Problem != null)));
+            var info = versions.Length == 0 ? offers?.GetValueOrDefault(id) ?? BuiltIn.GetValueOrDefault(id) : Describe(versions[0]);
+            if (info != null) result.Add(new(id, info, versions, groups[id].Any(e => e.Problem != null))
+                { Available = offers?.ContainsKey(id) == true });
         }
         return result;
+    }
+}
+
+// 공급처는 목록과 검증할 로컬 파일만 제공한다. 설치·제거와 프로젝트 연결은 LauncherSession이 담당한다.
+internal interface ITemplateSource
+{
+    IReadOnlyDictionary<string, TemplateInfo?> List();
+    Stream OpenScreenshot(string id, CatalogScreenshot shot);
+    Task<TemplateArchive> ResolveAsync(string id, CancellationToken token);
+}
+
+internal sealed record TemplateArchive(string Path, string Version, string Sha256, string Fingerprint);
+
+internal sealed class BundledTemplateSource(string root) : ITemplateSource
+{
+    private string Folder(string id)
+    {
+        if (!TemplateBinding.ValidId(id)) throw new InvalidDataException("템플릿 ID를 확인하세요.");
+        ContentUnit.RejectLink(root);
+        return ContentUnit.Resolve(root, id);
+    }
+
+    private static TemplateArchive Latest(string folder, string id)
+    {
+        var versions = new List<ToolVersion>();
+        foreach (var dir in Directory.EnumerateDirectories(folder))
+            if (ToolVersion.TryParseTag(Path.GetFileName(dir), out var value)) versions.Add(value);
+        foreach (var version in versions.OrderDescending())
+        {
+            string dir = ContentUnit.Resolve(folder, "v" + version);
+            string release = ContentUnit.Resolve(dir, "release.json");
+            string digest = ContentUnit.Resolve(dir, "ked-template.sha256");
+            if (!File.Exists(release) || !File.Exists(digest)) continue;
+            var manifest = ReleaseManifest.Parse(File.ReadAllText(release), id, version).Manifest;
+            if (manifest == null || !manifest.Packages.TryGetValue("win-x64", out var package) ||
+                package.Sha256 == null) continue;
+            string zip = ContentUnit.Resolve(dir, package.Asset);
+            string fingerprint = File.ReadAllText(digest).Trim().ToLowerInvariant();
+            if (File.Exists(zip) && TemplateBinding.Digest(fingerprint))
+                return new(zip, version.ToString(), package.Sha256, fingerprint);
+        }
+        throw new InvalidDataException("런처에 포함된 템플릿 패키지를 확인하세요.");
+    }
+
+    public IReadOnlyDictionary<string, TemplateInfo?> List()
+    {
+        var result = new Dictionary<string, TemplateInfo?>(StringComparer.Ordinal);
+        if (!Directory.Exists(root)) return result;
+        ContentUnit.RejectLink(root);
+        foreach (var path in Directory.EnumerateDirectories(root).Order(StringComparer.Ordinal))
+        {
+            string id = Path.GetFileName(path);
+            if (!TemplateBinding.ValidId(id)) continue;
+            try
+            {
+                string folder = Folder(id);
+                Latest(folder, id);
+                var file = ContentUnit.Resolve(folder, "catalog.json");
+                TemplateInfo? info = null;
+                if (File.Exists(file))
+                {
+                    info = JsonSerializer.Deserialize<TemplateInfo>(File.ReadAllText(file), PlayerTemplate.Json);
+                    info?.Check();
+                }
+                result.Add(id, info);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
+            {
+                // 한 패키지의 오류로 나머지 카탈로그를 숨기지 않는다.
+            }
+        }
+        return result;
+    }
+
+    public Stream OpenScreenshot(string id, CatalogScreenshot shot) =>
+        File.OpenRead(ContentUnit.Resolve(Folder(id), shot.Path));
+
+    public Task<TemplateArchive> ResolveAsync(string id, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        return Task.FromResult(Latest(Folder(id), id));
     }
 }

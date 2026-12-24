@@ -603,7 +603,7 @@ public sealed partial class MainWindow
         var view = DownloadedTemplates = new CardView("downloaded");
         var rows = new StackPanel();
         var browse = view.AddButton("템플릿 둘러보기", () => Navigate(Screen.Templates), ButtonKind.Link);
-        var header = ActionBar(view.AddLine("다운로드한 템플릿", 14, Look.Text, FontWeight.SemiBold), browse);
+        var header = ActionBar(view.AddLine("내 템플릿", 14, Look.Text, FontWeight.SemiBold), browse);
         header.Margin = new Thickness(14, 4, 0, 4);
         var catalog = CatalogTemplate.From(_session!.TemplateList(refresh: false));
         foreach (var item in catalog)
@@ -631,7 +631,7 @@ public sealed partial class MainWindow
         {
             var hint = view.AddLine(catalog.Any(t => t.NeedsRepair)
                 ? "사용 가능한 템플릿이 없습니다. 템플릿 탭에서 설치 상태를 확인하세요."
-                : "아직 다운로드한 템플릿이 없습니다. 템플릿 탭에서 ZIP이나 폴더를 가져오세요.", 13, Look.Soft);
+                : "아직 추가한 템플릿이 없습니다. 템플릿 탭에서 원하는 템플릿을 추가하세요.", 13, Look.Soft);
             hint.Margin = new Thickness(14, 6, 14, 16);
             rows.Children.Add(hint);
         }

@@ -5,18 +5,46 @@ namespace Kl.Core.Tests;
 
 public sealed partial class TemplateIntegrationTests
 {
+    [Fact]
+    public async Task ExtraBundleIsDiscoverableBeforeAddingAndAfterRemoving()
+    {
+        const string id = "ked-template-radio";
+        var root = Path.Combine(paths.Root, "template-feed", id);
+        var feed = Directory.CreateDirectory(Path.Combine(root, "v1.0.0")).FullName;
+        var json = JsonNode.Parse(File.ReadAllText(Manifest(classic)))!;
+        json["templateId"] = id;
+        json["catalog"] = JsonSerializer.SerializeToNode(ExampleCatalog, PlayerTemplate.Json);
+        File.WriteAllText(Manifest(classic), json.ToJsonString());
+        File.WriteAllText(Path.Combine(root, "catalog.json"), json["catalog"]!.ToJsonString());
+        string zip = Path.Combine(feed, $"{id}-v1.0.0.zip");
+        System.IO.Compression.ZipFile.CreateFromDirectory(classic, zip);
+        static string Digest(string file) => Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(file)));
+        File.WriteAllText(Path.Combine(feed, "release.json"), Fake.Manifest(id, "1.0.0", sha256: Digest(zip)));
+        File.WriteAllText(Path.Combine(feed, "ked-template.sha256"), Digest(Manifest(classic)));
+        var row = session.TemplateCatalog().Single(t => t.Id == id);
+        Assert.True(row.Available);
+        Assert.Equal("Radio", row.Info.Name);
+        Assert.Empty(session.TemplateList());
+        var result = await session.AddTemplateAsync(id, default);
+        Assert.Null(result.Problem);
+        Assert.Single(session.TemplateCatalog().Single(t => t.Id == id).Versions);
+        Assert.Null(session.RemoveTemplate(id, "1.0.0"));
+        Assert.True(session.TemplateCatalog().Single(t => t.Id == id).Available);
+        Assert.Empty(session.TemplateList());
+    }
+
     [Theory]
     [InlineData("zip")]
     [InlineData("fingerprint")]
     [InlineData("version")]
     [InlineData("id")]
     [InlineData("cancel")]
-    public async Task FailedCatalogDownloadDoesNotPublishTemplate(string failure)
+    public async Task InvalidBundleDoesNotPublishTemplate(string failure)
     {
         string id = CatalogTemplate.Classic;
         string version = failure == "version" ? "1.1.0" : "1.0.0";
         string source = failure == "id" ? cycle : classic;
-        string feed = temp.Sub($"{id}/v{version}");
+        string feed = Directory.CreateDirectory(Path.Combine(paths.Root, "template-feed", id, $"v{version}")).FullName;
         string zip = Path.Combine(feed, $"{id}-v{version}.zip");
         System.IO.Compression.ZipFile.CreateFromDirectory(source, zip);
         static string Hash(string path) => Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(path)));
@@ -24,7 +52,7 @@ public sealed partial class TemplateIntegrationTests
             sha256: failure == "zip" ? new string('0', 64) : Hash(zip)));
         File.WriteAllText(Path.Combine(feed, "ked-template.sha256"),
             failure == "fingerprint" ? new string('0', 64) : Hash(Manifest(source)));
-        var result = await session.DownloadTemplateAsync(id, null, new CancellationToken(failure == "cancel"));
+        var result = await session.AddTemplateAsync(id, new CancellationToken(failure == "cancel"));
         Assert.Null(result.Package);
         Assert.Contains(failure switch
         {

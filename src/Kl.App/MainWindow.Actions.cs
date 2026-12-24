@@ -226,7 +226,7 @@ public sealed partial class MainWindow
     private void CancelDownloads()
     {
         _stopUpdates = true;
-        foreach (var pending in _templateDownloads.Values.ToArray()) pending.Cancel();
+        foreach (var pending in _templateAdds.Values.ToArray()) pending.Cancel();
         foreach (Download download in _downloads.Values.ToList())
         {
             try

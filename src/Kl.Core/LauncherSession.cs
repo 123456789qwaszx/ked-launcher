@@ -47,7 +47,7 @@ public sealed partial class LauncherSession
         _locations = locations;
         _launcherVersion = launcherVersion;
         _templates = new TemplateStore(paths, launcherVersion);
-        _templateSource = source;
+        _templateSource = new BundledTemplateSource(Path.Combine(paths.Root, "template-feed"));
         _clock = clock ?? (() => DateTimeOffset.Now);
         _catalog = new ReleaseCatalog(source, paths, clock);
         _installed = new InstalledTools(paths);

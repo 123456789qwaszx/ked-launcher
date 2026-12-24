@@ -30,7 +30,7 @@ public sealed partial class ProjectWindowTests
                 Assert.DoesNotContain("도구", window.Nav.Buttons);
                 window.Nav.Click("템플릿");
                 Assert.Equal(Screen.Templates, window.Screen);
-                Assert.Contains("템플릿 가져오기…", window.TemplateHead.Buttons);
+                Assert.DoesNotContain("템플릿 가져오기…", window.TemplateHead.Buttons);
                 window.Navigate(Screen.Projects);
                 Assert.Equal(dest, window.ProjectDetails.Tool);
                 Assert.True(window.OnKey(Key.Down, KeyModifiers.None));

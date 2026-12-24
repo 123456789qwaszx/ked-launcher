@@ -5,56 +5,35 @@ public sealed record TemplateEntry(string Id, string Version, InstalledTemplate?
 public sealed partial class LauncherSession
 {
     private readonly TemplateStore _templates;
-    private readonly IReleaseSource _templateSource;
+    private readonly ITemplateSource _templateSource;
 
-    public async Task<(InstalledTemplate? Package, string? Problem)> DownloadTemplateAsync(
-        string id, IProgress<DownloadProgress>? progress, CancellationToken token)
+    public IReadOnlyList<CatalogTemplate> TemplateCatalog()
     {
-        if (id is not (CatalogTemplate.Classic or CatalogTemplate.Cycle))
-            return (null, "공식 카탈로그에 없는 템플릿입니다.");
+        var entries = TemplateList(refresh: false);
+        try { return CatalogTemplate.From(entries, _templateSource.List()); }
+        catch (Exception e) when (CastingError(e)) { return CatalogTemplate.From(entries); }
+    }
+
+    public Stream OpenCatalogScreenshot(string id, CatalogScreenshot shot)
+    {
+        if (shot.Path.Split('/') is not ["screenshots", _]) throw new InvalidDataException("스크린샷 경로를 확인하세요.");
+        return _templateSource.OpenScreenshot(id, shot);
+    }
+
+    public async Task<(InstalledTemplate? Package, string? Problem)> AddTemplateAsync(string id, CancellationToken token)
+    {
         if (WriteProblem != null) return (null, WriteProblem);
-        string? zip = null;
         try
         {
-            token.ThrowIfCancellationRequested();
-            var source = _templateSource;
-            var local = Path.Combine(_paths.Root, "template-feed");
-            if (source is GitHubReleaseSource && Directory.Exists(Path.Combine(local, id)))
-                source = new FolderReleaseSource(local);
-            var listing = await source.ListAsync(id, null, token).ConfigureAwait(false);
-            if (listing.Status == ListingStatus.RateLimited) return (null, "다운로드 요청이 많습니다. 잠시 후 다시 시도하세요.");
-            if (listing.Status == ListingStatus.Offline) return (null, "배포 서버에 연결할 수 없습니다. 네트워크를 확인하세요.");
-            var entry = listing.Entries.FirstOrDefault(e => e.Assets.ContainsKey("ked-template.sha256"));
-            if (entry == null) return (null, "다운로드할 배포본을 찾을 수 없습니다. ZIP이나 폴더가 있으면 가져올 수 있습니다.");
-            var json = await source.ReadTextAsync(entry.ManifestLocation, token).ConfigureAwait(false);
-            var manifest = ReleaseManifest.Parse(json, id, entry.Version).Manifest;
-            if (manifest == null || !manifest.Packages.TryGetValue("win-x64", out var package) ||
-                package.Sha256 == null || !entry.Assets.TryGetValue(package.Asset, out var url))
-                return (null, "Windows용 템플릿 배포 정보를 확인할 수 없습니다.");
-            var fingerprint = (await source.ReadTextAsync(entry.Assets["ked-template.sha256"], token)
-                .ConfigureAwait(false)).Trim().ToLowerInvariant();
-            if (!TemplateBinding.Digest(fingerprint)) return (null, "템플릿 지문 형식이 올바르지 않습니다.");
-            zip = Path.Combine(Path.GetTempPath(), $"ked-{Guid.NewGuid():N}.zip");
-            await source.DownloadAsync(url, zip, progress, token).ConfigureAwait(false);
-            if (await ToolInstaller.HashAsync(zip, token).ConfigureAwait(false) != package.Sha256)
-                return (null, "다운로드한 ZIP이 배포 정보와 다릅니다. 다시 시도하세요.");
-            var installed = _templates.Install(zip, fingerprint, token, id, entry.Version.ToString());
-            _firstWarning = null;
-            lock (_listGate) _displayList = null;
-            return (installed, null);
+            var archive = await _templateSource.ResolveAsync(id, token).ConfigureAwait(false);
+            if (await ToolInstaller.HashAsync(archive.Path, token).ConfigureAwait(false) != archive.Sha256)
+                return (null, "동봉된 ZIP이 배포 정보와 다릅니다.");
+            return InstallTemplate(archive.Path, archive.Fingerprint, token, id, archive.Version);
         }
-        catch (OperationCanceledException) { return (null, "다운로드를 취소했습니다."); }
+        catch (OperationCanceledException) { return (null, "추가를 취소했습니다."); }
         catch (Exception e) when (CastingError(e) || e is ReleaseSourceException or FormatException)
         {
-            return (null, "템플릿 다운로드 실패 · " + e.Message);
-        }
-        finally
-        {
-            if (zip != null)
-            {
-                try { File.Delete(zip); }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-            }
+            return (null, "템플릿 추가 실패 · " + e.Message);
         }
     }
 
@@ -71,11 +50,11 @@ public sealed partial class LauncherSession
 
     // 공식 배포와 동봉본은 호출자가 따로 받은 manifest 지문을 반드시 대조한다.
     public (InstalledTemplate? Package, string? Problem) InstallTemplate(string source, string? expectedFingerprint = null,
-        CancellationToken cancellation = default, string? expectedId = null)
+        CancellationToken cancellation = default, string? expectedId = null, string? expectedVersion = null)
     {
         try
         {
-            var game = _templates.Install(source, expectedFingerprint, cancellation, expectedId);
+            var game = _templates.Install(source, expectedFingerprint, cancellation, expectedId, expectedVersion);
             _firstWarning = null;
             lock (_listGate) _displayList = null;
             return (game, null);

@@ -11,14 +11,14 @@ namespace Kl.App.Tests;
 public sealed partial class ProjectWindowTests
 {
     [Fact]
-    public void CatalogDownloadsOnlyTheExpandedTemplateAndRefreshesProjectPicker()
+    public void BundledTemplateCanBeRemovedAndAddedAgainWithoutLosingTheProject()
     {
         using Bench bench = new();
         using TempFolder temp = new();
         var session = bench.Open(new(0, 9, 1));
         var folder = TemplateFixture.Package(temp, "classic");
         var id = CatalogTemplate.Classic;
-        var feed = Directory.CreateDirectory(Path.Combine(bench.Source, id, "v1.0.0")).FullName;
+        var feed = Directory.CreateDirectory(Path.Combine(bench.Paths.Root, "template-feed", id, "v1.0.0")).FullName;
         var zip = Path.Combine(feed, id + "-v1.0.0.zip");
         System.IO.Compression.ZipFile.CreateFromDirectory(folder, zip);
         static string Hash(string file) => Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(file)));
@@ -34,21 +34,36 @@ public sealed partial class ProjectWindowTests
                 w.Nav.Click("템플릿");
                 Assert.DoesNotContain("다운로드", w.TemplateHead.Buttons);
                 w.TemplateRows[1].Open();
-                w.TemplateHead.Click("다운로드");
-                void WaitForDownload()
+                Assert.Contains("준비 중", w.TemplateHead.Lines);
+                Assert.DoesNotContain("추가", w.TemplateHead.Buttons);
+                void Add()
                 {
-                    for (int i = 0; i < 150 && w.TemplateHead.Buttons.Contains("다운로드 취소"); i++)
+                    w.TemplateHead.Click("추가");
+                    for (int i = 0; i < 150 && w.TemplateHead.Buttons.Contains("추가 취소"); i++)
                         HeadlessUi.Pump(Task.Delay(20));
-                    Assert.DoesNotContain("다운로드 취소", w.TemplateHead.Buttons);
+                    Assert.Contains("추가됨", w.TemplateHead.Lines);
                 }
-                WaitForDownload();
-                Assert.Contains("배포본", w.StatusText);
                 Assert.Empty(session.TemplateList());
                 w.TemplateRows[0].Open();
-                Assert.DoesNotContain("배포본", string.Join(" ", w.TemplateHead.Lines));
-                w.TemplateHead.Click("다운로드");
-                WaitForDownload();
-                Assert.Contains("추가됨", w.TemplateHead.Lines);
+                if (RenderShots.Enabled)
+                {
+                    HeadlessUi.Pump(Task.Delay(100));
+                    RenderShots.Save(w, "catalog-bundled");
+                }
+                Add();
+                var package = Assert.Single(session.TemplateList()).Package!;
+                var project = session.CreateTemplateProject(package, bench.Work, "원본 유지").Project!;
+                w.TemplateHead.Click("제거");
+                w.TemplateHead.Click("취소");
+                Assert.Single(session.TemplateList());
+                w.TemplateHead.Click("제거");
+                w.TemplateHead.Click("제거 확인");
+                Assert.Empty(session.TemplateList());
+                Assert.True(File.Exists(zip));
+                Assert.True(File.Exists(Path.Combine(project.Folder, "ked-project.json")));
+                Add();
+                Assert.Equal(package.Fingerprint, Assert.Single(session.TemplateList()).Package!.Fingerprint);
+                Assert.Null(session.SelectedPlayer(project).Problem);
                 Assert.DoesNotContain("다운로드", w.TemplateHead.Buttons);
                 Assert.Empty(w.OwnedWindows);
                 Assert.Empty(bench.Starter.Started);
@@ -89,13 +104,13 @@ public sealed partial class ProjectWindowTests
                 Capture("catalog");
                 row.Open();
                 Assert.Equal(2, w.TemplateRows.Count);
-                Assert.Contains("다운로드", w.TemplateHead.Buttons);
+                Assert.Contains("준비 중", w.TemplateHead.Lines);
                 w.TemplateRows[0].Open();
                 Assert.DoesNotContain("다운로드", w.TemplateHead.Buttons);
                 w.TemplateRows[0].Open();
                 Assert.DoesNotContain("이 템플릿으로 만들기…", w.TemplateHead.Buttons);
                 Assert.DoesNotContain("체험하기", w.TemplateHead.Buttons);
-                Assert.Contains("템플릿 가져오기…", w.TemplateHead.Buttons);
+                Assert.DoesNotContain("템플릿 가져오기…", w.TemplateHead.Buttons);
                 Capture("catalog-detail");
                 if (RenderShots.Enabled)
                 {
