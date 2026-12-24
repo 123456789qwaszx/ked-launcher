@@ -11,11 +11,15 @@ public sealed partial class LauncherSession
     public bool Saving { get; private set; }
     private CancellationTokenSource? _writerStop;
 
-    public void StopWorkspaceSave() => _writerStop?.Cancel();
+    public void StopWorkspaceSave()
+    {
+        _writerStop?.Cancel();
+        _stagerStop?.Cancel();
+    }
 
     private void ListenForSave(string key, EditorWindow editor, StorySync sync)
     {
-        StopWorkspaceSave();
+        _writerStop?.Cancel();
         var stop = _writerStop = new();
         var context = SynchronizationContext.Current;
         var port = new WorkspaceWire(key + "-save","save",editor.Path);

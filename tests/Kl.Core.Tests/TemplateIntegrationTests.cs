@@ -518,6 +518,31 @@ public sealed partial class TemplateIntegrationTests : IDisposable
         Assert.Contains("바뀌었습니다", await session.LocateStage(current));
         Assert.Contains("연출 열기 요청", await session.LocateStage(session.CurrentReading(true)!));
         Assert.Equal(new[] { "--line", "open" }, starter.Arguments.Last().Skip(1));
+        session.ObservePlayer(true);
+        var wire = new Ked.Workspace.WorkspaceWire(starter.EditorSession!, ToolsFile.StagerRole, starter.Arguments.Last()[0]);
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var received = new List<(string, string?, long)>();
+        var server = wire.Serve(["hello", "locate", "follow"], call =>
+        {
+            received.Add((call.Command, call.Value, call.Revision));
+            return Task.FromResult("completed");
+        }, stop.Token);
+        try
+        {
+            session.FollowPlayer = false;
+            Assert.Null(await session.FollowPlayerLine());
+            Assert.Empty(received);
+            session.FollowPlayer = true;
+            Assert.Null(await session.FollowPlayerLine());
+            Assert.Null(await session.FollowPlayerLine());
+            Assert.Equal(("follow", "open", 3L), Assert.Single(received));
+            Assert.Contains("연출 이동 확인", await session.LocateStage(session.CurrentReading(true)!));
+            Assert.Equal(("locate", "open", 3L), received.Last());
+            await Send(preview with { Revision = 4, Request = request });
+            Assert.Null(await session.FollowPlayerLine());
+            Assert.Equal(("follow", "open", 4L), received.Last());
+        }
+        finally { stop.Cancel(); await server; }
         var review = session.CheckDistribution(root, "classic", false).Review!;
         var exported = session.ExportDistribution(review, temp.Root, "원고 변경본");
         Assert.Null(exported.Problem);
@@ -526,8 +551,19 @@ public sealed partial class TemplateIntegrationTests : IDisposable
         Assert.Contains("저장한 대사", await reader.ReadToEndAsync(token));
         await Send(preview with { Design = displayed });
         Assert.Null(session.DialogueStatus(editor));
-        await Send(preview with { Revision = 3, Request = request, Design = displayed });
+        await Send(preview with { Revision = 4, Request = request, Design = displayed });
         Assert.Equal(displayed, session.DialogueStatus(editor));
+        var stage = new Ked.Workspace.WorkspaceWire(starter.EditorSession! + "-play", "stagePreview", starter.Arguments.Last()[0]);
+        Assert.Equal("failed", (await stage.Send(stage.Create("preview", "missing", 1)))?.Result);
+        Assert.Equal("sent", (await stage.Send(stage.Create("preview", "open", 2)))?.Result);
+        Assert.Equal("rejected", (await stage.Send(stage.Create("preview", "open", 2)))?.Result);
+        using var fromStage = JsonDocument.Parse(File.ReadAllBytes(file));
+        string? next = fromStage.RootElement.GetProperty("studioRequest").GetString();
+        Assert.NotEqual(request, next);
+        Assert.Equal("line:open", fromStage.RootElement.GetProperty("previewLine").GetString());
+        await Send(preview with { Revision = 5, Request = next });
+        Assert.Equal("open", session.CurrentReading(true)!.Line);
+        session.StopWorkspaceSave();
         starter.ExitsAtOnce = true;
         Assert.Equal(GameState.Unknown, session.InspectGame(root));
         Assert.Null(session.DialogueStatus(editor));

@@ -59,16 +59,20 @@ public sealed partial class LauncherSession
     {
         if (!force && _checkedSource is { } cache && cache.Request == request.Id &&
             cache.Revision == report.Revision && Environment.TickCount64 - cache.At < 1000) return cache.Valid;
-        bool valid = false;
+        bool valid = SourceMatches(project, request, report);
+        _checkedSource = (request.Id, report.Revision, Environment.TickCount64, valid);
+        return valid;
+    }
+
+    private static bool SourceMatches(ProjectView project, ReadingRequest request, DisplayReport report)
+    {
         try
         {
             StorySync.CheckCurrent(project.Folder, request.Story!);
-            valid = request.Source != null && request.Source == SourceVersion(project.Folder, request.Story!) &&
+            return request.Source != null && request.Source == SourceVersion(project.Folder, request.Story!) &&
                     DistributionStory.HasUniqueLine(project, request.Story!, report.Line![5..]);
         }
-        catch (Exception e) when (ContentError(e)) { }
-        _checkedSource = (request.Id, report.Revision, Environment.TickCount64, valid);
-        return valid;
+        catch (Exception e) when (ContentError(e)) { return false; }
     }
 
     // 표시 갱신은 메모리만 읽는다. 파일과 줄은 명령 실행 때 다시 검증한다.

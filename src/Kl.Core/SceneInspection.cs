@@ -80,6 +80,8 @@ public sealed partial class LauncherSession
         string reply = await ContactEditor(role, "locate", reading);
         if (!Verified(reading)) return "대사 위치가 바뀌었습니다. 다시 확인하세요.";
         if (reply == "completed") return "연출 이동 확인 · " + reading.Line;
+        if (reply == "preparing") return "연출 창에서 프로젝트를 확인하고 ‘연출 시작’을 누르세요.";
+        if (reply == "busy") return "연출 창에서 입력이나 실시간 미리보기를 마치고 다시 시도하세요.";
         if (reply == "unsupported")
         {
             OwnedEditor(role)?.ShowWindow();

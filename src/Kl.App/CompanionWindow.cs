@@ -136,7 +136,13 @@ internal sealed partial class CompanionWindow : Window
             PositionBar(true);
             _timer.Start();
         };
-        _timer.Tick += (_, _) => { Refresh(); WatchWindows(); };
+        _timer.Tick += async (_, _) =>
+        {
+            Refresh();
+            WatchWindows();
+            if (!_locating && _state == GameState.Running && await _session.FollowPlayerLine() is { } message && IsVisible)
+                Note(message);
+        };
         Closed += (_, _) => { _timer.Stop(); _session.ObservePlayer(false); _manager?.Close(); };
     }
 
@@ -238,7 +244,10 @@ internal sealed partial class CompanionWindow : Window
         var project = plan.Project;
         var state = project == null ? GameState.Closed : _session.InspectGame(project.Folder);
         var location = _session.PositionLabel(state);
-        _position.Text = location.Label;
+        var story = project == null ? null : _session.WorkspaceStory(project.Folder);
+        var context = story == null ? project?.Name : $"{project!.Name} / {story}";
+        _position.Text = context == null ? location.Label : $"{context} · {location.Label}";
+        ToolTip.SetTip(_position, project?.Folder);
         _position.Foreground = location.Available ? Look.OkText : Look.Soft;
         _position.IsVisible = state != GameState.Closed;
         if (_locate.IsEnabled != (location.Available && !_locating))
@@ -285,6 +294,7 @@ internal sealed partial class CompanionWindow : Window
             {
                 "completed" => "스토리에서 열림 · " + reading.Line,
                 "stale" => "게임 위치가 바뀌었습니다. 현재 대사를 다시 확인하세요.",
+                "busy" => "스토리에서 입력을 마치고 저장한 뒤 다시 시도하세요.",
                 "rejected" => "스토리의 입력과 대사 ID를 확인하세요.",
                 _ => "위치 이동 미확인 · 스토리에서 직접 확인하세요."
             });
@@ -332,6 +342,7 @@ internal sealed partial class CompanionWindow : Window
         Note(reply switch
         {
             "completed" => "연결됨 · " + bench.Project.Name,
+            "preparing" => "연출 창에서 프로젝트를 확인하고 ‘연출 시작’을 누르세요.",
             "closed" => "도구 종료 · 설치와 버전을 확인하세요.",
             "rejected" => "편집 중인 작품을 확인하세요.",
             _ => "연결 미확인 · 독립 창은 Alt+Tab으로 전환하세요."

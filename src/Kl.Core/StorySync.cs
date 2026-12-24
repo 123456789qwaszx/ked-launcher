@@ -15,6 +15,8 @@ public sealed class StorySync
     private string Receipt => $"{Manuscript}/.ked-sync.json";
     private string Ledger => $"{Manuscript}/staging/.composed.json";
     private string _version;
+    private string _writerVersion;
+    private string? _lastLedger;
     private string _opened;
     private (string Code, string Snapshot, string Id, string Text, string[] Names)? _offer;
 
@@ -26,6 +28,8 @@ public sealed class StorySync
         _story = story;
         var snapshot = Snapshot(root);
         _version = Digest(snapshot, sourceOnly: true);
+        _writerVersion = WriterVersion(snapshot);
+        _lastLedger = snapshot.GetValueOrDefault(Ledger);
         _opened = Digest(snapshot);
     }
 
@@ -58,6 +62,23 @@ public sealed class StorySync
             !(sourceOnly && f.Key.StartsWith(Game + "/", StringComparison.Ordinal) && f.Key.EndsWith(".yarn")))));
 
     public bool Changed => _opened != Digest(Snapshot(_root));
+
+    // 연출 창에서 합성한 뒤에도 열린 Director의 원고가 유효한지 판별한다.
+    // 원고, 내보낸 대사, 분기, 연출 보관소와 파일 목록은 처음 연 그대로여야 한다.
+    private string WriterVersion(SortedDictionary<string, string> files)
+    {
+        string stage = Manuscript + "/staging/";
+        bool Output(string path) => path.EndsWith(".yarn", StringComparison.Ordinal) &&
+            !path.EndsWith(".retired.yarn", StringComparison.Ordinal) &&
+            path.StartsWith(Game + "/", StringComparison.Ordinal);
+        // 첫 연출은 기존 게임 대본과 같은 이름의 staging 파일을 만든다.
+        // 짝이 없는 파일, 보관소, 설정은 여전히 변경으로 취급한다.
+        bool Paired(string path) => path.StartsWith(stage, StringComparison.Ordinal) &&
+            Output(Game + "/" + path[stage.Length..]) && files.ContainsKey(Game + "/" + path[stage.Length..]);
+        return CastingFile.Hash(JsonSerializer.SerializeToUtf8Bytes(files
+            .Where(p => p.Key != Receipt && p.Key != Ledger && !Paired(p.Key))
+            .Select(p => new { p.Key, Hash = Output(p.Key) ? null : p.Value })));
+    }
 
     // 원본과 일치하는 임시 사본에서 이름만 변경한 직후에 호출한다.
     internal static void RenameCopy(string root, string story)
@@ -105,7 +126,15 @@ public sealed class StorySync
     {
         var before = Snapshot(_root);
         if (Digest(before, sourceOnly: true) != _version)
-            throw new InvalidDataException("외부에서 원고 또는 연출이 바뀌었습니다. 입력을 보관하고 원본을 다시 여세요.");
+        {
+            // 명시적 저장에서만 최신 연출을 사본에 들인다. 게임 실행·배포는 새 합성까지 계속 보류한다.
+            if (!before.TryGetValue(Ledger, out var ledger) || ledger == _lastLedger || WriterVersion(before) != _writerVersion)
+                throw new InvalidDataException("외부에서 원고 또는 연출이 바뀌었습니다. 입력을 보관하고 원본을 다시 여세요.");
+            CheckLedger(_root, _story, PathOf(_root, Ledger));
+            foreach (string file in before.Keys.Where(k => k.StartsWith(Game + "/", StringComparison.Ordinal) && k.EndsWith(".yarn")))
+                if (!before.ContainsKey($"{Manuscript}/staging/{file[(Game.Length + 1)..]}"))
+                    throw new InvalidDataException("연출 파일이 없습니다. 원본과 합성 기록을 확인하세요.");
+        }
         using var batch = new CastingBatch(_root);
         string copy = Path.Combine(batch.Root, "copy");
         foreach (var file in before.Keys)
@@ -179,6 +208,8 @@ public sealed class StorySync
         batch.Add(PathOf(copy, Receipt), PathOf(_root, Receipt), before.GetValueOrDefault(Receipt));
         batch.Commit();
         _version = Digest(after, sourceOnly: true);
+        _writerVersion = WriterVersion(after);
+        _lastLedger = after.GetValueOrDefault(Ledger);
         _opened = Digest(after);
         return new(true, $"{id} · 저장·합성 완료" +
             (backup == null ? "" : $" · 원본 백업 {backup}") +

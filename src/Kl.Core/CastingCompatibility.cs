@@ -75,7 +75,7 @@ internal sealed class CastingPages
             List<string> found = [];
             foreach (string row in File.ReadLines(file))
             {
-                string line = row.TrimStart();
+                string line = DistributionStory.DialogueText(row);
                 if (line.StartsWith("title: ", StringComparison.Ordinal))
                 {
                     _nodes.TryGetValue(line[7..].Trim(), out expected);

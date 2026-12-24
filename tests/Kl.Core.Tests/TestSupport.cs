@@ -203,6 +203,12 @@ internal sealed class FakeStarter : IProcessStarter
 
     /// <summary>켤 때 넘긴 인자 — <see cref="Started"/>와 같은 차례.</summary>
     public List<IReadOnlyList<string>> Arguments { get; } = [];
+    public string? EditorSession { get; private set; }
+    public StartResult StartEditor(string file, string directory, IReadOnlyList<string> arguments, string session)
+    {
+        EditorSession = session;
+        return Start(file, directory, arguments);
+    }
 
     public List<string> Opened { get; } = [];
 

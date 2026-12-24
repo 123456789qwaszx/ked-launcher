@@ -161,6 +161,10 @@ internal sealed class DistributionStory(string root, string story)
         Episodes += graph.Count;
     }
 
+    // Director는 빈 대사도 연출할 수 있게 본문으로 U+00A0을 내보낸다.
+    // 들여쓰기만 제거해야 실제 본문과 본문 없이 적힌 태그를 구분할 수 있다.
+    internal static string DialogueText(string raw) => raw.TrimStart(' ', '\t').TrimEnd();
+
     private static string? LineId(string line)
     {
         int tag = line.LastIndexOf(" #line:", StringComparison.Ordinal);
@@ -176,7 +180,7 @@ internal sealed class DistributionStory(string root, string story)
             if (!file.EndsWith(".yarn", StringComparison.OrdinalIgnoreCase)) continue;
             foreach (var raw in File.ReadLines(ContentUnit.Resolve(root, file)))
             {
-                var line = raw.Trim();
+                var line = DialogueText(raw);
                 if (line.StartsWith("//", StringComparison.Ordinal) || line.StartsWith("<<", StringComparison.Ordinal) ||
                     line.StartsWith("->", StringComparison.Ordinal) || line.Contains("#caption", StringComparison.Ordinal) ||
                     LineId(line) is not { Length: > 0 and <= 507 } id || id.Any(char.IsWhiteSpace)) continue;
@@ -197,7 +201,7 @@ internal sealed class DistributionStory(string root, string story)
             if (!file.EndsWith(".yarn", StringComparison.OrdinalIgnoreCase)) continue;
             foreach (var raw in File.ReadLines(ContentUnit.Resolve(project.Folder, file)))
             {
-                var line = raw.Trim();
+                var line = DialogueText(raw);
                 if (line.StartsWith("//", StringComparison.Ordinal) || LineId(line) != id) continue;
                 if (found || !file.StartsWith($"game/story/{story}/", StringComparison.Ordinal)) return false;
                 found = true;
@@ -223,7 +227,7 @@ internal sealed class DistributionStory(string root, string story)
                 inNode = true;
             }
             if (line == "===") inNode = false;
-            if (LineId(line) is { } id && !_lines.Add(id))
+            if (LineId(DialogueText(raw)) is { } id && !_lines.Add(id))
                 throw new InvalidDataException($"대사 ID가 중복됩니다 · {id}");
             if (!line.StartsWith("<<", StringComparison.Ordinal) || line.IndexOf(">>", StringComparison.Ordinal) is not > 2) continue;
             var args = line[2..line.IndexOf(">>", StringComparison.Ordinal)].Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);

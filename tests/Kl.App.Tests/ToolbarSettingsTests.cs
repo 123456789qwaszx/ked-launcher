@@ -43,6 +43,9 @@ public sealed partial class ProjectWindowTests
                 var reset = SettingAction(dialog, "배치 초기화");
                 Assert.True(reset.IsEnabled);
                 var pin = controls.OfType<CheckBox>().Single(c => Equals(c.Content, "항상 위에 고정"));
+                var follow = controls.OfType<CheckBox>().Single(c => Equals(c.Content, "플레이어의 현재 줄 따라가기"));
+                Assert.True(follow.IsChecked);
+                follow.IsChecked = false;
                 RenderShots.Save(dialog, "settings");
                 reset.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 Assert.True(dialog.IsVisible);
@@ -56,7 +59,9 @@ public sealed partial class ProjectWindowTests
                 Dispatcher.UIThread.RunJobs();
                 var again = Assert.IsType<Window>(bar.SettingsWindow);
                 Assert.True(SettingAction(again, "가로로 전환").IsVisible);
-                Assert.True(again.GetVisualDescendants().OfType<CheckBox>().Single().IsChecked);
+                var boxes = again.GetVisualDescendants().OfType<CheckBox>().ToArray();
+                Assert.True(boxes.Single(c => Equals(c.Content, "항상 위에 고정")).IsChecked);
+                Assert.False(boxes.Single(c => Equals(c.Content, "플레이어의 현재 줄 따라가기")).IsChecked);
                 again.Close();
                 Assert.Empty(bench.Starter.Started);
             }

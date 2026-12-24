@@ -63,6 +63,10 @@ internal sealed partial class CompanionWindow
         tools.Children.Add(ActionButton("단축키…", () => Leave(EditKeys)));
         tools.Children.Add(always);
         body.Children.Add(tools);
+        var follow = new CheckBox { Content = "플레이어의 현재 줄 따라가기", IsChecked = _session.FollowPlayer };
+        ToolTip.SetTip(follow, "이 런처에서 연 스토리와 연출 창만 따라갑니다. 입력 중이거나 활성화된 창은 건너뜁니다.");
+        follow.IsCheckedChanged += (_, _) => _session.FollowPlayer = follow.IsChecked == true;
+        body.Children.Add(follow);
         body.Children.Add(ActionButton("도구 관리…", () => Leave(() =>
         {
             Manage();

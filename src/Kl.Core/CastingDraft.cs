@@ -14,8 +14,8 @@ internal static class CastingDraft
         int conditions = 0;
         foreach (string raw in dialogue.ReplaceLineEndings("\n").Split('\n'))
         {
-            string line = raw.TrimStart();
-            string indent = raw[..(raw.Length - line.Length)];
+            string line = DistributionStory.DialogueText(raw);
+            string indent = raw[..(raw.Length - raw.TrimStart(' ', '\t').Length)];
             void Command(string command) => output.Append(indent).Append("<<at start ").Append(command).Append(">>\n");
 
             if (line == "---")
