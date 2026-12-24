@@ -40,7 +40,6 @@ internal enum Screen
 public sealed partial class MainWindow : Window
 {
     private readonly LauncherSession? _session;
-    private readonly bool _companion;
     private readonly bool _refreshOnOpen;
     private readonly Border _body = new();
     private readonly TextBlock _context = Look.Label("", Look.Caption, Look.Dim);
@@ -69,12 +68,11 @@ public sealed partial class MainWindow : Window
     {
     }
 
-    internal MainWindow(LauncherSession? session, string? startProblem, bool refreshOnOpen, bool companion = false, bool launcher = false)
+    internal MainWindow(LauncherSession? session, string? startProblem, bool refreshOnOpen, bool launcher = false)
     {
         _session = session;
         _launcher = launcher;
-        _companion = companion || launcher;
-        if (!companion) session?.BeginStartup(manage: true);
+        session?.BeginStartup(manage: true);
         _refreshOnOpen = refreshOnOpen && startProblem == null;
 
         Title = "KED 런처";
@@ -88,11 +86,7 @@ public sealed partial class MainWindow : Window
         _narrow = Width < NarrowWidth;
 
         _screen = session?.Project()?.Project is not null ? Screen.Workbench : Screen.Projects;
-#if K05_MODULES
-        if (launcher) _screen = Screen.Projects;
-#else
-        if (_companion) _screen = Screen.Projects;
-#endif
+        if (_launcher) _screen = Screen.Projects;
         Content = BuildShell();
         Closing += (_, e) =>
         {
@@ -250,7 +244,7 @@ public sealed partial class MainWindow : Window
         shell.Children.Add(nav);
 #if K05_MODULES
         if (_session != null) shell.Children.Add(ProjectBar());
-        if (!_companion) BuildReadingBar(shell);
+        if (!_launcher) BuildReadingBar(shell);
 #endif
         shell.Children.Add(_body);
         return shell;
@@ -379,7 +373,7 @@ public sealed partial class MainWindow : Window
 
 #if K05_MODULES
         RefreshProjectBar();
-        if (!_companion) RefreshReading();
+        if (!_launcher) RefreshReading();
 #endif
         _signature = Signature();
         PaintNav();
@@ -460,7 +454,7 @@ public sealed partial class MainWindow : Window
     {
         if (_refreshOnOpen)
         {
-            await RefreshAsync(quiet: _companion);
+            await RefreshAsync(quiet: _launcher);
         }
     }
 

@@ -176,22 +176,20 @@ public sealed partial class ProjectWindowTests
         bench.Starter.CloseRequested = () => { count++; bench.Starter.ExitsAtOnce = true; return true; };
         HeadlessUi.Run(() =>
         {
-            session.Workspace = true;
             session.EnterGame();
-            var manager = new MainWindow(session,null,false,companion:true);
+            var manager = new MainWindow(session,null,false,launcher:true) { WorkbenchExe = Path.Combine(bench.Work,"missing.exe") };
             manager.Show();
             try
             {
 
-
                 manager.Navigate(Screen.Projects);
                 manager.OnKey(Key.Down, KeyModifiers.None);
-                manager.ProjectDetails.Click("이 프로젝트 열기");
+                manager.ProjectDetails.Click("작업 공간 열기");
                 Assert.Single(manager.OwnedWindows).Close(false);
                 Dispatcher.UIThread.RunJobs();
                 Assert.Equal(0, count);
                 Assert.Equal(project.Folder, session.Project()!.Project!.Folder);
-                manager.ProjectDetails.Click("이 프로젝트 열기");
+                manager.ProjectDetails.Click("작업 공간 열기");
                 Assert.Single(manager.OwnedWindows).Close(true);
                 WaitFor(() => session.Project()?.Project?.Folder == next.Folder);
                 Assert.Equal(1, count);

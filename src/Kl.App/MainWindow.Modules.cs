@@ -157,7 +157,7 @@ public sealed partial class MainWindow
 
     private bool ShowModule()
     {
-        if (_companion)
+        if (_launcher)
         {
             foreach (var name in new[] { "리소스", "스토리", "연출" }) _navButtons[name].IsEnabled = false;
             if (_screen is Screen.ModuleDirector or Screen.ModuleTools or Screen.ModuleAssets) _screen = Screen.Workbench;

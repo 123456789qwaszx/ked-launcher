@@ -29,7 +29,7 @@ public sealed partial class MainWindow
     private void BuildReadingBar(DockPanel shell)
     {
         if (_session == null) return;
-        if (!_companion) _session.ObservePlayer(true);
+        if (!_launcher) _session.ObservePlayer(true);
         _openReading = ModuleButton("스토리 열기", _ => OpenReading());
         _tryText = ModuleButton("문구 시험", _ =>
         {
@@ -64,7 +64,7 @@ public sealed partial class MainWindow
         var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
         timer.Tick += (_, _) => RefreshReading();
         Opened += (_, _) => timer.Start();
-        Closed += (_, _) => { timer.Stop(); if (!_companion) _session.ObservePlayer(false); };
+        Closed += (_, _) => { timer.Stop(); if (!_launcher) _session.ObservePlayer(false); };
     }
 
     private void EndTrial()

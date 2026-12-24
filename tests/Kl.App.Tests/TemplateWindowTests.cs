@@ -23,7 +23,7 @@ public sealed partial class ProjectWindowTests
             new FolderReleaseSource(bench.Source), bench.Starter, new(0, 8, 2));
         HeadlessUi.Run(() =>
         {
-            var manager = new MainWindow(session,null,false,companion:true);
+            var manager = new MainWindow(session,null,false,launcher:false);
             manager.Show();
             try
             {
@@ -105,7 +105,7 @@ public sealed partial class ProjectWindowTests
         Assert.Null(session.InstallTemplate(TemplateFixture.Package(temp, "cycle")).Problem);
         HeadlessUi.Run(() =>
         {
-            var manager = new MainWindow(session,null,false,companion:true);
+            var manager = new MainWindow(session,null,false,launcher:true);
             manager.Show();
             try
             {
@@ -147,7 +147,7 @@ public sealed partial class ProjectWindowTests
         Assert.Null(session.RemoveTemplate(pin.TemplateId, pin.Version));
         HeadlessUi.Run(() =>
         {
-            var manager = new MainWindow(session,null,false,companion:true);
+            var manager = new MainWindow(session,null,false,launcher:true);
             manager.Show();
             try
             {
@@ -167,13 +167,13 @@ public sealed partial class ProjectWindowTests
                 Assert.Equal(pin, session.SelectedPlayer(project).Binding);
                 Assert.Null(session.SelectedPlayer(project).Problem);
                 ClickTemplate(dialog, "닫기");
-                manager.ProjectDetails.Click("작업 공간 열기");
+                manager.ProjectDetails.Click("프로젝트 도구");
                 Assert.True(manager.WorkbenchHead.IsEnabled("게임 열기"));
                 Assert.False(manager.ToolRow.IsEnabled("미리보기"));
                 Assert.False(Assert.Single(manager.StoryViews).IsEnabled("비교 재생"));
                 File.Delete(Path.Combine(project.Folder, "ked-player.json"));
                 manager.Close();
-                manager = new MainWindow(session,null,false,companion:true);
+                manager = new MainWindow(session,null,false,launcher:true);
                 manager.Show();
                 Assert.DoesNotContain("Player 템플릿", manager.WorkbenchHead.Buttons);
                 manager.ProjectDetails.Click("설치 복구…");
@@ -205,7 +205,7 @@ public sealed partial class ProjectWindowTests
         Assert.Null(session.InstallTemplate(TemplateFixture.Package(temp, "cycle")).Problem);
         HeadlessUi.Run(() =>
         {
-            var manager = new MainWindow(session,null,false,companion:true);
+            var manager = new MainWindow(session,null,false,launcher:true);
             manager.Show();
             try
             {
@@ -262,7 +262,7 @@ public sealed partial class ProjectWindowTests
                 Assert.Null(session.TemplateSampleStatus());
                 manager.Nav.Click("프로젝트");
                 Assert.Contains("Classic 1.1.0", manager.ProjectDetails.Lines);
-                manager.ProjectDetails.Click("작업 공간 열기");
+                manager.ProjectDetails.Click("프로젝트 도구");
                 Assert.Contains(next.Label, manager.WorkbenchHead.Lines);
             }
             finally { bench.Starter.ExitsAtOnce = true; manager.Templates?.Close(); manager.Close(); }

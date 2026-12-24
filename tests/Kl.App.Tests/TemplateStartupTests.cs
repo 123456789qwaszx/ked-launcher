@@ -24,7 +24,7 @@ public sealed partial class ProjectWindowTests
         HeadlessUi.Run(() =>
         {
             var current = bench.Open(new(0,9,1));
-            var manager = new MainWindow(current,null,false,companion:true);
+            var manager = new MainWindow(current,null,false,launcher:true);
             manager.Show();
             try
             {
@@ -32,7 +32,7 @@ public sealed partial class ProjectWindowTests
                 if (manage)
                 {
                     Assert.Equal(Screen.Projects, manager.Screen);
-                    manager.ProjectDetails.Click("작업 공간 열기");
+                    manager.ProjectDetails.Click("프로젝트 도구");
                     Assert.True(manager.WorkbenchHead.IsEnabled("게임 열기"));
                     Assert.Empty(bench.Starter.Started);
                 }
@@ -109,7 +109,7 @@ public sealed partial class ProjectWindowTests
         System.IO.Compression.ZipFile.CreateFromDirectory(TemplateFixture.Package(temp, "classic"), zip);
         HeadlessUi.Run(() =>
         {
-            var manager = new MainWindow(session,null,false,companion:true);
+            var manager = new MainWindow(session,null,false,launcher:true);
             manager.Show();
             try
             {
@@ -151,7 +151,7 @@ public sealed partial class ProjectWindowTests
         if (damaged) Directory.CreateDirectory(Path.Combine(bench.Paths.Root, "templates", "ked-template-classic", "0.1.0"));
         HeadlessUi.Run(() =>
         {
-            var manager = new MainWindow(session,null,false,companion:true);
+            var manager = new MainWindow(session,null,false,launcher:true);
             manager.Show();
             try
             {
@@ -212,7 +212,7 @@ public sealed partial class ProjectWindowTests
         }
         HeadlessUi.Run(() =>
         {
-            var manager = new MainWindow(bench.Open(new(0,9,1)),null,false,companion:true);
+            var manager = new MainWindow(bench.Open(new(0,9,1)),null,false,launcher:true);
             manager.Show();
             try
             {

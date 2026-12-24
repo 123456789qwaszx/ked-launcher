@@ -81,7 +81,7 @@ public sealed partial class ProjectWindowTests
         var session = bench.Open();
         HeadlessUi.Run(() =>
         {
-            var manager = new MainWindow(session,null,false,companion:true);
+            var manager = new MainWindow(session,null,false,launcher:true);
             manager.Show();
             try
             {

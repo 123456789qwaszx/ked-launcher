@@ -122,6 +122,7 @@ public sealed partial class MainWindow
     {
         var old = Remote;
         if (_session == null) return;
+        if (next == null) { _remoteProcess?.Dispose(); _remoteProcess = null; }
         _session.ReportWorkbench(next);
         ShowWorkspaceSettings = next?.Visible == true ? () => { _ = SendRemote("Settings"); } : null;
         if (old?.Visible == next?.Visible && old?.Root == next?.Root) return;
@@ -140,13 +141,15 @@ public sealed partial class MainWindow
             if (_startingRemote || previous != Remote || !IsVisible) return;
             if (next != null && next.Pid > 0 && _session!.RecentProjects.Contains(next.Root))
             {
-                if (_remoteProcess == null) _remoteProcess = Process.GetProcessById(next.Pid);
+                if (_remoteProcess?.Id != next.Pid)
+                {
+                    _remoteProcess?.Dispose();
+                    _remoteProcess = Process.GetProcessById(next.Pid);
+                }
                 UpdateRemote(next);
             }
             else if (_remoteProcess?.HasExited == true)
             {
-                _remoteProcess.Dispose();
-                _remoteProcess = null;
                 UpdateRemote(null);
             }
         }

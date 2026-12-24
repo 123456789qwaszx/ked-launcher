@@ -14,17 +14,16 @@ public sealed partial class ProjectWindowTests
     {
         using Bench bench = new();
         var session = bench.Open();
-        session.Workspace = true;
         var root = FakeProject.Make(bench.Work, "draft", "모래 시장");
         FakeProject.AddStory(root, "day", staging: true, game: true);
         session.OpenProject(root);
         HeadlessUi.Run(() =>
         {
-            var manager = new MainWindow(session, null, false, companion: true);
+            var manager = new MainWindow(session, null, false, launcher: true);
             manager.Show();
             try
             {
-                manager.ProjectDetails.Click("작업 공간 열기");
+                manager.ProjectDetails.Click("프로젝트 도구");
                 manager.WorkbenchHead.Click("내 작품으로 저장");
                 var copy = Assert.IsType<Window>(manager.CopyDialog);
                 var fields = copy.GetVisualDescendants().OfType<TextBox>().ToArray();

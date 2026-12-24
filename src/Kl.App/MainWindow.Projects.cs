@@ -671,7 +671,7 @@ public sealed partial class MainWindow
             if (Remote is { } remote) { await SwitchRemote(row,remote); return; }
 
         }
-        if (!_session.Workspace || _managementFolder is not { } current || current == row.Folder ||
+        if (!_launcher || _managementFolder is not { } current || current == row.Folder ||
             _session.OwnedGame(current) is not { } game)
         {
             OpenProjectFolder(row.Folder);
@@ -789,7 +789,7 @@ public sealed partial class MainWindow
 
     private void ForgetProject(string folder)
     {
-        if (_session?.WorkspaceFolder == folder || _session is { Workspace: true } s &&
+        if (Remote?.Root == folder || _session?.WorkspaceFolder == folder || _session is { } s &&
             s.RecentProjects.FirstOrDefault() == folder && s.WorkspaceInUse(folder))
         {
             SetStatus("작업 공간과 게임을 닫은 뒤 목록에서 빼세요.");

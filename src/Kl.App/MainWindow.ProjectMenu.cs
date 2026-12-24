@@ -221,7 +221,7 @@ public sealed partial class MainWindow
         var cancel = Look.Paint(new Button { Content = "취소" }, ButtonKind.Outline);
         cancel.Click += (_, _) => dialog.Close();
         cancel.IsCancel = true;
-        var save = Look.Paint(new Button { Content = _session.Workspace && _session.WorkspaceInUse(project.Folder) ? "사본 저장" : "저장하고 열기" }, ButtonKind.Primary);
+        var save = Look.Paint(new Button { Content = _session.WorkspaceInUse(project.Folder) ? "사본 저장" : "저장하고 열기" }, ButtonKind.Primary);
         buttons.Children.Add(cancel);
         buttons.Children.Add(save);
         body.Children.Add(buttons);
@@ -251,7 +251,7 @@ public sealed partial class MainWindow
             }
             dialog.Close();
             if (_session.Project()?.Project?.Folder != project.Folder ||
-                _session.Workspace && _session.WorkspaceInUse(project.Folder))
+                _session.WorkspaceInUse(project.Folder))
             {
                 SetStatus($"사본 저장 완료 · 현재 작품 유지 · 게임과 편집기를 닫은 후 폴더 열기에서 {copy.Folder} 선택");
                 return;

@@ -3,7 +3,7 @@ namespace Kl.Core.Tests;
 public sealed partial class ProjectSessionTests
 {
     [Fact]
-    public async Task CompanionStartsOnlyOneTitleAndNeverRestartsOnLock()
+    public async Task GameStartsOnlyOneTitleAndNeverRestartsOnLock()
     {
         using Bench bench = new();
         var session = bench.Open();
@@ -19,7 +19,7 @@ public sealed partial class ProjectSessionTests
     }
 
     [Fact]
-    public void CompanionDoesNotGuessMissingOrAmbiguousProjects()
+    public void GameDoesNotGuessMissingOrAmbiguousProjects()
     {
         using Bench bench = new();
         var session = bench.Open();

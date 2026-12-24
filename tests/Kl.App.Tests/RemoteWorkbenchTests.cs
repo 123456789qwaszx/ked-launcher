@@ -98,6 +98,16 @@ public sealed class RemoteWorkbenchTests
                 Until(() => session.Remote?.Visible == false);
                 Assert.Null(session.WorkspaceFolder);
                 Assert.True(PlayerLink.IsRunning(root));
+                window.Close();
+                Assert.False(window.IsVisible);
+                session = new LauncherSession(paths,ToolsFile.Read(paths.ToolsFile),new FolderReleaseSource(temp.Sub("restart")), new SystemProcessStarter(),LauncherSession.DevelopmentVersion);
+                window = new MainWindow(session,null,false,launcher:true)
+                {
+                    WorkbenchExe = Environment.GetEnvironmentVariable("KWB_TEST_EXE")!,
+                    WorkbenchSettings = settings
+                };
+                window.Show();
+                Until(() => session.Remote?.Pid == state.Pid);
                 window.ProjectRows.Single().Open();
                 Until(() => session.Remote?.Visible == true);
                 Assert.Equal(state.Pid,session.Remote!.Pid);
