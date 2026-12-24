@@ -43,7 +43,7 @@ public sealed partial class MainWindow
             var tools = Across(8);
             if (entries.Count != 0) tools.Children.Add(head.AddButton("설치 관리", () => ManageTemplates(), ButtonKind.Text));
             tools.Children.Add(head.AddButton("템플릿 가져오기…", () => ManageTemplates(install: true)));
-            page.Children.Add(ActionBar(head.AddLine("템플릿 선택", 20, Look.Text, FontWeight.SemiBold), tools));
+            page.Children.Add(ActionBar(head.AddLine("템플릿 카탈로그", 20, Look.Text, FontWeight.SemiBold), tools));
             page.Children.Add(CatalogRows(catalog));
             if (entries.Any(e => e.Problem != null))
                 page.Children.Add(head.AddButton("설치 확인이 필요한 템플릿이 있습니다 · 설치 관리", () => ManageTemplates(), ButtonKind.Link));

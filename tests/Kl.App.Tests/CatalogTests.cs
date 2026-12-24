@@ -29,6 +29,8 @@ public sealed partial class ProjectWindowTests
                     HeadlessUi.Pump(Task.Delay(130));
                     RenderShots.Save(w, name);
                 }
+                Assert.Equal(Screen.Projects, w.Screen);
+                w.DownloadedTemplates!.Click("템플릿 둘러보기");
                 Assert.Equal(Screen.Templates, w.Screen);
                 Assert.Empty(w.OwnedWindows);
                 var row = w.TemplateRows.Single(t => t.Tool == CatalogTemplate.Classic);
@@ -100,11 +102,12 @@ public sealed partial class ProjectWindowTests
             try
             {
                 Assert.True(w.OnKey(Key.N, KeyModifiers.Control));
-                w.TemplateRows[0].Open();
-                Assert.Contains("견본 실행", w.TemplateHead.Buttons);
+                Assert.Equal(Screen.Projects, w.Screen);
+                Assert.Contains(CatalogTemplate.Classic, w.DownloadedTemplates!.Buttons);
+                Assert.DoesNotContain(CatalogTemplate.Cycle, w.DownloadedTemplates.Buttons);
                 Assert.Null(session.Project());
                 Assert.Null(w.Editor);
-                w.TemplateHead.Click("이 템플릿으로 만들기…");
+                w.DownloadedTemplates.Click(CatalogTemplate.Classic);
                 var form = Assert.IsType<TemplateWindow>(w.Templates);
                 Dispatcher.UIThread.RunJobs();
                 var fields = form.GetVisualDescendants().OfType<TextBox>();

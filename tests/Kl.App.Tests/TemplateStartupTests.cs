@@ -115,6 +115,7 @@ public sealed partial class ProjectWindowTests
             try
             {
                 ClickBar(bar, "새 프로젝트");
+                bar.Manager!.DownloadedTemplates!.Click("템플릿 둘러보기");
                 bar.Manager!.TemplateHead.Click("템플릿 가져오기…");
                 var dialog = bar.Manager!.Templates!;
                 HeadlessUi.Pump(dialog.Import(zip));
@@ -167,6 +168,16 @@ public sealed partial class ProjectWindowTests
                 Assert.Contains("새 프로젝트", manager.ProjectsEmpty!.Buttons);
                 manager.ProjectsEmpty.Click("새 프로젝트");
                 Assert.Null(manager.Templates);
+                Assert.Equal(Screen.Projects, manager.Screen);
+                var picker = Assert.IsType<CardView>(manager.DownloadedTemplates);
+                Assert.Equal(healthy > 0, picker.Buttons.Contains(CatalogTemplate.Classic));
+                Assert.Equal(healthy > 1, picker.Buttons.Contains(CatalogTemplate.Cycle));
+                if (RenderShots.Enabled)
+                {
+                    HeadlessUi.Pump(Task.Delay(100));
+                    RenderShots.Save(manager, $"downloaded-{healthy}-{damaged}");
+                }
+                picker.Click("템플릿 둘러보기");
                 Assert.Equal(2, manager.TemplateRows.Count);
                 Assert.Equal(damaged, manager.TemplateHead.Buttons.Any(b => b.Contains("설치 확인")));
                 Assert.DoesNotContain(manager.TemplateRows, row => row.Buttons.Contains("견본 실행"));

@@ -26,7 +26,8 @@ public sealed partial class ProjectWindowTests
                 Assert.Equal(["새 프로젝트", "폴더 열기", "사본 저장", "프로젝트 목록"], window.ProjectActions.Buttons);
                 Assert.False(window.ProjectActions.IsEnabled("사본 저장"));
                 window.ProjectActions.Click("새 프로젝트");
-                Assert.Equal(Screen.Templates, window.Screen);
+                Assert.Equal(Screen.Projects, window.Screen);
+                Assert.NotNull(window.DownloadedTemplates);
                 Assert.Null(window.Templates);
                 Assert.Empty(session.RecentProjects);
                 window.NewProject(Path.Combine(bench.Work, "새 작품"));

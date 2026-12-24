@@ -168,6 +168,7 @@ public sealed partial class MainWindow : Window
             _confirmRemove = null;
         }
         if (screen != Screen.Templates) _catalogSelection = null;
+        if (screen != Screen.Projects) _choosingTemplate = false;
         _screen = screen;
         Rebuild();
     }
@@ -237,9 +238,6 @@ public sealed partial class MainWindow : Window
     private Control BuildNav()
     {
         var tabs = Across(2);
-        var brand = Look.Label("KED", 15, Look.Text, FontWeight.Bold);
-        brand.Margin = new Thickness(4, 0, 16, 0);
-        tabs.Children.Add(brand);
         Button Tab(string label, Screen screen)
         {
             var tab = _nav.Track(label, Look.Paint(new Button
@@ -404,15 +402,15 @@ public sealed partial class MainWindow : Window
 
         List<string> parts = [_screen.ToString(), _session.InstalledPlayer?.ToString() ?? string.Empty];
 
+        if (_screen == Screen.Templates || (_screen == Screen.Projects && _choosingTemplate))
+            parts.AddRange(_session.TemplateList(refresh: false).Select(t => $"{t.Id}|{t.Version}|{t.Package?.Fingerprint}|{t.Problem}"));
         if (_screen == Screen.Projects)
         {
             var plan = _session.Startup();
             parts.AddRange([plan.Title, plan.Reason, _session.RecentProjects.FirstOrDefault() ?? ""]);
             parts.AddRange(_session.ProjectRows().Select(row => $"{row.Folder}|{row.Name}|{row.Problem}|{row.Player?.Line}|{row.NewerSample}|{row.Story}|{row.StoryMissing}|{row.IsPinned}|{row.LastUsed}"));
         }
-        else if (_screen == Screen.Templates)
-            parts.AddRange(_session.TemplateList(refresh: false).Select(t => $"{t.Id}|{t.Version}|{t.Package?.Fingerprint}|{t.Problem}"));
-        else if (_session.Project() is { } read)
+        else if (_screen != Screen.Templates && _session.Project() is { } read)
         {
             parts.Add(read.Problem ?? string.Empty);
 

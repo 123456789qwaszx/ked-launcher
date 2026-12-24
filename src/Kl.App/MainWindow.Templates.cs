@@ -103,8 +103,8 @@ public sealed partial class MainWindow
     private Control TemplateOffer()
     {
         var open = Look.Paint(new Button { Content = "템플릿 보기" }, ButtonKind.Outline);
-        open.Click += (_, _) => PickNewProject();
-        var label = Look.Label("템플릿의 진행 방식을 체험하고 새 프로젝트를 만들 수 있습니다.", Look.Detail, Look.Soft);
+        open.Click += (_, _) => Navigate(Screen.Templates);
+        var label = Look.Label("템플릿을 둘러보고 사용할 템플릿을 가져올 수 있습니다.", Look.Detail, Look.Soft);
         label.TextWrapping = TextWrapping.Wrap;
         return ActionBar(label, open);
     }

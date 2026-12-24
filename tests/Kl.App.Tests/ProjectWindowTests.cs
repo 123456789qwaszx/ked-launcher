@@ -654,11 +654,13 @@ public sealed partial class ProjectWindowTests
                 RenderShots.Save(window, "projects-empty");
 
                 empty.Click("새 프로젝트");
-                Assert.Equal(Screen.Templates, window.Screen);
+                Assert.Equal(Screen.Projects, window.Screen);
                 Assert.Null(window.Templates);
-                Assert.Equal(["Classic", "Cycle"], window.TemplateRows.Select(row => row.Lines.First()));
+                Assert.Equal(["템플릿 둘러보기"], window.DownloadedTemplates!.Buttons);
+                Assert.DoesNotContain(window.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "KED");
                 Assert.DoesNotContain(window.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "게임 가져오기");
                 Assert.True(window.OnKey(Key.Escape, KeyModifiers.None));
+                Assert.Null(window.DownloadedTemplates);
                 Assert.Equal(Screen.Projects, window.Screen);
 
                 // 프로젝트가 아닌 폴더를 고르면 까닭을 말하고 그대로다.

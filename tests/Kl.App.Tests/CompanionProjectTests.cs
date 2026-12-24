@@ -49,7 +49,8 @@ public sealed partial class ProjectWindowTests
                 Assert.Null(bar.Manager);
                 ClickBar(bar, "새 프로젝트");
                 var first = Assert.IsType<MainWindow>(bar.Manager);
-                Assert.Equal(Screen.Templates, first.Screen);
+                Assert.Equal(Screen.Projects, first.Screen);
+                Assert.NotNull(first.DownloadedTemplates);
                 Assert.Null(first.Templates);
                 first.Close();
                 Assert.Null(bar.Manager);
