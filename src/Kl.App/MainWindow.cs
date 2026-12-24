@@ -90,8 +90,7 @@ public sealed partial class MainWindow : Window
 #if !K05_MODULES
         if (companion) _screen = Screen.Projects;
 #endif
-        Content = _shell = BuildShell();
-        Closing += EditorClosing;
+        Content = BuildShell();
         Closing += (_, e) =>
         {
             if (_session?.EditingTemplate != true) return;
@@ -128,7 +127,6 @@ public sealed partial class MainWindow : Window
         // 창으로 돌아오면 프로젝트 폴더를 다시 읽는다 — 툴에서 이야기를 더했거나 저장했을 수 있다. 달라진 것이 있을 때만 다시 짓는다.
         Activated += (_, _) =>
         {
-            if (Editor != null) return;
             SelectCreatedStory();
             if (_session is not null && _screen != Screen.Tools && Signature() != _signature)
             {
@@ -326,7 +324,6 @@ public sealed partial class MainWindow : Window
     /// <summary>지금 화면을 통째로 다시 짓는다 — 세션이 말하는 그대로.</summary>
     private void Rebuild()
     {
-        if (Editor != null) return;
         ClearHandles();
 
         if (_session is null)

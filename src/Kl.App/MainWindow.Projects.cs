@@ -223,13 +223,13 @@ public sealed partial class MainWindow
 
     internal void RefreshStart()
     {
-        if (_screen == Screen.Projects && Templates == null && Editor == null && Signature() != _signature)
+        if (_screen == Screen.Projects && Templates == null && Signature() != _signature)
             Rebuild();
     }
 
     internal void OpenStartAction(StartPlan plan)
     {
-        if (_session == null || Editor != null) return;
+        if (_session == null) return;
         switch (plan.Action)
         {
             case StartAction.FindProject:
@@ -559,7 +559,7 @@ public sealed partial class MainWindow
 
     private void PickNewProject()
     {
-        if (_session == null || Templates != null || Editor != null || !CanChangeProject()) return;
+        if (_session == null || Templates != null || !CanChangeProject()) return;
         _choosingTemplate = true;
         Navigate(Screen.Projects);
     }

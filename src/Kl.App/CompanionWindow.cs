@@ -68,10 +68,10 @@ internal sealed partial class CompanionWindow : Window
                 Note(_session.Saving ? "저장 중입니다. 저장이 끝난 뒤 다시 종료하세요."
                     : "저장 연결 유지 중 · 스토리에서 저장한 뒤 스토리 창을 닫으세요.");
             }
-            else if (_manager is { Editor.Unsaved: true } manager)
+            else if (_session.EditingTemplate)
             {
                 e.Cancel = true;
-                Dispatcher.UIThread.Post(() => manager.LeaveEditor(true, Close));
+                Note("템플릿 편집기를 먼저 닫으세요.");
             }
         };
         Closed += (_, _) => { session.ConfirmBackup = null; session.SaveStatus -= ShowSave; session.StopWorkspaceSave(); };

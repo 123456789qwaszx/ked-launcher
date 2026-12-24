@@ -44,4 +44,23 @@ public sealed partial class TemplateIntegrationTests
         Assert.Equal(84, session.OpenUserTemplate(item).Draft.Saved.Bottom);
         Assert.Empty(session.Releases(item));
     }
+
+    [Fact]
+    public async Task PracticeIsSeparateAndPreservesExistingRules()
+    {
+        var practice = session.OpenExample("Cycle");
+        practice.Draft.Change(new(InitialRapport: 2));
+        Assert.Null(session.SaveExample(practice));
+        Assert.Contains("설치", await session.EditTemplateAsync("Cycle", null));
+        var edit = session.BeginEdit("Cycle", null);
+        SaveTransfer(edit, new(DateTop: 110, InitialRapport: 2));
+        session.CompleteEdit(edit, 0);
+        Assert.Equal(new DialogueValues(DateTop: 110, InitialRapport: 2), NewSession().OpenExample("Cycle").Draft.Saved);
+        Assert.Empty(session.UserTemplates());
+        Assert.Equal(new DialogueValues(), session.OpenExample("Classic").Draft.Saved);
+        edit = session.BeginEdit("Cycle", null);
+        SaveTransfer(edit, new(DateTop: 111, InitialRapport: 1));
+        Assert.Throws<InvalidDataException>(() => session.CompleteEdit(edit, 0));
+        Assert.Equal(110, session.OpenExample("Cycle").Draft.Saved.DateTop);
+    }
 }

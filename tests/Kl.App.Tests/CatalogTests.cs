@@ -149,7 +149,6 @@ public sealed partial class ProjectWindowTests
                 Assert.Empty(session.TemplateList());
                 Assert.Empty(session.RecentProjects);
                 Assert.Empty(bench.Starter.Started);
-                Assert.Null(w.Editor);
             }
             finally { bar.Manager?.Close(); bar.Close(); }
         });
@@ -221,7 +220,6 @@ public sealed partial class ProjectWindowTests
                 Assert.Contains(CatalogTemplate.Classic, w.DownloadedTemplates!.Buttons);
                 Assert.DoesNotContain(CatalogTemplate.Cycle, w.DownloadedTemplates.Buttons);
                 Assert.Null(session.Project());
-                Assert.Null(w.Editor);
                 w.DownloadedTemplates.Click(CatalogTemplate.Classic);
                 var form = Assert.IsType<TemplateWindow>(w.Templates);
                 Dispatcher.UIThread.RunJobs();
@@ -230,7 +228,6 @@ public sealed partial class ProjectWindowTests
                 fields.Single(t => t.Name == "ParentFolder").Text = bench.Work;
                 ClickTemplate(form, "새 프로젝트 만들기");
                 for (int i = 0; i < 100 && w.Templates != null; i++) HeadlessUi.Pump(Task.Delay(30));
-                Assert.Null(w.Editor);
                 Assert.Equal(Path.Combine(bench.Work, "새 방송"), session.Project()!.Project!.Folder);
                 Assert.Equal("classic", session.Workbench()!.Current!.Name);
                 Assert.Empty(bench.Starter.Started);

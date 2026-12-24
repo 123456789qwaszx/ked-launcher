@@ -42,7 +42,7 @@ public sealed partial class MainWindow
         try
         {
             if (_refreshing) await _refreshTask;
-            bool Current() => IsVisible && _screen == Screen.Workbench && Editor == null;
+            bool Current() => IsVisible && _screen == Screen.Workbench;
             if (!Current() || !CanInstall) return;
             if (!await EditorInstall.Ensure(this, _session!, bench, tool, SetStatus, Current)) return;
             Rebuild();

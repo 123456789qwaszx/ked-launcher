@@ -70,7 +70,7 @@ internal sealed partial class CompanionWindow
         body.Children.Add(ActionButton("도구 관리…", () => Leave(() =>
         {
             Manage();
-            if (_manager is { Editor: null } manager && manager.OwnedWindows.Count == 0)
+            if (_manager is { } manager && manager.OwnedWindows.Count == 0)
                 manager.Navigate(Screen.Tools);
         })));
         body.Children.Add(new Separator());
