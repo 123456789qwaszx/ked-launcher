@@ -20,18 +20,14 @@ internal static class WorkspaceStart
         if (session == null || args.Contains("--classic"))
             return new MainWindow(session, problem, refreshOnOpen: true);
 
-        if (args.Contains("--workspace") && !args.Contains("--manage"))
-        {
-            if (session.Startup() is { Action: StartAction.OpenProject, Project: { } project } &&
-                File.Exists(Path.Combine(AppContext.BaseDirectory,"workbench","KedWorkbench.exe")))
-            {
-                var launcher = new MainWindow(session,problem,refreshOnOpen:true,launcher:true);
-                launcher.Opened += (_,_) => launcher.OpenProjectFolder(project.Folder);
-                return launcher;
-            }
-            return new CompanionWindow(session, refreshManager: true);
-        }
-        return new MainWindow(session, problem, refreshOnOpen: true, launcher: true);
+        var plan = args.Contains("--workspace") && !args.Contains("--manage")
+            ? session.BeginStartup(manage: false) : null;
+        var launcher = new MainWindow(session,problem,refreshOnOpen:true,launcher:true);
+        if (plan is { Action: StartAction.OpenProject, Project: { } project })
+            launcher.Opened += (_,_) => launcher.OpenProjectFolder(project.Folder);
+        if (plan is { Action: StartAction.PlaySample, Game: { } sample })
+            launcher.Opened += (_,_) => launcher.StartFirstSample(sample);
+        return launcher;
     }
 
     private static string Pipe => "ked-window-" + Id;
@@ -63,8 +59,7 @@ internal static class WorkspaceStart
                 Dispatcher.UIThread.Post(() =>
                 {
                     if (!window.IsVisible) return;
-                    if (window is CompanionWindow bar) bar.ReturnToGame();
-                    else if (window is MainWindow launcher) launcher.BringLauncherForward();
+                    if (window is MainWindow launcher) launcher.BringLauncherForward();
                 });
             }
         }

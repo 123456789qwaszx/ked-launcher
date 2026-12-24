@@ -155,6 +155,7 @@ public sealed partial class MainWindow
         string? path = null;
         try
         {
+            WorkbenchPackage.Check(WorkbenchExe);
             Go(Screen.Projects);
             _beforeWorkspace = WindowState;
             var spec = _session.DescribeWorkbench(project.Folder,WorkbenchSettings);

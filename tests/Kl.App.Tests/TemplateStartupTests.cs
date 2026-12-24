@@ -66,23 +66,20 @@ public sealed partial class ProjectWindowTests
                 if (manage)
                 {
                     var manager = Assert.IsType<MainWindow>(start);
-                    Assert.Null(manager.WorkspaceWindow);
+                    Assert.Empty(manager.OwnedWindows);
                     Assert.Contains("새 프로젝트", manager.ProjectsHead.Buttons);
                     Assert.Empty(bench.Starter.Arguments);
                 }
                 else
                 {
-                    var bar = Assert.IsType<CompanionWindow>(start);
-                    for (int i = 0; i < 100 && !TemplateReady(bar); i++) HeadlessUi.Pump(Task.Delay(30));
-                    CheckTemplate(bar, "Classic · 견본", Look.Ok, "견본으로");
-                    ClickBar(bar, "게임 구성");
-                    Assert.Contains("견본으로", bar.Manager!.ProjectsHead.Buttons);
-                    ClickBar(bar, "견본으로");
+                    var manager = Assert.IsType<MainWindow>(start);
+                    for (int i = 0; i < 100 && !manager.ProjectsHead.Buttons.Contains("견본으로"); i++) HeadlessUi.Pump(Task.Delay(30));
+                    Assert.Contains("견본으로",manager.ProjectsHead.Buttons);
                     var args = Assert.Single(bench.Starter.Arguments);
                     Assert.Contains("studioHome", args);
                     Assert.DoesNotContain("--story", args);
                     Assert.StartsWith(bench.Paths.SamplesDirectory, args[1]);
-                    RenderShots.Save(bar, "first-sample");
+                    RenderShots.Save(manager, "first-sample");
                 }
                 Assert.Empty(session.RecentProjects);
             }
@@ -98,8 +95,6 @@ public sealed partial class ProjectWindowTests
             finally { again.Close(); }
         });
 
-        static bool TemplateReady(CompanionWindow bar) =>
-            bar.GetVisualDescendants().OfType<Button>().Any(b => b.Content is "견본으로");
     }
 
     [Fact]

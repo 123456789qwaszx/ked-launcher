@@ -130,13 +130,7 @@ public sealed partial class MainWindow : Window
                 if (Remote != null) _ = SendRemote("Activate");
                 return;
             }
-            if (_workspace != null)
-            {
-                e.Cancel = true;
-                SetStatus("작업 공간을 먼저 닫아 주세요.");
-                _workspace.ReturnToGame();
-                return;
-            }
+
             SavePlacement();
         };
         Closed += (_, _) => CancelDownloads();

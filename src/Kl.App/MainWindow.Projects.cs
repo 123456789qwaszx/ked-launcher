@@ -490,7 +490,7 @@ public sealed partial class MainWindow
         else if (bench == null)
         {
             if (!_launcher) Command("이 프로젝트 열기", () => OpenRecent(row), ButtonKind.Primary);
-            else if (_workspace == null) Command("프로젝트 도구", () =>
+            else if (Remote == null) Command("프로젝트 도구", () =>
             {
                 if (!CanChangeProject(row.Folder)) return;
                 var read = _session!.OpenProject(row.Folder);
@@ -669,11 +669,7 @@ public sealed partial class MainWindow
             _selectedFolder = row.Folder;
             if (_projectRows.FirstOrDefault(r => r.Tool == row.Folder) is { } view) SelectRow(view, focus: false);
             if (Remote is { } remote) { await SwitchRemote(row,remote); return; }
-            if (_workspace != null && _session.WorkspaceFolder == row.Folder)
-            {
-                _workspace.ReturnToGame();
-                return;
-            }
+
         }
         if (!_session.Workspace || _managementFolder is not { } current || current == row.Folder ||
             _session.OwnedGame(current) is not { } game)
@@ -681,11 +677,7 @@ public sealed partial class MainWindow
             OpenProjectFolder(row.Folder);
             return;
         }
-        if (_workspace?.OwnedWindows.Any(w => w.IsVisible) == true)
-        {
-            SetStatus("작업 공간의 대화상자를 먼저 닫아 주세요.");
-            return;
-        }
+
         if (_session.ActiveEditors || _session.Saving)
         {
             SetStatus("저장 후 편집기를 먼저 닫으세요.");
@@ -726,11 +718,7 @@ public sealed partial class MainWindow
             else SetStatus("기존 작업 공간을 먼저 닫아 주세요.");
             return;
         }
-        if (_workspace != null && KedProject.Find(folder) is { } target)
-        {
-            if (_session?.WorkspaceFolder == target) { _workspace.ReturnToGame(); return; }
-            if (!LeaveWorkspaceFor(target)) return;
-        }
+
         ShowProject(_session?.OpenProject(folder), "열기 완료");
     }
 
