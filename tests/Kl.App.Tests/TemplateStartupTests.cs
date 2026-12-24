@@ -59,18 +59,20 @@ public sealed partial class ProjectWindowTests
         TemplateFixture.First(bench.Paths, game);
         HeadlessUi.Run(() =>
         {
-            var bar = Assert.IsType<CompanionWindow>(WorkspaceStart.CreateWindow(manage ? ["--manage"] : [], session, null));
-            bar.Show();
+            var start = WorkspaceStart.CreateWindow(manage ? [] : ["--workspace"], session, null);
+            start.Show();
             try
             {
                 if (manage)
                 {
-                    CheckTemplate(bar, "프로젝트", Look.Soft, "새 프로젝트");
-                    Assert.Contains("새 프로젝트", bar.Manager!.ProjectsHead.Buttons);
+                    var manager = Assert.IsType<MainWindow>(start);
+                    Assert.Null(manager.WorkspaceWindow);
+                    Assert.Contains("새 프로젝트", manager.ProjectsHead.Buttons);
                     Assert.Empty(bench.Starter.Arguments);
                 }
                 else
                 {
+                    var bar = Assert.IsType<CompanionWindow>(start);
                     for (int i = 0; i < 100 && !TemplateReady(bar); i++) HeadlessUi.Pump(Task.Delay(30));
                     CheckTemplate(bar, "Classic · 견본", Look.Ok, "견본으로");
                     ClickBar(bar, "게임 구성");
@@ -84,7 +86,7 @@ public sealed partial class ProjectWindowTests
                 }
                 Assert.Empty(session.RecentProjects);
             }
-            finally { bench.Starter.ExitsAtOnce = true; bar.Close(); }
+            finally { bench.Starter.ExitsAtOnce = true; start.Close(); }
 
             var again = new CompanionWindow(bench.Open(new(0, 9, 1)));
             again.Show();

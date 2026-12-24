@@ -14,13 +14,15 @@ internal static class WorkspaceStart
     private static readonly string Id = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
         Path.GetFullPath(AppContext.BaseDirectory) + Environment.UserName)))[..20];
 
-    // 직접 실행과 --workspace는 같은 경로다. 이전 판의 startup 파일은 사용하지 않는다.
+    // 기본 실행과 --manage는 프로젝트 목록에서 기다린다. --workspace만 직접 실행한다.
     internal static Window CreateWindow(string[] args, LauncherSession? session, string? problem)
     {
         if (session == null || args.Contains("--classic"))
             return new MainWindow(session, problem, refreshOnOpen: true);
 
-        return new CompanionWindow(session, manage: args.Contains("--manage"), refreshManager: true);
+        if (args.Contains("--workspace") && !args.Contains("--manage"))
+            return new CompanionWindow(session, refreshManager: true);
+        return new MainWindow(session, problem, refreshOnOpen: true, launcher: true);
     }
 
     private static string Pipe => "ked-window-" + Id;
@@ -53,7 +55,7 @@ internal static class WorkspaceStart
                 {
                     if (!window.IsVisible) return;
                     if (window is CompanionWindow bar) bar.ReturnToGame();
-                    else { window.WindowState = WindowState.Normal; window.Activate(); }
+                    else if (window is MainWindow launcher) launcher.BringLauncherForward();
                 });
             }
         }

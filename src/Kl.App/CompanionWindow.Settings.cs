@@ -14,7 +14,7 @@ internal sealed partial class CompanionWindow
     private Pin _beforeAlways = Pin.Ked;
     internal Window? SettingsWindow { get; private set; }
 
-    private async void ShowSettings()
+    internal async void ShowSettings()
     {
         if (SettingsWindow != null) { SettingsWindow.Activate(); return; }
         var dialog = BuildToolbarSettings();

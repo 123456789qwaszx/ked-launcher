@@ -14,6 +14,7 @@ internal sealed partial class CompanionWindow : Window
     private readonly LauncherSession _session;
     private MainWindow? _manager;
     private readonly bool _refreshManager;
+    private readonly bool _hosted;
     private readonly TextBlock _note = Look.Label("", 12, Look.Dim);
     private readonly Button _game, _locate;
     private readonly Dictionary<string, Button> _editors = [];
@@ -51,16 +52,18 @@ internal sealed partial class CompanionWindow : Window
         return grip;
     }
 
-    internal CompanionWindow(LauncherSession session, bool manage = false, bool refreshManager = false)
+    internal CompanionWindow(LauncherSession session, bool manage = false, bool refreshManager = false, MainWindow? launcher = null)
     {
         _session = session;
         _refreshManager = refreshManager;
+        _manager = launcher;
+        _hosted = launcher != null;
         session.Workspace = true;
         session.SaveStatus += ShowSave;
         session.ConfirmBackup = ConfirmBackup;
         Closing += (_, e) =>
         {
-            if (_preparing) { e.Cancel = true; return; }
+            if (_preparing || _checkingEditor) { e.Cancel = true; return; }
             if (_session.Saving || _session.OwnedEditor(ToolsFile.WriterRole) != null)
             {
                 // 연결형 Director가 살아 있는 동안 저장 수신기도 유지한다.
@@ -68,7 +71,7 @@ internal sealed partial class CompanionWindow : Window
                 Note(_session.Saving ? "저장 중입니다. 저장이 끝난 뒤 다시 종료하세요."
                     : "저장 연결 유지 중 · 스토리에서 저장한 뒤 스토리 창을 닫으세요.");
             }
-            else if (_session.EditingTemplate)
+            else if (!_hosted && _session.EditingTemplate)
             {
                 e.Cancel = true;
                 Note("템플릿 편집기를 먼저 닫으세요.");
@@ -90,7 +93,7 @@ internal sealed partial class CompanionWindow : Window
             BeginMoveDrag(e);
         };
         _grip.PointerReleased += (_, _) => PositionBar(false);
-        var configure = Add("게임 구성", Manage);
+        var configure = Add(_hosted ? "런처" : "게임 구성", Manage);
         AddTemplate();
         _game = Add("게임 열기", Play, true);
         _locate = Add("이 대사 고치기", Locate);
@@ -100,7 +103,7 @@ internal sealed partial class CompanionWindow : Window
         BindShortcut(_editors[ToolsFile.WriterRole] = Add("스토리", () => OpenEditor(ToolsFile.WriterRole)), "스토리");
         BindShortcut(_editors[ToolsFile.AssetsRole] = Add("리소스", () => OpenEditor(ToolsFile.AssetsRole)), "리소스");
         BindShortcut(_editors[ToolsFile.StagerRole] = Add("연출", () => OpenEditor(ToolsFile.StagerRole)), "연출");
-        BindShortcut(configure, "게임 구성");
+        BindShortcut(configure, _hosted ? "런처" : "게임 구성");
         var settings = Add("설정", ShowSettings);
         const string gear = "M9 2h6l.5 3 2 1 3-1 2 5-2.5 2v1l2.5 2-2 5-3-1-2 1-.5 2H9l-.5-2-2-1-3 1-2-5L4 13v-1l-2.5-2 2-5 3 1 2-1z M8.5 12a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0";
         settings.Content = new StackPanel
@@ -113,6 +116,7 @@ internal sealed partial class CompanionWindow : Window
         Screens.Changed += ScreensChanged;
         Closed += (_, _) => Screens.Changed -= ScreensChanged;
         ListenForKeys(this);
+        if (launcher != null) ListenForKeys(launcher);
         UpdateKeyHints();
         var close = Add("×", Close);
         close.FontSize = 20;
@@ -143,7 +147,13 @@ internal sealed partial class CompanionWindow : Window
             if (!_locating && _state == GameState.Running && await _session.FollowPlayerLine() is { } message && IsVisible)
                 Note(message);
         };
-        Closed += (_, _) => { _timer.Stop(); _session.ObservePlayer(false); _manager?.Close(); };
+        Closed += (_, _) =>
+        {
+            _timer.Stop();
+            _session.ObservePlayer(false);
+            if (!_hosted) _manager?.Close();
+            _manager = null;
+        };
     }
 
     protected override Type StyleKeyOverride => typeof(Window);
@@ -353,6 +363,11 @@ internal sealed partial class CompanionWindow : Window
 
     private void Manage()
     {
+        if (_hosted)
+        {
+            _manager?.BringLauncherForward();
+            return;
+        }
         if (_manager == null)
         {
             var created = new MainWindow(_session, null, _refreshManager, companion: true) { ShowWorkspaceSettings = ShowSettings };
@@ -373,6 +388,7 @@ internal sealed partial class CompanionWindow : Window
 
     internal void ReturnToGame()
     {
+        if (OwnedWindows.FirstOrDefault(w => w.IsVisible) is { } dialog) { dialog.Activate(); return; }
         WindowState = WindowState.Normal;
         Activate();
         if (_folder != null && _session.InspectGame(_folder) == GameState.Running)

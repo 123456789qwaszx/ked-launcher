@@ -65,14 +65,15 @@ public sealed partial class MainWindow : Window
 
     /// <summary>실제 창 — exe 곁의 <c>tools.json</c>으로 연다. 읽지 못하면 그 까닭만 보인다.</summary>
     public MainWindow()
-        : this(OpenSession(out string? problem), problem, refreshOnOpen: true)
+        : this(OpenSession(out string? problem), problem, refreshOnOpen: true, launcher: true)
     {
     }
 
-    internal MainWindow(LauncherSession? session, string? startProblem, bool refreshOnOpen, bool companion = false)
+    internal MainWindow(LauncherSession? session, string? startProblem, bool refreshOnOpen, bool companion = false, bool launcher = false)
     {
         _session = session;
-        _companion = companion;
+        _launcher = launcher;
+        _companion = companion || launcher;
         if (!companion) session?.BeginStartup(manage: true);
         _refreshOnOpen = refreshOnOpen && startProblem == null;
 
@@ -87,8 +88,10 @@ public sealed partial class MainWindow : Window
         _narrow = Width < NarrowWidth;
 
         _screen = session?.Project()?.Project is not null ? Screen.Workbench : Screen.Projects;
-#if !K05_MODULES
-        if (companion) _screen = Screen.Projects;
+#if K05_MODULES
+        if (launcher) _screen = Screen.Projects;
+#else
+        if (_companion) _screen = Screen.Projects;
 #endif
         Content = BuildShell();
         Closing += (_, e) =>
@@ -116,7 +119,18 @@ public sealed partial class MainWindow : Window
 #if K05_MODULES
         Closing += (_, e) => { if (!e.Cancel && !CloseModules()) e.Cancel = true; };
 #endif
-        Closing += (_, _) => SavePlacement();
+        Closing += (_, e) =>
+        {
+            if (e.Cancel) return;
+            if (_workspace != null)
+            {
+                e.Cancel = true;
+                SetStatus("작업 공간을 먼저 닫아 주세요.");
+                _workspace.ReturnToGame();
+                return;
+            }
+            SavePlacement();
+        };
         Closed += (_, _) => CancelDownloads();
 #if K05_ASSETS
         Closed += (_, _) => CloseAssets();
@@ -463,7 +477,7 @@ public sealed partial class MainWindow : Window
         _statusBar.IsVisible = true;
         _context.IsVisible = string.IsNullOrEmpty(StatusText);
         if (_context.IsVisible)
-            _context.Text = _session?.Project()?.Project is { } p ? $"작업 대상　{p.Name}" : "";
+            _context.Text = _session?.WorkspaceFolder != null && _session.Project()?.Project is { } p ? $"실행 중　{p.Name}" : "";
         _context.TextTrimming = TextTrimming.CharacterEllipsis;
 #endif
     }

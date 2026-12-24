@@ -419,7 +419,8 @@ public sealed partial class LauncherSession
     /// 지금 보이는 프로젝트를 폴더에서 다시 읽는다 — 진실은 폴더다(이야기를 더하거나 빼면 다음에 읽을 때 따라온다).
     /// 연 프로젝트가 없으면 <c>null</c>. 폴더가 사라졌거나 읽지 못하면 까닭이 든 결과.
     /// </summary>
-    public ProjectRead? Project() => _state.Projects.Count > 0 ? ReadEditableProject(_state.Projects[0]) : null;
+    public ProjectRead? Project() => (WorkspaceFolder ?? _state.Projects.FirstOrDefault()) is { } folder
+        ? ReadEditableProject(folder) : null;
 
     /// <summary>
     /// 프로젝트를 연다 — 고른 폴더에서 위로 올라가며 <c>ked-project.json</c>을 찾는다(이야기 폴더를 골라도 그 프로젝트가 열린다).
@@ -432,8 +433,10 @@ public sealed partial class LauncherSession
             return new ProjectRead(null, $"프로젝트가 아니다 — 이 폴더와 그 위에 {KedProject.FileName}이 없다: {folder}");
         }
 
+        if (WorkspaceFolder != null && WorkspaceFolder != project)
+            return new(null, "다른 프로젝트를 열려면 작업 공간을 먼저 닫아 주세요.");
         if (Workspace && _state.Projects.FirstOrDefault() is { } active && active != project &&
-            (ActiveEditors || GameRunning(active)))
+            WorkspaceInUse(active))
             return new(null, "작품 전환 전에 현재 게임과 편집기를 확인하고 저장 후 닫아 주세요.");
         ProjectRead read = ReadEditableProject(project);
 
@@ -486,7 +489,7 @@ public sealed partial class LauncherSession
     /// <summary>그 프로젝트를 목록에서 잊는다 — 폴더는 건드리지 않는다.</summary>
     public void ForgetProject(string folder)
     {
-        if (Workspace && _state.Projects.FirstOrDefault() == folder && (ActiveEditors || GameRunning(folder))) return;
+        if (WorkspaceFolder == folder || Workspace && _state.Projects.FirstOrDefault() == folder && WorkspaceInUse(folder)) return;
         if (_player.Channel?.Folder == folder) _player.StopReading();
         _state.ForgetProject(folder);
     }
@@ -861,6 +864,7 @@ public sealed partial class LauncherSession
     /// </summary>
     public ProjectRead RenewSample()
     {
+        if (WorkspaceFolder != null) return new(null, "작업 공간을 닫은 뒤 견본을 갱신하세요.");
         if (BundledSample(out ToolVersion version) is not { } bundled)
         {
             return new ProjectRead(null, "견본을 열려면 도구 관리에서 Player를 먼저 설치하세요.");
@@ -1005,6 +1009,7 @@ public sealed partial class LauncherSession
     /// <summary>빈 프로젝트의 틀을 그 폴더에 세우고 연다 — 깐 플레이어가 있으면 그 판을 <c>player</c> 칸에 적는다.</summary>
     public ProjectRead NewProject(string folder)
     {
+        if (WorkspaceFolder != null) return new(null, "작업 공간을 닫은 뒤 새 작품을 만드세요.");
         string? player = InstalledPlayer is { } version ? PlayerMatch.Short(version) : null;
 
         return KedProject.Create(folder, player) is { } problem

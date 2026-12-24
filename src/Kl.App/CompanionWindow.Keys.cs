@@ -70,16 +70,25 @@ internal sealed partial class CompanionWindow
 
     private void ListenForKeys(Window window)
     {
-        window.AddHandler(KeyDownEvent, (_, e) =>
+        void Down(object? sender, KeyEventArgs e)
         {
             if (e.Handled || _editingKeys || !window.IsEnabled ||
                 window.OwnedWindows.Any(w => w.IsVisible && w != _manager) ||
                 e.Source is Visual v && (v is TextBox or ComboBox || v.FindAncestorOfType<TextBox>() != null ||
                     v.FindAncestorOfType<ComboBox>() != null)) return;
             e.Handled = InvokeShortcut(e.Key, e.KeyModifiers);
-        }, RoutingStrategies.Tunnel);
-        window.AddHandler(KeyUpEvent, (_, e) => _down.Remove(e.Key), RoutingStrategies.Tunnel, true);
-        window.Deactivated += (_, _) => _down.Clear();
+        }
+        void Up(object? sender, KeyEventArgs e) => _down.Remove(e.Key);
+        void Reset(object? sender, EventArgs e) => _down.Clear();
+        window.AddHandler(KeyDownEvent, Down, RoutingStrategies.Tunnel);
+        window.AddHandler(KeyUpEvent, Up, RoutingStrategies.Tunnel, true);
+        window.Deactivated += Reset;
+        Closed += (_, _) =>
+        {
+            window.RemoveHandler(KeyDownEvent, Down);
+            window.RemoveHandler(KeyUpEvent, Up);
+            window.Deactivated -= Reset;
+        };
     }
 
     internal bool InvokeShortcut(Key key, KeyModifiers modifiers)

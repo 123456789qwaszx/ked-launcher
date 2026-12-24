@@ -461,9 +461,9 @@ internal sealed partial class TemplateWindow : Window
             FocusOn(name.Length == 0 ? _name : _parent);
             return;
         }
-        if (_session.Project()?.Project is { } current && _session.WorkspaceInUse(current.Folder))
+        if (_session.WorkspaceFolder != null || _session.Project()?.Project is { } current && _session.WorkspaceInUse(current.Folder))
         {
-            Report("작업 중인 게임과 편집기를 닫은 뒤 새 작품을 만드세요.", true);
+            Report("작업 공간과 게임, 편집기를 닫은 뒤 새 작품을 만드세요.", true);
             return;
         }
         Busy(true);

@@ -239,7 +239,7 @@ public sealed class LauncherState
         Save();
     }
 
-    // 고정은 표시 순서에만 적용한다. 현재 프로젝트는 언제나 _projects[0]이다.
+    // 고정은 표시 순서에만 적용한다. _projects[0]은 마지막으로 연 프로젝트다.
     public bool IsPinned(string folder) => _pinned.Contains(folder);
 
     public void PinProject(string folder, bool pin)

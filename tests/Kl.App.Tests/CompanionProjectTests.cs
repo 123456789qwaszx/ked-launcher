@@ -17,13 +17,13 @@ public sealed partial class ProjectWindowTests
         Dispatcher.UIThread.RunJobs();
     }
 
-    private static void CheckTemplate(CompanionWindow bar, string name, Avalonia.Media.IBrush color, string? command = null)
+    private static void CheckTemplate(CompanionWindow bar, string name, Avalonia.Media.IBrush color, string? command = null, string managerLabel = "게임 구성")
     {
         var label = Assert.Single(bar.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == name);
         var strip = Assert.IsType<StackPanel>(label.Parent);
         Assert.Same(color, Assert.IsType<Avalonia.Controls.Shapes.Ellipse>(strip.Children[0]).Fill);
         var commands = Assert.IsType<StackPanel>(strip.Parent);
-        Assert.Equal("게임 구성", Assert.IsType<Button>(commands.Children[0]).Content);
+        Assert.Equal(managerLabel, Assert.IsType<Button>(commands.Children[0]).Content);
         Assert.Same(strip, commands.Children[1]);
         var button = Assert.IsType<Button>(commands.Children[2]);
         if (command == null) Assert.True(button.Content is "게임 열기" or "게임으로");
