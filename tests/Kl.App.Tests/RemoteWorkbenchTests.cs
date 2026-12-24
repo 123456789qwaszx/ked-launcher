@@ -6,7 +6,7 @@ using WB = Ked.Workbench;
 
 namespace Kl.App.Tests;
 
-public sealed class RemoteFactAttribute : FactAttribute
+public sealed class RemoteFactAttribute : TheoryAttribute
 {
     public RemoteFactAttribute()
     {
@@ -18,7 +18,9 @@ public sealed class RemoteFactAttribute : FactAttribute
 public sealed class RemoteWorkbenchTests
 {
     [RemoteFact]
-    public void LauncherOpensRealWorkbenchAndRestoresPlayer()
+    [InlineData(false)]
+    [InlineData(true)]
+    public void LauncherOpensRealWorkbenchAndRestoresPlayer(bool editorFirst)
     {
         using var temp = new TempFolder();
         string source = Environment.GetEnvironmentVariable("KWB_TEST_BUNDLE")!;
@@ -62,15 +64,24 @@ public sealed class RemoteWorkbenchTests
                 new(session.Remote?.Session ?? "",action,value)).GetAwaiter().GetResult();
             try
             {
-                window.ProjectDetails.Click("작업 공간 열기");
+                if (editorFirst)
+                {
+                    window.ProjectDetails.Click("프로젝트 도구");
+                    window.ToolRow.Click("시나리오 편집");
+                    Until(() => session.Remote is { Editors:true, Modal:false });
+                    Assert.Equal("Closed",session.Remote!.Game);
+                    Assert.False(PlayerLink.IsRunning(root));
+                    Assert.NotNull(Send("Game"));
+                }
+                else window.ProjectDetails.Click("작업 공간 열기");
                 Until(() => session.Remote?.Game == "Running");
                 var state = session.Remote!;
                 Assert.Equal(root,state.Root);
                 Assert.True(state.Visible);
-                Assert.Equal(WindowState.Minimized,window.WindowState);
+                if (!editorFirst) Assert.Equal(WindowState.Minimized,window.WindowState);
                 Assert.Equal(state.Root,session.WorkspaceFolder);
                 Assert.True(PlayerLink.IsRunning(root));
-                Assert.Equal("ok",Send("Editor","writer")?.Result);
+                if (!editorFirst) Assert.Equal("ok",Send("Editor","writer")?.Result);
                 try
                 {
                     Until(() => session.Remote is { Editors:true, Modal:false });
