@@ -66,7 +66,7 @@ public sealed partial class ProjectWindowTests
                 if (manage)
                 {
                     CheckTemplate(bar, "프로젝트", Look.Soft, "새 프로젝트");
-                    Assert.Contains("새 프로젝트", bar.Manager!.ProjectsEmpty!.Buttons);
+                    Assert.Contains("새 프로젝트", bar.Manager!.ProjectsHead.Buttons);
                     Assert.Empty(bench.Starter.Arguments);
                 }
                 else
@@ -74,7 +74,7 @@ public sealed partial class ProjectWindowTests
                     for (int i = 0; i < 100 && !TemplateReady(bar); i++) HeadlessUi.Pump(Task.Delay(30));
                     CheckTemplate(bar, "Classic · 견본", Look.Ok, "견본으로");
                     ClickBar(bar, "게임 구성");
-                    Assert.Contains("견본으로", bar.Manager!.ProjectsEmpty!.Buttons);
+                    Assert.Contains("견본으로", bar.Manager!.ProjectsHead.Buttons);
                     ClickBar(bar, "견본으로");
                     var args = Assert.Single(bench.Starter.Arguments);
                     Assert.Contains("studioHome", args);
@@ -167,8 +167,8 @@ public sealed partial class ProjectWindowTests
                 else CheckTemplate(bar, "프로젝트", Look.Soft, "새 프로젝트");
                 ClickBar(bar, "게임 구성");
                 var manager = bar.Manager!;
-                Assert.Contains("새 프로젝트", manager.ProjectsEmpty!.Buttons);
-                manager.ProjectsEmpty.Click("새 프로젝트");
+                Assert.Contains("새 프로젝트", manager.ProjectsHead.Buttons);
+                manager.ProjectsHead.Click("새 프로젝트");
                 Assert.Null(manager.Templates);
                 Assert.Equal(Screen.Projects, manager.Screen);
                 var picker = Assert.IsType<CardView>(manager.DownloadedTemplates);
@@ -220,7 +220,7 @@ public sealed partial class ProjectWindowTests
                 string command = malformed ? "작품 폴더 열기" : "작품 다시 찾기";
                 CheckTemplate(bar, malformed ? "최근 작품 목록을 읽지 못했습니다" : "최근 작품을 열 수 없습니다", Look.Blocked, command);
                 var manager = bar.Manager!;
-                Assert.Contains(command, (malformed ? manager.ProjectsEmpty! : manager.ProjectsHead).Buttons);
+                Assert.Contains(command, manager.ProjectsHead.Buttons);
                 Assert.Empty(bench.Starter.Started);
             }
             finally { bar.Close(); }

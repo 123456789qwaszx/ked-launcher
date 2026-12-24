@@ -29,7 +29,7 @@ public sealed partial class ProjectWindowTests
             {
                 ClickBar(bar, "게임 구성");
                 var manager = Assert.IsType<MainWindow>(bar.Manager);
-                manager.ProjectsEmpty!.Click("새 프로젝트");
+                manager.ProjectsHead.Click("새 프로젝트");
                 manager.DownloadedTemplates!.Click("템플릿 둘러보기");
                 manager.ManageTemplates(install: true);
                 var dialog = Assert.IsType<TemplateWindow>(manager.Templates);
@@ -118,8 +118,8 @@ public sealed partial class ProjectWindowTests
             try
             {
                 var manager = bar.Manager!;
-                Assert.DoesNotContain("견본 열기", manager.ProjectsEmpty!.Buttons);
-                manager.ProjectsEmpty.Click("새 프로젝트");
+                Assert.DoesNotContain("견본 열기", manager.ProjectsHead.Buttons);
+                manager.ProjectsHead.Click("새 프로젝트");
                 manager.DownloadedTemplates!.Click(CatalogTemplate.Cycle);
                 Dispatcher.UIThread.RunJobs();
                 var dialog = Assert.IsType<TemplateWindow>(manager.Templates);

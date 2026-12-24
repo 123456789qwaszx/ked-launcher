@@ -29,7 +29,6 @@ public sealed partial class MainWindow
     private bool _choosingTemplate;
     private readonly List<Button> _templateChoices = [];
     internal CardView? DownloadedTemplates { get; private set; }
-    private CardView? _projectsEmpty;
     private CardView? _selectedRow;
     private StackPanel? _rowsHost;
     private IReadOnlyList<ProjectRow> _rows = [];
@@ -48,14 +47,10 @@ public sealed partial class MainWindow
     /// <summary>찾기 칸 — 이름이나 자리로 줄을 거른다.</summary>
     internal TextBox ProjectSearch => _search;
 
-    /// <summary>기억하는 프로젝트가 없을 때의 시작 안내.</summary>
-    internal CardView? ProjectsEmpty => _projectsEmpty;
-
     private void ClearProjectHandles()
     {
         _projectRows.Clear();
         _projectsHead = new CardView(string.Empty);
-        _projectsEmpty = null;
         DownloadedTemplates = null;
         _templateChoices.Clear();
         _selectedRow = null;
@@ -122,11 +117,6 @@ public sealed partial class MainWindow
         _rows = _session!.ProjectRows();
         _workingFolder = _session.Project()?.Project?.Folder;
 
-        if (_rows.Count == 0)
-        {
-            return BuildProjectsEmpty();
-        }
-
         CardView head = _projectsHead;
         StackPanel page = new() { Spacing = 10, Margin = new Thickness(18, 14) };
 
@@ -144,9 +134,9 @@ public sealed partial class MainWindow
         StackPanel actions = new() { Orientation = Orientation.Horizontal, Spacing = 12 };
         _search.Width = _narrow ? 204 : 268;
         _search.PlaceholderText = _narrow ? "이름 · 이야기 · 경로" : "프로젝트 · 이야기 · 경로 검색";
-        actions.Children.Add(_search);
         if (_workingFolder == null)
             actions.Children.Add(head.AddButton("자료 가져오기…", () => Navigate(Screen.Library), ButtonKind.Text));
+        actions.Children.Add(_search);
         actions.Children.Add(head.AddButton("폴더 추가", AddFolder));
         actions.Children.Add(head.AddButton("새 프로젝트", PickNewProject, ButtonKind.Primary));
         DockPanel.SetDock(actions, Dock.Right);
@@ -162,7 +152,7 @@ public sealed partial class MainWindow
             reason.TextWrapping = TextWrapping.Wrap;
             page.Children.Add(ActionBar(reason, head.AddButton(plan.Command, () => OpenStartAction(plan))));
         }
-        else if (plan.Action == StartAction.RepairProject)
+        else if (plan.Action is StartAction.RepairProject or StartAction.RepairInstall or StartAction.RecoverState or StartAction.ShowSample)
             page.Children.Add(ActionBar(head.AddLine(plan.Title, Look.Detail, Look.TodoText),
                 head.AddButton(plan.Command, () => OpenStartAction(plan))));
         _rowsHost = new StackPanel();
@@ -172,7 +162,14 @@ public sealed partial class MainWindow
         var columns = TableHead();
         DockPanel.SetDock(columns, Dock.Top);
         list.Children.Add(columns);
-        list.Children.Add(new ScrollViewer { Content = _rowsHost });
+        if (_rows.Count == 0)
+        {
+            var empty = head.AddLine("등록된 프로젝트가 없습니다.", 14, Look.Dim);
+            empty.HorizontalAlignment = HorizontalAlignment.Center;
+            empty.VerticalAlignment = VerticalAlignment.Center;
+            list.Children.Add(empty);
+        }
+        else list.Children.Add(new ScrollViewer { Content = _rowsHost });
         var split = new Grid
         {
             ColumnDefinitions = new(_narrow ? "*,300" : "1.65*,*"), Children = { list, _properties },
@@ -213,6 +210,7 @@ public sealed partial class MainWindow
         else
         {
             ProjectDetails = new("properties");
+            if (_rows.Count == 0) return;
             host.Children.Add(new Border
             {
                 Padding = new Thickness(16, 16),
@@ -227,36 +225,6 @@ public sealed partial class MainWindow
     {
         if (_screen == Screen.Projects && Templates == null && Editor == null && Signature() != _signature)
             Rebuild();
-    }
-
-    private Control BuildProjectsEmpty()
-    {
-        var plan = _session!.Startup();
-        CardView view = new("empty");
-        _projectsEmpty = view;
-        StackPanel middle = new() { Spacing = 16, MaxWidth = 680, Margin = new Thickness(0, 32, 0, 0) };
-        StackPanel words = new() { Spacing = 10, HorizontalAlignment = HorizontalAlignment.Center };
-        var title = view.AddLine(plan.Title, 20, Look.Text, FontWeight.SemiBold);
-        title.TextAlignment = TextAlignment.Center;
-        words.Children.Add(title);
-        var about = view.AddLine(plan.Reason, 14, Look.Dim);
-        about.TextAlignment = TextAlignment.Center;
-        words.Children.Add(about);
-        middle.Children.Add(words);
-
-        var choices = Across(8);
-        choices.HorizontalAlignment = HorizontalAlignment.Center;
-        choices.Children.Add(view.AddButton(plan.Command, () => OpenStartAction(plan), ButtonKind.Primary));
-        if (plan.Action != StartAction.RecoverState)
-            choices.Children.Add(view.AddButton("프로젝트 열기…", AddFolder));
-        if (plan.Action is StartAction.ShowSample or StartAction.RepairInstall)
-            choices.Children.Add(view.AddButton("새 프로젝트", PickNewProject));
-        middle.Children.Add(choices);
-        if (_choosingTemplate) middle.Children.Add(BuildDownloadedTemplates());
-        var import = _projectsHead.AddButton("자료 가져오기…", () => Navigate(Screen.Library), ButtonKind.Link);
-        import.HorizontalAlignment = HorizontalAlignment.Center;
-        middle.Children.Add(import);
-        return Page(middle);
     }
 
     internal void OpenStartAction(StartPlan plan)
@@ -636,12 +604,8 @@ public sealed partial class MainWindow
             rows.Children.Add(hint);
         }
         var panel = Look.Frame(new StackPanel { Children = { header, new ScrollViewer { MaxHeight = 180, Content = rows } } }, Look.Panel);
-        panel.MaxWidth = 680;
-        if (_rows.Count > 0)
-        {
-            panel.Width = 560;
-            panel.HorizontalAlignment = HorizontalAlignment.Right;
-        }
+        panel.Width = 560;
+        panel.HorizontalAlignment = HorizontalAlignment.Right;
         panel.Loaded += (_, _) => (_templateChoices.FirstOrDefault() ?? browse).Focus();
         return panel;
     }

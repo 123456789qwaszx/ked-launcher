@@ -86,7 +86,7 @@ public sealed partial class ProjectWindowTests
             {
                 ClickBar(bar, "게임 구성");
                 var manager = Assert.IsType<MainWindow>(bar.Manager);
-                Assert.Equal("새 프로젝트", manager.ProjectsEmpty!.Buttons.First());
+                Assert.Contains("새 프로젝트", manager.ProjectsHead.Buttons);
                 manager.OpenProjectFolder(session.OpenSample().Project!.Folder);
                 Assert.Equal(bench.Paths.SampleProject, session.Project()!.Project!.Folder);
                 manager.Close();

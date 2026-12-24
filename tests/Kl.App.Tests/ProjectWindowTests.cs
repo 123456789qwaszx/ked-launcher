@@ -633,7 +633,7 @@ public sealed partial class ProjectWindowTests
     }
 
     [Fact]
-    public async Task 빈_상태는_Player_설치와_상관없이_게임_가져오기와_폴더_추가를_안내한다()
+    public async Task EmptyProjectListKeepsManagementLayoutWithOrWithoutPlayer()
     {
         using Bench bench = new();
         LauncherSession session = bench.Open();
@@ -646,14 +646,20 @@ public sealed partial class ProjectWindowTests
             try
             {
                 Assert.Equal(Screen.Projects, window.Screen);
-                CardView empty = window.ProjectsEmpty!;
-                Assert.Equal(new[] { "새 프로젝트", "프로젝트 열기…" }, empty.Buttons.ToArray());
-                Assert.Contains("프로젝트", empty.Lines);
+                CardView head = window.ProjectsHead;
+                Assert.Contains("새 프로젝트", head.Buttons);
+                Assert.Contains("폴더 추가", head.Buttons);
+                Assert.Contains("최근 프로젝트", head.Lines);
+                Assert.Contains("등록된 프로젝트가 없습니다.", head.Lines);
+                Assert.Empty(window.ProjectDetails.Lines);
+                Assert.Contains(window.ProjectSearch, window.GetVisualDescendants());
+                Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "최근 작업");
                 Assert.Empty(window.ProjectRows);
 
+                if (RenderShots.Enabled) HeadlessUi.Pump(Task.Delay(100));
                 RenderShots.Save(window, "projects-empty");
 
-                empty.Click("새 프로젝트");
+                head.Click("새 프로젝트");
                 Assert.Equal(Screen.Projects, window.Screen);
                 Assert.Null(window.Templates);
                 Assert.Equal(["템플릿 둘러보기"], window.DownloadedTemplates!.Buttons);
@@ -690,7 +696,9 @@ public sealed partial class ProjectWindowTests
 
             try
             {
-                Assert.Equal(new[] { "새 프로젝트", "프로젝트 열기…" }, window.ProjectsEmpty!.Buttons.ToArray());
+                Assert.Contains("등록된 프로젝트가 없습니다.", window.ProjectsHead.Lines);
+                Assert.Contains("폴더 추가", window.ProjectsHead.Buttons);
+                Assert.Contains("새 프로젝트", window.ProjectsHead.Buttons);
             }
             finally
             {
