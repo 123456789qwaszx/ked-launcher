@@ -77,7 +77,7 @@ public sealed partial class MainWindow
                     b.Click += (_, _) => click();
                     actions.Children.Add(b);
                 }
-                AddAction("편집본 열기", () => OpenExample(game.Label, item));
+                AddAction("편집본 열기", async () => SetStatus(await _session.EditTemplateAsync(game.Label, item)));
                 AddAction("새 버전 확정…", () => TemplatePrompt(game, item));
                 if (releases.Count > 0)
                 {

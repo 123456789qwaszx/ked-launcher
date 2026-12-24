@@ -182,9 +182,7 @@ public sealed partial class ProjectWindowTests
                 var item = Assert.Single(session.UserTemplates());
                 Assert.Empty(session.Releases(item));
                 ClickTemplate(w, "편집본 열기");
-                var edit = w.OwnedWindows.Single();
-                Assert.IsType<GameEditorPage>(edit.Content);
-                edit.Close();
+                Assert.Empty(w.OwnedWindows);
                 Dispatcher.UIThread.RunJobs();
                 ClickTemplate(w, "새 버전 확정…");
                 ClickTemplate(w.OwnedWindows.Single(), "확정");

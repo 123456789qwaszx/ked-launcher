@@ -105,6 +105,7 @@ public sealed partial class LauncherSession
         try
         {
             string folder = _templates.Folder(id, version);
+            if (_editing.Values.Any(t => t?.BaseId == id && t.BaseVersion == version)) return "편집기를 먼저 닫으세요.";
             if (_player.Uses(folder) || _samplePlayer.Uses(folder) || _state.Projects.Any(root => PlayerLink.IsRunning(root) &&
                 ReadEditableProject(root).Project is { } p && SelectedPlayer(p).Binding is { } b &&
                 b.TemplateId == id && b.Version == version))

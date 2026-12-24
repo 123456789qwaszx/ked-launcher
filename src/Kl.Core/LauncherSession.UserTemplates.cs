@@ -130,6 +130,8 @@ public sealed partial class LauncherSession
     public UserRelease PublishTemplate(UserTemplate item)
     {
         if (WriteProblem != null) throw new IOException(WriteProblem);
+        if (_editing.ContainsKey(item.Id.ToString("N"))) throw new InvalidOperationException("편집기를 먼저 닫으세요.");
+        using var lease = LockCopy(item);
         var draft = OpenUserTemplate(item);
         int number = checked((Releases(item).FirstOrDefault()?.Number ?? 0) + 1);
         using var batch = new CastingBatch(Home(item.Id));

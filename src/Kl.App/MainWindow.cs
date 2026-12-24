@@ -92,6 +92,13 @@ public sealed partial class MainWindow : Window
 #endif
         Content = _shell = BuildShell();
         Closing += EditorClosing;
+        Closing += (_, e) =>
+        {
+            if (_session?.EditingTemplate != true) return;
+            e.Cancel = true;
+            SetStatus("템플릿 편집기를 먼저 닫으세요.");
+        };
+        Opened += (_, _) => { if (_session?.PendingEdits() is { } note) SetStatus(note); };
 
         _selfNotice.Click += (_, _) => OpenSelfPage();
 
