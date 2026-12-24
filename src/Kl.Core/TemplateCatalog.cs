@@ -1,13 +1,23 @@
 namespace Kl.Core;
 
 // 탐색 정보는 패키지의 실행 경로나 설치 권한을 결정하지 않는다.
+public sealed record CatalogScreenshot(string Title, string Path);
+
 public sealed record TemplateInfo(string Name, string Purpose, string[] Tags, string SuitableFor,
     string Flow, string Considerations, string Editing)
 {
+    public CatalogScreenshot[] Screenshots { get; init; } = [];
+
     internal void Check()
     {
         static bool Text(string? s, int max) => s is { Length: > 0 } && s.Length <= max &&
             s.Trim() == s && !s.Any(char.IsControl);
+        if (Screenshots is not { Length: <= 12 } ||
+            Screenshots.Any(p => p == null || !Text(p.Title, 32) || !Text(p.Path, 120) ||
+                p.Path.Split('/') is not ["screenshots", _] ||
+                Path.GetExtension(p.Path).ToLowerInvariant() is not (".png" or ".jpg" or ".webp")) ||
+            Screenshots.DistinctBy(p => p.Path, StringComparer.OrdinalIgnoreCase).Count() != Screenshots.Length)
+            throw new InvalidDataException("스크린샷의 제목과 파일 경로를 확인하세요.");
         if (!Text(Name, 48) || !Text(Purpose, 96) || Tags is not { Length: >= 1 and <= 5 } ||
             Tags.Any(t => !Text(t, 16)) || Tags.Distinct(StringComparer.OrdinalIgnoreCase).Count() != Tags.Length ||
             !Text(SuitableFor, 320) || !Text(Flow, 320) || !Text(Considerations, 320) || !Text(Editing, 160))

@@ -45,18 +45,21 @@ public sealed record TemplateManifest(string Format, string TemplateId, string N
         if (m.Files.Length is 0 or > MaxFiles || m.Executable.Split('/') is not ["Player", var exe] ||
             !exe.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("템플릿 실행 파일과 목록을 확인하세요.");
+        var screenshots = (m.Catalog?.Screenshots ?? []).Select(p => p.Path).ToHashSet(StringComparer.Ordinal);
         var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var f in m.Files)
         {
             if (f == null || !TemplateBinding.Digest(f.Sha256) || !paths.Add(f.Path))
                 throw new InvalidDataException("템플릿 목록의 중복 이름 또는 지문을 확인하세요.");
             CheckPath(f.Path);
+            if (screenshots.Remove(f.Path)) continue;
             if (m.EditVersion == 1 && f.Path is DialogueData.SpecFile or DialogueData.FrameFile or DialogueData.PlateFile)
                 continue;
             if (f.Path is not ("Notices.txt" or "Cover.png") &&
                 f.Path.Split('/') is not ["Player" or "Starter" or "sample-project", _, ..])
                 throw new InvalidDataException($"템플릿 구성에 없는 경로입니다 · {f.Path}");
         }
+        if (screenshots.Count != 0) throw new InvalidDataException("스크린샷을 파일 목록에 추가하세요.");
         var exact = m.Files.Select(f => f.Path).ToHashSet(StringComparer.Ordinal);
         string data = "Player/" + Path.GetFileNameWithoutExtension(exe) + "_Data/";
         void Require(string name)

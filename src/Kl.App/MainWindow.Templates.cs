@@ -161,7 +161,7 @@ internal sealed partial class TemplateWindow : Window
         _family = family;
         _installOnly = install;
         _project = forCurrent ? session.Project()?.Project : null;
-        Title = create != null ? "새 프로젝트" : install ? "템플릿 설치" : "템플릿 관리";
+        Title = create != null ? "새 프로젝트" : install ? "템플릿 가져오기" : "템플릿 관리";
         Width = install ? 510 : create != null ? 560 : 760;
         Height = install ? 280 : create != null ? 480 : 656;
         MinWidth = 400; MinHeight = install ? 245 : 420;
@@ -274,7 +274,7 @@ internal sealed partial class TemplateWindow : Window
         folder.Click += async (_, _) => await Pick(true);
         zip.Click += async (_, _) => await Pick(false);
         var add = new StackPanel { Spacing = 4 };
-        if (current == null) add.Children.Add(Line("템플릿 설치", Look.Text, 15, FontWeight.SemiBold));
+        if (current == null) add.Children.Add(Line("템플릿 가져오기", Look.Text, 15, FontWeight.SemiBold));
         add.Children.Add(Row(folder, zip));
         add.Children.Add(Line(_repair == null ? "신뢰하는 제작자가 제공한 템플릿만 설치하세요." :
             "복구 중에는 같은 게임의 원래 버전만 설치할 수 있습니다.", Look.Dim));
@@ -357,8 +357,8 @@ internal sealed partial class TemplateWindow : Window
 
     private void InstallPage()
     {
-        Page(_family == null ? "템플릿 설치" : TemplateLabel.Family(_family) + " 설치", false);
-        _body.Children.Add(Line("신뢰하는 제작자가 제공한 템플릿을 선택하세요.", Look.Soft));
+        Page(_family == null ? "템플릿 가져오기" : TemplateLabel.Family(_family) + " 가져오기", false);
+        _body.Children.Add(Line("신뢰하는 제작자의 ZIP이나 폴더를 선택하세요. 런처의 templates 폴더에 복사합니다.", Look.Soft));
         var folder = Command("폴더 가져오기");
         var zip = Command("ZIP 가져오기");
         folder.Click += async (_, _) => await Pick(true);

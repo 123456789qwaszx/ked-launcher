@@ -115,13 +115,13 @@ public sealed partial class ProjectWindowTests
             try
             {
                 ClickBar(bar, "새 프로젝트");
-                bar.Manager!.TemplateHead.Click("템플릿 설치…");
+                bar.Manager!.TemplateHead.Click("템플릿 가져오기…");
                 var dialog = bar.Manager!.Templates!;
                 HeadlessUi.Pump(dialog.Import(zip));
                 Dispatcher.UIThread.RunJobs();
                 Assert.Null(bar.Manager.Templates);
                 Assert.Contains("견본 실행", bar.Manager.TemplateHead.Buttons);
-                Assert.Contains("설치됨", bar.Manager.TemplateHead.Lines);
+                Assert.Contains("추가됨", bar.Manager.TemplateHead.Lines);
                 bar.Manager.Close();
                 CheckTemplate(bar, "프로젝트", Look.Soft, "새 프로젝트");
                 Assert.Empty(bench.Starter.Started);
@@ -173,7 +173,7 @@ public sealed partial class ProjectWindowTests
                 RenderShots.Save(manager, $"library-{healthy}-{damaged}");
                 manager.TemplateRows[0].Open();
                 Assert.Equal(healthy > 0, manager.TemplateHead.Buttons.Contains("이 템플릿으로 만들기…"));
-                Assert.Contains("체험하기", manager.TemplateHead.Buttons);
+                Assert.DoesNotContain("체험하기", manager.TemplateHead.Buttons);
                 Assert.Empty(bench.Starter.Started);
                 Assert.Null(session.Project());
             }

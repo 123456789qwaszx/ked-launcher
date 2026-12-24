@@ -1,3 +1,4 @@
+using Avalonia.Headless;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Threading;
@@ -10,7 +11,7 @@ namespace Kl.App.Tests;
 public sealed partial class ProjectWindowTests
 {
     [Fact]
-    public void CatalogTrialsRunWithoutPlayerOrProjectAndReturnToSelection()
+    public void CatalogScreenshotsOpenWithoutPlayerOrProjectAndReturnToSelection()
     {
         using Bench bench = new();
         var session = bench.Open();
@@ -37,27 +38,41 @@ public sealed partial class ProjectWindowTests
                 Capture("catalog");
                 row.Open();
                 Assert.DoesNotContain("이 템플릿으로 만들기…", w.TemplateHead.Buttons);
-                Assert.DoesNotContain("화면 편집 연습…", w.TemplateHead.Buttons);
+                Assert.DoesNotContain("체험하기", w.TemplateHead.Buttons);
+                Assert.Contains("템플릿 가져오기…", w.TemplateHead.Buttons);
                 Capture("catalog-detail");
-                w.TemplateHead.Click("체험하기");
-                w.TemplateHead.Click("방송에 연결한다");
-                Assert.Contains("청취자", w.TemplateHead.Lines);
-                w.TemplateHead.Click("다른 선택 보기");
-                Assert.Contains("서하", w.TemplateHead.Lines);
-                w.TemplateHead.Click("Cycle 체험 비교");
-                w.TemplateHead.Click("청취자와 통화하기");
-                w.TemplateHead.Click("사연 읽기");
+                if (RenderShots.Enabled)
+                {
+                    Assert.Equal(8, w.TemplateHead.Buttons.Count(b => b.EndsWith(" 확대")));
+                    var tile = w.GetVisualDescendants().OfType<Button>()
+                        .Single(b => Avalonia.Automation.AutomationProperties.GetName(b) == "타이틀 확대");
+                    void Click(Button button) => button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                    Click(tile);
+                    var viewer = w.OwnedWindows.Single();
+                    Assert.Equal("타이틀", viewer.Title);
+                    RenderShots.Save(viewer, "catalog-preview");
+                    Assert.True(viewer.Width <= w.Bounds.Width * .8);
+                    Assert.True(viewer.Height <= w.Bounds.Height * .8);
+                    Button Arrow(string label) => viewer.GetVisualDescendants().OfType<Button>()
+                        .Single(b => Avalonia.Automation.AutomationProperties.GetName(b) == label);
+                    Click(Arrow("다음 스크린샷"));
+                    Assert.Equal("대화창", viewer.Title);
+                    Click(Arrow("이전 스크린샷"));
+                    Assert.Equal("타이틀", viewer.Title);
+                    viewer.KeyPress(Key.Right, RawInputModifiers.None, PhysicalKey.ArrowRight, null);
+                    Assert.Equal("대화창", viewer.Title);
+                    viewer.KeyPress(Key.Left, RawInputModifiers.None, PhysicalKey.ArrowLeft, null);
+                    Assert.Equal("타이틀", viewer.Title);
+                    viewer.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+                    Assert.Empty(w.OwnedWindows);
+                }
                 w.Width = 820;
                 w.Height = 520;
-                Dispatcher.UIThread.RunJobs();
-                Assert.Contains("1회차 · 3일차", w.TemplateHead.Lines);
-                Capture("catalog-trial");
-                w.TemplateHead.Click("사연 읽기");
-                Assert.Contains(w.TemplateHead.Lines, t => t.Contains("통화 1회"));
-                w.TemplateHead.Click("다음 회차 시작");
-                Assert.Contains("2회차 · 1일차", w.TemplateHead.Lines);
+                Capture("catalog-narrow");
                 Assert.True(w.OnKey(Key.Escape, KeyModifiers.None));
+                w.TemplateRows[1].Open();
                 Assert.Contains("Cycle", w.TemplateHead.Lines);
+                Assert.DoesNotContain("타이틀 확대", w.TemplateHead.Buttons);
                 Assert.True(w.OnKey(Key.Left, KeyModifiers.Alt));
                 Assert.Equal(2, w.TemplateRows.Count);
                 Assert.Empty(session.TemplateList());
@@ -86,7 +101,7 @@ public sealed partial class ProjectWindowTests
             {
                 Assert.True(w.OnKey(Key.N, KeyModifiers.Control));
                 w.TemplateRows[0].Open();
-                w.TemplateHead.Click("체험하기");
+                Assert.Contains("견본 실행", w.TemplateHead.Buttons);
                 Assert.Null(session.Project());
                 Assert.Null(w.Editor);
                 w.TemplateHead.Click("이 템플릿으로 만들기…");

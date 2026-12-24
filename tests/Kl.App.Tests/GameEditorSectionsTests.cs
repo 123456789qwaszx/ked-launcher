@@ -29,13 +29,13 @@ public sealed partial class ProjectWindowTests
             library.Nav.Click("템플릿");
             Capture(library, "01-templates");
             library.TemplateRows[0].Open();
-            library.TemplateHead.Click("체험하기");
             library.TemplateHead.Click("화면 편집 연습…");
             var classic = library.OwnedWindows.Single();
             Capture(classic, "02-classic");
             Assert.DoesNotContain(classic.GetVisualDescendants().OfType<Button>(), b => b.Content as string == "새 회차 규칙");
             classic.Close();
-            library.TemplateHead.Click("Cycle 체험 비교");
+            library.OnKey(Key.Escape, KeyModifiers.None);
+            library.TemplateRows[1].Open();
             library.TemplateHead.Click("화면 편집 연습…");
             var w = library.OwnedWindows.Single();
             var editor = Assert.IsType<GameEditorPage>(w.Content);

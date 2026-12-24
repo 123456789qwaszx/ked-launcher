@@ -5,6 +5,15 @@ public sealed record TemplateEntry(string Id, string Version, InstalledTemplate?
 public sealed partial class LauncherSession
 {
     private readonly TemplateStore _templates;
+
+    public Stream OpenScreenshot(InstalledTemplate game, CatalogScreenshot shot)
+    {
+        var m = game.Manifest;
+        if (m.Catalog == null || !m.Catalog.Screenshots.Contains(shot))
+            throw new InvalidDataException("등록되지 않은 스크린샷입니다.");
+        var path = ContentUnit.Resolve(_templates.Folder(m.TemplateId, m.Version), shot.Path);
+        return File.OpenRead(path);
+    }
     private readonly Lock _listGate = new();
     private (long At, IReadOnlyList<TemplateEntry> Entries)? _displayList;
 

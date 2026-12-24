@@ -30,14 +30,14 @@ public sealed partial class ProjectWindowTests
                 ClickBar(bar, "게임 구성");
                 var manager = Assert.IsType<MainWindow>(bar.Manager);
                 manager.ProjectsEmpty!.Click("새 프로젝트");
-                manager.TemplateHead.Click("템플릿 설치…");
+                manager.TemplateHead.Click("템플릿 가져오기…");
                 var dialog = Assert.IsType<TemplateWindow>(manager.Templates);
                 HeadlessUi.Pump(dialog.Import(path));
                 Assert.Empty(bench.Starter.Started);
                 Assert.Null(session.Project());
                 Dispatcher.UIThread.RunJobs();
                 Assert.Null(manager.Templates);
-                Assert.Contains("설치됨", manager.TemplateHead.Lines);
+                Assert.Contains("추가됨", manager.TemplateHead.Lines);
                 RenderShots.Save(manager, "detail-" + game);
                 manager.TemplateHead.Click("이 템플릿으로 만들기…");
                 dialog = Assert.IsType<TemplateWindow>(manager.Templates);
@@ -127,7 +127,7 @@ public sealed partial class ProjectWindowTests
                 ClickTemplate(dialog, "새 프로젝트 만들기");
                 Assert.True(dialog.GetVisualDescendants().OfType<TextBox>().Single(b => b.Name == "WorkName").IsFocused);
                 EscapeTemplate(dialog);
-                Assert.Contains("체험하기", manager.TemplateHead.Buttons);
+                Assert.DoesNotContain("체험하기", manager.TemplateHead.Buttons);
                 Assert.Null(manager.Templates);
                 Assert.Null(session.Project());
                 Assert.Empty(bench.Starter.Started);
