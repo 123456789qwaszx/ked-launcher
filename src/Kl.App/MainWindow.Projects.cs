@@ -640,14 +640,35 @@ public sealed partial class MainWindow
     private string WorkspaceCommand(ProjectRow row) =>
         row.Folder == _session?.WorkspaceFolder ? "작업 공간으로" : "작업 공간 열기";
 
+    private async Task<bool> ConfirmGameSwitch(ProjectRow row)
+    {
+            var dialog = new Window
+            {
+                Title = "프로젝트 전환", Width = 410, SizeToContent = SizeToContent.Height, CanResize = false,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Look.Panel,
+            };
+            var commands = new CardView("switch");
+            var question = commands.AddLine($"현재 게임을 종료하고 ‘{row.Name}’ 프로젝트를 여시겠습니까?", 14, Look.Text);
+            question.TextWrapping = TextWrapping.Wrap;
+            var buttons = Across(8);
+            buttons.HorizontalAlignment = HorizontalAlignment.Right;
+            var cancel = commands.AddButton("취소", () => dialog.Close(false));
+            cancel.IsCancel = true;
+            buttons.Children.Add(cancel);
+            buttons.Children.Add(commands.AddButton("게임 종료 후 전환", () => dialog.Close(true), ButtonKind.Primary));
+            dialog.Content = new StackPanel { Margin = new Thickness(20), Spacing = 18, Children = { question, buttons } };
+            return await dialog.ShowDialog<bool>(this);
+    }
+
     private bool _switching;
     private async void OpenRecent(ProjectRow row)
     {
-        if (_session == null || _switching) return;
+        if (_session == null || _switching || _startingRemote) return;
         if (_launcher)
         {
             _selectedFolder = row.Folder;
             if (_projectRows.FirstOrDefault(r => r.Tool == row.Folder) is { } view) SelectRow(view, focus: false);
+            if (Remote is { } remote) { await SwitchRemote(row,remote); return; }
             if (_workspace != null && _session.WorkspaceFolder == row.Folder)
             {
                 _workspace.ReturnToGame();
@@ -673,22 +694,7 @@ public sealed partial class MainWindow
         _switching = true;
         try
         {
-            var dialog = new Window
-            {
-                Title = "프로젝트 전환", Width = 410, SizeToContent = SizeToContent.Height, CanResize = false,
-                WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Look.Panel,
-            };
-            var commands = new CardView("switch");
-            var question = commands.AddLine($"현재 게임을 종료하고 ‘{row.Name}’ 프로젝트를 여시겠습니까?", 14, Look.Text);
-            question.TextWrapping = TextWrapping.Wrap;
-            var buttons = Across(8);
-            buttons.HorizontalAlignment = HorizontalAlignment.Right;
-            var cancel = commands.AddButton("취소", () => dialog.Close(false));
-            cancel.IsCancel = true;
-            buttons.Children.Add(cancel);
-            buttons.Children.Add(commands.AddButton("게임 종료 후 전환", () => dialog.Close(true), ButtonKind.Primary));
-            dialog.Content = new StackPanel { Margin = new Thickness(20), Spacing = 18, Children = { question, buttons } };
-            if (!await dialog.ShowDialog<bool>(this)) return;
+            if (!await ConfirmGameSwitch(row)) return;
             bool Current() => IsVisible && _screen == Screen.Projects && _selectedRow?.Tool == row.Folder &&
                 _session.RecentProjects.FirstOrDefault() == current;
             if (!Current() || _session.Saving || _session.ActiveEditors) return;
@@ -713,7 +719,13 @@ public sealed partial class MainWindow
     /// <summary>프로젝트를 연다 — 「폴더 추가」로 고른 것 · 목록에서 연 줄. 열면 그 작업대로 간다.</summary>
     internal void OpenProjectFolder(string folder)
     {
-        if (!CanChangeProject(folder)) return;
+        if (_startingRemote || !CanChangeProject(folder)) return;
+        if (Remote is { } active)
+        {
+            if (KedProject.Find(folder) == active.Root) _ = SendRemote("Activate");
+            else SetStatus("기존 작업 공간을 먼저 닫아 주세요.");
+            return;
+        }
         if (_workspace != null && KedProject.Find(folder) is { } target)
         {
             if (_session?.WorkspaceFolder == target) { _workspace.ReturnToGame(); return; }

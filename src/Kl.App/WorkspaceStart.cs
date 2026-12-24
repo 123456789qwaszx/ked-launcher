@@ -21,7 +21,16 @@ internal static class WorkspaceStart
             return new MainWindow(session, problem, refreshOnOpen: true);
 
         if (args.Contains("--workspace") && !args.Contains("--manage"))
+        {
+            if (session.Startup() is { Action: StartAction.OpenProject, Project: { } project } &&
+                File.Exists(Path.Combine(AppContext.BaseDirectory,"workbench","KedWorkbench.exe")))
+            {
+                var launcher = new MainWindow(session,problem,refreshOnOpen:true,launcher:true);
+                launcher.Opened += (_,_) => launcher.OpenProjectFolder(project.Folder);
+                return launcher;
+            }
             return new CompanionWindow(session, refreshManager: true);
+        }
         return new MainWindow(session, problem, refreshOnOpen: true, launcher: true);
     }
 

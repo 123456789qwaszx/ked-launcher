@@ -516,6 +516,11 @@ public sealed partial class MainWindow
             SetStatus(bench.Play.Sub);
             return;
         }
+        if (Remote?.Root == bench.Project.Folder)
+        {
+            PlayRemote(story.Name);
+            return;
+        }
         PlayResult result = _session!.Play(story.Name, bench.Project.Folder);
         SetStatus(result.Message);
     }
@@ -560,6 +565,11 @@ public sealed partial class MainWindow
             return;
         }
 
+        if (Remote?.Root == bench.Project.Folder)
+        {
+            OpenRemoteEditor(tool.Role,file);
+            return;
+        }
         RunResult result = _session!.OpenTool(tool.Role, file, bench);
         string what = file is null ? tool.What : Path.GetFileName(file);
         SetStatus(result.Ok ? $"{tool.Title} · 열기 완료 · {what}" : $"{tool.Title} — {result.Reason}");

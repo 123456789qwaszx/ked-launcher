@@ -1,0 +1,123 @@
+using Avalonia.Controls;
+using Avalonia.Threading;
+using Kl.Core;
+using Kl.Core.Tests;
+using WB = Ked.Workbench;
+
+namespace Kl.App.Tests;
+
+public sealed class RemoteFactAttribute : FactAttribute
+{
+    public RemoteFactAttribute()
+    {
+        if (Environment.GetEnvironmentVariable("KWB_TEST_EXE") == null ||
+            Environment.GetEnvironmentVariable("KWB_TEST_BUNDLE") == null) Skip = "Requires a Workbench publish and a Classic bundle";
+    }
+}
+
+public sealed class RemoteWorkbenchTests
+{
+    [RemoteFact]
+    public void LauncherOpensRealWorkbenchAndRestoresPlayer()
+    {
+        using var temp = new TempFolder();
+        string source = Environment.GetEnvironmentVariable("KWB_TEST_BUNDLE")!;
+        var paths = new LauncherPaths(temp.Sub("launcher"));
+        foreach (string file in Directory.EnumerateFiles(source,"*",SearchOption.AllDirectories))
+        {
+            string relative = Path.GetRelativePath(source,file);
+            if (relative.Split(Path.DirectorySeparatorChar)[0] is not ("templates" or "tools" or "tools.json")) continue;
+            string target = Path.Combine(paths.Root, relative);
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.Copy(file,target);
+        }
+        var session = new LauncherSession(paths,ToolsFile.Read(paths.ToolsFile),new FolderReleaseSource(temp.Sub("feed")),
+            new SystemProcessStarter(),LauncherSession.DevelopmentVersion);
+        var package = session.TemplateList().First(t => t.Id == "ked-template-classic").Package!;
+        var copy = session.CreateTemplateProject(package,temp.Sub("work"),"통합 시험",true);
+        Assert.Null(copy.Problem);
+        string root = copy.Project!.Folder;
+        Assert.Null(session.OpenProject(root).Problem);
+        string settings = temp.Sub("settings");
+        HeadlessUi.Run(() =>
+        {
+            var window = new MainWindow(session,null,false,launcher:true)
+            {
+                WorkbenchExe = Environment.GetEnvironmentVariable("KWB_TEST_EXE")!,
+                WorkbenchSettings = settings
+            };
+            window.Show();
+            void Until(Func<bool> done)
+            {
+                var end = DateTime.UtcNow.AddSeconds(20);
+                while (!done() && DateTime.UtcNow < end)
+                {
+                    Dispatcher.UIThread.RunJobs();
+                    if (session.Remote != null) HeadlessUi.Pump(window.PollWorkbench());
+                    Thread.Sleep(80);
+                }
+                Assert.True(done(),window.StatusText+" "+session.Remote);
+            }
+            WB.Status? Send(string action,string? value = null) => WB.Control.Send(WB.Wire.Pipe(settings),
+                new(session.Remote?.Session ?? "",action,value)).GetAwaiter().GetResult();
+            try
+            {
+                window.ProjectDetails.Click("작업 공간 열기");
+                Until(() => session.Remote?.Game == "Running");
+                var state = session.Remote!;
+                Assert.Equal(root,state.Root);
+                Assert.True(state.Visible);
+                Assert.Equal(WindowState.Minimized,window.WindowState);
+                Assert.Null(window.WorkspaceWindow);
+                Assert.True(PlayerLink.IsRunning(root));
+                Assert.Equal("ok",Send("Editor","writer")?.Result);
+                try
+                {
+                    Until(() => session.Remote is { Editors:true, Modal:false });
+                    Assert.Equal("blocked",Send("CloseToolbar")?.Result);
+                    Assert.True(Send("GetState")?.Visible);
+                }
+                finally
+                {
+                    // Only the Director launched from this test's isolated copy.
+                    foreach (var director in System.Diagnostics.Process.GetProcessesByName("StoryDirector"))
+                    using (director)
+                    {
+                        if (director.MainModule?.FileName is not { } path ||
+                            !path.StartsWith(paths.Root + Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase)) continue;
+                        for (int i=0; i<100 && !director.HasExited; i++)
+                        {
+                            director.Refresh();
+                            if (director.CloseMainWindow()) break;
+                            Thread.Sleep(100);
+                        }
+                    }
+                }
+                Until(() => session.Remote?.Editors == false);
+                Assert.Equal("ok",Send("CloseToolbar")?.Result);
+                Until(() => session.Remote?.Visible == false);
+                Assert.Null(session.WorkspaceFolder);
+                Assert.True(PlayerLink.IsRunning(root));
+                window.ProjectRows.Single().Open();
+                Until(() => session.Remote?.Visible == true);
+                Assert.Equal(state.Pid,session.Remote!.Pid);
+                Assert.Equal("ok",Send("CloseGame")?.Result);
+                Until(() => session.Remote?.Game == "Closed");
+                Assert.Equal("ok",Send("Close")?.Result);
+                Until(() => session.Remote == null);
+            }
+            finally
+            {
+                if (Send("GetState") is { } live)
+                {
+                    session.ReportWorkbench(live);
+                    Send("CloseGame");
+                    Send("CloseToolbar");
+                    using var host = System.Diagnostics.Process.GetProcessById(live.Pid);
+                    host.WaitForExit(8000);
+                }
+                window.Close();
+            }
+        });
+    }
+}

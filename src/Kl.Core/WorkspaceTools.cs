@@ -125,7 +125,7 @@ public sealed partial class LauncherSession
         }, stop.Token);
     }
 
-    public bool WorkspaceInUse(string folder) => Saving || ActiveEditors || GameRunning(folder);
+    public bool WorkspaceInUse(string folder) => Remote?.Root == folder || Saving || ActiveEditors || GameRunning(folder);
 
     public bool ActiveEditors => _editors.Values.Any(e => !e.Process.HasExited);
 

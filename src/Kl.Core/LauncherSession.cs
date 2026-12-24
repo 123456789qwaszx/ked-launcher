@@ -305,6 +305,7 @@ public sealed partial class LauncherSession
     {
         if (!_tools.Tools.Contains(tool)) return new(false, "관리 대상이 아닌 도구입니다.");
         if (PlayerChangeProblem(tool, version) is { } busy) return new(false, busy);
+        if (Remote != null) return new(false,"작업 공간에서 사용 중인 도구를 먼저 닫으세요.");
         RemoveResult result = _installer.Remove(tool, version);
 
         if (result.Ok && _state.Picked(tool) == version)
@@ -433,7 +434,7 @@ public sealed partial class LauncherSession
             return new ProjectRead(null, $"프로젝트가 아니다 — 이 폴더와 그 위에 {KedProject.FileName}이 없다: {folder}");
         }
 
-        if (WorkspaceFolder != null && WorkspaceFolder != project)
+        if ((Remote != null && Remote.Root != project) || (WorkspaceFolder != null && WorkspaceFolder != project))
             return new(null, "다른 프로젝트를 열려면 작업 공간을 먼저 닫아 주세요.");
         if (Workspace && _state.Projects.FirstOrDefault() is { } active && active != project &&
             WorkspaceInUse(active))
@@ -489,7 +490,7 @@ public sealed partial class LauncherSession
     /// <summary>그 프로젝트를 목록에서 잊는다 — 폴더는 건드리지 않는다.</summary>
     public void ForgetProject(string folder)
     {
-        if (WorkspaceFolder == folder || Workspace && _state.Projects.FirstOrDefault() == folder && WorkspaceInUse(folder)) return;
+        if (Remote?.Root == folder || WorkspaceFolder == folder || Workspace && _state.Projects.FirstOrDefault() == folder && WorkspaceInUse(folder)) return;
         if (_player.Channel?.Folder == folder) _player.StopReading();
         _state.ForgetProject(folder);
     }
@@ -617,7 +618,7 @@ public sealed partial class LauncherSession
             return false;
         }
 
-        if (Workspace && ActiveEditors && _state.SelectedStory(folder) is { } old && old != name) return false;
+        if ((Remote != null || Workspace && ActiveEditors) && _state.SelectedStory(folder) is { } old && old != name) return false;
         _state.SelectStory(folder, name);
         _state.RecordUse(folder, Now);
         return true;

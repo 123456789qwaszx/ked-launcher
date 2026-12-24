@@ -38,6 +38,11 @@ public sealed partial class MainWindow
             SetStatus("작업 공간을 열 프로젝트를 다시 확인하세요.");
             return;
         }
+        if (File.Exists(WorkbenchExe))
+        {
+            StartExternal(project);
+            return;
+        }
         var bar = new CompanionWindow(_session, launcher: this);
         _workspace = bar;
         ShowWorkspaceSettings = bar.ShowSettings;
