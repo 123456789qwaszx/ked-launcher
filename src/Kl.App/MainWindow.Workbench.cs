@@ -570,6 +570,16 @@ public sealed partial class MainWindow
             OpenRemoteEditor(tool.Role,file);
             return;
         }
+        if (_launcher && tool.Role is ToolsFile.WriterRole or ToolsFile.AssetsRole or ToolsFile.StagerRole)
+        {
+            if (_startingRemote || Remote != null || !_session!.TryAttachWorkspace(bench.Project.Folder))
+            {
+                SetStatus("기존 작업 공간을 먼저 확인하세요.");
+                return;
+            }
+            StartExternal(bench.Project,tool.Role,file);
+            return;
+        }
         RunResult result = _session!.OpenTool(tool.Role, file, bench);
         string what = file is null ? tool.What : Path.GetFileName(file);
         SetStatus(result.Ok ? $"{tool.Title} · 열기 완료 · {what}" : $"{tool.Title} — {result.Reason}");

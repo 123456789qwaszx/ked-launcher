@@ -26,6 +26,12 @@ public sealed partial class MainWindow
     private Task<WB.Status?> SendRemote(string action,string? value = null,int timeout = 2500) =>
         WB.Control.Send(Pipe,new(Remote?.Session ?? _pendingId ?? "",action,value),timeout);
 
+    private async void GameRemote(string? returnTo)
+    {
+        var reply = await SendRemote("Game",returnTo,10000);
+        SetStatus(reply?.Result ?? "게임 연결을 확인하세요.");
+    }
+
     private async void PlayRemote(string story)
     {
         var result = await SendRemote("PlayStory",story,10000);
@@ -148,7 +154,7 @@ public sealed partial class MainWindow
         finally { _polling = false; }
     }
 
-    private async void StartExternal(ProjectView project)
+    private async void StartExternal(ProjectView project,string? editor = null,string? manuscript = null)
     {
         if (_startingRemote || _session == null) return;
         _startingRemote = true;
@@ -158,7 +164,7 @@ public sealed partial class MainWindow
             WorkbenchPackage.Check(WorkbenchExe);
             Go(Screen.Projects);
             _beforeWorkspace = WindowState;
-            var spec = _session.DescribeWorkbench(project.Folder,WorkbenchSettings);
+            var spec = _session.DescribeWorkbench(project.Folder,WorkbenchSettings) with { OpenHome = editor == null };
             _pendingId = spec.Id;
             if (Directory.EnumerateDirectories(spec.Root,".ked-cast-*").Any(d => File.Exists(Path.Combine(d,"pending.json"))))
                 throw new InvalidDataException("이전 저장이 중단되었습니다. 작품의 .ked-cast 폴더와 원본을 확인하세요.");
@@ -181,6 +187,7 @@ public sealed partial class MainWindow
                     UpdateRemote(ready);
                     foreach (var report in _startupReports)
                         await FromWorkbench(report with { Deadline = Environment.TickCount64 + 1000 });
+                    if (editor != null) { SetStatus(""); OpenRemoteEditor(editor,manuscript); return; }
                     if (ready.Game is "Starting" or "Running") WindowState = WindowState.Minimized;
                     SetStatus(ready.Game is "Starting" or "Running" ? "" : "작업 공간을 열었습니다. 게임 실행 상태는 도구 모음에서 확인하세요.");
                     return;

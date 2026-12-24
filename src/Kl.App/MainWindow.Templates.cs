@@ -76,6 +76,7 @@ public sealed partial class MainWindow
         head.Track("게임 열기", open, () =>
         {
             if (session.Project()?.Project?.Folder != folder) return;
+            if (Remote?.Root == folder) { GameRemote(returning ? folder : null); return; }
             var result = session.EnterGame(returnTo: returning ? folder : null);
             SetStatus(result.State == GameState.Starting ? "" : result.Note);
             Refresh();
@@ -83,7 +84,8 @@ public sealed partial class MainWindow
         actions.Children.Add(open);
         void Refresh()
         {
-            var state = session.InspectGame(folder);
+            var state = Remote?.Root == folder && Enum.TryParse<GameState>(Remote.Game,out var remoteState)
+                ? remoteState : session.InspectGame(folder);
             returning = state != GameState.Closed;
             open.Content = returning ? "게임으로" : "게임 열기";
             open.IsEnabled = state == GameState.Running || state == GameState.Closed && ready;

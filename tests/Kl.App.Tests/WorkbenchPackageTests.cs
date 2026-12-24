@@ -17,11 +17,11 @@ public sealed class WorkbenchPackageTests
         string sha256 = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(exe)));
         void Write(int protocol,string version) =>
             File.WriteAllText(manifest,JsonSerializer.Serialize(new {version,protocol,sha256}));
-        Write(2,"0.1.0");
+        Write(2,"0.1.1");
         Assert.Throws<InvalidDataException>(() => WorkbenchPackage.Check(exe));
         Write(1,"0.0.0");
         Assert.Throws<InvalidDataException>(() => WorkbenchPackage.Check(exe));
-        Write(1,"0.1.0");
+        Write(1,"0.1.1");
         WorkbenchPackage.Check(exe);
         File.AppendAllText(exe,"!");
         Assert.Throws<InvalidDataException>(() => WorkbenchPackage.Check(exe));

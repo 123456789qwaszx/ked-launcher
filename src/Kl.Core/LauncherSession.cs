@@ -714,7 +714,7 @@ public sealed partial class LauncherSession
         if (file is not null)
         {
             return bench.Choices(role).Contains(file)
-                ? Record(Workspace ? LaunchEditor(bench, button, file) : OpenWith(role, file))
+                ? Record(OpenWith(role, file))
                 : new RunResult(false, "선택한 파일을 찾을 수 없다");
         }
 
@@ -725,7 +725,7 @@ public sealed partial class LauncherSession
 
         if (button.Path is { } path)
         {
-            return Record(Workspace ? LaunchEditor(bench, button, path) : OpenWith(role, path));
+            return Record(OpenWith(role, path));
         }
 
         if (role == ToolsFile.WriterRole)

@@ -42,6 +42,7 @@ public sealed partial class MainWindow
         Refresh();
         button.Click += (_, _) =>
         {
+            if (Remote?.Root == folder) { GameRemote(showing ? folder : null); return; }
             SetStatus(showing ? _session!.ShowGame(folder) : _session!.StartGame(folder, bench.Current!.Name).Message);
             Refresh();
         };

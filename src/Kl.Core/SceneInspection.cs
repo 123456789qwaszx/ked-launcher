@@ -65,28 +65,4 @@ public sealed partial class LauncherSession
         return "해당 대사의 재생본 위치를 찾을 수 없습니다.";
     }
 
-    public async Task<string> LocateStage(PlayerReading reading)
-    {
-        const string role = ToolsFile.StagerRole;
-        if (!Workspace || !Verified(reading) || Workbench() is not { } bench || bench.Current?.Name != reading.Story)
-            return "대사 위치가 바뀌었습니다. 현재 대사를 다시 확인하세요.";
-        if (OwnedEditor(role) == null)
-        {
-            var tool = bench.Tools.FirstOrDefault(t => t.Role == role);
-            if (tool?.Path == null || tool.Problem != null) return tool?.Problem ?? "연출할 이야기를 찾을 수 없습니다.";
-            var result = LaunchEditor(bench, tool, tool.Path, reading);
-            return result.Ok ? $"연출 열기 요청 · {reading.Line}" : result.Reason ?? "연출을 열 수 없습니다.";
-        }
-        string reply = await ContactEditor(role, "locate", reading);
-        if (!Verified(reading)) return "대사 위치가 바뀌었습니다. 다시 확인하세요.";
-        if (reply == "completed") return "연출 이동 확인 · " + reading.Line;
-        if (reply == "preparing") return "연출 창에서 프로젝트를 확인하고 ‘연출 시작’을 누르세요.";
-        if (reply == "busy") return "연출 창에서 입력이나 실시간 미리보기를 마치고 다시 시도하세요.";
-        if (reply == "unsupported")
-        {
-            OwnedEditor(role)?.ShowWindow();
-            return $"열린 연출 도구는 줄 이동을 지원하지 않습니다. {reading.Line} 검색 또는 저장 후 닫고 다시 이동하세요.";
-        }
-        return "연출 이동 미확인 · " + reading.Line;
-    }
 }

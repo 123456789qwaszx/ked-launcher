@@ -37,35 +37,27 @@ public sealed partial class ProjectSessionTests
     }
 
     [Fact]
-    public async Task CompanionKeepsOneOwnedProcessPerRole()
+    public async Task ManifestResolvesOneTargetPerRoleWithoutStartingEditors()
     {
         using Bench bench = new(assets: true);
         var session = bench.Open();
-        session.Workspace = true;
+
         string root = FakeProject.Make(bench.Work);
         string story = FakeProject.AddStory(root, "day", staging: true, game: true);
         session.OpenProject(root);
         Assert.False(session.OpenTool(ToolsFile.StagerRole).Ok);
         foreach (var tool in new[] { Writer, Stager, "ked-fake-assets" }) await bench.InstallAsync(session, tool);
         var work = session.Workbench()!;
-        foreach (var tool in work.Tools.Where(t => t.Role != ToolsFile.RiggerRole))
-        {
-            Assert.True(session.OpenTool(tool.Role, expected: work).Ok);
-            Assert.NotNull(session.OwnedEditor(tool.Role));
-            Assert.False(session.OpenTool(tool.Role, expected: work).Ok);
-        }
-        Assert.Equal(3, bench.Starter.Started.Count);
-        Assert.Contains(bench.Starter.Arguments, a => a.SequenceEqual([root]));
-        Assert.Contains(bench.Starter.Arguments, a => a.SequenceEqual([story]));
-        Assert.Contains(bench.Starter.Arguments, a => a.SequenceEqual([work.Current!.Manuscript!]));
+        var spec = session.DescribeWorkbench(root,bench.Work);
+        Assert.Equal(root,spec.Tools.Single(t => t.Role == ToolsFile.AssetsRole).Target);
+        Assert.Equal(story,spec.Tools.Single(t => t.Role == ToolsFile.StagerRole).Target);
+        Assert.Equal(work.Current!.Manuscript,spec.Tools.Single(t => t.Role == ToolsFile.WriterRole).Target);
+        Assert.Empty(bench.Starter.Started);
+        session.ReportWorkbench(new(spec.Id,root,false,"Closed",false,true,false));
+        Assert.True(session.ActiveEditors);
         string next = FakeProject.Make(bench.Work, "next");
         Assert.NotNull(session.OpenProject(next).Problem);
-        Assert.Equal(root, session.Project()!.Project!.Folder);
-        Assert.NotNull(session.OwnedEditor(ToolsFile.AssetsRole));
-        Assert.False(session.OpenTool(ToolsFile.AssetsRole).Ok);
-        Assert.Equal(3, bench.Starter.Started.Count);
-        bench.Starter.ExitsAtOnce = true;
+        session.ReportWorkbench(null);
         Assert.NotNull(session.OpenProject(next).Project);
-        Assert.Null(session.OwnedEditor(ToolsFile.AssetsRole));
     }
 }

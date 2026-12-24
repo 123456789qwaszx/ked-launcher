@@ -26,7 +26,7 @@ public sealed record Tool(string Role, string Id, string Label, string? Version,
 
 public sealed record Start(int Version, string Id, long Expires, string Root, string Name, string? Story,
     string Settings, bool Follow, string Template, string Detail, string? Problem, Binary? Player,
-    string[] Features, string? Binding, string? SelectionHash, Tool[] Tools)
+    string[] Features, string? Binding, string? SelectionHash, Tool[] Tools, bool OpenHome = true)
 {
     public static long Now => DateTimeOffset.UtcNow.ToUnixTimeSeconds();
     public static string NewId() => Guid.NewGuid().ToString("N");
