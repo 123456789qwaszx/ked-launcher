@@ -23,10 +23,11 @@ public sealed partial class ProjectWindowTests
             {
                 Assert.Equal("프로젝트 선택", window.ProjectTitle);
                 window.ProjectChoices();
-                Assert.Equal(["게임 가져오기", "새 작품", "폴더 열기", "사본 저장", "프로젝트 목록"], window.ProjectActions.Buttons);
+                Assert.Equal(["새 프로젝트", "폴더 열기", "사본 저장", "프로젝트 목록"], window.ProjectActions.Buttons);
                 Assert.False(window.ProjectActions.IsEnabled("사본 저장"));
-                window.ProjectActions.Click("게임 가져오기");
-                EscapeTemplate(Assert.IsType<TemplateWindow>(window.Templates));
+                window.ProjectActions.Click("새 프로젝트");
+                Assert.Equal(Screen.Templates, window.Screen);
+                Assert.Null(window.Templates);
                 Assert.Empty(session.RecentProjects);
                 window.NewProject(Path.Combine(bench.Work, "새 작품"));
                 Assert.Equal("새 작품", window.ProjectTitle);

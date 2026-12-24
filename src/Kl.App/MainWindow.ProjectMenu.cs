@@ -106,9 +106,7 @@ public sealed partial class MainWindow
             AutomationProperties.SetName(button, name);
             list.Children.Add(button);
         }
-        var library = StartPlan.ForLibrary(session.TemplateList(refresh: false));
-        ActionRow(library.Command, Look.SampleIcon, () => ManageTemplates());
-        ActionRow("새 작품", Look.AddIcon, PickNewProject);
+        ActionRow("새 프로젝트", Look.AddIcon, PickNewProject);
         ActionRow("폴더 열기", Look.FolderIcon, AddFolder);
         ActionRow("사본 저장", Look.FolderAddIcon, ShowCopyDialog, session.Project()?.Project != null);
         list.Children.Add(new Border { Height = 1, Background = Look.Line, Margin = new Thickness(4, 5) });

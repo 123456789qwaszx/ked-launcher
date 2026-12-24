@@ -10,11 +10,11 @@ public sealed partial class LauncherSession
 
     // 공식 배포와 동봉본은 호출자가 따로 받은 manifest 지문을 반드시 대조한다.
     public (InstalledTemplate? Package, string? Problem) InstallTemplate(string source, string? expectedFingerprint = null,
-        CancellationToken cancellation = default)
+        CancellationToken cancellation = default, string? expectedId = null)
     {
         try
         {
-            var game = _templates.Install(source, expectedFingerprint, cancellation);
+            var game = _templates.Install(source, expectedFingerprint, cancellation, expectedId);
             _firstWarning = null;
             lock (_listGate) _displayList = null;
             return (game, null);

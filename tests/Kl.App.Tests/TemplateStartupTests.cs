@@ -65,8 +65,8 @@ public sealed partial class ProjectWindowTests
             {
                 if (manage)
                 {
-                    CheckTemplate(bar, "플레이할 견본 선택", Look.Ok, "견본 플레이");
-                    Assert.Contains("견본 플레이", bar.Manager!.ProjectsEmpty!.Buttons);
+                    CheckTemplate(bar, "프로젝트", Look.Soft, "새 프로젝트");
+                    Assert.Contains("새 프로젝트", bar.Manager!.ProjectsEmpty!.Buttons);
                     Assert.Empty(bench.Starter.Arguments);
                 }
                 else
@@ -90,7 +90,7 @@ public sealed partial class ProjectWindowTests
             again.Show();
             try
             {
-                CheckTemplate(again, "플레이할 견본 선택", Look.Ok, "견본 플레이");
+                CheckTemplate(again, "프로젝트", Look.Soft, "새 프로젝트");
                 Assert.Equal(manage ? 0 : 1, bench.Starter.Started.Count);
             }
             finally { again.Close(); }
@@ -114,14 +114,16 @@ public sealed partial class ProjectWindowTests
             bar.Show();
             try
             {
-                ClickBar(bar, "게임 가져오기");
+                ClickBar(bar, "새 프로젝트");
+                bar.Manager!.TemplateHead.Click("템플릿 설치…");
                 var dialog = bar.Manager!.Templates!;
                 HeadlessUi.Pump(dialog.Import(zip));
-                Assert.True(TemplateButton(dialog, "견본 플레이").IsFocused);
-                EscapeTemplate(dialog);
-                Assert.Equal("견본 플레이", bar.Manager.ProjectsEmpty!.Buttons.First());
+                Dispatcher.UIThread.RunJobs();
+                Assert.Null(bar.Manager.Templates);
+                Assert.Contains("견본 실행", bar.Manager.TemplateHead.Buttons);
+                Assert.Contains("설치됨", bar.Manager.TemplateHead.Lines);
                 bar.Manager.Close();
-                CheckTemplate(bar, "플레이할 견본 선택", Look.Ok, "견본 플레이");
+                CheckTemplate(bar, "프로젝트", Look.Soft, "새 프로젝트");
                 Assert.Empty(bench.Starter.Started);
                 Assert.False(Directory.Exists(bench.Paths.SamplesDirectory));
             }
@@ -151,29 +153,27 @@ public sealed partial class ProjectWindowTests
             bar.Show();
             try
             {
-                var title = healthy == 0 ? "설치 복구 필요" : "플레이할 견본 선택";
-                var command = healthy == 0 ? "설치 복구" : "견본 플레이";
-                CheckTemplate(bar, title, healthy == 0 ? Look.Blocked : Look.Ok, command);
-                ClickBar(bar, command);
-                var manager = bar.Manager!;
-                Assert.Contains(healthy > 0 ? "프로젝트" : title, manager.ProjectsEmpty!.Lines);
-                Assert.Equal(command, manager.ProjectsEmpty.Buttons.First());
-                var dialog = Assert.IsType<TemplateWindow>(manager.Templates);
-                var buttons = dialog.GetVisualDescendants().OfType<Button>();
-                Assert.Equal(healthy, buttons.Count(b => b.Content is "견본 플레이"));
-                Assert.Equal(healthy, buttons.Count(b => b.Content is "이 템플릿으로 만들기"));
-                Assert.DoesNotContain(buttons, b => b.Content is "기존 Player로 만들기");
-                Assert.True(buttons.First(b => b.Content as string == (healthy == 0 ? "폴더 가져오기" : "견본 플레이")).IsFocused);
-                RenderShots.Save(dialog, $"library-{healthy}-{damaged}");
-                EscapeTemplate(dialog);
-                RenderShots.Save(manager, $"projects-{healthy}-{damaged}");
-                if (healthy > 0)
+                if (healthy == 0)
                 {
-                    manager.ProjectsEmpty!.Click("새 프로젝트");
-                    Dispatcher.UIThread.RunJobs();
-                    Assert.True(manager.Templates!.GetVisualDescendants().OfType<Button>()
-                        .First(b => b.Content is "이 템플릿으로 만들기").IsFocused);
+                    CheckTemplate(bar, "설치 복구 필요", Look.Blocked, "설치 복구");
+                    ClickBar(bar, "설치 복구");
+                    var recovery = Assert.IsType<TemplateWindow>(bar.Manager!.Templates);
+                    Assert.True(TemplateButton(recovery, "폴더 가져오기").IsFocused);
+                    EscapeTemplate(recovery);
                 }
+                else CheckTemplate(bar, "프로젝트", Look.Soft, "새 프로젝트");
+                ClickBar(bar, "게임 구성");
+                var manager = bar.Manager!;
+                Assert.Contains("새 프로젝트", manager.ProjectsEmpty!.Buttons);
+                manager.ProjectsEmpty.Click("새 프로젝트");
+                Assert.Null(manager.Templates);
+                Assert.Equal(2, manager.TemplateRows.Count);
+                Assert.Equal(damaged, manager.TemplateHead.Buttons.Any(b => b.Contains("설치 확인")));
+                Assert.DoesNotContain(manager.TemplateRows, row => row.Buttons.Contains("견본 실행"));
+                RenderShots.Save(manager, $"library-{healthy}-{damaged}");
+                manager.TemplateRows[0].Open();
+                Assert.Equal(healthy > 0, manager.TemplateHead.Buttons.Contains("이 템플릿으로 만들기…"));
+                Assert.Contains("체험하기", manager.TemplateHead.Buttons);
                 Assert.Empty(bench.Starter.Started);
                 Assert.Null(session.Project());
             }

@@ -9,7 +9,10 @@ public sealed record TemplateBinding(string Format, string ProjectId, string Tar
     public const string Protocol = "ked-player-selection/2";
 
     internal const string Cycle = "ked-template-cycle";
-    internal static bool ValidId(string id) => id is "ked-template-classic" or Cycle;
+    internal static bool ValidId(string id) => id is { Length: > 13 and <= 64 } &&
+        id.StartsWith("ked-template-", StringComparison.Ordinal) && id[^1] != '-' &&
+        !id.Contains("--", StringComparison.Ordinal) &&
+        id.All(c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c == '-');
     internal static bool Digest(string hash) => hash.Length == 64 && hash.All(char.IsAsciiHexDigitLower);
 
     internal static TemplateBinding Read(byte[] bytes)

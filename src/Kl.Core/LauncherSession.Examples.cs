@@ -41,9 +41,10 @@ public sealed partial class LauncherSession
         return new(folder, design, DialogueData.Read(folder, spec, forEditing: true));
     }
 
-    private static string FamilyOf(DialogueDocument doc) => doc.Binding.TemplateId == TemplateBinding.Cycle ? "Cycle" : "Classic";
+    private static string FamilyOf(DialogueDocument doc) => CatalogTemplate.Family(doc.Binding.TemplateId);
 
     public bool HasExample(DialogueDocument doc) =>
+        doc.Binding.TemplateId is CatalogTemplate.Classic or CatalogTemplate.Cycle &&
         File.Exists(Path.Combine(_paths.Root, "examples", FamilyOf(doc), DialogueData.FileName));
 
     // 명시적으로 바꾼 항목만 이력 한 건으로 가져온다. 작품 파일과 ID는 여기서 건드리지 않는다.

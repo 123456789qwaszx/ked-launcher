@@ -44,13 +44,13 @@ public sealed partial class ProjectWindowTests
             bar.Show();
             try
             {
-                CheckTemplate(bar, "플레이할 게임이 없습니다", CompanionWindow.TemplateWarning, "게임 가져오기");
+                CheckTemplate(bar, "프로젝트", Look.Soft, "새 프로젝트");
                 RenderShots.Save(bar, "empty");
                 Assert.Null(bar.Manager);
-                ClickBar(bar, "게임 가져오기");
+                ClickBar(bar, "새 프로젝트");
                 var first = Assert.IsType<MainWindow>(bar.Manager);
-                Assert.Equal(Screen.Projects, first.Screen);
-                EscapeTemplate(Assert.IsType<TemplateWindow>(first.Templates));
+                Assert.Equal(Screen.Templates, first.Screen);
+                Assert.Null(first.Templates);
                 first.Close();
                 Assert.Null(bar.Manager);
                 Assert.True(bar.InvokeShortcut(Key.D6, KeyModifiers.Control | KeyModifiers.Shift));
@@ -85,7 +85,7 @@ public sealed partial class ProjectWindowTests
             {
                 ClickBar(bar, "게임 구성");
                 var manager = Assert.IsType<MainWindow>(bar.Manager);
-                Assert.Equal("게임 가져오기", manager.ProjectsEmpty!.Buttons.First());
+                Assert.Equal("새 프로젝트", manager.ProjectsEmpty!.Buttons.First());
                 manager.OpenProjectFolder(session.OpenSample().Project!.Folder);
                 Assert.Equal(bench.Paths.SampleProject, session.Project()!.Project!.Folder);
                 manager.Close();

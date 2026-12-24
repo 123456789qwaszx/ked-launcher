@@ -45,7 +45,7 @@ public sealed partial class ProjectWindowTests
             {
                 Assert.Equal(manage, bar.Manager?.IsVisible == true);
                 Assert.Empty(bench.Starter.Started);
-                CheckTemplate(bar, "플레이할 게임이 없습니다", CompanionWindow.TemplateWarning, "게임 가져오기");
+                CheckTemplate(bar, "프로젝트", Look.Soft, "새 프로젝트");
                 if (!manage) RenderShots.Save(bar, "startup-empty");
             }
             finally { bar.Close(); }

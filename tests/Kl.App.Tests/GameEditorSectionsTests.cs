@@ -18,7 +18,7 @@ public sealed partial class ProjectWindowTests
             new FolderReleaseSource(bench.Source), bench.Starter, new(0, 9, 0));
         HeadlessUi.Run(() =>
         {
-            var library = new TemplateWindow(session);
+            var library = new MainWindow(session, null, false);
             library.Show();
             void Capture(Window win, string name)
             {
@@ -26,13 +26,17 @@ public sealed partial class ProjectWindowTests
                 HeadlessUi.Pump(Task.Delay(140));
                 RenderShots.Save(win, name);
             }
+            library.Nav.Click("템플릿");
             Capture(library, "01-templates");
-            ClickTemplate(library, "Classic 편집");
+            library.TemplateRows[0].Open();
+            library.TemplateHead.Click("체험하기");
+            library.TemplateHead.Click("화면 편집 연습…");
             var classic = library.OwnedWindows.Single();
             Capture(classic, "02-classic");
             Assert.DoesNotContain(classic.GetVisualDescendants().OfType<Button>(), b => b.Content as string == "새 회차 규칙");
             classic.Close();
-            ClickTemplate(library, "Cycle 편집");
+            library.TemplateHead.Click("Cycle 체험 비교");
+            library.TemplateHead.Click("화면 편집 연습…");
             var w = library.OwnedWindows.Single();
             var editor = Assert.IsType<GameEditorPage>(w.Content);
             TextBox Box(string name) => editor.GetVisualDescendants().OfType<TextBox>().Single(t => t.Name == "Dialogue" + name);

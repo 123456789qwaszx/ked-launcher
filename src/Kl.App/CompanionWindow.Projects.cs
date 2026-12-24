@@ -36,14 +36,14 @@ internal sealed partial class CompanionWindow
         {
             var color = plan.Action switch
             {
-                StartAction.ShowSample or StartAction.PlaySample or StartAction.ChooseSample => Look.Ok,
-                StartAction.Import => TemplateWarning,
+                StartAction.ShowSample or StartAction.PlaySample => Look.Ok,
+                StartAction.NewProject => Look.Soft,
                 _ => Look.Blocked
             };
             return new(plan.Title, color, plan.Reason);
         }
         if (plan.Action == StartAction.RepairProject) return new(plan.Title, Look.Blocked, plan.Reason);
-        if (plan.Game is { } game) return new(project.Name + " · " + TemplateLabel.Family(game.Manifest.TemplateId), Look.Ok, game.Label);
+        if (plan.Game is { } game) return new(project.Name + " · " + CatalogTemplate.Describe(game).Name, Look.Ok, game.Label);
         const string empty = "템플릿 미선택";
         var status = _session.PlaybackStatus(project);
         var name = status.Template switch

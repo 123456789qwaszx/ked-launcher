@@ -57,6 +57,10 @@ public sealed partial class MainWindow
             case Key.O when ctrl:
                 AddFolder();
                 return true;
+            case Key.Escape when none && _screen == Screen.Templates:
+            case Key.Left when alt && _screen == Screen.Templates:
+                BackFromTemplate();
+                return true;
             case Key.Left when alt:
                 Navigate(Screen.Projects);
                 return true;

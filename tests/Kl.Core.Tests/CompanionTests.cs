@@ -23,7 +23,7 @@ public sealed partial class ProjectSessionTests
     {
         using Bench bench = new();
         var session = bench.Open();
-        Assert.Equal(StartAction.Import, session.BeginStartup(manage: false).Action);
+        Assert.Equal(StartAction.NewProject, session.BeginStartup(manage: false).Action);
         var root = FakeProject.Make(bench.Work);
         FakeProject.AddStory(root, "a", game: true);
         FakeProject.AddStory(root, "b", game: true);

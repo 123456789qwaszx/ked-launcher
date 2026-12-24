@@ -95,7 +95,7 @@ internal sealed partial class CompanionWindow : Window
         _game = Add("게임 열기", Play, true);
         _locate = Add("이 대사 고치기", Locate);
         Add("현재 장면", ShowScene);
-        BindShortcut(_game, "게임 열기 / 견본 / 가져오기");
+        BindShortcut(_game, "새 프로젝트 / 게임 열기");
         BindShortcut(_locate, "이 대사 고치기");
         BindShortcut(_editors[ToolsFile.WriterRole] = Add("스토리", () => OpenEditor(ToolsFile.WriterRole)), "스토리");
         BindShortcut(_editors[ToolsFile.AssetsRole] = Add("리소스", () => OpenEditor(ToolsFile.AssetsRole)), "리소스");

@@ -9,6 +9,7 @@ public sealed record TemplateManifest(string Format, string TemplateId, string N
     int EditVersion, string Story, string Executable, string[] Features, TemplateFile[] Files)
 {
     internal const string FileName = "ked-template.json";
+    public TemplateInfo? Catalog { get; init; }
     internal const int MaxFiles = 50000;
     internal const int MaxManifest = 16 * 1024 * 1024;
     internal static bool Label(string value) => value.Length is > 0 and <= 80 && value.Trim() == value && !value.Any(char.IsControl);
@@ -30,6 +31,9 @@ public sealed record TemplateManifest(string Format, string TemplateId, string N
             throw new InvalidDataException("템플릿 형식·게임·플랫폼 또는 호환 세대가 맞지 않습니다. 지원하는 패키지를 선택하세요.");
         if ((launcher == default ? LauncherSession.DevelopmentVersion : launcher) < minimum)
             throw new InvalidDataException($"Launcher {minimum} 이상이 필요합니다. 먼저 업데이트하세요.");
+        m.Catalog?.Check();
+        if (m.TemplateId is not (CatalogTemplate.Classic or CatalogTemplate.Cycle) && m.Catalog == null)
+            throw new InvalidDataException("외부 템플릿은 catalog에 용도와 태그를 지정하세요.");
         StoryName(m.Story);
         var features = m.Features.ToHashSet(StringComparer.Ordinal);
         if (features.Count != m.Features.Length || !features.IsSupersetOf(["studioHome", "distributionHome", "display"]) ||

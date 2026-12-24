@@ -84,7 +84,7 @@ public sealed partial class MainWindow
         Step("리소스", "그림과 소리 바꾸기", Look.AssetsIcon, Screen.ModuleAssets);
         Step("연출", "장면 다듬기", "M3 10H21V20H3Z M3 10L2 6L20 2L21 6Z M8 5L11 8 M14 4L17 7", Screen.ModuleTools);
         Step("배포", "확인하고 내보내기", "M12 16V3 M7 8L12 3L17 8 M4 14V20H20V14", Screen.Distribution);
-        Step("템플릿", "설치한 템플릿", Look.LibraryIcon, Screen.Templates);
+        Step("템플릿", "탐색과 체험", Look.LibraryIcon, Screen.Templates);
         Step("설정", "도구 설치와 업데이트", Look.ToolsIcon, Screen.Settings);
 
         var foot = new StackPanel { Margin = new Thickness(0, 0, 0, 6) };

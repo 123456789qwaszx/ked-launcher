@@ -4,7 +4,7 @@ namespace Kl.Core;
 
 public enum StartAction
 {
-    OpenProject, FindProject, RecoverState, RepairProject, PlaySample, ShowSample, ChooseSample, RepairInstall, Import
+    OpenProject, FindProject, RecoverState, RepairProject, PlaySample, ShowSample, NewProject, RepairInstall
 }
 
 internal enum StartIntent { Launch, Manage, Display }
@@ -21,7 +21,7 @@ public sealed record StartPlan(StartAction Action, string Title, string Reason,
         StartAction.FindProject => "작품 다시 찾기",
         StartAction.RecoverState => "작품 폴더 열기",
         StartAction.RepairProject or StartAction.RepairInstall => "설치 복구",
-        StartAction.Import => "게임 가져오기",
+        StartAction.NewProject => "새 프로젝트",
         StartAction.ShowSample => "견본으로",
         _ => "견본 플레이"
     };
@@ -34,15 +34,9 @@ public sealed record StartPlan(StartAction Action, string Title, string Reason,
     public static StartPlan ForLibrary(IReadOnlyList<TemplateEntry> entries)
     {
         int count = entries.Count(e => e.Package != null);
-        if (count > 0)
-        {
-            var hint = count == 1 ? "설치한 게임의 견본을 체험해 보세요." : $"설치한 게임 {count}개 중 하나를 선택하세요.";
-            if (count < entries.Count) hint += $" 복구가 필요한 설치본이 {entries.Count - count}개 있습니다.";
-            return new(StartAction.ChooseSample, "플레이할 견본 선택", hint);
-        }
-        return entries.Count > 0
-            ? new(StartAction.RepairInstall, "설치 복구 필요", "손상된 설치를 확인하고 원래 폴더나 ZIP을 다시 가져오세요.")
-            : new(StartAction.Import, "플레이할 게임이 없습니다", "게임 폴더나 ZIP을 가져오거나 작품 폴더를 여세요.");
+        if (count == 0 && entries.Count > 0)
+            return new(StartAction.RepairInstall, "설치 복구 필요", "손상된 템플릿을 확인하고 원래 폴더나 ZIP을 다시 가져오세요.");
+        return new(StartAction.NewProject, "프로젝트", "템플릿을 선택해 새 프로젝트를 만들거나 기존 프로젝트를 여세요.");
     }
 
     internal static StartPlan Decide(StartIntent intent, ProjectRead? current, PlayerSelection? selection,

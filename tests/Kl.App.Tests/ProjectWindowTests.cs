@@ -647,18 +647,18 @@ public sealed partial class ProjectWindowTests
             {
                 Assert.Equal(Screen.Projects, window.Screen);
                 CardView empty = window.ProjectsEmpty!;
-                Assert.Equal(new[] { "게임 가져오기", "폴더 추가" }, empty.Buttons.ToArray());
-                Assert.Contains("플레이할 게임이 없습니다", empty.Lines);
+                Assert.Equal(new[] { "새 프로젝트", "프로젝트 열기…" }, empty.Buttons.ToArray());
+                Assert.Contains("프로젝트", empty.Lines);
                 Assert.Empty(window.ProjectRows);
 
                 RenderShots.Save(window, "projects-empty");
 
-                empty.Click("게임 가져오기");
-                var library = Assert.IsType<TemplateWindow>(window.Templates);
-                Dispatcher.UIThread.RunJobs();
-                Assert.True(TemplateButton(library, "폴더 가져오기").IsFocused);
-                Assert.DoesNotContain(library.GetVisualDescendants().OfType<Button>(), b => b.Content is "견본 플레이" or "기존 Player로 만들기");
-                EscapeTemplate(library);
+                empty.Click("새 프로젝트");
+                Assert.Equal(Screen.Templates, window.Screen);
+                Assert.Null(window.Templates);
+                Assert.Equal(["Classic", "Cycle"], window.TemplateRows.Select(row => row.Lines.First()));
+                Assert.DoesNotContain(window.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "게임 가져오기");
+                Assert.True(window.OnKey(Key.Escape, KeyModifiers.None));
                 Assert.Equal(Screen.Projects, window.Screen);
 
                 // 프로젝트가 아닌 폴더를 고르면 까닭을 말하고 그대로다.
@@ -683,7 +683,7 @@ public sealed partial class ProjectWindowTests
 
             try
             {
-                Assert.Equal(new[] { "게임 가져오기", "폴더 추가" }, window.ProjectsEmpty!.Buttons.ToArray());
+                Assert.Equal(new[] { "새 프로젝트", "프로젝트 열기…" }, window.ProjectsEmpty!.Buttons.ToArray());
             }
             finally
             {

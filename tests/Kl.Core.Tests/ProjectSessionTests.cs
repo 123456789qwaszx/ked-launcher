@@ -481,7 +481,7 @@ public sealed partial class ProjectSessionTests
         MarkBundle(bench.Paths);
         var session = bench.Open();
         Assert.True(session.HasPlayerSample);
-        Assert.Equal(StartAction.Import, session.BeginStartup(manage: false).Action);
+        Assert.Equal(StartAction.NewProject, session.BeginStartup(manage: false).Action);
         Assert.Null(session.Project());
         Assert.False(Directory.Exists(bench.Paths.SampleProject));
         Assert.Empty(bench.Starter.Started);

@@ -10,13 +10,13 @@ public sealed partial class TemplateIntegrationTests
         Install(classic);
         var chosen = Install(cycle);
         TemplateFixture.First(paths, chosen);
-        Assert.Equal(StartAction.ChooseSample, session.Startup().Action);
+        Assert.Equal(StartAction.NewProject, session.Startup().Action);
         Assert.False(File.Exists(paths.StateFile));
         var plan = session.BeginStartup(manage);
-        Assert.Equal(manage ? StartAction.ChooseSample : StartAction.PlaySample, plan.Action);
+        Assert.Equal(manage ? StartAction.NewProject : StartAction.PlaySample, plan.Action);
         Assert.Equal(manage ? null : chosen.Fingerprint, plan.Game?.Fingerprint);
-        Assert.Equal(StartAction.ChooseSample, session.BeginStartup(false).Action);
-        Assert.Equal(StartAction.ChooseSample, NewSession().BeginStartup(false).Action);
+        Assert.Equal(StartAction.NewProject, session.BeginStartup(false).Action);
+        Assert.Equal(StartAction.NewProject, NewSession().BeginStartup(false).Action);
         Assert.Empty(session.RecentProjects);
         Assert.False(Directory.Exists(paths.SamplesDirectory));
         Assert.Empty(starter.Started);
@@ -45,7 +45,7 @@ public sealed partial class TemplateIntegrationTests
             "extra" => json[..^1] + ",\"executable\":\"Player.exe\"}",
             _ => json
         });
-        Assert.Equal(StartAction.ChooseSample, session.BeginStartup(false).Action);
+        Assert.Equal(StartAction.NewProject, session.BeginStartup(false).Action);
         Assert.Empty(starter.Arguments);
     }
 
@@ -70,7 +70,7 @@ public sealed partial class TemplateIntegrationTests
         TemplateFixture.First(paths, Install(classic));
         string draft = Path.Combine(temp.Sub("launcher/samples/previous"), "draft.txt");
         File.WriteAllText(draft, "edit");
-        Assert.Equal(StartAction.ChooseSample, session.BeginStartup(false).Action);
+        Assert.Equal(StartAction.NewProject, session.BeginStartup(false).Action);
         Assert.Equal("edit", File.ReadAllText(draft));
         Assert.Empty(starter.Started);
     }
@@ -94,7 +94,7 @@ public sealed partial class TemplateIntegrationTests
     [Fact]
     public void DisplayUsesOnlyHealthyCandidatesAndRejectsStaleCopies()
     {
-        Assert.Equal(StartAction.Import, session.Startup().Action);
+        Assert.Equal(StartAction.NewProject, session.Startup().Action);
         var good = Install(classic);
         var bad = Install(cycle);
         string folder = Path.Combine(paths.Root, "templates", bad.Manifest.TemplateId, bad.Manifest.Version);
@@ -102,8 +102,8 @@ public sealed partial class TemplateIntegrationTests
         var list = session.TemplateList();
         Assert.Same(list, session.TemplateList(refresh: false));
         Assert.Equal(2, list.Count);
-        Assert.Equal(StartAction.ChooseSample, session.Startup().Action);
-        Assert.Contains("복구가 필요한 설치본이 1개", session.Startup().Reason);
+        Assert.Equal(StartAction.NewProject, session.Startup().Action);
+        Assert.True(CatalogTemplate.From(list).Single(t => t.Id == CatalogTemplate.Cycle).NeedsRepair);
         string exe = Path.Combine(paths.Root, "templates", good.Manifest.TemplateId, good.Manifest.Version, good.Manifest.Executable);
         File.AppendAllText(exe, "changed");
         Assert.False(session.PlayTemplateSample(good).Ok);
@@ -113,6 +113,6 @@ public sealed partial class TemplateIntegrationTests
         Assert.Null(session.RemoveTemplate(good.Manifest.TemplateId, good.Manifest.Version));
         Assert.Equal(StartAction.RepairInstall, session.Startup().Action);
         Assert.Null(session.RemoveTemplate(bad.Manifest.TemplateId, bad.Manifest.Version));
-        Assert.Equal(StartAction.Import, session.Startup().Action);
+        Assert.Equal(StartAction.NewProject, session.Startup().Action);
     }
 }

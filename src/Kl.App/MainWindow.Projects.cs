@@ -230,30 +230,21 @@ public sealed partial class MainWindow
         _projectsEmpty = view;
         StackPanel middle = new() { Spacing = 16, MaxWidth = 680, Margin = new Thickness(0, 32, 0, 0) };
         StackPanel words = new() { Spacing = 10, HorizontalAlignment = HorizontalAlignment.Center };
-        bool playable = plan.Action is StartAction.ChooseSample or StartAction.ShowSample;
-        TextBlock title = view.AddLine(playable ? "프로젝트" : plan.Title, 18, Look.Text, FontWeight.SemiBold);
+        var title = view.AddLine(plan.Title, 20, Look.Text, FontWeight.SemiBold);
         title.TextAlignment = TextAlignment.Center;
-        title.TextWrapping = TextWrapping.Wrap;
         words.Children.Add(title);
-        TextBlock about = view.AddLine(playable ? "새 프로젝트를 만들거나 작업하던 폴더를 여세요." : plan.Reason, 14, Look.Dim);
+        var about = view.AddLine(plan.Reason, 14, Look.Dim);
         about.TextAlignment = TextAlignment.Center;
-        about.TextWrapping = TextWrapping.Wrap;
         words.Children.Add(about);
         middle.Children.Add(words);
 
         var choices = Across(8);
         choices.HorizontalAlignment = HorizontalAlignment.Center;
-        var primary = view.AddButton(plan.Command, () => OpenStartAction(plan), playable ? ButtonKind.Text : ButtonKind.Primary);
-        if (!playable) choices.Children.Add(primary);
-        if (plan.Action == StartAction.RecoverState)
-            choices.Children.Add(view.AddButton("게임 템플릿", () => ManageTemplates()));
-        else
-            choices.Children.Add(view.AddButton("폴더 추가", AddFolder));
-        if (playable)
-        {
-            choices.Children.Add(view.AddButton("새 프로젝트", PickNewProject, ButtonKind.Primary));
-            choices.Children.Add(primary);
-        }
+        choices.Children.Add(view.AddButton(plan.Command, () => OpenStartAction(plan), ButtonKind.Primary));
+        if (plan.Action != StartAction.RecoverState)
+            choices.Children.Add(view.AddButton("프로젝트 열기…", AddFolder));
+        if (plan.Action is StartAction.ShowSample or StartAction.RepairInstall)
+            choices.Children.Add(view.AddButton("새 프로젝트", PickNewProject));
         middle.Children.Add(choices);
         var import = _projectsHead.AddButton("자료 가져오기…", () => Navigate(Screen.Library), ButtonKind.Link);
         import.HorizontalAlignment = HorizontalAlignment.Center;
@@ -272,6 +263,7 @@ public sealed partial class MainWindow
                     PickAndRun("옮긴 작품 폴더를 고르세요.", folder => RelocateProject(missing, folder));
                 break;
             case StartAction.RecoverState: AddFolder(); break;
+            case StartAction.NewProject: PickNewProject(); break;
             case StartAction.ShowSample: SetStatus(_session.ShowSample()); break;
             default: ManageTemplates(plan.Action == StartAction.RepairProject); break;
         }
@@ -592,7 +584,12 @@ public sealed partial class MainWindow
     /// <summary>「폴더 추가」 — 이미 있는 프로젝트 폴더를 골라 목록에 더하고 연다.</summary>
     private void AddFolder() => PickAndRun("프로젝트 폴더(ked-project.json이 있는 폴더)를 고른다", OpenProjectFolder);
 
-    private void PickNewProject() => ManageTemplates(create: true);
+    private void PickNewProject()
+    {
+        if (_session == null || Templates != null || Editor != null || !CanChangeProject()) return;
+        _catalogSelection = null;
+        Navigate(Screen.Templates);
+    }
 
     /// <summary>「다시 찾기…」 — 사라진 프로젝트의 옮긴 자리를 연다. 열었으면 옛 자리는 목록에서 빠진다.</summary>
     internal void RelocateProject(string missing, string folder)
