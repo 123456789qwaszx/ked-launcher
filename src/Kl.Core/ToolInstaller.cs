@@ -220,7 +220,7 @@ public sealed class ToolInstaller(IReleaseSource source, LauncherPaths paths)
         return null;
     }
 
-    private static async Task<string> HashAsync(string path, CancellationToken cancellation)
+    internal static async Task<string> HashAsync(string path, CancellationToken cancellation)
     {
         await using FileStream stream = File.OpenRead(path);
         byte[] hash = await SHA256.HashDataAsync(stream, cancellation).ConfigureAwait(false);

@@ -657,9 +657,14 @@ public sealed partial class ProjectWindowTests
                 Assert.Equal(Screen.Projects, window.Screen);
                 Assert.Null(window.Templates);
                 Assert.Equal(["템플릿 둘러보기"], window.DownloadedTemplates!.Buttons);
+                window.Nav.Click("템플릿");
+                window.Nav.Click("프로젝트");
+                Assert.Equal(["템플릿 둘러보기"], window.DownloadedTemplates!.Buttons);
                 Assert.DoesNotContain(window.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "KED");
                 Assert.DoesNotContain(window.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "게임 가져오기");
                 Assert.True(window.OnKey(Key.Escape, KeyModifiers.None));
+                window.Nav.Click("템플릿");
+                window.Nav.Click("프로젝트");
                 Assert.Null(window.DownloadedTemplates);
                 Assert.Equal(Screen.Projects, window.Screen);
 

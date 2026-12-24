@@ -173,7 +173,8 @@ internal sealed class TemplateStore(LauncherPaths paths, ToolVersion launcher)
         catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException) { /* 다른 설치 작업을 건드리지 않는다. */ }
     }
 
-    internal InstalledTemplate Install(string source, string? expected, CancellationToken token, string? expectedId = null)
+    internal InstalledTemplate Install(string source, string? expected, CancellationToken token, string? expectedId = null,
+        string? expectedVersion = null)
     {
         token.ThrowIfCancellationRequested();
         source = Path.GetFullPath(source);
@@ -190,6 +191,8 @@ internal sealed class TemplateStore(LauncherPaths paths, ToolVersion launcher)
             var m = item.Manifest;
             if (expectedId != null && expectedId != m.TemplateId)
                 throw new InvalidDataException($"{CatalogTemplate.Family(expectedId)} 템플릿을 선택하세요.");
+            if (expectedVersion != null && expectedVersion != m.Version)
+                throw new InvalidDataException("배포 버전과 템플릿 버전이 다릅니다.");
             foreach (string name in new[] { "sample-project", "Starter" })
             {
                 string root = Path.Combine(stage, name);

@@ -5,6 +5,35 @@ namespace Kl.Core.Tests;
 
 public sealed partial class TemplateIntegrationTests
 {
+    [Theory]
+    [InlineData("zip")]
+    [InlineData("fingerprint")]
+    [InlineData("version")]
+    [InlineData("id")]
+    [InlineData("cancel")]
+    public async Task FailedCatalogDownloadDoesNotPublishTemplate(string failure)
+    {
+        string id = CatalogTemplate.Classic;
+        string version = failure == "version" ? "1.1.0" : "1.0.0";
+        string source = failure == "id" ? cycle : classic;
+        string feed = temp.Sub($"{id}/v{version}");
+        string zip = Path.Combine(feed, $"{id}-v{version}.zip");
+        System.IO.Compression.ZipFile.CreateFromDirectory(source, zip);
+        static string Hash(string path) => Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(path)));
+        File.WriteAllText(Path.Combine(feed, "release.json"), Fake.Manifest(id, version,
+            sha256: failure == "zip" ? new string('0', 64) : Hash(zip)));
+        File.WriteAllText(Path.Combine(feed, "ked-template.sha256"),
+            failure == "fingerprint" ? new string('0', 64) : Hash(Manifest(source)));
+        var result = await session.DownloadTemplateAsync(id, null, new CancellationToken(failure == "cancel"));
+        Assert.Null(result.Package);
+        Assert.Contains(failure switch
+        {
+            "zip" => "ZIP", "fingerprint" => "지문", "version" => "버전", "id" => "Classic", _ => "취소"
+        }, result.Problem);
+        Assert.Empty(session.TemplateList());
+        Assert.Empty(starter.Started);
+    }
+
     [Fact]
     public void CatalogGroupsVersionsNumericallyAndDoesNotInstallWhileBrowsing()
     {

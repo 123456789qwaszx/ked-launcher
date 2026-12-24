@@ -1,5 +1,17 @@
 # 템플릿 탐색 정보
 
+## 카탈로그에서 다운로드하기
+
+Classic과 Cycle은 목록을 펼쳐 **다운로드**를 눌렀을 때만 배포본을 조회합니다. 기본 공급처는 `tools.json`의 소유자가 관리하는 `ked-template-classic`, `ked-template-cycle` 저장소의 공개 정식 릴리스입니다. 태그는 `v1.0.0` 형식이며 아래 세 파일을 같은 릴리스에 첨부합니다.
+
+- `release.json`은 `ked-release/1` 형식입니다. `tool`은 템플릿 ID와 같아야 합니다. `packages.win-x64`에 ZIP 파일명, 실행 경로, ZIP의 SHA-256을 지정합니다.
+- `ked-template.sha256`에는 ZIP 루트에 든 `ked-template.json` 원본의 SHA-256을 64자리 16진수로 적습니다.
+- ZIP에는 템플릿 명세와 명세가 가리키는 파일을 담습니다. 템플릿 ID와 버전이 저장소 이름 및 태그와 일치해야 합니다.
+
+로컬 검수용으로 실행 파일 옆 `template-feed/ked-template-classic/v0.7.2/` 등에 세 파일을 놓으면 해당 템플릿은 GitHub 대신 이 폴더에서 받습니다. 전체 공급처를 지정한 `KED_LAUNCHER_SOURCE`와 오프라인 모드가 우선합니다. 정상적으로 추가하면 프로젝트 탭에서 선택할 수 있습니다. 다운로드만으로 게임을 실행하지 않습니다.
+
+## 템플릿 설명
+
 런처는 설치본의 `ked-template.json`에서 `catalog` 객체를 읽습니다. 목록에는 이름, 용도, 태그만 표시합니다. 행을 선택한 뒤 상세 설명을 읽고 설치된 버전을 고를 수 있습니다. 예시에서는 아래 객체를 기존 명세에 추가합니다.
 
 ```json

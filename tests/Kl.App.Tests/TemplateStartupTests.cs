@@ -123,6 +123,8 @@ public sealed partial class ProjectWindowTests
                 Assert.Null(bar.Manager.Templates);
                 Assert.Contains("견본 실행", bar.Manager.TemplateHead.Buttons);
                 Assert.Contains("추가됨", bar.Manager.TemplateHead.Lines);
+                bar.Manager.Nav.Click("프로젝트");
+                Assert.Contains(CatalogTemplate.Classic, bar.Manager.DownloadedTemplates!.Buttons);
                 bar.Manager.Close();
                 CheckTemplate(bar, "프로젝트", Look.Soft, "새 프로젝트");
                 Assert.Empty(bench.Starter.Started);

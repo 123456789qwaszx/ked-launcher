@@ -168,7 +168,7 @@ public sealed partial class MainWindow : Window
             _confirmRemove = null;
         }
         if (screen != Screen.Templates) _catalogSelection = null;
-        if (screen != Screen.Projects) _choosingTemplate = false;
+        if (screen is not (Screen.Projects or Screen.Templates)) _choosingTemplate = false;
         _screen = screen;
         Rebuild();
     }
