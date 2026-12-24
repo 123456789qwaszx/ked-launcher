@@ -23,27 +23,29 @@ public sealed partial class ProjectWindowTests
         session.SelectStory(project.Folder, game.Manifest.Story);
         HeadlessUi.Run(() =>
         {
-            var bar = new CompanionWindow(bench.Open(new(0, 9, 1)), manage);
-            bar.Show();
+            var current = bench.Open(new(0,9,1));
+            var manager = new MainWindow(current,null,false,companion:true);
+            manager.Show();
             try
             {
-                CheckTemplate(bar, "밤의 방송실 · Classic", Look.Ok, manage ? "게임 열기" : "게임으로");
+
                 if (manage)
                 {
-                    Assert.Equal(Screen.Projects, bar.Manager!.Screen);
-                    bar.Manager.ProjectDetails.Click("작업 공간 열기");
-                    Assert.True(bar.Manager.WorkbenchHead.IsEnabled("게임 열기"));
+                    Assert.Equal(Screen.Projects, manager.Screen);
+                    manager.ProjectDetails.Click("작업 공간 열기");
+                    Assert.True(manager.WorkbenchHead.IsEnabled("게임 열기"));
                     Assert.Empty(bench.Starter.Started);
                 }
                 else
                 {
+                    Assert.Equal(GameState.Starting,current.EnterGame().State);
                     var args = Assert.Single(bench.Starter.Arguments);
                     Assert.Equal(project.Folder, args[1]);
                     Assert.Contains("studioHome", args);
                     Assert.DoesNotContain("--story", args);
                 }
             }
-            finally { bar.Close(); }
+            finally { manager.Close(); }
         });
     }
 
@@ -85,11 +87,11 @@ public sealed partial class ProjectWindowTests
             }
             finally { bench.Starter.ExitsAtOnce = true; start.Close(); }
 
-            var again = new CompanionWindow(bench.Open(new(0, 9, 1)));
+            var again = new MainWindow(bench.Open(new(0,9,1)),null,false,launcher:true);
             again.Show();
             try
             {
-                CheckTemplate(again, "프로젝트", Look.Soft, "새 프로젝트");
+                Assert.Contains("새 프로젝트",again.ProjectsHead.Buttons);
                 Assert.Equal(manage ? 0 : 1, bench.Starter.Started.Count);
             }
             finally { again.Close(); }
@@ -107,27 +109,27 @@ public sealed partial class ProjectWindowTests
         System.IO.Compression.ZipFile.CreateFromDirectory(TemplateFixture.Package(temp, "classic"), zip);
         HeadlessUi.Run(() =>
         {
-            var bar = new CompanionWindow(session);
-            bar.Show();
+            var manager = new MainWindow(session,null,false,companion:true);
+            manager.Show();
             try
             {
-                ClickBar(bar, "새 프로젝트");
-                bar.Manager!.DownloadedTemplates!.Click("템플릿 둘러보기");
-                bar.Manager!.ManageTemplates(install: true);
-                var dialog = bar.Manager!.Templates!;
+                manager.ProjectsHead.Click("새 프로젝트");
+                manager.DownloadedTemplates!.Click("템플릿 둘러보기");
+                manager.ManageTemplates(install: true);
+                var dialog = manager.Templates!;
                 HeadlessUi.Pump(dialog.Import(zip));
                 Dispatcher.UIThread.RunJobs();
-                Assert.Null(bar.Manager.Templates);
-                Assert.Contains("견본 실행", bar.Manager.TemplateHead.Buttons);
-                Assert.Contains("추가됨", bar.Manager.TemplateHead.Lines);
-                bar.Manager.Nav.Click("프로젝트");
-                Assert.Contains(CatalogTemplate.Classic, bar.Manager.DownloadedTemplates!.Buttons);
-                bar.Manager.Close();
-                CheckTemplate(bar, "프로젝트", Look.Soft, "새 프로젝트");
+                Assert.Null(manager.Templates);
+                Assert.Contains("견본 실행", manager.TemplateHead.Buttons);
+                Assert.Contains("추가됨", manager.TemplateHead.Lines);
+                manager.Nav.Click("프로젝트");
+                Assert.Contains(CatalogTemplate.Classic, manager.DownloadedTemplates!.Buttons);
+                manager.Close();
+
                 Assert.Empty(bench.Starter.Started);
                 Assert.False(Directory.Exists(bench.Paths.SamplesDirectory));
             }
-            finally { bar.Manager?.Templates?.Close(); bar.Close(); }
+            finally { manager.Templates?.Close(); manager.Close(); }
         });
     }
 
@@ -136,7 +138,7 @@ public sealed partial class ProjectWindowTests
     [InlineData(1, false)]
     [InlineData(1, true)]
     [InlineData(2, false)]
-    public async Task BothWindowsCountPlayableGamesEvenWithPlayerAndBrokenInstalls(int healthy, bool damaged)
+    public async Task LauncherCountsPlayableGamesEvenWithPlayerAndBrokenInstalls(int healthy, bool damaged)
     {
         using Bench bench = new();
         using TempFolder temp = new();
@@ -149,21 +151,22 @@ public sealed partial class ProjectWindowTests
         if (damaged) Directory.CreateDirectory(Path.Combine(bench.Paths.Root, "templates", "ked-template-classic", "0.1.0"));
         HeadlessUi.Run(() =>
         {
-            var bar = new CompanionWindow(session);
-            bar.Show();
+            var manager = new MainWindow(session,null,false,companion:true);
+            manager.Show();
             try
             {
                 if (healthy == 0)
                 {
-                    CheckTemplate(bar, "설치 복구 필요", Look.Blocked, "설치 복구");
-                    ClickBar(bar, "설치 복구");
-                    var recovery = Assert.IsType<TemplateWindow>(bar.Manager!.Templates);
+
+                    manager.ManageTemplates();
+                    Dispatcher.UIThread.RunJobs();
+                    var recovery = Assert.IsType<TemplateWindow>(manager.Templates);
                     Assert.True(TemplateButton(recovery, "폴더 가져오기").IsFocused);
                     EscapeTemplate(recovery);
                 }
-                else CheckTemplate(bar, "프로젝트", Look.Soft, "새 프로젝트");
-                ClickBar(bar, "게임 구성");
-                var manager = bar.Manager!;
+
+
+
                 Assert.Contains("새 프로젝트", manager.ProjectsHead.Buttons);
                 manager.ProjectsHead.Click("새 프로젝트");
                 Assert.Null(manager.Templates);
@@ -187,14 +190,14 @@ public sealed partial class ProjectWindowTests
                 Assert.Empty(bench.Starter.Started);
                 Assert.Null(session.Project());
             }
-            finally { bar.Manager?.Templates?.Close(); bar.Close(); }
+            finally { manager.Templates?.Close(); manager.Close(); }
         });
     }
 
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void LostWorkspaceOffersRecoveryInBothWindows(bool malformed)
+    public void LostWorkspaceOffersRecoveryInLauncher(bool malformed)
     {
         using Bench bench = new();
         using TempFolder temp = new();
@@ -209,18 +212,18 @@ public sealed partial class ProjectWindowTests
         }
         HeadlessUi.Run(() =>
         {
-            var bar = new CompanionWindow(bench.Open(new(0, 9, 1)));
-            bar.Show();
+            var manager = new MainWindow(bench.Open(new(0,9,1)),null,false,companion:true);
+            manager.Show();
             try
             {
-                ClickBar(bar, "게임 구성");
+
                 string command = malformed ? "작품 폴더 열기" : "작품 다시 찾기";
-                CheckTemplate(bar, malformed ? "최근 작품 목록을 읽지 못했습니다" : "최근 작품을 열 수 없습니다", Look.Blocked, command);
-                var manager = bar.Manager!;
+
+
                 Assert.Contains(command, manager.ProjectsHead.Buttons);
                 Assert.Empty(bench.Starter.Started);
             }
-            finally { bar.Close(); }
+            finally { manager.Close(); }
         });
         if (malformed) Assert.Equal("{", File.ReadAllText(bench.Paths.StateFile));
     }

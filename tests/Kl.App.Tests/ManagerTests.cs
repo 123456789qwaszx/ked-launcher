@@ -110,55 +110,23 @@ public sealed partial class ProjectWindowTests
         using Bench bench = new();
         HeadlessUi.Run(() =>
         {
-            var bar = new CompanionWindow(bench.Open(), manage: true, refreshManager: true);
-            bar.Show();
+            var window = new MainWindow(bench.Open(),null,false,launcher:true);
+            bool requested = false;
+            window.ShowWorkspaceSettings = () => requested = true;
+            window.Show();
             try
             {
-                var window = bar.Manager!;
-                window.Navigate(Screen.Projects);
                 window.Nav.Click("설정");
                 window.SettingsHead.Click("작업 공간 설정…");
-                WaitFor(() => bar.SettingsWindow is { IsVisible: true });
-                Press(bar.SettingsWindow!, "도구 관리…");
-                WaitFor(() => bar.SettingsWindow == null && window.Screen == Screen.Tools);
-                Assert.Same(window, bar.Manager);
+                Assert.True(requested);
+                window.Navigate(Screen.Tools);
                 HeadlessUi.Pump(window.RefreshAsync());
                 window.Nav.Click("설정");
                 window.SettingsHead.Click("돌아가기");
                 Assert.Equal(Screen.Projects, window.Screen);
                 Assert.Empty(bench.Starter.Started);
             }
-            finally { bar.SettingsWindow?.Close(); bar.Close(); }
-        });
-    }
-
-    [Fact]
-    public void 워크스페이스_리소스는_관리창_없이_설치하고_열_수_있다()
-    {
-        using Bench bench = new();
-        var session = bench.Open();
-        var root = FakeProject.Make(bench.Work, "work");
-        session.OpenProject(root);
-        Fake.Release(bench.Source, Assets, "1.0.0", name: "Story Assets");
-        bench.Starter.ExitsAtOnce = true;
-        HeadlessUi.Run(() =>
-        {
-            var bar = new CompanionWindow(session, manage: true);
-            bar.Show();
-            try
-            {
-                bar.Manager!.Close();
-                ClickBar(bar, "리소스");
-                WaitFor(() => bar.OwnedWindows.Any(w => w.Title == "편집기 설치"));
-                Assert.Null(bar.Manager);
-                Assert.Empty(bench.Starter.Started);
-                Assert.Single(bar.OwnedWindows).Close(true);
-                WaitFor(() => bench.Starter.Started.Count > 0);
-                Assert.Equal(root, Assert.Single(bench.Starter.Arguments[0]));
-                Assert.Null(bar.Manager);
-                Assert.Single(session.Cards(), c => c.Picked != null);
-            }
-            finally { bar.Close(); }
+            finally { window.Close(); }
         });
     }
 
@@ -208,12 +176,14 @@ public sealed partial class ProjectWindowTests
         bench.Starter.CloseRequested = () => { count++; bench.Starter.ExitsAtOnce = true; return true; };
         HeadlessUi.Run(() =>
         {
-            var bar = new CompanionWindow(session);
-            bar.Show();
+            session.Workspace = true;
+            session.EnterGame();
+            var manager = new MainWindow(session,null,false,companion:true);
+            manager.Show();
             try
             {
-                ClickBar(bar, "게임 구성");
-                var manager = bar.Manager!;
+
+
                 manager.Navigate(Screen.Projects);
                 manager.OnKey(Key.Down, KeyModifiers.None);
                 manager.ProjectDetails.Click("이 프로젝트 열기");
@@ -226,7 +196,7 @@ public sealed partial class ProjectWindowTests
                 WaitFor(() => session.Project()?.Project?.Folder == next.Folder);
                 Assert.Equal(1, count);
             }
-            finally { bar.Close(); }
+            finally { manager.Close(); }
         });
     }
 

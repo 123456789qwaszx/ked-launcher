@@ -81,12 +81,12 @@ public sealed partial class ProjectWindowTests
         var session = bench.Open();
         HeadlessUi.Run(() =>
         {
-            var bar = new CompanionWindow(session);
-            bar.Show();
+            var manager = new MainWindow(session,null,false,companion:true);
+            manager.Show();
             try
             {
-                ClickBar(bar, "새 프로젝트");
-                var w = Assert.IsType<MainWindow>(bar.Manager);
+                manager.ProjectsHead.Click("새 프로젝트");
+                var w = manager;
                 void Capture(string name)
                 {
                     if (!RenderShots.Enabled) return;
@@ -150,7 +150,7 @@ public sealed partial class ProjectWindowTests
                 Assert.Empty(session.RecentProjects);
                 Assert.Empty(bench.Starter.Started);
             }
-            finally { bar.Manager?.Close(); bar.Close(); }
+            finally { manager.Close(); }
         });
     }
 

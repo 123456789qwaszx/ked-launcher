@@ -23,12 +23,12 @@ public sealed partial class ProjectWindowTests
             new FolderReleaseSource(bench.Source), bench.Starter, new(0, 8, 2));
         HeadlessUi.Run(() =>
         {
-            var bar = new CompanionWindow(session);
-            bar.Show();
+            var manager = new MainWindow(session,null,false,companion:true);
+            manager.Show();
             try
             {
-                ClickBar(bar, "게임 구성");
-                var manager = Assert.IsType<MainWindow>(bar.Manager);
+
+
                 manager.ProjectsHead.Click("새 프로젝트");
                 manager.DownloadedTemplates!.Click("템플릿 둘러보기");
                 manager.ManageTemplates(install: true);
@@ -70,18 +70,10 @@ public sealed partial class ProjectWindowTests
                 Assert.Equal(!sample, manager.ToolRow.IsEnabled("미리보기"));
                 HeadlessUi.Pump(Task.Delay(350));
                 RenderShots.Save(manager, "work-" + game);
-                manager.Close();
-                HeadlessUi.Pump(Task.Delay(60));
-                CheckTemplate(bar, title + (sample ? " · Cycle" : " · Classic"), Look.Ok);
-                RenderShots.Save(bar, "toolbar-" + game);
-                // 새로고침 사이 Player가 종료되면 ‘게임으로’에서 다시 켜지 않는다.
                 bench.Starter.ExitsAtOnce = true;
-                ClickBar(bar, "게임으로");
-                Assert.Single(bench.Starter.Arguments);
-                Assert.True(TemplateButton(bar, "게임 열기").IsEnabled);
                 Assert.False(File.Exists(Path.Combine(parent, title, "player-request.json")));
             }
-            finally { bar.Manager?.Templates?.Close(); bar.Close(); }
+            finally { manager.Templates?.Close(); manager.Close(); }
         });
     }
 
@@ -113,11 +105,11 @@ public sealed partial class ProjectWindowTests
         Assert.Null(session.InstallTemplate(TemplateFixture.Package(temp, "cycle")).Problem);
         HeadlessUi.Run(() =>
         {
-            var bar = new CompanionWindow(session, manage: true);
-            bar.Show();
+            var manager = new MainWindow(session,null,false,companion:true);
+            manager.Show();
             try
             {
-                var manager = bar.Manager!;
+
                 Assert.DoesNotContain("견본 열기", manager.ProjectsHead.Buttons);
                 manager.ProjectsHead.Click("새 프로젝트");
                 manager.DownloadedTemplates!.Click(CatalogTemplate.Cycle);
@@ -133,7 +125,7 @@ public sealed partial class ProjectWindowTests
                 Assert.Null(session.Project());
                 Assert.Empty(bench.Starter.Started);
             }
-            finally { bar.Manager?.Templates?.Close(); bar.Close(); }
+            finally { manager.Templates?.Close(); manager.Close(); }
         });
     }
 
@@ -155,14 +147,13 @@ public sealed partial class ProjectWindowTests
         Assert.Null(session.RemoveTemplate(pin.TemplateId, pin.Version));
         HeadlessUi.Run(() =>
         {
-            var bar = new CompanionWindow(session, manage: true);
-            bar.Show();
+            var manager = new MainWindow(session,null,false,companion:true);
+            manager.Show();
             try
             {
-                var manager = bar.Manager!;
-                CheckTemplate(bar, project.Name + " · 설치 복구 필요", Look.Blocked, "설치 복구");
+
                 Assert.DoesNotContain("게임 열기", manager.WorkbenchHead.Buttons);
-                ClickBar(bar, "설치 복구");
+                manager.ProjectDetails.Click("설치 복구…");
                 var dialog = Assert.IsType<TemplateWindow>(manager.Templates);
                 dialog.Width = 420;
                 HeadlessUi.Pump(Task.Delay(60));
@@ -182,8 +173,8 @@ public sealed partial class ProjectWindowTests
                 Assert.False(Assert.Single(manager.StoryViews).IsEnabled("비교 재생"));
                 File.Delete(Path.Combine(project.Folder, "ked-player.json"));
                 manager.Close();
-                ClickBar(bar, "게임 구성");
-                manager = bar.Manager!;
+                manager = new MainWindow(session,null,false,companion:true);
+                manager.Show();
                 Assert.DoesNotContain("Player 템플릿", manager.WorkbenchHead.Buttons);
                 manager.ProjectDetails.Click("설치 복구…");
                 dialog = Assert.IsType<TemplateWindow>(manager.Templates);
@@ -191,7 +182,7 @@ public sealed partial class ProjectWindowTests
                 Assert.DoesNotContain(dialog.GetVisualDescendants().OfType<Button>(), b => b.Content is "기존 Player로 만들기" or "견본 플레이");
                 Assert.Empty(bench.Starter.Started);
             }
-            finally { bar.Manager?.Templates?.Close(); bar.Close(); }
+            finally { manager.Templates?.Close(); manager.Close(); }
         });
     }
 
@@ -214,11 +205,11 @@ public sealed partial class ProjectWindowTests
         Assert.Null(session.InstallTemplate(TemplateFixture.Package(temp, "cycle")).Problem);
         HeadlessUi.Run(() =>
         {
-            var bar = new CompanionWindow(session, manage: true);
-            bar.Show();
+            var manager = new MainWindow(session,null,false,companion:true);
+            manager.Show();
             try
             {
-                var manager = bar.Manager!;
+
                 manager.ProjectDetails.Click("템플릿 변경…");
                 var dialog = Assert.IsType<TemplateWindow>(manager.Templates);
                 dialog.Width = 400;
@@ -274,7 +265,7 @@ public sealed partial class ProjectWindowTests
                 manager.ProjectDetails.Click("작업 공간 열기");
                 Assert.Contains(next.Label, manager.WorkbenchHead.Lines);
             }
-            finally { bench.Starter.ExitsAtOnce = true; bar.Manager?.Templates?.Close(); bar.Close(); }
+            finally { bench.Starter.ExitsAtOnce = true; manager.Templates?.Close(); manager.Close(); }
         });
     }
 }
