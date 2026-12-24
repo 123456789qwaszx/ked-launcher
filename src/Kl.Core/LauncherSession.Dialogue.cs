@@ -90,6 +90,7 @@ public sealed partial class LauncherSession
     {
         try
         {
+            RequireStableProject(doc.Project.Folder);
             var package = Pinned(doc.Project, doc.Binding);
             if (package.Dialogue != doc.Draft.Design.Spec) return "대화 화면 명세가 변경되었습니다.";
             var before = DialogueData.Read(doc.Project.Folder, package.Dialogue, forEditing: true);

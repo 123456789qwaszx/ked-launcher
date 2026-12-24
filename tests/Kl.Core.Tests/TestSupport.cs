@@ -185,12 +185,6 @@ internal static class FakeProject
 
 internal sealed class FakeStarter : IProcessStarter
 {
-    public EditorPresence Presence { get; set; }
-    public EditorPresence InspectEditor(string executable, out int[] ids)
-    {
-        ids = Presence == EditorPresence.ProcessOnly ? [123, 456] : [];
-        return Presence;
-    }
 
     public string? StudioTicket { get; private set; }
     public StartResult StartStudioPlayer(string fileName, string workingDirectory, IReadOnlyList<string> arguments, string? ticket)
@@ -203,12 +197,6 @@ internal sealed class FakeStarter : IProcessStarter
 
     /// <summary>켤 때 넘긴 인자 — <see cref="Started"/>와 같은 차례.</summary>
     public List<IReadOnlyList<string>> Arguments { get; } = [];
-    public string? EditorSession { get; private set; }
-    public StartResult StartEditor(string file, string directory, IReadOnlyList<string> arguments, string session)
-    {
-        EditorSession = session;
-        return Start(file, directory, arguments);
-    }
 
     public List<string> Opened { get; } = [];
 

@@ -166,8 +166,6 @@ public sealed partial class MainWindow
             _beforeWorkspace = WindowState;
             var spec = _session.DescribeWorkbench(project.Folder,WorkbenchSettings) with { OpenHome = editor == null };
             _pendingId = spec.Id;
-            if (Directory.EnumerateDirectories(spec.Root,".ked-cast-*").Any(d => File.Exists(Path.Combine(d,"pending.json"))))
-                throw new InvalidDataException("이전 저장이 중단되었습니다. 작품의 .ked-cast 폴더와 원본을 확인하세요.");
             var data = JsonSerializer.SerializeToUtf8Bytes(spec,WB.Wire.Json);
             path = Path.Combine(Path.GetTempPath(),"ked-workbench-"+spec.Id+".json");
             using (var file = new FileStream(path,FileMode.CreateNew,FileAccess.Write,FileShare.None)) file.Write(data);

@@ -112,6 +112,7 @@ public sealed partial class LauncherSession
     {
         try
         {
+            RequireStableProject(plan.Project);
             var source = CastingSource.Read(plan.Project, plan.Story);
             if (source.Revision != plan.Revision)
                 throw new InvalidDataException("원고 또는 배정표가 바뀌었습니다. 다시 열어 주세요.");

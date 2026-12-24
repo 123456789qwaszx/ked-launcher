@@ -27,6 +27,7 @@ public sealed partial class LauncherSession
     {
         if (Workbench() is not { } bench || bench.Project.Folder != root)
             throw new InvalidDataException("작업할 작품을 다시 확인하세요.");
+        RequireStableProject(root);
         var target = TargetOf(bench.Project,true);
         var status = target.Status;
         var package = status.Package;

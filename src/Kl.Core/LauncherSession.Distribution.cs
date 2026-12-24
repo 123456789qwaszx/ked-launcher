@@ -40,8 +40,7 @@ public sealed partial class LauncherSession
     private ExportPlan PrepareDistribution(string project, string story, bool allAssets, CancellationToken cancellation = default)
     {
         cancellation.ThrowIfCancellationRequested();
-        if (Remote is { Saving: true } remote && remote.Root == project)
-            throw new InvalidDataException("저장·합성을 마친 뒤 내보내세요.");
+        RequireStableProject(project);
         EnsureProject(project);
         var view = KedProject.Read(project).Project ?? throw new InvalidDataException("작품을 다시 여세요.");
         if (!view.Stories.Any(s => s.Name == story && s.HasGame))

@@ -396,7 +396,6 @@ public sealed partial class TemplateIntegrationTests : IDisposable
             Path.Combine(root, "stories/classic/exported/open.progression.json"));
         Directory.CreateDirectory(Path.Combine(root, "stories/classic/staging"));
         var editor = session.OpenDialogue(project, session.SelectedPlayer(project)).Document!;
-        var sync = new StorySync(root, "classic");
         Assert.True(session.StartGame(root, "classic").Ok);
         var ticket = starter.StudioTicket!.Split(':');
         string path = OperatingSystem.IsWindows() ? root.ToUpperInvariant() : root;
@@ -494,16 +493,12 @@ public sealed partial class TemplateIntegrationTests : IDisposable
         Assert.Equal(2, session.CurrentReading()!.Revision);
         Assert.DoesNotContain("화면만 변경", File.ReadAllText(Path.Combine(root, yarn)));
 
-        // Director와 합성 도구만 대역으로 둔다. 실제 원고 교체·합성 확인·재요청·배포를 잇는다.
-        var saved = sync.Save("open", "저장한 대사", null,
-            copy => File.WriteAllText(Path.Combine(copy, manuscript), """{"nodes":[{"text":"저장한 대사"}]}"""),
-            copy =>
-            {
-                string output = Path.Combine(copy, yarn);
-                File.WriteAllText(output, File.ReadAllText(output).Replace("안녕", "저장한 대사"));
-                return new([], null, []);
-            });
-        Assert.True(saved.Saved);
+        // 독립 제작 도구에서 저장한 결과를 읽어 재생 요청과 배포를 검증한다.
+        File.WriteAllText(Path.Combine(root, manuscript), """{"nodes":[{"text":"저장한 대사"}]}""");
+        string output = Path.Combine(root,yarn);
+        File.WriteAllText(output, File.ReadAllText(output).Replace("안녕", "저장한 대사"));
+        File.WriteAllText(Path.Combine(root,"stories/classic/.ked-sync.json"),"");
+        StorySync.RenameCopy(root,"classic");
         Assert.Null(session.CurrentReading(true)!.Line);
         Assert.True(session.PreviewLine(root, "classic", "open").Ok);
         using var updated = JsonDocument.Parse(File.ReadAllBytes(file));

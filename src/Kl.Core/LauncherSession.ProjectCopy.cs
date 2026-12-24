@@ -39,8 +39,7 @@ public sealed partial class LauncherSession
         string? stage = null;
         try
         {
-            if (Remote is { Saving: true } remote && remote.Root == source.Folder)
-                throw new InvalidDataException("저장·합성을 마친 뒤 사본을 만드세요.");
+            RequireStableProject(source.Folder);
             (parent, string destination) = ProjectDestination(parent, name, sample);
 
             if (KedProject.Read(source.Folder).Project == null) throw new InvalidDataException("원본을 다시 여세요.");
@@ -103,6 +102,7 @@ public sealed partial class LauncherSession
                 { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping }).ReplaceLineEndings("\n") + "\n");
             foreach (var story in copy.Stories) StorySync.RenameCopy(stage, story.Name);
             if (KedProject.Read(stage).Project?.Name != name) throw new InvalidDataException("새 작품 이름을 확인할 수 없습니다.");
+            RequireStableProject(source.Folder);
             Directory.Move(stage, destination);
             stage = null;
             return KedProject.Read(destination);
