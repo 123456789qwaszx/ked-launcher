@@ -9,6 +9,60 @@ namespace Kl.App.Tests;
 
 public sealed partial class ProjectWindowTests
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void 검사와_배포가_한_창에서_선택한_작품을_유지한다(bool manuscript)
+    {
+        using Bench bench = new();
+        var session = bench.Open();
+        var root = FakeProject.Make(bench.Work, "sample", "별이 오는 밤");
+        var folder = FakeProject.AddStory(root, "night", manuscript: manuscript, game: !manuscript);
+        if (manuscript)
+            File.WriteAllText(Path.Combine(folder, "night.vnproject.json"), """
+                {"speakers":[],"chapters":[{"chapterId":"night","episodes":[{"sceneId":"학교"}]}]}
+                """);
+        session.OpenProject(root);
+        HeadlessUi.Run(() =>
+        {
+            var window = new MainWindow(session, null, false, launcher: true);
+            window.Show();
+            try
+            {
+                Assert.DoesNotContain("내보내기…", window.ProjectDetails.Buttons);
+                Assert.DoesNotContain("프로젝트 검사", window.ProjectDetails.Buttons);
+                window.ProjectDetails.Click("검사 및 배포…");
+                var dialog = Assert.IsType<DistributionDialog>(window.Distribution);
+                HeadlessUi.Pump(dialog.Operation);
+                if (manuscript)
+                {
+                    Assert.Contains("별이 오는 밤  /  night", dialog.ProjectActions.Lines);
+                    dialog.ProjectActions.Click("Windows ZIP 배포…");
+                    HeadlessUi.Pump(dialog.Operation);
+                }
+                else Assert.Contains(dialog.Actions.Lines, line => line.Contains("원고가 없어"));
+                Assert.Same(dialog, Assert.Single(window.OwnedWindows));
+                Assert.False(dialog.Confirm.IsEnabled);
+                Assert.False(dialog.Actions.IsEnabled("ZIP 저장 위치…"));
+                if (manuscript)
+                {
+                    dialog.GetVisualDescendants().OfType<TextBox>().Single(t => t.Name == "ExportTitle").Text = "별빛";
+                    dialog.Actions.Click("프로젝트 검사");
+                    HeadlessUi.Pump(dialog.Operation);
+                    dialog.ProjectActions.Click("Windows ZIP 배포…");
+                    HeadlessUi.Pump(dialog.Operation);
+                    Assert.Same(dialog, Assert.Single(window.OwnedWindows));
+                    Assert.Equal("별빛", dialog.Draft.Title);
+                    Assert.False(dialog.Confirm.IsChecked);
+                    RenderShots.Save(dialog, "l07-blocked");
+                }
+                dialog.Close();
+                Assert.Equal(Screen.Projects, window.Screen);
+            }
+            finally { window.Close(); }
+        });
+    }
+
     [Fact]
     public void 작품_선택과_가져올_곳은_작업_대상을_바꾸지_않는다()
     {

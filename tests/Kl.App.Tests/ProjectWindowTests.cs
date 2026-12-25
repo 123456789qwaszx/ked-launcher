@@ -311,13 +311,13 @@ public sealed partial class ProjectWindowTests
             {
                 RenderShots.Save(window, "casting-workbench");
                 window.WorkbenchHead.Click("프로젝트 검사");
-                HeadlessUi.Pump(window.CheckingProduction);
-                var check = Assert.IsType<ProductionDialog>(window.Production);
-                Assert.Contains(check.Actions.Lines, l => l.Contains("내보내기 필요"));
-                Assert.Contains(check.Actions.Lines, l => l.Contains("배역 · 하린"));
-                Assert.False(check.Actions.IsEnabled("미리보기"));
+                var check = Assert.IsType<DistributionDialog>(window.Distribution);
+                HeadlessUi.Pump(check.Operation);
+                Assert.Contains(check.ProjectActions.Lines, l => l.Contains("내보내기 필요"));
+                Assert.Contains(check.ProjectActions.Lines, l => l.Contains("배역 · 하린"));
+                Assert.False(check.ProjectActions.IsEnabled("미리보기"));
                 RenderShots.Save(check, "production-check");
-                check.Actions.Click("캐릭터·배경 설정");
+                check.ProjectActions.Click("캐릭터·배경 설정");
                 Dispatcher.UIThread.RunJobs();
                 HeadlessUi.Pump(window.LoadingCasting);
                 var dialog = Assert.IsType<CastingDialog>(window.Casting);

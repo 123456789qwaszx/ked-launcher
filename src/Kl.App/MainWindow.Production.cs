@@ -8,37 +8,17 @@ namespace Kl.App;
 
 public sealed partial class MainWindow
 {
-    internal Task CheckingProduction { get; private set; } = Task.CompletedTask;
-    internal ProductionDialog? Production { get; private set; }
-
-    private void OpenProduction(WorkbenchView bench)
+    private void HandleInspectionAction(WorkbenchView current, string action)
     {
-        if (!CheckingProduction.IsCompleted || Production != null || _session == null || bench.Current?.Manuscript == null) return;
-        CheckingProduction = InspectProduction(_session, bench.Project.Folder, bench.Current.Name);
-    }
-
-    private async Task InspectProduction(LauncherSession session, string root, string story)
-    {
-        SetStatus("원고, 배정표와 재생 파일을 확인하고 있습니다…");
-        var (report, problem) = await Task.Run(() => session.CheckProduction(root, story));
-        if (!IsVisible || _screen is not (Screen.Workbench or Screen.Projects) || OwnedWindows.Count > 0 || session.Workbench() is not { } bench ||
-            bench.Project.Folder != root || bench.Current?.Name != story) return;
-        SetStatus(problem ?? "");
-        if (report != null) ShowProduction(bench, report);
-    }
-
-    private async void ShowProduction(WorkbenchView bench, ProductionReport report)
-    {
-        Production = new ProductionDialog(bench, report);
-        string? action = await Production.ShowDialog<string?>(this);
-        Production = null;
-        if (!IsVisible || action == null || _screen is not (Screen.Workbench or Screen.Projects) || _session!.Workbench() is not { } current ||
-            current.Project.Folder != report.Plan.Project || current.Current?.Name != report.Plan.Story) return;
         switch (action)
         {
-            case "다시 검사": OpenProduction(current); break;
+            case "리소스 열기":
+                if (current.Tools.FirstOrDefault(t => t.Role == ToolsFile.AssetsRole) is { } assets)
+                    OpenTool(current, assets, null);
+                else SetStatus("리소스 도구 설치를 확인하세요.");
+                break;
             case "캐릭터·배경 설정": Go(Screen.Workbench); OpenCasting(current); break;
-            case "미리보기": PlayStory(current, current.Current); break;
+            case "미리보기": PlayStory(current, current.Current!); break;
             case "자료 가져오기": Navigate(Screen.Library); break;
             case "도구 관리": Navigate(Screen.Tools); break;
             case "시나리오 편집" when current.Tools.FirstOrDefault(t => t.Role == ToolsFile.WriterRole) is { } tool:
@@ -47,53 +27,108 @@ public sealed partial class MainWindow
     }
 }
 
-internal sealed class ProductionDialog : Window
+internal sealed partial class DistributionDialog
 {
-    protected override Type StyleKeyOverride => typeof(Window);
-    internal CardView Actions { get; } = new("production");
-    internal ProductionDialog(WorkbenchView bench, ProductionReport report)
+    internal CardView ProjectActions { get; private set; } = new("production");
+
+    private void LeaveFor(string action)
     {
-        var plan = report.Plan;
-        Title = "프로젝트 검사"; Width = 780; Height = 690; MinWidth = 600; MinHeight = 460;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner; Background = Look.Body;
-        DockPanel page = new() { Margin = new Thickness(22) };
+        NextAction = action;
+        Close();
+    }
+
+    internal void InspectProject()
+    {
+        if (_busy || _bench.Current?.Manuscript == null) return;
+        _review = null;
+        Confirm.IsChecked = false;
+        Update();
+        Operation = CheckProjectAsync();
+    }
+
+    private async Task CheckProjectAsync()
+    {
+        _busy = true;
+        var view = ProjectActions = new CardView("production");
+        var page = new DockPanel { Margin = new Thickness(22) };
         Content = page;
         var top = new StackPanel { Spacing = 8, Margin = new Thickness(0, 0, 0, 14) };
-        top.Children.Add(Actions.AddLine($"{Title} · {plan.Story}", Look.SectionTitle, Look.Text, FontWeight.Bold));
-        top.Children.Add(Actions.AddLine(report.Next, Look.BodySize, report.ReadyToPreview ? Look.LinkText : Look.TodoText));
-        DockPanel.SetDock(top, Dock.Top); page.Children.Add(top);
-        var buttons = new WrapPanel { Margin = new Thickness(0, 12, 0, 0), HorizontalAlignment = HorizontalAlignment.Right };
-        var writer = bench.Tools.FirstOrDefault(t => t.Role == ToolsFile.WriterRole);
-        foreach (string name in new[] { "다시 검사", "도구 관리", "자료 가져오기", "시나리오 편집", "캐릭터·배경 설정", "미리보기", "닫기" })
+        top.Children.Add(view.AddLine("프로젝트 검사", Look.SectionTitle, Look.Text, FontWeight.Bold));
+        top.Children.Add(view.AddLine($"{_project.Name}  /  {_story}", Look.Detail, Look.Soft));
+        var status = view.AddLine("원고와 배정, 재생 파일을 확인하고 있습니다…", Look.BodySize, Look.Soft);
+        top.Children.Add(status);
+        DockPanel.SetDock(top, Dock.Top);
+        page.Children.Add(top);
+        ProductionReport? report;
+        string? problem;
+        try
         {
-            var button = Actions.AddButton(name, () => Close(name == "닫기" ? (string?)null : name));
+            (report, problem) = await Task.Run(() => _session.CheckProduction(_project.Folder, _story));
+        }
+        finally { _busy = false; }
+
+        status.Text = report?.Next ?? problem ?? "원고를 검사할 수 없습니다.";
+        status.Foreground = report?.ReadyToPreview == true ? Look.LinkText : Look.TodoText;
+        var buttons = new WrapPanel { Margin = new Thickness(0, 12, 0, 0), HorizontalAlignment = HorizontalAlignment.Right };
+        void Add(string label, Action action, ButtonKind kind = ButtonKind.Outline)
+        {
+            var button = view.AddButton(label, action, kind);
             button.Margin = new Thickness(3);
+            buttons.Children.Add(button);
+        }
+        Add("다시 검사", InspectProject);
+        Add("닫기", () => Close());
+        Add("Windows ZIP 배포…", Inspect, ButtonKind.Primary);
+        DockPanel.SetDock(buttons, Dock.Bottom);
+        page.Children.Add(buttons);
+
+        var list = new StackPanel { Spacing = 8 };
+        page.Children.Add(new ScrollViewer { Content = list });
+        var writer = _bench.Tools.FirstOrDefault(t => t.Role == ToolsFile.WriterRole);
+        var tools = new WrapPanel();
+        foreach (string name in new[] { "도구 관리", "자료 가져오기", "시나리오 편집", "캐릭터·배경 설정", "미리보기" })
+        {
+            var button = view.AddButton(name, () => LeaveFor(name), ButtonKind.Text);
             button.IsEnabled = name switch
             {
                 "시나리오 편집" => writer != null,
-                "미리보기" => bench.Play.CanPlay && report.HasGameFiles && report.PlayerProblem == null && report.StoryProblem == null,
+                "캐릭터·배경 설정" => report != null,
+                "미리보기" => _bench.Play.CanPlay && report is { HasGameFiles: true, PlayerProblem: null, StoryProblem: null },
                 _ => true
             };
-            if (name == "미리보기" && report.StoryProblem != null)
+            if (name == "미리보기" && !button.IsEnabled)
             {
                 ToolTip.SetShowOnDisabled(button, true);
-                ToolTip.SetTip(button, report.StoryProblem);
+                ToolTip.SetTip(button, report?.StoryProblem ?? report?.PlayerProblem ?? problem ?? "재생 파일을 확인하세요.");
             }
-            buttons.Children.Add(button);
+            tools.Children.Add(button);
         }
-        DockPanel.SetDock(buttons, Dock.Bottom); page.Children.Add(buttons);
-        var list = new StackPanel { Spacing = 8 };
-        void Line(string text, bool warn = false) => list.Children.Add(Actions.AddLine(text, Look.Detail, warn ? Look.TodoText : Look.Soft));
+        list.Children.Add(tools);
+        if (report == null) return;
+        var plan = report.Plan;
+        void Line(string text, bool warn = false) => list.Children.Add(view.AddLine(text, Look.Detail, warn ? Look.TodoText : Look.Soft));
         void Section(string text)
         {
-            var label = Actions.AddLine(text, Look.BodySize, Look.Text, FontWeight.SemiBold);
+            var label = view.AddLine(text, Look.BodySize, Look.Text, FontWeight.SemiBold);
             label.Margin = new Thickness(0, 10, 0, 2); list.Children.Add(label);
         }
-        Section("원고와 출력");
-        Line("대사 내보내기 · " + (report.Exported ? "확인됨" : plan.HasDialogue ? "다시 확인" : "내보내기 필요") +
-            "     /     연출 · " + report.Draft + "     /     재생 파일 · " + (report.HasGameFiles ? "있음" : "미완성"));
-        Line("Story Director · " + (writer?.Installed == true ? "설치됨" : "설치 필요") + "     /     Story Tools 합성 · " +
-            (plan.CanCompose ? "사용 가능" : "설치 또는 경로 확인") + "     /     Player · " + (report.PlayerProblem ?? "사용 가능"));
+        void Field(string name, string value, bool warning = false)
+        {
+            var row = new DockPanel();
+            var label = view.AddLine(name, Look.Detail, Look.Dim);
+            label.Width = 140;
+            DockPanel.SetDock(label, Dock.Left);
+            row.Children.Add(label);
+            row.Children.Add(view.AddLine(value, Look.Detail, warning ? Look.TodoText : Look.Soft));
+            list.Children.Add(row);
+        }
+        Section("원고와 재생 준비");
+        Field("대사", report.Exported ? "내보내기 완료" : plan.HasDialogue ? "다시 확인" : "내보내기 필요", !report.Exported);
+        Field("연출", report.Draft);
+        Field("재생 파일", report.HasGameFiles ? "있음" : "미완성", !report.HasGameFiles);
+        Field("Story Director", writer?.Installed == true ? "설치됨" : "설치 필요");
+        Field("Story Tools 합성", plan.CanCompose ? "사용 가능" : "설치 또는 경로 확인");
+        Field("Player", report.PlayerProblem ?? "사용 가능", report.PlayerProblem != null);
         if (report.StoryProblem is { } reason && reason != report.PlayerProblem && reason != report.Next) Line(reason, true);
         Section($"배정 {report.Materials.Count(m => m.State == MaterialState.Assigned)} / {report.Materials.Count}    ·    빈 칸은 선택 사항입니다");
         foreach (var m in report.Materials)
@@ -118,6 +153,5 @@ internal sealed class ProductionDialog : Window
             Line($"{bound} · {part.Target} · {part.Id[..8]}" + (part.Source is { } source ?
                 $"\n{source.Title} · {source.Creator} · {source.Terms}" : " · 출처 기록 없음"));
         }
-        page.Children.Add(new ScrollViewer { Content = list });
     }
 }

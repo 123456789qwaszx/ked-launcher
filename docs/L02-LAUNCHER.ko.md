@@ -15,7 +15,7 @@
 | 내 템플릿 | 추가한 원본, 편집본, 확정 버전 선택, 외부 편집기 실행, 새 프로젝트 생성, 설치 관리 | UserTemplates, Templates. L05에서 카탈로그와 분리. 설치 제거는 카탈로그와 설치 관리에서, 기존 작품에 적용은 프로젝트에서 수행 |
 | 자료 가져오기 | 파일 등록·드롭, 패키지 열기, 다른 프로젝트 선택, 보관함에 담기, 출처 기록, 작품에 복사 | Library, Registration. 작품이 없어도 보관함 접근 유지 |
 | 보관함 조합 | 보관한 자료 선택, 작품 조합, 배역·장면 배정, 수정·교체와 원고 동기화 | Studio, Casting, StorySync. 프로젝트 검사와 연결되므로 유지 |
-| 검사와 배포 | 원고·배정·재생 준비 확인, 미리보기, 배포 자료 및 이용 조건 확인, Windows ZIP 생성 | Production, Distribution. L07에서 중복 진입점 정리 |
+| 검사와 배포 | 원고·배정·재생 준비 확인, 미리보기, 배포 자료 및 이용 조건 확인, Windows ZIP 생성 | Production, Distribution. L07에서 프로젝트 상세와 프로젝트 도구의 명령을 「검사 및 배포…」로 통일하고 한 창에서 두 검사를 전환한다. |
 | 설치 | 제작 도구 설치·업데이트·중단, 버전 선택과 정리, 최초 자동 설치, 런처 릴리스, Workbench 파일 검사, Template Editor 배포 폴더 설치·교체 | Tools, ToolChanges, Installations, LauncherSession.EditorInstall. L06에서 제작 도구 일괄 작업과 구성 요소 관리 분리 |
 | 설정 | 작업 공간 설정과 설치 탭 바로가기 | Workbench가 열려 있을 때 작업 공간 설정 요청을 전달 |
 | 작업 공간 연동 | 실행 파일 지문·버전 확인, 세션 전달, 상태 조회, 게임 복귀, 편집기 실행 요청, 설치 요청 수신, 재접속·종료 보호 | WorkbenchPackage, MainWindow.External, LauncherSession.Workbench, WorkbenchV1. 실행 계약은 양쪽 동시 변경 |

@@ -303,11 +303,17 @@ public sealed partial class MainWindow
         var toolbar = ActionBar(target, actions);
         _toolRow.Root = toolbar;
         var finish = Across(6);
-        if (current.Manuscript != null)
-            finish.Children.Add(_workbenchHead.AddButton("프로젝트 검사", () => OpenProduction(bench), ButtonKind.Text));
         if (_launcher)
+        {
             finish.Children.Add(_workbenchHead.AddButton("내 작품으로 저장", ShowCopyDialog));
-        finish.Children.Add(_workbenchHead.AddButton("작품 내보내기", () => OpenDistribution(bench)));
+            finish.Children.Add(_workbenchHead.AddButton("검사 및 배포…", () => OpenDistribution(bench, inspectProject: true)));
+        }
+        else
+        {
+            if (current.Manuscript != null)
+                finish.Children.Add(_workbenchHead.AddButton("프로젝트 검사", () => OpenDistribution(bench, inspectProject: true), ButtonKind.Text));
+            finish.Children.Add(_workbenchHead.AddButton("작품 내보내기", () => OpenDistribution(bench)));
+        }
         var caption = Look.Label(hint ?? string.Empty, Look.Detail, Look.Soft);
         caption.TextWrapping = TextWrapping.Wrap;
         var panel = new StackPanel { Spacing = 12, Children = { toolbar, ActionBar(caption, finish) } };

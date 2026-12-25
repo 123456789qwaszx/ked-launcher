@@ -43,7 +43,7 @@ public sealed partial class MainWindow
     }
 #endif
 
-    private async void OpenDistribution(WorkbenchView bench)
+    private async void OpenDistribution(WorkbenchView bench, bool inspectProject = false)
     {
         if (_session == null || Distribution != null || bench.Current == null) return;
 #if K05_MODULES
@@ -51,10 +51,11 @@ public sealed partial class MainWindow
 #endif
         if (_session.Saving) { SetStatus("저장·합성이 끝난 뒤 다시 검사하세요."); return; }
         var key = (bench.Project.Folder, bench.Current.Name);
-        var active = Distribution = new DistributionDialog(_session, bench.Project, bench.Current.Name,
+        var active = Distribution = new DistributionDialog(_session, bench,
             _exportDrafts.GetValueOrDefault(key));
         var dialog = Distribution.ShowDialog<string?>(this);
-        Distribution.Inspect();
+        if (inspectProject && bench.Current.Manuscript != null) active.InspectProject();
+        else active.Inspect();
         var file = await dialog;
         Distribution = null;
         if (file != null)
@@ -64,19 +65,17 @@ public sealed partial class MainWindow
             return;
         }
         _exportDrafts[key] = active.Draft;
-        if (!IsVisible || !active.RepairAssets) return;
+        if (!IsVisible || active.NextAction == null) return;
         if (_session.Workbench() is not { } current || current.Project.Folder != key.Folder ||
             current.Current?.Name != key.Name)
         { SetStatus("작품이나 이야기가 바뀌었습니다. 다시 검사하세요."); return; }
-        if (current.Tools.FirstOrDefault(t => t.Role == ToolsFile.AssetsRole) is { } assets)
-            OpenTool(current, assets, null);
-        else SetStatus("리소스 도구 설치를 확인하세요.");
+        HandleInspectionAction(current, active.NextAction);
     }
 }
 
 internal sealed record ExportDraft(string Title, bool AllAssets);
 
-internal sealed class DistributionDialog : Window
+internal sealed partial class DistributionDialog : Window
 {
     protected override Type StyleKeyOverride => typeof(Window);
     internal Task Operation { get; private set; } = Task.CompletedTask;
@@ -96,23 +95,30 @@ internal sealed class DistributionDialog : Window
     private readonly Button _cancel;
     private CancellationTokenSource? _export;
     internal ExportDraft Draft => new(_title.Text ?? "", _all.IsChecked == true);
-    internal bool RepairAssets { get; private set; }
+    internal string? NextAction { get; private set; }
+    private readonly WorkbenchView _bench;
+    private readonly DockPanel _exportPage = new() { Margin = new Thickness(22) };
+    private readonly Button _back;
 
-    internal DistributionDialog(LauncherSession session, ProjectView project, string story, ExportDraft? draft = null)
+    internal DistributionDialog(LauncherSession session, WorkbenchView bench, ExportDraft? draft = null)
     {
         _session = session;
-        _project = project;
-        _story = story;
-        Title = "작품 내보내기";
+        _bench = bench;
+        _project = bench.Project;
+        _story = bench.Current!.Name;
+        Title = "검사 및 배포";
         Width = 780; Height = 706; MinWidth = 620; MinHeight = 500;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         Background = Look.Body;
-        var page = new DockPanel { Margin = new Thickness(22) };
+        var page = _exportPage;
         Content = page;
         var top = new StackPanel { Spacing = 8, Margin = new Thickness(0, 0, 0, 12) };
-        top.Children.Add(Actions.AddLine($"{Title} · {story}", Look.SectionTitle, Look.Text, FontWeight.Bold));
-        top.Children.Add(Actions.AddLine("선택한 이야기 한 편과 Player를 Windows용 ZIP으로 묶습니다. 감상자는 압축을 풀고 작품 이름의 실행 파일을 엽니다.", Look.Detail, Look.Soft));
-        _title = Look.PaintBox(new TextBox { Text = draft?.Title ?? project.Name, Name = "ExportTitle", PlaceholderText = "작품 이름 · ZIP과 실행 파일에 사용", MaxLength = 80 });
+        top.Children.Add(Actions.AddLine("Windows ZIP 배포", Look.SectionTitle, Look.Text, FontWeight.Bold));
+        top.Children.Add(Actions.AddLine($"{_project.Name}  /  {_story}  ·  이 이야기 한 편과 Player를 포함합니다.", Look.Detail, Look.Soft));
+        if (bench.Current.Manuscript == null)
+            top.Children.Add(Actions.AddLine("원고가 없어 재생 데이터로 배포를 검사합니다.", Look.Detail, Look.Dim));
+        top.Children.Add(Actions.AddLine("작품 이름 · ZIP과 실행 파일에 사용", Look.Detail, Look.Text));
+        _title = Look.PaintBox(new TextBox { Text = draft?.Title ?? _project.Name, Name = "ExportTitle", MaxLength = 80 });
         top.Children.Add(_title);
         top.Children.Add(_all);
         _all.IsChecked = draft?.AllAssets == true;
@@ -123,7 +129,7 @@ internal sealed class DistributionDialog : Window
         _status = Actions.AddLine("", Look.Detail, Look.TodoText);
         bottom.Children.Add(_status);
         bottom.Children.Add(Confirm);
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
+        var buttons = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right };
         _refresh = Actions.AddButton("다시 검사", Inspect);
         _save = Actions.AddButton("ZIP 저장 위치…", PickDestination, ButtonKind.Primary);
         _cancel = Actions.AddButton("압축 취소", () =>
@@ -132,10 +138,14 @@ internal sealed class DistributionDialog : Window
             _status.Text = "취소 요청 중 · 임시 파일을 정리하고 있습니다…";
             _export?.Cancel();
         });
+        _back = Actions.AddButton("프로젝트 검사", InspectProject, ButtonKind.Text);
+        _back.IsVisible = bench.Current.Manuscript != null;
+        buttons.Children.Add(_back);
         buttons.Children.Add(_cancel);
         buttons.Children.Add(_refresh);
         buttons.Children.Add(Actions.AddButton("닫기", () => { if (!_busy) Close(); }));
         buttons.Children.Add(_save);
+        foreach (var button in buttons.Children) button.Margin = new Thickness(3);
         bottom.Children.Add(buttons);
         DockPanel.SetDock(bottom, Dock.Bottom);
         page.Children.Add(bottom);
@@ -150,14 +160,16 @@ internal sealed class DistributionDialog : Window
     {
         _cancel.IsVisible = _export != null;
         _cancel.IsEnabled = _export is { IsCancellationRequested: false };
-        _refresh.IsEnabled = _all.IsEnabled = _title.IsEnabled = !_busy;
+        _back.IsEnabled = _refresh.IsEnabled = _all.IsEnabled = _title.IsEnabled = !_busy;
         Confirm.IsEnabled = !_busy && _review != null;
         _save.IsEnabled = Confirm.IsEnabled && Confirm.IsChecked == true && !string.IsNullOrWhiteSpace(_title.Text);
     }
 
     internal void Inspect()
     {
-        if (!_busy) Operation = Check(_all.IsChecked == true);
+        if (_busy) return;
+        Content = _exportPage;
+        Operation = Check(_all.IsChecked == true);
     }
 
     private async Task Check(bool all)
@@ -177,19 +189,27 @@ internal sealed class DistributionDialog : Window
                 _details.Children.Add(new TextBlock { Text = problem, Foreground = Look.Blocked, TextWrapping = TextWrapping.Wrap });
                 if (missing.Length > 0)
                 {
-                    _details.Children.Add(Actions.AddLine("아래 키를 복사해 리소스를 복구하세요. 작품 내보내기를 다시 열면 입력한 제목과 범위가 유지됩니다.",
+                    _details.Children.Add(Actions.AddLine("아래 키를 복사해 리소스를 복구하세요. 검사 및 배포를 다시 열면 입력한 제목과 범위가 유지됩니다.",
                         Look.Detail, Look.Soft));
                     foreach (string item in missing)
                         _details.Children.Add(Look.PaintBox(new TextBox { Text = item, IsReadOnly = true }));
                     var fix = Look.Paint(new Button { Content = "리소스 열기" }, ButtonKind.Outline);
-                    fix.Click += (_, _) => { RepairAssets = true; Close(); };
+                    fix.Click += (_, _) => LeaveFor("리소스 열기");
                     _details.Children.Add(fix);
                 }
+                else if (_back.IsVisible)
+                    _details.Children.Add(Look.Label("프로젝트 검사로 돌아가 원고와 재생 준비 상태를 확인할 수 있습니다.", Look.Detail, Look.Soft));
                 return;
             }
             _status.Text = "표시된 이용 조건은 가져올 때의 기록입니다. 배포 권한은 직접 확인하세요.";
             _review = review;
-            // 빈 줄과 파일 수가 많은 목록을 하나의 무제한 줄바꿈 문단으로 측정하지 않는다.
+            void Section(string text)
+            {
+                var heading = Look.Label(text, Look.BodySize, Look.Text, FontWeight.SemiBold);
+                heading.Margin = new Thickness(0, 10, 0, 2);
+                _details.Children.Add(heading);
+            }
+            // 긴 이용 조건도 잘리지 않도록 문단별로 표시한다.
             void Line(string value, IBrush color)
             {
                 foreach (string paragraph in value.ReplaceLineEndings("\n").Split('\n', StringSplitOptions.RemoveEmptyEntries))
@@ -197,19 +217,18 @@ internal sealed class DistributionDialog : Window
                     {
                         Text = paragraph,
                         TextWrapping = TextWrapping.Wrap,
-                        MaxLines = 32,
                         FontSize = Look.Detail,
                         Foreground = color
                     });
             }
             Line($"{review.Player}   ·   에피소드 {review.Episodes}개   ·   대사 ID {review.Lines}개   ·   압축 전 {review.Bytes / 1048576d:0.#} MiB", Look.LinkText);
-            Line(review.Warnings.Length == 0 ? "검사 통과" : $"확인 필요 · 경고 {review.Warnings.Length}건", Look.Text);
+            Section(review.Warnings.Length == 0 ? "배포 검사 통과" : $"확인 필요 · 경고 {review.Warnings.Length}건");
             if (review.Warnings.Length > 0) Line(string.Join("\n", review.Warnings), Look.TodoText);
-            Line("크레디트와 이용 조건", Look.Text);
+            Section("크레디트와 이용 조건");
             Line(review.Credits, Look.Soft);
-            Line($"콘텐츠 {review.Content.Length}개 · 합성본과 사용 캐릭터의 표정 세트, 공용 모션과 이모지 포함", Look.Text);
+            Section($"포함 콘텐츠 {review.Content.Length}개");
             Line(string.Join("\n", review.Content), Look.Soft);
-            Line($"Player 구성 파일 {review.Runtime.Length}개", Look.Text);
+            Section($"Player 구성 파일 {review.Runtime.Length}개");
             Line(string.Join("\n", review.Runtime), Look.Soft);
         }
         finally { _busy = false; Update(); }

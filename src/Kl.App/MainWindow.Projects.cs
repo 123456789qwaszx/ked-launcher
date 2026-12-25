@@ -607,16 +607,12 @@ public sealed partial class MainWindow
             Command("자료 가져오기…", () => Manage(_ => Navigate(Screen.Library)), enabled: !blocked);
             body.Children.Add(actions);
             actions = new WrapPanel();
-            Command("프로젝트 검사", () => Manage(current =>
+            Command("검사 및 배포…", () => Manage(current =>
             {
-                if (current.Current?.Manuscript != null) OpenProduction(current);
-                else SetStatus("프로젝트 도구에서 검사할 원고를 선택하세요.");
-            }), enabled: !blocked && (!managed || bench?.Current?.Manuscript != null));
-            Command("내보내기…", () => Manage(current =>
-            {
-                if (current.Current != null) OpenDistribution(current);
-                else SetStatus("프로젝트 도구에서 내보낼 이야기를 선택하세요.");
+                if (current.Current != null) OpenDistribution(current, inspectProject: true);
+                else SetStatus("프로젝트 도구에서 검사할 이야기를 선택하세요.");
             }), enabled: !blocked && (!managed || bench?.Current != null));
+            if (managed && bench?.Current == null) Detail("배포", "프로젝트 도구에서 이야기를 선택하세요.", Look.TodoText);
         }
         else if (bench == null)
         {
@@ -635,7 +631,7 @@ public sealed partial class MainWindow
             body.Children.Add(actions);
             body.Children.Add(new Border { Height = 1, Background = Look.Line });
             actions = new WrapPanel();
-            Command("프로젝트 검사", () => OpenProduction(bench), enabled: bench.Current?.Manuscript != null);
+            Command("프로젝트 검사", () => OpenDistribution(bench, inspectProject: true), enabled: bench.Current?.Manuscript != null);
             Command("내보내기…", () => OpenDistribution(bench), enabled: bench.Current != null);
         }
         body.Children.Add(actions);
