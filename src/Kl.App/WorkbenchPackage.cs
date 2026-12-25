@@ -22,12 +22,12 @@ internal static class WorkbenchPackage
             // Windows PowerShell 5.1 writes UTF-8 with a BOM. The stream reader accepts both forms.
             using var manifest = File.OpenRead(path);
             var info = JsonSerializer.Deserialize<Manifest>(manifest);
-            if (info == null || info.protocol != 1 || info.version != version.RootElement.GetProperty("version").GetString())
+            if (info == null || info.protocol != 2 || info.version != version.RootElement.GetProperty("version").GetString())
                 throw new InvalidDataException("작업 공간 버전이 맞지 않습니다. 런처와 작업 공간을 함께 업데이트하세요.");
             if (verify)
             {
                 using var file = File.OpenRead(exe);
-                if (info.sha256 != Convert.ToHexString(SHA256.HashData(file))) throw new JsonException();
+                if (info.sha256 != Convert.ToHexStringLower(SHA256.HashData(file))) throw new JsonException();
             }
             return info.version;
         }

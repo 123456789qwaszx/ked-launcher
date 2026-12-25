@@ -10,7 +10,10 @@ public sealed class PlayerLinkTests
 
     /// <summary>플레이어가 하듯 잠금 파일을 쥔다 — 놓을 때까지 켜져 있는 것이다.</summary>
     private static FileStream HoldLock(string project)
-        => new(Path.Combine(project, PlayerLink.LockFileName), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+    {
+        Directory.CreateDirectory(Path.Combine(project, ".ked"));
+        return new(Path.Combine(project, PlayerLink.LockFileName), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+    }
 
     [Fact]
     public void 꺼져_있으면_그_프로젝트와_이야기로_켠다()
@@ -19,24 +22,25 @@ public sealed class PlayerLinkTests
         string project = FakeProject.Make(temp.Root);
         FakeStarter starter = new();
 
-        PlayResult result = new PlayerLink(starter).PlayStory(project, "tale", Player);
+        PlayResult result = new PlayerLink(starter).PreviewStart(project, Player, null);
 
         Assert.Equal(PlayOutcome.Started, result.Outcome);
         Assert.True(result.Ok);
-        Assert.Contains("tale", result.Message);
+        Assert.Contains("미리보기", result.Message);
         Assert.Equal((Player, Path.GetDirectoryName(Player)!), Assert.Single(starter.Started));
-        Assert.Equal(new[] { "--project", project, "--story", "tale" }, Assert.Single(starter.Arguments).ToArray());
+        Assert.Equal(new[] { "--project", project, "--ked-launch", "previewStart" }, Assert.Single(starter.Arguments).ToArray());
         Assert.False(File.Exists(Path.Combine(project, PlayerLink.RequestFileName)));
     }
 
     [Fact]
-    public void 켜져_있으면_켜지_않고_요청_파일을_한_번에_바꿔_쓴다()
+    public void 다른_프로세스의_잠금에는_요청을_보내지_않는다()
     {
         using TempFolder temp = new();
         string project = FakeProject.Make(temp.Root);
         FakeStarter starter = new();
         PlayerLink link = new(starter);
         string request = Path.Combine(project, PlayerLink.RequestFileName);
+        Directory.CreateDirectory(Path.Combine(project, ".ked"));
         File.WriteAllText(request, """{ "line": "line:old" }""");
 
         PlayResult result;
@@ -44,12 +48,12 @@ public sealed class PlayerLinkTests
         using (HoldLock(project))
         {
             Assert.True(PlayerLink.IsRunning(project));
-            result = link.PlayStory(project, "모래 시장", executable: null);
+            result = link.PreviewStart(project, null, null);
         }
 
-        Assert.Equal(PlayOutcome.Requested, result.Outcome);
+        Assert.Equal(PlayOutcome.Failed, result.Outcome);
         Assert.Empty(starter.Started);
-        Assert.Equal("{\"story\":\"모래 시장\"}\n", File.ReadAllText(request));
+        Assert.Equal("""{ "line": "line:old" }""", File.ReadAllText(request));
         Assert.Empty(Directory.GetFiles(project, "*.tmp"));
         Assert.False(PlayerLink.IsRunning(project));
     }
@@ -77,17 +81,17 @@ public sealed class PlayerLinkTests
         FakeStarter starter = new();
         PlayerLink link = new(starter);
 
-        Assert.Equal(PlayOutcome.Started, link.PlayStory(project, "tale", Player).Outcome);
-        PlayResult again = link.PlayStory(project, "tale", Player);
+        Assert.Equal(PlayOutcome.Started, link.PreviewStart(project, Player, null).Outcome);
+        PlayResult again = link.PreviewStart(project, Player, null);
 
         Assert.Equal(PlayOutcome.Starting, again.Outcome);
         Assert.False(again.Ok);
         Assert.Single(starter.Started);
 
         // 다른 프로젝트는 따로 켠다. 켠 것이 죽었으면 다시 켠다.
-        Assert.Equal(PlayOutcome.Started, link.PlayStory(other, "tale", Player).Outcome);
+        Assert.Equal(PlayOutcome.Started, link.PreviewStart(other, Player, null).Outcome);
         starter.ExitsAtOnce = true;
-        Assert.Equal(PlayOutcome.Started, link.PlayStory(other, "tale", Player).Outcome);
+        Assert.Equal(PlayOutcome.Started, link.PreviewStart(other, Player, null).Outcome);
         Assert.Equal(3, starter.Started.Count);
     }
 
@@ -99,10 +103,10 @@ public sealed class PlayerLinkTests
         FakeStarter starter = new();
         PlayerLink link = new(starter);
 
-        PlayResult none = link.PlayStory(project, "tale", executable: null);
+        PlayResult none = link.PreviewStart(project, null, null);
 
         starter.Problem = "가짜가 거절했다";
-        PlayResult failed = link.PlayStory(project, "tale", Player);
+        PlayResult failed = link.PreviewStart(project, Player, null);
 
         Assert.Equal(PlayOutcome.NoPlayer, none.Outcome);
         Assert.Contains("도구 관리에서 Player를 설치하세요.", none.Message);

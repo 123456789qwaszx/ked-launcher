@@ -82,6 +82,7 @@ public sealed class SystemProcessStarter : IProcessStarter
     {
         ProcessStartInfo info = new(fileName) { WorkingDirectory = workingDirectory, UseShellExecute = false };
         info.Environment.Remove("KED_WORKSPACE_SESSION");
+        info.Environment.Remove("KED_WORKBENCH_TICKET");
         if (ticket != null) info.Environment["KED_STUDIO_READING"] = ticket;
         else info.Environment.Remove("KED_STUDIO_READING");
         if (player) info.Environment[GameStart.SkipRegistration] = "1";

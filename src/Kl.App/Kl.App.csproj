@@ -58,7 +58,7 @@
     <WorkbenchSource Condition="'$(WorkbenchSource)' == ''">$(MSBuildThisFileDirectory)..\..\..\ked-workbench</WorkbenchSource>
   </PropertyGroup>
   <ItemGroup>
-    <WorkbenchInput Include="$(WorkbenchSource)\src\**\*.cs;$(WorkbenchSource)\src\**\*.axaml;$(WorkbenchSource)\src\**\*.csproj;$(WorkbenchSource)\src\**\*.manifest;$(WorkbenchSource)\*.props;$(WorkbenchSource)\VERSION;$(WorkbenchSource)\Publish-Workbench.ps1;../../workbench.lock.json;../../Prepare-Workbench.ps1;../Kl.Core/WorkbenchV1/*.cs"
+    <WorkbenchInput Include="$(WorkbenchSource)\src\**\*.cs;$(WorkbenchSource)\src\**\*.axaml;$(WorkbenchSource)\src\**\*.csproj;$(WorkbenchSource)\src\**\*.manifest;$(WorkbenchSource)\*.props;$(WorkbenchSource)\VERSION;$(WorkbenchSource)\Publish-Workbench.ps1;../../workbench.lock.json;../../Prepare-Workbench.ps1;../Kl.Core/WorkbenchV2/*.cs"
                     Exclude="$(WorkbenchSource)\src\**\obj\**;$(WorkbenchSource)\src\**\bin\**" />
   </ItemGroup>
   <Target Name="PrepareDebugWorkbench" AfterTargets="Build"

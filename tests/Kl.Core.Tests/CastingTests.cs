@@ -123,7 +123,7 @@ public sealed class CastingTests : IDisposable
         Assert.False(File.Exists(Path.Combine(_project, Face)));
         Assert.False(File.Exists(Path.Combine(_folder, "casting.json")));
         Assert.Equal(Dialogue, File.ReadAllText(Path.Combine(_game, Scene)));
-        Assert.Empty(Directory.EnumerateDirectories(_project, ".ked-cast-*"));
+        if (Directory.Exists(Path.Combine(_project, ".ked"))) Assert.Empty(Directory.EnumerateDirectories(Path.Combine(_project, ".ked")));
     }
 
     [Fact]

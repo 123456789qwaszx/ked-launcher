@@ -16,15 +16,15 @@ public sealed class WorkbenchPackageTests
         var manifest = Path.Combine(temp.Root,"workbench.json");
         Assert.Throws<InvalidDataException>(() => WorkbenchPackage.Check(exe));
         File.WriteAllText(exe,"test");
-        string sha256 = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(exe)));
+        string sha256 = Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(exe)));
         void Write(int protocol,string version) =>
             File.WriteAllText(manifest,JsonSerializer.Serialize(new {version,protocol,sha256}),
                 new System.Text.UTF8Encoding(bom));
-        Write(2,"0.1.1");
-        Assert.Throws<InvalidDataException>(() => WorkbenchPackage.Check(exe));
-        Write(1,"0.0.0");
-        Assert.Throws<InvalidDataException>(() => WorkbenchPackage.Check(exe));
         Write(1,"0.1.1");
+        Assert.Throws<InvalidDataException>(() => WorkbenchPackage.Check(exe));
+        Write(2,"0.0.0");
+        Assert.Throws<InvalidDataException>(() => WorkbenchPackage.Check(exe));
+        Write(2,"0.1.1");
         WorkbenchPackage.Check(exe);
         File.AppendAllText(exe,"!");
         Assert.Throws<InvalidDataException>(() => WorkbenchPackage.Check(exe));

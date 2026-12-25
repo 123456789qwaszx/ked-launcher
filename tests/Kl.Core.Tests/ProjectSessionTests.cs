@@ -541,6 +541,7 @@ public sealed partial class ProjectSessionTests
         Assert.Equal(new ToolVersion(0, 2, 0), session.NewerSample(open));
 
         // 플레이어가 견본을 틀고 있으면 옮기지 않는다.
+        Directory.CreateDirectory(Path.Combine(bench.Paths.SampleProject, ".ked"));
         using (FileStream held = new(Path.Combine(bench.Paths.SampleProject, PlayerLink.LockFileName), FileMode.Create, FileAccess.ReadWrite, FileShare.None))
         {
             ProjectRead refused = session.RenewSample();

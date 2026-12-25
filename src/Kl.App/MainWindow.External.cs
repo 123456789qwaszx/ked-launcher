@@ -18,13 +18,13 @@ public sealed partial class MainWindow
     private readonly CancellationTokenSource _remoteStop = new();
     private readonly HashSet<Key> _remoteKeys = [];
     private bool _startingRemote, _polling;
-    private string? _pendingId;
+    private WB.Start? _pendingWorkbench;
     private readonly List<WB.Command> _startupReports = [];
     private Process? _remoteProcess;
     private WB.Status? Remote => _session?.Remote;
     private string Pipe => WB.Wire.Pipe(WorkbenchSettings);
     private Task<WB.Status?> SendRemote(string action,string? value = null,int timeout = 2500) =>
-        WB.Control.Send(Pipe,new(Remote?.Session ?? _pendingId ?? "",action,value),timeout);
+        WB.Control.Send(Pipe,new(2,Remote?.Session ?? _pendingWorkbench?.Id, Remote?.ProjectId ?? _pendingWorkbench?.ProjectId, WB.Start.NewId(), action, new(value)),timeout);
 
     private async void GameRemote(string? returnTo)
     {
@@ -32,17 +32,16 @@ public sealed partial class MainWindow
         SetStatus(reply?.Result ?? "게임 연결을 확인하세요.");
     }
 
-    private async void PlayRemote(string story)
+    private async void PlayRemote()
     {
-        var result = await SendRemote("PlayStory",story,10000);
+        var result = await SendRemote("PreviewStart",timeout:10000);
         SetStatus(result?.Result ?? "게임 연결을 확인하세요.");
     }
 
-    private async void OpenRemoteEditor(string role,string? file)
+    private async void OpenRemoteEditor(string role)
     {
         if (Remote?.Visible == false) await SendRemote("Activate");
-        var answer = await WB.Control.Send(Pipe,new(Remote?.Session ?? "","Editor",role,
-            file == null ? null : new(role,"","",null,file,null,null)));
+        var answer = await SendRemote("Editor", role);
         if (answer?.Result != "ok") SetStatus("편집할 이야기를 다시 확인하세요.");
     }
 
@@ -80,15 +79,18 @@ public sealed partial class MainWindow
     private async Task<WB.Status> FromWorkbench(WB.Command cmd)
     {
         if (_session == null || cmd.Deadline <= Environment.TickCount64) throw new InvalidDataException();
+        var hash = Remote?.ProjectHash ?? _pendingWorkbench?.ProjectHash ?? "";
+        var root = Remote?.Root ?? _pendingWorkbench?.Root ?? "";
         WB.Status Reply(string result = "ok",WB.Tool? tool = null) =>
-            new(cmd.Session,"",IsVisible,"Closed",false,false,false,result,Resolved:tool);
-        if (cmd.Action == "Hello") return Reply(cmd.Session == _pendingId ? "ok" : "rejected");
-        if (_pendingId == cmd.Session && Remote == null && cmd.Action is "Used" or "Dialogue")
+            new(cmd.Session!,cmd.ProjectId!,hash,root,IsVisible,"Closed",false,false,false,result,Resolved:tool);
+        if (cmd.Session != (Remote?.Session ?? _pendingWorkbench?.Id) || cmd.ProjectId != (Remote?.ProjectId ?? _pendingWorkbench?.ProjectId))
+            return Reply("blocked");
+        if (_pendingWorkbench?.Id == cmd.Session && Remote == null && cmd.Action is "Used" or "Dialogue")
         {
             if (_startupReports.Count < 64) _startupReports.Add(cmd);
             return Reply();
         }
-        if (Remote is not { } state || state.Session != cmd.Session) return Reply("rejected");
+        if (Remote is not { } state || !MatchesProject(state)) return Reply("blocked");
         try
         {
             switch(cmd.Action)
@@ -103,11 +105,12 @@ public sealed partial class MainWindow
                 case "Dialogue": _session.WorkbenchDialogue(state.Root,cmd.Value!); break;
                 case "Install":
                     if (_session.Workbench() is not { } bench || bench.Project.Folder != state.Root ||
-                        bench.Tools.FirstOrDefault(t => t.Role == cmd.Value) is not { } button) return Reply("rejected");
+                        bench.Tools.FirstOrDefault(t => t.Role == cmd.Value) is not { } button) return Reply("blocked");
                     BringLauncherForward();
                     if (!await EditorInstall.Ensure(this,_session,bench,button,SetStatus,
                         () => IsVisible && Remote?.Session == cmd.Session && cmd.Deadline > Environment.TickCount64))
                         return Reply("cancelled");
+                    if (Remote?.Session != cmd.Session || !MatchesProject(state)) return Reply("blocked");
                     RefreshEditors();
                     return Reply(tool:_session.ResolveEditor(button));
                 default: return Reply("unsupported");
@@ -115,7 +118,20 @@ public sealed partial class MainWindow
             return Reply();
         }
         catch (Exception e) when (e is IOException or JsonException or InvalidDataException or InvalidOperationException
-            or UnauthorizedAccessException or ArgumentException or KeyNotFoundException) { return Reply("failed"); }
+            or UnauthorizedAccessException or ArgumentException or KeyNotFoundException) { return Reply("blocked"); }
+    }
+
+    private static bool MatchesProject(WB.Status state)
+    {
+        try
+        {
+            var file = Path.Combine(state.Root, KedProject.FileName);
+            WB.Start.CheckPath(file);
+            return WB.Binary.Capture(file).Hash == state.ProjectHash &&
+                KedProject.Read(state.Root).Project?.ProjectId == state.ProjectId;
+        }
+        catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException)
+        { return false; }
     }
 
     private void UpdateRemote(WB.Status? next)
@@ -139,7 +155,8 @@ public sealed partial class MainWindow
         {
             var next = await SendRemote("GetState",timeout:600);
             if (_startingRemote || previous != Remote || !IsVisible) return;
-            if (next != null && next.Pid > 0 && _session!.RecentProjects.Contains(next.Root))
+            if (next != null && next.Pid > 0 && _session!.RecentProjects.Contains(next.Root) && MatchesProject(next) &&
+                (previous == null || previous.Session == next.Session && previous.Pid == next.Pid && previous.Root == next.Root))
             {
                 if (_remoteProcess?.Id != next.Pid)
                 {
@@ -157,7 +174,7 @@ public sealed partial class MainWindow
         finally { _polling = false; }
     }
 
-    private async void StartExternal(ProjectView project,string? editor = null,string? manuscript = null)
+    private async void StartExternal(ProjectView project,string? editor = null)
     {
         if (_startingRemote || _session == null) return;
         _startingRemote = true;
@@ -167,8 +184,9 @@ public sealed partial class MainWindow
             WorkbenchPackage.Check(WorkbenchExe);
             Go(Screen.Projects);
             _beforeWorkspace = WindowState;
-            var spec = _session.DescribeWorkbench(project.Folder,WorkbenchSettings) with { OpenHome = editor == null };
-            _pendingId = spec.Id;
+            var spec = _session.DescribeWorkbench(project.Folder,WorkbenchSettings);
+            if (editor != null) spec = spec with { OpenHome = false };
+            _pendingWorkbench = spec;
             var data = JsonSerializer.SerializeToUtf8Bytes(spec,WB.Wire.Json);
             path = Path.Combine(Path.GetTempPath(),"ked-workbench-"+spec.Id+".json");
             using (var file = new FileStream(path,FileMode.CreateNew,FileAccess.Write,FileShare.None)) file.Write(data);
@@ -177,18 +195,19 @@ public sealed partial class MainWindow
                 WorkingDirectory = Path.GetDirectoryName(WorkbenchExe)!, UseShellExecute = false,
                 ArgumentList = { "--session",path }
             };
-            info.Environment[WB.Start.Ticket] = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(data));
+            info.Environment[WB.Start.Ticket] = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(data));
             var child = _remoteProcess = Process.Start(info) ?? throw new IOException("작업 공간을 시작하지 못했습니다.");
             SetStatus("작업 공간을 열고 있습니다…");
             for (int i=0;i<60 && !child.HasExited;i++)
             {
                 var ready = await SendRemote("GetState",timeout:400);
-                if (ready?.Session == spec.Id && ready.Pid == child.Id && ready.Visible)
+                if (ready?.Session == spec.Id && ready.Pid == child.Id && ready.Visible && ready.Root == spec.Root &&
+                    ready.ProjectHash == spec.ProjectHash && ready.ProjectId == spec.ProjectId && MatchesProject(ready))
                 {
                     UpdateRemote(ready);
-                    foreach (var report in _startupReports)
-                        await FromWorkbench(report with { Deadline = Environment.TickCount64 + 1000 });
-                    if (editor != null) { SetStatus(""); OpenRemoteEditor(editor,manuscript); return; }
+                    foreach (var report in _startupReports.Where(r => r.Deadline > Environment.TickCount64))
+                        await FromWorkbench(report);
+                    if (editor != null) { SetStatus(""); OpenRemoteEditor(editor); return; }
                     if (ready.Game is "Starting" or "Running") WindowState = WindowState.Minimized;
                     SetStatus(ready.Game is "Starting" or "Running" ? "" : "작업 공간을 열었습니다. 게임 실행 상태는 도구 모음에서 확인하세요.");
                     return;
@@ -196,7 +215,7 @@ public sealed partial class MainWindow
                 await Task.Delay(100);
             }
             if (!child.HasExited)
-                UpdateRemote(new(spec.Id,spec.Root,true,"Unknown",false,false,true,Pid:child.Id));
+                UpdateRemote(new(spec.Id,spec.ProjectId,spec.ProjectHash,spec.Root,true,"Unknown",false,false,true,Pid:child.Id));
             throw new IOException("작업 공간의 시작을 확인하지 못했습니다. 다른 작업 공간과 설치 상태를 확인하세요.");
         }
         catch (Exception e) when (e is IOException or InvalidOperationException or InvalidDataException or JsonException
@@ -214,7 +233,7 @@ public sealed partial class MainWindow
         finally
         {
             _startingRemote = false;
-            _pendingId = null;
+            _pendingWorkbench = null;
             _startupReports.Clear();
             try { if (path != null) File.Delete(path); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
@@ -227,7 +246,7 @@ public sealed partial class MainWindow
         try
         {
             bool Selected() => IsVisible && _screen == Screen.Projects && _selectedRow?.Tool == row.Folder;
-            if (current.Root == row.Folder)
+            if (current.Root == row.Folder && MatchesProject(current))
             {
                 if (await SendRemote("Activate") is { } active) UpdateRemote(active);
                 else SetStatus("작업 공간이 응답하지 않습니다. 열린 창을 확인하세요.");

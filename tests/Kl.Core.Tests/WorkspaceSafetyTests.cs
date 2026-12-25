@@ -12,8 +12,8 @@ public sealed partial class ProjectSessionTests
         var root = FakeProject.Make(bench.Work,"current");
         FakeProject.AddStory(root,"day",game:true);
         var project = session.OpenProject(root).Project!;
-        if (active) session.ReportWorkbench(new("id",root,false,"Closed",true,true,false));
-        else File.WriteAllText(Path.Combine(Directory.CreateDirectory(Path.Combine(root,".ked-cast-test")).FullName,"pending.json"),"[]");
+        if (active) session.ReportWorkbench(new("id",project.ProjectId,"hash",root,false,"Closed",true,true,false));
+        else File.WriteAllText(Path.Combine(Directory.CreateDirectory(Path.Combine(root,".ked","test")).FullName,"pending.json"),"[]");
         Assert.Contains("저장",session.SaveProjectCopy(project,bench.Work,"copy").Problem);
         Assert.False(Directory.Exists(Path.Combine(bench.Work,"copy")));
         Assert.Contains("저장",session.ReviewDistribution(root,"day").Problem);

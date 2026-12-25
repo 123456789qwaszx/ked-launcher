@@ -360,7 +360,7 @@ public sealed partial class TemplateIntegrationTests : IDisposable
     [InlineData("stand", "--stand")]
     [InlineData("previewLine", "--preview-line")]
     [InlineData("seek", "--at-us")]
-    [InlineData("line", "--line")]
+    [InlineData("previewStart", "--ked-launch")]
     public void ExplicitIntentAndNoWriteToSave(string intent, string flag)
     {
         var work = Create(Install(classic));
@@ -369,7 +369,7 @@ public sealed partial class TemplateIntegrationTests : IDisposable
         var result = intent switch
         {
             "stand" => session.ShowStand(work.Folder, new("a",null,null,null,null)),
-            "line" => session.GoToLine(work.Folder, "story", "open"),
+            "previewStart" => session.Play("story"),
             _ => session.PreviewLine(work.Folder, "story", "open", intent == "seek" ? 123 : null)
         };
         Assert.True(result.Ok, result.Message);
@@ -399,10 +399,9 @@ public sealed partial class TemplateIntegrationTests : IDisposable
         var editor = session.OpenDialogue(project, session.SelectedPlayer(project)).Document!;
         Assert.True(session.StartGame(root, "story").Ok);
         var ticket = starter.StudioTicket!.Split(':');
-        string path = OperatingSystem.IsWindows() ? root.ToUpperInvariant() : root;
-        var home = new DisplayReport(2, ticket[1], CastingFile.Hash(System.Text.Encoding.UTF8.GetBytes(path)).ToUpperInvariant(),
-            ticket[2], 1, null, null, "home", false, 0, null, 1234);
-        using var locked = File.Open(Path.Combine(root, "player.lock"), FileMode.Create, FileAccess.Write, FileShare.None);
+        var home = new DisplayReport(2, ticket[1], project.ProjectId,
+            ticket[2], 1, null, "home", false, 0, null, 1234);
+        using var locked = File.Open(Path.Combine(root, PlayerLink.LockFileName), FileMode.Create, FileAccess.Write, FileShare.None);
         using var client = new System.Net.Sockets.TcpClient();
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
         var token = timeout.Token;
@@ -435,10 +434,10 @@ public sealed partial class TemplateIntegrationTests : IDisposable
         Assert.True(sent.Ok, sent.Message);
         Assert.False(session.PreviewDialogue(editor).Ok);
         Assert.False(session.PreviewLine(root, "story", "open").Ok);
-        string file = Path.Combine(root, "player-request.json");
+        string file = Path.Combine(root, PlayerLink.RequestFileName);
         using var doc = JsonDocument.Parse(File.ReadAllBytes(file));
         Assert.Equal("previewLine", doc.RootElement.GetProperty("kedLaunch").GetString());
-        var preview = home with { Revision = 2, Story = "classic", Mode = "preview", Line = "line:open", Editable = true,
+        var preview = home with { Revision = 2, Mode = "previewLine", Line = "line:open", Editable = true,
             Request = doc.RootElement.GetProperty("studioRequest").GetString() };
         await Send(preview with { Request = ticket[2] });
         Assert.Null(session.CurrentReading()!.Line);

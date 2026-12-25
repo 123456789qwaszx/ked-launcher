@@ -61,7 +61,7 @@ public sealed class RemoteWorkbenchTests
                 Assert.True(done(),window.StatusText+" "+session.Remote);
             }
             WB.Status? Send(string action,string? value = null) => WB.Control.Send(WB.Wire.Pipe(settings),
-                new(session.Remote?.Session ?? "",action,value)).GetAwaiter().GetResult();
+                new(2,session.Remote?.Session,session.Remote?.ProjectId,WB.Start.NewId(),action,new(value))).GetAwaiter().GetResult();
             try
             {
                 if (editorFirst)

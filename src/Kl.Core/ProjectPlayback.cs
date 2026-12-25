@@ -60,24 +60,7 @@ public sealed partial class LauncherSession
         var choice = SelectionOf(project, verify, out string? executable);
         if (choice.Package is { } package)
             return new(new(null, package.Label, null) { Package = package }, executable, Revision: choice.Revision, Binding: choice.Binding);
-        if (choice.Template != null || choice.Problem != null)
-            return new(new(choice.Template, choice.Template?.Label ?? "Player 선택 오류", choice.Problem), executable, Revision: choice.Revision);
-        return DefaultTarget(project) with { Revision = choice.Revision };
-    }
-
-    private TargetPlayer DefaultTarget(ProjectView project)
-    {
-        if (InstalledPlayer is { } version)
-        {
-            var template = PlayerTemplate.Standard(version);
-            var label = $"플레이어 {version}";
-            try { return new(new(template, label, null), ResolvePlayer(template, project.Player, true)); }
-            catch (Exception e) when (ContentError(e)) { return new(new(template, label, e.Message), null); }
-        }
-        // 기존 PC 등록은 일반 실행만 허용한다. 배포에는 명세가 필요하다.
-        if (_locations?.Read(PlayerLocationName) is { } path)
-            return new(new(null, "외부 플레이어", null), path);
-        return new(new(null, "Player 미설치", "플레이어가 설치되지 않았습니다. 도구 관리에서 Player를 설치하거나 이 작품의 Player를 연결하세요."), null, Missing: true);
+        return new(new(null, "템플릿 확인 필요", choice.Problem ?? "이 프로젝트의 템플릿을 복구하세요."), null, Missing: true, Revision: choice.Revision);
     }
 
     // 작업대에서 공용 판을 바꾸거나 사용 중인 설치본을 지울 때도 현재 작품의 잠금을 존중한다.
@@ -119,7 +102,7 @@ public sealed partial class LauncherSession
             if (target.Status.Package is { } package)
             {
                 var data = new DistributionStory(folder, story);
-                data.Inspect(false);
+                data.InspectIndexed();
                 TemplateContent.Extra(folder, package, data);
             }
         }
@@ -153,8 +136,6 @@ public sealed partial class LauncherSession
             if (string.IsNullOrWhiteSpace(raw) || !DistributionStory.HasUniqueLine(project, story, raw))
                 return new(PlayOutcome.Failed, "선택한 줄을 재생본에서 한 곳으로 확인할 수 없습니다. 대본 합성 상태를 확인하세요.");
             string line = "line:" + raw;
-            if (feature == PlayerFeature.Line)
-                return _player.GoToLine(folder, line, target.Executable!, Track(project, target, story, null, "line"));
             if (atUs is { } time)
                 return _player.Seek(folder, line, time, target.Executable!, Track(project, target, story, line, "seek"));
             var request = Track(project, target, story, line, "previewLine");

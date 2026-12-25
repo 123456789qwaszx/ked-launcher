@@ -117,7 +117,7 @@ public sealed partial class ProjectWindowTests
                 Assert.Equal(a.Folder, session.RecentProjects[0]);
                 Assert.Empty(bench.Starter.Started);
                 Assert.Null(session.OpenProject(b.Folder).Problem);
-                session.ReportWorkbench(new("session",b.Folder,true,"Running",false,false,false));
+                session.ReportWorkbench(new("session",b.ProjectId,"hash",b.Folder,true,"Running",false,false,false));
                 w.Navigate(Screen.Projects);
                 w.OnKey(Key.Down, KeyModifiers.None);
                 Assert.Equal(a.Folder, w.ProjectDetails.Tool);

@@ -7,18 +7,18 @@ public sealed partial class ProjectSessionTests
     {
         using Bench bench = new();
         var session = bench.Open();
-        string root = Game(bench, session).Folder;
+        string root = InstalledGame(bench, session).Folder;
         await bench.InstallAsync(session, Player, "0.6.0");
         session.ObservePlayer(true);
         Assert.True(session.ShowStand(root, Figure).Ok);
         using (File.Open(Path.Combine(root, PlayerLink.LockFileName), FileMode.Create, FileAccess.Write, FileShare.None))
         {
-            Assert.False(session.PreviewLine(root, Tale, "rain_1").Ok);
+            Assert.False(session.PreviewLine(root, Tale, "open").Ok);
             Assert.False(File.Exists(Path.Combine(root, PlayerLink.RequestFileName)));
         }
-        Assert.False(session.PreviewLine(root, Tale, "rain_1").Ok);
+        Assert.False(session.PreviewLine(root, Tale, "open").Ok);
         bench.Starter.ExitsAtOnce = true;
-        Assert.True(session.PreviewLine(root, Tale, "rain_1").Ok);
+        Assert.True(session.PreviewLine(root, Tale, "open").Ok);
         Assert.Equal(2, bench.Starter.Started.Count);
     }
 

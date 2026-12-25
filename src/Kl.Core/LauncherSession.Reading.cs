@@ -23,8 +23,7 @@ public sealed partial class LauncherSession
 
     private ReadingRequest? Track(ProjectView project, TargetPlayer target, string? story, string? line, string intent = "studioHome")
     {
-        if (target.Binding == null && (!_observe || target.Status.Template is not
-            { Id: PlayerTemplate.BuiltIn, Version: "0.6.0" or "0.7.0" })) return null;
+        if (target.Binding == null) return null;
         string? source = null;
         try { if (story != null) source = SourceVersion(project.Folder, story); }
         catch (Exception e) when (ContentError(e)) { /* 원본을 확인하지 못해도 일반 실행은 허용한다. */ }
@@ -109,7 +108,7 @@ public sealed partial class LauncherSession
         var state = channel.Read();
         var request = state.Request;
         if (request.Story == null) return null;
-        bool preview = request.Line != null;
+        bool preview = request.Intent is "previewStart" or "previewLine" or "seek";
         PlayerReading Unknown(string reason) => new(request.Id, request.Story, null, 0, 0, preview, false, reason);
         if (!_player.Alive(channel.Folder)) return Unknown("Player가 종료되었습니다");
         if (!state.Connected) return Unknown("Player 연결 종료 또는 응답 미지원");

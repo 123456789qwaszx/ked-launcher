@@ -361,7 +361,7 @@ public sealed partial class MainWindow
         }
         if (Remote?.Root == bench.Project.Folder)
         {
-            PlayRemote(story.Name);
+            PlayRemote();
             return;
         }
         PlayResult result = _session!.Play(story.Name, bench.Project.Folder);
@@ -387,7 +387,7 @@ public sealed partial class MainWindow
         }
         if (Remote?.Root == bench.Project.Folder)
         {
-            OpenRemoteEditor(tool.Role,file);
+            OpenRemoteEditor(tool.Role);
             return;
         }
         if (_launcher && tool.Role is ToolsFile.WriterRole or ToolsFile.AssetsRole or ToolsFile.StagerRole)
@@ -397,7 +397,7 @@ public sealed partial class MainWindow
                 SetStatus("기존 작업 공간을 먼저 확인하세요.");
                 return;
             }
-            StartExternal(bench.Project,tool.Role,file);
+            StartExternal(bench.Project,tool.Role);
             return;
         }
         RunResult result = _session!.OpenTool(tool.Role, file, bench);

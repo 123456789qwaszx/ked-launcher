@@ -70,7 +70,7 @@ public sealed class ContentLibraryTests : IDisposable
         Assert.NotNull(_session.CopyPackage(Path.Combine(_paths.LibraryDirectory, other.FileName), _target, selection).Problem);
         Assert.False(File.Exists(Path.Combine(_target, unit.Target)));
         Assert.False(File.Exists(sources));
-        Assert.Empty(Directory.EnumerateDirectories(_target, ".ked-cast-*"));
+        if (Directory.Exists(Path.Combine(_target, ".ked"))) Assert.Empty(Directory.EnumerateDirectories(Path.Combine(_target, ".ked")));
     }
 
     [Fact]

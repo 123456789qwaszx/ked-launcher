@@ -28,6 +28,19 @@ public sealed partial class ProjectSessionTests
     private const string Tale = KedProject.StoryFolderName;
     private static readonly StandTarget Figure = new("rain", "a", "02", "bridge", "sun");
 
+    private static ProjectView InstalledGame(Bench bench, LauncherSession session)
+    {
+        using TempFolder temp = new();
+        var source = TemplateFixture.Package(temp, "classic");
+        var path = Path.Combine(source, "ked-template.json");
+        File.WriteAllText(path, File.ReadAllText(path).Replace("0.8.2", "0.2.0"));
+        var installed = session.InstallTemplate(source);
+        Assert.Null(installed.Problem);
+        var created = session.CreateTemplateProject(installed.Package!, bench.Work, "검증 작품");
+        Assert.Null(created.Problem);
+        return session.OpenProject(created.Project!.Folder).Project!;
+    }
+
     private static ProjectView Game(Bench bench, LauncherSession session, string required = "0.5")
     {
         string root = FakeProject.Make(bench.Work, player: required);

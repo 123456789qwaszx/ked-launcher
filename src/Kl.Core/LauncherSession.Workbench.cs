@@ -18,9 +18,12 @@ public sealed partial class LauncherSession
         string? problem = null;
         var path = installed == null ? null : ToolRunner.Executable(installed,out problem);
         var cli = installed == null ? null : Path.Combine(installed.Directory,OperatingSystem.IsWindows() ? "st.exe" : "st");
-        return new(button.Role,button.Tool,button.Title,installed?.Version.ToString(),button.Path,
-            path == null ? null : WB.Binary.Capture(path),button.Problem ?? problem,
-            button.Role == ToolsFile.StagerRole && File.Exists(cli) ? WB.Binary.Capture(cli) : null);
+        if (path == null) problem ??= $"{button.Title} 설치가 필요합니다.";
+        var tool = new WB.Tool(button.Role, button.Tool, button.Title, installed?.Version.ToString() ?? "0.0.0",
+            path == null ? null : WB.Binary.Capture(path), problem,
+            path != null && button.Role == ToolsFile.StagerRole && File.Exists(cli) ? WB.Binary.Capture(cli) : null);
+        tool.Validate();
+        return tool;
     }
 
     public WB.Start DescribeWorkbench(string root,string settings)
@@ -31,33 +34,25 @@ public sealed partial class LauncherSession
         var target = TargetOf(bench.Project,true);
         var status = target.Status;
         var package = status.Package;
-        var story = bench.Current?.Name;
         string? problem = status.Problem;
-        if (status.Template == null && package == null) problem ??= "게임 구성에서 검증된 Player를 작품에 연결하세요.";
-        if (problem == null && package != null && story != null)
+        if (package == null || target.Executable == null) problem ??= "작품에 고정된 템플릿을 복구하세요.";
+        if (problem == null)
         {
             try
             {
-                var data = new DistributionStory(root,story);
-                data.Inspect(false);
-                TemplateContent.Extra(root,package,data);
+                StorySync.CheckCurrent(root, KedProject.StoryFolderName);
+                var data = new DistributionStory(root, KedProject.StoryFolderName);
+                data.InspectIndexed();
+                TemplateContent.Extra(root, package!, data);
             }
             catch (Exception e) when (CastingError(e)) { problem = e.Message; }
         }
-        var features = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var (flag,name) in new[] { (PlayerFeature.Story,"story"), (PlayerFeature.Stand,"stand"),
-            (PlayerFeature.PreviewLine,"previewLine"), (PlayerFeature.Seek,"seek"), (PlayerFeature.Line,"line") })
-            if (status.Support(flag) == FeatureSupport.Supported) features.Add(name);
-        if (package?.Manifest.Features.Contains("replaceText") == true) features.Add("replaceText");
-        if (package?.Dialogue != null) features.Add("dialogue");
-        if (status.Template is { Id: PlayerTemplate.BuiltIn, Version: "0.6.0" or "0.7.0" }) features.Add("reading");
-        var label = package != null ? bench.Project.Name + " · " + CatalogTemplate.Describe(package).Name :
-            status.Template?.Id == PlayerTemplate.BuiltIn ? "정통 비주얼 노벨" : status.Template?.Id ?? "템플릿 미선택";
-        var selection = ContentUnit.Resolve(root,KedProject.FileName);
-        var result = new WB.Start(1,WB.Start.NewId(),WB.Start.Now+90,root,bench.Project.Name,story,settings,
-            FollowPlayer,label,status.Label,problem,target.Executable == null ? null : WB.Binary.Capture(target.Executable),
-            features.ToArray(),target.Binding == null ? null : JsonSerializer.Serialize(target.Binding,PlayerTemplate.Json),
-            File.Exists(selection) ? WB.Binary.Capture(selection).Hash : null,bench.Tools.Select(ResolveEditor).ToArray());
+        var player = problem == null ? WB.Binary.Capture(target.Executable!) : null;
+        string hash = WB.Binary.Capture(ContentUnit.Resolve(root, KedProject.FileName)).Hash;
+        if (target.Revision != hash) throw new InvalidDataException("작품 정보가 바뀌었습니다. 다시 여세요.");
+        var result = new WB.Start(2, WB.Start.NewId(), WB.Start.Now + 90, root, bench.Project.ProjectId, hash,
+            settings, FollowPlayer, player != null, player, player == null ? [] : package!.Manifest.Features,
+            problem, bench.Tools.Select(ResolveEditor).ToArray());
         result.Validate();
         return result;
     }

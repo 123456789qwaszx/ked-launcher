@@ -7,14 +7,14 @@ public sealed partial class ProjectSessionTests
     {
         using Bench bench = new();
         var session = bench.Open();
-        var project = Game(bench, session);
+        var project = InstalledGame(bench, session);
         await bench.InstallAsync(session, Player, "0.6.0");
         Assert.Equal(GameState.Starting, session.EnterGame().State);
         Assert.Equal(GameState.Starting, session.EnterGame().State);
         using var file = File.Open(Path.Combine(project.Folder, PlayerLink.LockFileName), FileMode.Create, FileAccess.Write, FileShare.None);
         Assert.Equal(GameState.Running, session.EnterGame().State);
         Assert.Equal(GameState.Unknown, bench.Open().EnterGame().State);
-        Assert.Equal(["--project", project.Folder], Assert.Single(bench.Starter.Arguments));
+        Assert.Equal(["--project", project.Folder, "--ked-launch", "studioHome"], Assert.Single(bench.Starter.Arguments));
         Assert.False(File.Exists(Path.Combine(project.Folder, PlayerLink.RequestFileName)));
     }
 
@@ -48,11 +48,17 @@ public sealed partial class ProjectSessionTests
         foreach (var tool in new[] { Writer, Stager, "ked-fake-assets" }) await bench.InstallAsync(session, tool);
         var work = session.Workbench()!;
         var spec = session.DescribeWorkbench(root,bench.Work);
-        Assert.Equal(root,spec.Tools.Single(t => t.Role == ToolsFile.AssetsRole).Target);
-        Assert.Equal(Path.Combine(story, "staging"),spec.Tools.Single(t => t.Role == ToolsFile.StagerRole).Target);
-        Assert.Equal(work.Current!.Manuscript,spec.Tools.Single(t => t.Role == ToolsFile.WriterRole).Target);
+        Assert.Null(spec.Player);
+        Assert.False(spec.OpenHome);
+        Assert.Empty(spec.Features);
+        Assert.NotNull(spec.Problem);
+        Assert.Equal(3, spec.Tools.Length);
+        Assert.All(spec.Tools, t => Assert.NotNull(t.Program));
+        Assert.Equal(root,work.Tools.Single(t => t.Role == ToolsFile.AssetsRole).Path);
+        Assert.Equal(Path.Combine(story, "staging"),work.Tools.Single(t => t.Role == ToolsFile.StagerRole).Path);
+        Assert.Equal(work.Current!.Manuscript,work.Tools.Single(t => t.Role == ToolsFile.WriterRole).Path);
         Assert.Empty(bench.Starter.Started);
-        session.ReportWorkbench(new(spec.Id,root,false,"Closed",false,true,false));
+        session.ReportWorkbench(new(spec.Id,spec.ProjectId,spec.ProjectHash,root,false,"Closed",false,true,false));
         Assert.True(session.ActiveEditors);
         string next = FakeProject.Make(bench.Work, "next");
         Assert.NotNull(session.OpenProject(next).Problem);

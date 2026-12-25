@@ -560,8 +560,8 @@ public sealed partial class LauncherSession
             try { StorySync.CheckCurrent(project.Folder, story); }
             catch (Exception e) when (ContentError(e)) { return new(PlayOutcome.Failed, e.Message); }
         }
-        PlayResult result = _player.StudioStory(project.Folder, story, target.Executable!,
-            Track(project, target, story, null, "story"));
+        PlayResult result = _player.PreviewStart(project.Folder, target.Executable!,
+            Track(project, target, story, null, "previewStart"));
 
         if (result.Ok)
         {
