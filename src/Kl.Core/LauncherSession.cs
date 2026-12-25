@@ -602,8 +602,8 @@ public sealed partial class LauncherSession
         {
             return new(false, "원고 만들기를 지원하는 Story Director가 필요합니다.");
         }
-        string path = Path.Combine(project.Folder, KedProject.StoryFolderName);
-        RunResult result = _runner.Run(picked, Directory.Exists(path) ? "--init-story" : "--create-story", path);
+        string path = Path.Combine(project.Folder, KedProject.StoryFolderName, KedProject.ManuscriptFile);
+        RunResult result = _runner.Run(picked, "--create-manuscript", path);
         if (result.Ok)
         {
             _state.RecordUse(project.Folder, Now);

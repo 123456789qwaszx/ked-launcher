@@ -128,7 +128,7 @@ internal sealed partial class TemplateWindow : Window
 {
     protected override Type StyleKeyOverride => typeof(Window);
     private readonly LauncherSession _session;
-    private readonly ProjectView? _project;
+    private ProjectView? _project;
     private readonly StackPanel _body = new() { Spacing = 16 };
     private readonly ScrollViewer _scroll;
     private readonly TextBlock _status = Line("", Look.Soft);
@@ -298,6 +298,13 @@ internal sealed partial class TemplateWindow : Window
         add.Children.Add(Line(_repair == null ? "신뢰하는 제작자가 제공한 템플릿만 설치하세요." :
             "복구 중에는 같은 게임의 원래 버전만 설치할 수 있습니다.", Look.Dim));
         Control? focus = _repair == null ? null : folder;
+        if (_repair != null && current != null && _session.CanRestoreBundled(current.Template))
+        {
+            var restore = Command("동봉본으로 복구", ButtonKind.Primary);
+            restore.Click += async (_, _) => await InstallAsync(token => _session.RestoreBundledAsync(current.Template, token));
+            add.Children.Insert(0, restore);
+            focus = restore;
+        }
         if (_repair != null) _body.Children.Add(add);
         if (entries.Count > 0)
         {
@@ -381,7 +388,11 @@ internal sealed partial class TemplateWindow : Window
         var confirm = Command(label, kind, () =>
         {
             string? problem = apply();
-            if (problem == null) _focus = null;
+            if (problem == null)
+            {
+                _focus = null;
+                if (_project != null) _project = KedProject.Read(_project.Folder).Project ?? _project;
+            }
             Library(problem ?? $"{title} 완료", problem != null);
         });
         _body.Children.Add(confirm);
@@ -424,7 +435,15 @@ internal sealed partial class TemplateWindow : Window
         { Report(e.Message, true); }
     }
 
-    internal async Task Import(string path)
+    internal Task Import(string path)
+    {
+        var id = _family ?? _project?.Template.Id;
+        var fingerprint = _repair;
+        var version = fingerprint == null ? null : _project?.Template.Version;
+        return InstallAsync(token => Task.FromResult(_session.InstallTemplate(path, fingerprint, token, id, version)));
+    }
+
+    private async Task InstallAsync(Func<CancellationToken, Task<(InstalledTemplate? Package, string? Problem)>> install)
     {
         if (_busy) return;
         using var cancel = _install = new CancellationTokenSource();
@@ -432,8 +451,7 @@ internal sealed partial class TemplateWindow : Window
         Report("템플릿을 확인하고 있습니다…");
         try
         {
-            string? id = _family ?? (_project == null ? null : _session.SelectedPlayer(_project).Binding?.TemplateId);
-            var result = await Task.Run(() => _session.InstallTemplate(path, _repair, cancel.Token, id));
+            var result = await Task.Run(() => install(cancel.Token));
             if (_installOnly)
             {
                 if (result.Package == null) Report(result.Problem!, true);

@@ -20,12 +20,22 @@ public sealed partial class LauncherSession
         return _templateSource.OpenScreenshot(id, shot);
     }
 
-    public async Task<(InstalledTemplate? Package, string? Problem)> AddTemplateAsync(string id, CancellationToken token)
+    public bool CanRestoreBundled(ProjectTemplate pin) => _templateSource.HasLocal(pin);
+
+    public Task<(InstalledTemplate? Package, string? Problem)> AddTemplateAsync(string id, CancellationToken token)
+        => InstallBundledAsync(id, null, token);
+
+    public Task<(InstalledTemplate? Package, string? Problem)> RestoreBundledAsync(ProjectTemplate pin, CancellationToken token)
+        => InstallBundledAsync(pin.Id, pin, token);
+
+    private async Task<(InstalledTemplate? Package, string? Problem)> InstallBundledAsync(string id, ProjectTemplate? pin, CancellationToken token)
     {
         if (WriteProblem != null) return (null, WriteProblem);
         try
         {
-            var archive = await _templateSource.ResolveAsync(id, token).ConfigureAwait(false);
+            var archive = await _templateSource.ResolveAsync(id, token, pin?.Version).ConfigureAwait(false);
+            if (pin != null && (archive.Version != pin.Version || archive.Fingerprint != pin.Fingerprint))
+                return (null, "작품에 기록된 템플릿 버전 또는 지문이 다릅니다.");
             if (await ToolInstaller.HashAsync(archive.Path, token).ConfigureAwait(false) != archive.Sha256)
                 return (null, "동봉된 ZIP이 배포 정보와 다릅니다.");
             return InstallTemplate(archive.Path, archive.Fingerprint, token, id, archive.Version);
@@ -54,7 +64,8 @@ public sealed partial class LauncherSession
     {
         try
         {
-            var game = _templates.Install(source, expectedFingerprint, cancellation, expectedId, expectedVersion);
+            if (WriteProblem != null) return (null, WriteProblem);
+            var game = _templates.Install(source, expectedFingerprint, cancellation, expectedId, expectedVersion, TemplateInUse);
             _firstWarning = null;
             lock (_listGate) _displayList = null;
             return (game, null);
@@ -100,16 +111,22 @@ public sealed partial class LauncherSession
         return entries;
     }
 
+    private string? TemplateInUse(string id, string version)
+    {
+        string folder = _templates.Folder(id, version);
+        if (_editing.Values.Any(t => t?.BaseId == id && t.BaseVersion == version)) return "편집기를 먼저 닫으세요.";
+        if (_player.Uses(folder) || _samplePlayer.Uses(folder) || _state.Projects.Any(root => PlayerLink.IsRunning(root) &&
+            ReadEditableProject(root).Project?.Template is { } pin && pin.Id == id && pin.Version == version))
+            return "이 판을 사용 중인 게임을 먼저 닫으세요.";
+        return null;
+    }
+
     public string? RemoveTemplate(string id, string version)
     {
         try
         {
-            string folder = _templates.Folder(id, version);
-            if (_editing.Values.Any(t => t?.BaseId == id && t.BaseVersion == version)) return "편집기를 먼저 닫으세요.";
-            if (_player.Uses(folder) || _samplePlayer.Uses(folder) || _state.Projects.Any(root => PlayerLink.IsRunning(root) &&
-                ReadEditableProject(root).Project is { } p && SelectedPlayer(p).Binding is { } b &&
-                b.TemplateId == id && b.Version == version))
-                return "이 판을 사용 중인 게임을 먼저 닫으세요.";
+            if (WriteProblem != null) return WriteProblem;
+            if (TemplateInUse(id, version) is { } problem) return problem;
             _templates.Remove(id, version);
             _firstWarning = null;
             lock (_listGate) _displayList = null;
@@ -145,6 +162,7 @@ public sealed partial class LauncherSession
     {
         try
         {
+            if (WriteProblem != null) return WriteProblem;
             EnsureProject(project.Folder);
             var selection = SelectedPlayer(project);
             if (selection.Binding is not { } old || selection.Revision != previous.Revision || old != previous.Binding)
@@ -158,6 +176,12 @@ public sealed partial class LauncherSession
             var current = KedProject.Read(project.Folder).Project;
             if (current == null) return "작품을 다시 여세요.";
             package.Check(current, next);
+            if (old.Version != next.Version)
+            {
+                var data = new DistributionStory(current.Folder, KedProject.StoryFolderName);
+                data.InspectIndexed();
+                TemplateContent.Extra(current.Folder, package, data);
+            }
             using var batch = new CastingBatch(project.Folder);
             StageLayout(project.Folder, package, release, batch);
             string file = Path.Combine(batch.Root, KedProject.FileName);

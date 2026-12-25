@@ -25,7 +25,7 @@ public sealed record TemplateManifest(string Format, string TemplateId, string N
             throw new InvalidDataException("템플릿 형식·게임·플랫폼 또는 호환 세대가 맞지 않습니다. 지원하는 패키지를 선택하세요.");
         if ((launcher == default ? LauncherSession.DevelopmentVersion : launcher) < minimum)
             throw new InvalidDataException($"Launcher {minimum} 이상이 필요합니다. 먼저 업데이트하세요.");
-        m.Catalog?.Check();
+        m.Catalog?.Check(packaged: true);
         if (m.TemplateId is not (CatalogTemplate.Classic or CatalogTemplate.Cycle) && m.Catalog == null)
             throw new InvalidDataException("외부 템플릿은 catalog에 용도와 태그를 지정하세요.");
         var features = m.Features.ToHashSet(StringComparer.Ordinal);
@@ -34,8 +34,8 @@ public sealed record TemplateManifest(string Format, string TemplateId, string N
             features.Contains("seek") && !features.Contains("previewLine"))
             throw new InvalidDataException("지원 기능을 확인하세요. Cycle은 일정 홈에서 시작합니다.");
 
-        if (m.Files.Length is 0 or > MaxFiles || m.Executable.Split('/') is not ["Player", var exe] ||
-            !exe.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+        if (m.Files.Length is 0 or > MaxFiles ||
+            !System.Text.RegularExpressions.Regex.IsMatch(m.Executable, @"\APlayer/[A-Za-z0-9_-]+\.exe\z"))
             throw new InvalidDataException("템플릿 실행 파일과 목록을 확인하세요.");
         var screenshots = (m.Catalog?.Screenshots ?? []).Select(p => p.Path).ToHashSet(StringComparer.Ordinal);
         var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -44,16 +44,15 @@ public sealed record TemplateManifest(string Format, string TemplateId, string N
             if (f == null || !TemplateBinding.Digest(f.Sha256) || !paths.Add(f.Path))
                 throw new InvalidDataException("템플릿 목록의 중복 이름 또는 지문을 확인하세요.");
             CheckPath(f.Path);
-            if (screenshots.Remove(f.Path)) continue;
+            if (f.Path.StartsWith("Editor/screenshots/", StringComparison.Ordinal) && screenshots.Remove(f.Path)) continue;
             if (m.EditVersion == 1 && f.Path is DialogueData.SpecFile or DialogueData.FrameFile or DialogueData.PlateFile)
                 continue;
-            if (f.Path is not ("Notices.txt" or "Cover.png") &&
-                f.Path.Split('/') is not ["Player" or "Starter" or "sample-project", _, ..])
+            if (f.Path.Split('/') is not ["Player" or "Starter" or "sample-project", _, ..])
                 throw new InvalidDataException($"템플릿 구성에 없는 경로입니다 · {f.Path}");
         }
         if (screenshots.Count != 0) throw new InvalidDataException("스크린샷을 파일 목록에 추가하세요.");
         var exact = m.Files.Select(f => f.Path).ToHashSet(StringComparer.Ordinal);
-        string data = "Player/" + Path.GetFileNameWithoutExtension(exe) + "_Data/";
+        string data = "Player/" + Path.GetFileNameWithoutExtension(m.Executable) + "_Data/";
         void Require(string name)
         {
             if (!exact.Contains(name)) throw new InvalidDataException($"필수 파일을 목록에 추가하세요 · {name}");
@@ -66,7 +65,7 @@ public sealed record TemplateManifest(string Format, string TemplateId, string N
             Require("Player/MonoBleedingEdge/EmbedRuntime/mono-2.0-bdwgc.dll");
             Require(data + "Managed/Assembly-CSharp.dll");
         }
-        Require("Notices.txt");
+        Require("Player/Notices.txt");
         if (m.EditVersion == 1)
         {
             Require(DialogueData.SpecFile);
@@ -84,15 +83,16 @@ public sealed record TemplateManifest(string Format, string TemplateId, string N
         return m;
     }
 
-    // 기존 도구가 생성하는 두 숨김 기록만 허용한다.
     internal static void CheckPath(string path)
     {
-        if (path.Split('/') is ["Starter" or "sample-project", "story", "staging", ".composed.json"] or
-            ["Starter" or "sample-project", "story", "exported", ".delivered.json"])
-            path = path[..path.LastIndexOf('/')] + "/record.json";
         ContentUnit.CheckPath(path);
         string[] parts = path.ToLowerInvariant().Split('/');
-        if (parts[0] == "player" && (parts.Any(part => part is "starter" or "sample-project" or "player-links" or
+        if (parts[0] is "starter" or "sample-project" &&
+            (parts is [_, "stories" or "saves" or "saves-project", ..] or [_, "game", "story", ..] ||
+             parts[^1] is "ked-project.json" or "ked-template.json" or "compose.json" ||
+             parts[^1].EndsWith(".vnproject.json") && path is not ("Starter/story/project.vnproject.json" or "sample-project/story/project.vnproject.json")))
+            throw new InvalidDataException($"작품 명세·구형 자료·추가 원고를 제거하세요 · {path}");
+        if (parts[0] == "player" && (parts.Any(part => part is "story" or "starter" or "sample-project" or "player-links" or
             "saves" or "saves-project" or "stories" or "art-src" or "logs" or "ked-project.json" or "ked-template.json" or
             "ked-template.required" or "player.txt" or "save.json") ||
             Path.GetExtension(parts[^1]) is ".log" or ".pdb" or ".tmp" or ".lock" or ".vnproject" ||
@@ -121,6 +121,36 @@ public sealed record InstalledTemplate(TemplateManifest Manifest, string Fingerp
 internal static class TemplateContent
 {
     internal const string Schedule = "game/cycle/schedule.json";
+
+    internal static void CheckMaterial(string root, InstalledTemplate package)
+    {
+        using var input = File.OpenRead(ContentUnit.Resolve(root, "story/project.vnproject.json"));
+        var options = new JsonDocumentOptions { AllowDuplicateProperties = false };
+        using var doc = JsonDocument.Parse(input, options);
+        var manuscript = doc.RootElement;
+        var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (manuscript.GetProperty("formatVersion").GetInt32() != 5)
+            throw new InvalidDataException("지원하지 않는 원고 형식입니다.");
+        foreach (var entry in manuscript.GetProperty("files").EnumerateArray())
+        {
+            var id = entry.GetProperty("id").GetString();
+            string path = entry.GetProperty("path").GetString() ?? "";
+            if (string.IsNullOrWhiteSpace(id) || id.Contains('/') || path != $"chapters/{id}.vnstory.json" ||
+                !paths.Add("story/" + path))
+                throw new InvalidDataException($"원고 챕터 경로 또는 중복 ID를 확인하세요 · {path}");
+            using var chapter = File.OpenRead(ContentUnit.Resolve(root, "story/" + path));
+            using var data = JsonDocument.Parse(chapter, options);
+            if (data.RootElement.GetProperty("fileId").GetString() != id ||
+                data.RootElement.GetProperty("formatVersion").GetInt32() != 3)
+                throw new InvalidDataException($"원고 챕터의 ID와 형식을 확인하세요 · {path}");
+        }
+        if (paths.Count == 0 || !paths.SetEquals(DistributionStory.Walk(root, "story")
+            .Where(name => name.EndsWith(".vnstory.json", StringComparison.OrdinalIgnoreCase))))
+            throw new InvalidDataException("원고 목록과 챕터 파일이 다릅니다.");
+        var playback = new DistributionStory(root, KedProject.StoryFolderName);
+        playback.InspectIndexed();
+        Extra(root, package, playback);
+    }
 
     internal static string? Extra(string root, InstalledTemplate package, DistributionStory data)
     {

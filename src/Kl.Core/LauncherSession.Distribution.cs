@@ -99,7 +99,6 @@ public sealed partial class LauncherSession
         foreach (string relative in runtime) Include(playerFolder, relative, "Player/" + relative);
         if (package != null)
         {
-            Include(Path.GetDirectoryName(playerFolder)!, "Notices.txt", "Notices.txt");
             var digests = package.Manifest.Files.ToDictionary(f => f.Path, f => f.Sha256);
             if (files.Any(f => f.Name != "start.exe" && digests[f.Name] != f.Hash))
                 throw new InvalidDataException("검사하는 동안 템플릿 파일이 바뀌었습니다.");
@@ -190,7 +189,7 @@ public sealed partial class LauncherSession
         }
         StringBuilder text = new();
         text.AppendLine(project.Name).AppendLine($"Player · {label}");
-        if (player == null) text.AppendLine("게임 이용 조건 · Notices.txt");
+        if (player == null) text.AppendLine("게임 이용 조건 · Player/Notices.txt");
         foreach (var target in targets)
         {
             var credit = sources.FirstOrDefault(c => c.Target == target);

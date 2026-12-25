@@ -1300,7 +1300,7 @@ public sealed partial class ProjectWindowTests
                     Dispatcher.UIThread.RunJobs();
                     Thread.Sleep(10);
                 }
-                Assert.Equal(new[] { "--create-story", Path.Combine(project, "story") }, Assert.Single(bench.Starter.Arguments).ToArray());
+                Assert.Equal(new[] { "--create-manuscript", Path.Combine(project, "story", "project.vnproject.json") }, Assert.Single(bench.Starter.Arguments).ToArray());
                 Assert.Equal(Screen.Workbench, window.Screen);
                 window.SelectCreatedStory();
                 Assert.Null(session.Workbench()!.Current);

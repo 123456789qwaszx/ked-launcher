@@ -114,14 +114,14 @@ public sealed partial class TemplateIntegrationTests
     [Fact]
     public void ScreenshotMustBeDeclaredAndStaysInTemplate()
     {
-        var shot = new CatalogScreenshot("타이틀", "screenshots/title.png");
+        var shot = new CatalogScreenshot("타이틀", "Editor/screenshots/title.png");
         var json = JsonNode.Parse(File.ReadAllText(Manifest(classic)))!;
         json["catalog"] = JsonSerializer.SerializeToNode(ExampleCatalog with { Screenshots = [shot] }, PlayerTemplate.Json);
         File.WriteAllText(Manifest(classic), json.ToJsonString());
         Assert.Null(session.InstallTemplate(classic).Package);
 
         byte[] bytes = [1, 2, 3];
-        Directory.CreateDirectory(Path.Combine(classic, "screenshots"));
+        Directory.CreateDirectory(Path.Combine(classic, "Editor/screenshots"));
         File.WriteAllBytes(Path.Combine(classic, shot.Path), bytes);
         var hash = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytes));
         json["files"]!.AsArray().Add(JsonSerializer.SerializeToNode(new TemplateFile(shot.Path, hash), PlayerTemplate.Json));

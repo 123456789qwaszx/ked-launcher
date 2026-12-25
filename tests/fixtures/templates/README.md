@@ -10,6 +10,6 @@ classic과 cycle의 ked-template.json은 정상 명세이고 selection.json은 �
 | Player/UnityPlayer.dll | unity |
 | Player/GameAssembly.dll | il2cpp |
 | Player/KedPlayer_Data/globalgamemanagers | classic 또는 cycle |
-| Notices.txt | Test only 뒤 LF |
+| Player/Notices.txt | Test only 뒤 LF |
 
 invalid-path.json과 invalid-selection.json은 거절해야 한다. 실제 게임 및 Director에서 열 수 있는 완성 원고가 아니다. 그래프 참조와 Launcher 복사·배포 경계만 검사한다. 실행 파일명과 바이트가 일치해도 제품별 데이터와 manifest 지문은 달라야 한다.

@@ -13,7 +13,7 @@ public sealed record PlayerStatus(PlayerTemplate? Template, string Label, string
         if (Package is { } package)
             return package.Manifest.Features.Contains(feature switch
             {
-                PlayerFeature.Story => "story", PlayerFeature.PreviewLine => "previewLine",
+                PlayerFeature.Story => "previewStart", PlayerFeature.PreviewLine => "previewLine",
                 PlayerFeature.Stand => "stand", PlayerFeature.Seek => "seek", _ => "line"
             }) ? FeatureSupport.Supported : FeatureSupport.Unsupported;
         if (feature == PlayerFeature.Story) return FeatureSupport.Supported;

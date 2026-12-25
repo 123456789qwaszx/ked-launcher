@@ -45,10 +45,36 @@ internal sealed class DistributionStory(string root, string story)
     private JsonDocument Json(string relative)
     {
         using var stream = File.OpenRead(ContentUnit.Resolve(root, relative));
-        return JsonDocument.Parse(stream);
+        return JsonDocument.Parse(stream, new JsonDocumentOptions { AllowDuplicateProperties = false });
     }
 
     internal bool ContainsLine(string id) => _lines.Contains(id);
+
+    private sealed record ScriptIndex(string Format, string StartChapterId, string[] Chapters);
+    private readonly HashSet<string> _episodeIds = new(StringComparer.Ordinal);
+    private bool _indexed;
+
+    internal void InspectIndexed()
+    {
+        const string index = "game/script/index.json";
+        using var stream = File.OpenRead(ContentUnit.Resolve(root, index));
+        var list = JsonSerializer.Deserialize<ScriptIndex>(stream, PlayerTemplate.Json);
+        if (list is not { Format: "ked-script/1", Chapters.Length: > 0 } ||
+            list.Chapters.Any(name => string.IsNullOrWhiteSpace(name) ||
+                !name.EndsWith(KedProject.ProgressionSuffix, StringComparison.Ordinal)) ||
+            list.Chapters.Distinct(StringComparer.Ordinal).Count() != list.Chapters.Length)
+            throw new InvalidDataException($"{index} · 재생 목차와 중복 항목을 확인하세요.");
+        var expected = list.Chapters.Select(name => "game/script/" + name).ToHashSet(StringComparer.Ordinal);
+        var actual = Walk(root, KedProject.ScriptFolder)
+            .Where(path => path.EndsWith(KedProject.ProgressionSuffix, StringComparison.OrdinalIgnoreCase));
+        if (!expected.SetEquals(actual))
+            throw new InvalidDataException($"{index} · 목차와 실제 진행 파일이 다릅니다.");
+        _indexed = true;
+        Inspect(false);
+        Files.Add(index);
+        if (!Chapters.Contains(list.StartChapterId))
+            throw new InvalidDataException($"{index} · 시작 챕터가 없습니다.");
+    }
 
     internal void Inspect(bool allAssets, string? assetRoot = null)
     {
@@ -138,6 +164,13 @@ internal sealed class DistributionStory(string root, string story)
     {
         using var doc = Json(file);
         var chapter = doc.RootElement;
+        if (_indexed)
+        {
+            string key = Text(chapter, "ChapterId");
+            if (key.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('_' or '-')) ||
+                file != $"game/script/{key}{KedProject.ProgressionSuffix}")
+                throw new InvalidDataException($"{file} · ChapterId와 파일 이름이 다릅니다.");
+        }
         if (chapter.TryGetProperty("ChapterId", out var idValue) && idValue.ValueKind == JsonValueKind.String)
             Chapters.Add(idValue.GetString()!);
         string start = Text(chapter, "StartEpisodeId");
@@ -145,7 +178,14 @@ internal sealed class DistributionStory(string root, string story)
         foreach (var node in chapter.GetProperty("Nodes").EnumerateArray())
         {
             string id = Text(node, "EpisodeId");
-            if (node.TryGetProperty("DialogueEntryId", out var entry) && entry.GetString() is { Length: > 0 } title)
+            if (_indexed)
+            {
+                if (!_episodeIds.Add(id)) throw new InvalidDataException($"중복 에피소드 · {id}");
+                _calls.Add(Text(node, "DialogueEntryId"));
+                if (node.GetProperty("NextOptions").ValueKind != JsonValueKind.Array)
+                    throw new InvalidDataException($"{file} · 분기 목록을 확인하세요.");
+            }
+            else if (node.TryGetProperty("DialogueEntryId", out var entry) && entry.GetString() is { Length: > 0 } title)
                 _calls.Add(title);
             string[] targets = node.TryGetProperty("NextOptions", out var options)
                 ? options.EnumerateArray().Select(o => Text(o, "TargetEpisodeId")).ToArray() : [];

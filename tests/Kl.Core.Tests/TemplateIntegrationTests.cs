@@ -291,11 +291,11 @@ public sealed partial class TemplateIntegrationTests : IDisposable
         Assert.Throws<IOException>(() => store.Install(classic, null, default));
         File.AppendAllText(Path.Combine(classic, "Player", "UnityPlayer.dll"), "X");
         Assert.NotNull(session.InstallTemplate(classic).Problem);
-        File.Delete(Path.Combine(cycle, "Notices.txt"));
+        File.Delete(Path.Combine(cycle, "Player/Notices.txt"));
         Assert.NotNull(session.InstallTemplate(cycle).Problem);
         if (!OperatingSystem.IsWindows())
         {
-            File.CreateSymbolicLink(Path.Combine(cycle, "Notices.txt"), Path.Combine(classic, "Notices.txt"));
+            File.CreateSymbolicLink(Path.Combine(cycle, "Player/Notices.txt"), Path.Combine(classic, "Player/Notices.txt"));
             Assert.NotNull(session.InstallTemplate(cycle).Problem);
         }
         Assert.Empty(session.TemplateList());
@@ -558,7 +558,7 @@ public sealed partial class TemplateIntegrationTests : IDisposable
             Assert.Equal("1", start.Environment[GameStart.SkipRegistration]);
             Assert.False(start.Environment.ContainsKey("KED_STUDIO_READING"));
             Assert.Equal(game, File.ReadAllText(Path.Combine(start.WorkingDirectory, "KedPlayer_Data/globalgamemanagers")));
-            Assert.True(File.Exists(Path.Combine(moved, "Notices.txt")));
+            Assert.True(File.Exists(Path.Combine(moved, "Player/Notices.txt")));
             string content = start.ArgumentList[1];
             Assert.True(editions.Add(Path.GetFileName(content)));
             Assert.True(File.Exists(Path.Combine(content, "game/theme/images/box.png")));

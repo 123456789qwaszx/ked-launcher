@@ -61,7 +61,8 @@ public sealed partial class ProjectWindowTests
                 Assert.Null(manager.Templates);
                 Assert.Equal(title, session.Project()!.Project!.Name);
                 Assert.Equal(Path.Combine(parent, title), session.Project()!.Project!.Folder);
-                Assert.Equal(game, session.Workbench()!.Current!.Name);
+                Assert.Equal(Path.Combine(parent, title, "story"), session.Workbench()!.Current!.Folder);
+                Assert.Equal("ked-template-" + game, session.Project()!.Project!.Template.Id);
                 Assert.Contains("템플릿 변경", manager.WorkbenchHead.Buttons);
                 Assert.DoesNotContain("Player 템플릿", manager.WorkbenchHead.Buttons);
                 Assert.True(manager.WorkbenchHead.IsEnabled("게임 열기"));
@@ -194,7 +195,6 @@ public sealed partial class ProjectWindowTests
             new FolderReleaseSource(bench.Source), bench.Starter, new(0, 8, 2));
         var game = session.InstallTemplate(path).Package!;
         var project = session.CreateTemplateProject(game, bench.Work, "우리의 여름").Project!;
-        FakeProject.AddStory(project.Folder, "extra", game: true);
         session.OpenProject(project.Folder);
         var pin = session.SelectedPlayer(project).Binding!;
         Assert.Null(session.RemoveTemplate(pin.TemplateId, pin.Version));
@@ -224,14 +224,17 @@ public sealed partial class ProjectWindowTests
                 Assert.True(manager.WorkbenchHead.IsEnabled("게임 열기"));
                 Assert.False(manager.ToolRow.IsEnabled("미리보기"));
                 Assert.DoesNotContain("비교 재생", manager.ToolRow.Buttons);
-                File.Delete(Path.Combine(project.Folder, "ked-player.json"));
+                File.Delete(Path.Combine(bench.Paths.Root, "templates", pin.TemplateId, pin.Version, "Player", "KedPlayer.exe"));
                 manager.Close();
                 manager = new MainWindow(session,null,false,launcher:true);
                 manager.Show();
                 Assert.DoesNotContain("Player 템플릿", manager.WorkbenchHead.Buttons);
                 manager.ProjectDetails.Click("설치 복구…");
                 dialog = Assert.IsType<TemplateWindow>(manager.Templates);
-                Assert.Contains(dialog.GetVisualDescendants().OfType<TextBlock>(), b => b.Text?.Contains("ked-player.json") == true);
+                Assert.Contains(dialog.GetVisualDescendants().OfType<TextBlock>(), b => b.Text?.Contains("지문") == true);
+                HeadlessUi.Pump(dialog.Import(path));
+                Assert.Null(session.SelectedPlayer(project).Problem);
+                Assert.Equal(pin, session.SelectedPlayer(project).Binding);
                 Assert.DoesNotContain(dialog.GetVisualDescendants().OfType<Button>(), b => b.Content is "기존 Player로 만들기" or "견본 플레이");
                 Assert.Empty(bench.Starter.Started);
             }
@@ -278,6 +281,8 @@ public sealed partial class ProjectWindowTests
                 ClickTemplate(dialog, "현재 작품에 이 버전 적용");
                 ClickTemplate(dialog, "버전 변경 확인");
                 var updated = pin with { Fingerprint = next.Fingerprint, Version = next.Manifest.Version };
+                project = session.Project()!.Project!;
+                Assert.DoesNotContain(dialog.GetVisualDescendants().OfType<Button>(), b => b.Content is "폴더로 복구");
                 Assert.Equal(updated, session.SelectedPlayer(project).Binding);
                 Assert.DoesNotContain(dialog.GetVisualDescendants().OfType<Button>(), b => b.Content is "설치 제거");
                 Assert.Equal(3, session.TemplateList().Count);

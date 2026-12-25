@@ -306,7 +306,7 @@ internal static class TemplateFixture
         Write("Player/UnityPlayer.dll", "unity");
         Write("Player/GameAssembly.dll", "il2cpp");
         Write("Player/KedPlayer_Data/globalgamemanagers", game);
-        Write("Notices.txt", "Test only\n");
+        Write("Player/Notices.txt", "Test only\n");
         string content = Path.Combine(source, "content");
         foreach (var file in Directory.GetFiles(content, "*", SearchOption.AllDirectories))
         foreach (var prefix in new[] { "sample-project", "Starter" })

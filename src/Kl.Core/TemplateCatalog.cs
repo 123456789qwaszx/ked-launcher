@@ -10,13 +10,14 @@ public sealed record TemplateInfo(string Name, string Purpose, string[] Tags, st
 {
     public CatalogScreenshot[] Screenshots { get; init; } = [];
 
-    internal void Check()
+    internal void Check(bool packaged = false)
     {
         static bool Text(string? s, int max) => s is { Length: > 0 } && s.Length <= max &&
             s.Trim() == s && !s.Any(char.IsControl);
         if (Screenshots is not { Length: <= 12 } ||
             Screenshots.Any(p => p == null || !Text(p.Title, 32) || !Text(p.Path, 120) ||
-                p.Path.Split('/') is not ["screenshots", _] ||
+                (packaged ? p.Path.Split('/') is not ["Editor", "screenshots", _] :
+                    p.Path.Split('/') is not ["screenshots", _]) ||
                 Path.GetExtension(p.Path).ToLowerInvariant() is not (".png" or ".jpg" or ".webp")) ||
             Screenshots.DistinctBy(p => p.Path, StringComparer.OrdinalIgnoreCase).Count() != Screenshots.Length)
             throw new InvalidDataException("스크린샷의 제목과 파일 경로를 확인하세요.");
@@ -75,7 +76,8 @@ internal interface ITemplateSource
 {
     IReadOnlyDictionary<string, TemplateInfo?> List();
     Stream OpenScreenshot(string id, CatalogScreenshot shot);
-    Task<TemplateArchive> ResolveAsync(string id, CancellationToken token);
+    Task<TemplateArchive> ResolveAsync(string id, CancellationToken token, string? version = null);
+    bool HasLocal(ProjectTemplate pin);
 }
 
 internal sealed record TemplateArchive(string Path, string Version, string Sha256, string Fingerprint);
@@ -89,13 +91,14 @@ internal sealed class BundledTemplateSource(string root) : ITemplateSource
         return ContentUnit.Resolve(root, id);
     }
 
-    private static TemplateArchive Latest(string folder, string id)
+    private static TemplateArchive Find(string folder, string id, string? required = null)
     {
         var versions = new List<ToolVersion>();
         foreach (var dir in Directory.EnumerateDirectories(folder))
             if (ToolVersion.TryParseTag(Path.GetFileName(dir), out var value)) versions.Add(value);
         foreach (var version in versions.OrderDescending())
         {
+            if (required != null && required != version.ToString()) continue;
             string dir = ContentUnit.Resolve(folder, "v" + version);
             string release = ContentUnit.Resolve(dir, "release.json");
             string digest = ContentUnit.Resolve(dir, "ked-template.sha256");
@@ -123,7 +126,7 @@ internal sealed class BundledTemplateSource(string root) : ITemplateSource
             try
             {
                 string folder = Folder(id);
-                Latest(folder, id);
+                Find(folder, id);
                 var file = ContentUnit.Resolve(folder, "catalog.json");
                 TemplateInfo? info = null;
                 if (File.Exists(file))
@@ -144,9 +147,16 @@ internal sealed class BundledTemplateSource(string root) : ITemplateSource
     public Stream OpenScreenshot(string id, CatalogScreenshot shot) =>
         File.OpenRead(ContentUnit.Resolve(Folder(id), shot.Path));
 
-    public Task<TemplateArchive> ResolveAsync(string id, CancellationToken token)
+    public bool HasLocal(ProjectTemplate pin)
+    {
+        try { return Find(Folder(pin.Id), pin.Id, pin.Version).Fingerprint == pin.Fingerprint; }
+        catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException or JsonException
+            or ReleaseSourceException or FormatException) { return false; }
+    }
+
+    public Task<TemplateArchive> ResolveAsync(string id, CancellationToken token, string? version = null)
     {
         token.ThrowIfCancellationRequested();
-        return Task.FromResult(Latest(Folder(id), id));
+        return Task.FromResult(Find(Folder(id), id, version));
     }
 }
