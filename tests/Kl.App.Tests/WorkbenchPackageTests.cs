@@ -6,8 +6,10 @@ namespace Kl.App.Tests;
 
 public sealed class WorkbenchPackageTests
 {
-    [Fact]
-    public void RequiresCompleteCompatiblePair()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void RequiresCompleteCompatiblePair(bool bom)
     {
         using TempFolder temp = new();
         var exe = Path.Combine(temp.Root,"KedWorkbench.exe");
@@ -16,7 +18,8 @@ public sealed class WorkbenchPackageTests
         File.WriteAllText(exe,"test");
         string sha256 = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(exe)));
         void Write(int protocol,string version) =>
-            File.WriteAllText(manifest,JsonSerializer.Serialize(new {version,protocol,sha256}));
+            File.WriteAllText(manifest,JsonSerializer.Serialize(new {version,protocol,sha256}),
+                new System.Text.UTF8Encoding(bom));
         Write(2,"0.1.1");
         Assert.Throws<InvalidDataException>(() => WorkbenchPackage.Check(exe));
         Write(1,"0.0.0");

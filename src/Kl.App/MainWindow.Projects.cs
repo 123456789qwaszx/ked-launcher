@@ -36,6 +36,10 @@ public sealed partial class MainWindow
     private Border? _properties;
     private string? _selectedFolder;
     private string? _managementFolder;
+    private enum ProjectSort { Name, Template, Recent }
+    private ProjectSort _sort = ProjectSort.Recent;
+    private bool _descending = true;
+    private TextBlock? _projectCount;
     internal CardView ProjectDetails { get; private set; } = new("properties");
 
     /// <summary>목록의 머리와 최근 작품 복구 안내.</summary>
@@ -56,6 +60,7 @@ public sealed partial class MainWindow
         _selectedRow = null;
         _rowsHost = null;
         _properties = null;
+        _projectCount = null;
     }
 
     private Control BuildProjects()
@@ -85,6 +90,7 @@ public sealed partial class MainWindow
             return false;
         }
 
+        if (_launcher) return RegisterFolders(folders);
         if (folders.Count == 1)
         {
             OpenProjectFolder(folders[0]);
@@ -112,6 +118,37 @@ public sealed partial class MainWindow
         return count > 0;
     }
 
+    private bool RegisterFolders(IReadOnlyList<string> folders)
+    {
+        if (_session == null || !CanChangeProject()) return false;
+        var found = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        string? selected = null, error = null;
+        foreach (var folder in folders.Reverse())
+        {
+            var read = _session.RegisterProject(folder);
+            if (read.Project is { } project)
+            {
+                found.Add(project.Folder);
+                selected = project.Folder;
+            }
+            else error ??= read.Problem;
+        }
+        if (selected != null)
+        {
+            _selectedFolder = selected;
+            _search.Text = "";
+            _choosingTemplate = false;
+            Navigate(Screen.Projects);
+            _selectedRow?.Root?.BringIntoView();
+        }
+        int count = _session.RecentProjects.Count(found.Contains);
+        SetStatus(count == 0 ? error ?? "등록할 프로젝트가 없습니다." :
+            $"목록에서 프로젝트 {count}개 확인" +
+            (count < found.Count ? $" · 고정하지 않은 프로젝트는 {LauncherState.MaxProjects}개까지 표시합니다." : "") +
+            (error == null ? "" : $" · {error}"));
+        return count > 0;
+    }
+
     private Control BuildProjectList()
     {
         _rows = _session!.ProjectRows();
@@ -133,7 +170,7 @@ public sealed partial class MainWindow
         DockPanel header = new();
         StackPanel actions = new() { Orientation = Orientation.Horizontal, Spacing = 12 };
         _search.Width = _narrow ? 204 : 268;
-        _search.PlaceholderText = _narrow ? "이름 · 이야기 · 경로" : "프로젝트 · 이야기 · 경로 검색";
+        _search.PlaceholderText = _narrow ? "프로젝트 검색" : "이름 · 템플릿 · 이야기 · 경로 검색";
         if (_managementFolder == null)
             actions.Children.Add(head.AddButton("자료 가져오기…", () => Navigate(Screen.Library), ButtonKind.Text));
         actions.Children.Add(_search);
@@ -141,7 +178,11 @@ public sealed partial class MainWindow
         actions.Children.Add(head.AddButton("새 프로젝트", PickNewProject, ButtonKind.Primary));
         DockPanel.SetDock(actions, Dock.Right);
         header.Children.Add(actions);
-        header.Children.Add(head.AddLine("최근 프로젝트", 18, Look.Text, FontWeight.SemiBold));
+        var heading = Across(10);
+        heading.Children.Add(head.AddLine(_launcher ? "프로젝트" : "최근 프로젝트", 18, Look.Text, FontWeight.SemiBold));
+        _projectCount = Look.Label("", Look.Detail, Look.Dim);
+        heading.Children.Add(_projectCount);
+        header.Children.Add(heading);
         page.Children.Add(header);
         if (_choosingTemplate) page.Children.Add(BuildDownloadedTemplates());
         var plan = _session.Startup();
@@ -172,7 +213,7 @@ public sealed partial class MainWindow
         else list.Children.Add(new ScrollViewer { Content = _rowsHost });
         var split = new Grid
         {
-            ColumnDefinitions = new(_narrow ? "*,300" : "1.65*,*"), Children = { list, _properties },
+            ColumnDefinitions = new(_rows.Count == 0 ? "*,0" : _narrow ? "*,285" : "*,350"), Children = { list, _properties },
         };
         FillProjectRows();
         DockPanel.SetDock(page, Dock.Top);
@@ -192,7 +233,19 @@ public sealed partial class MainWindow
         _selectedRow = null;
         if (_properties != null) _properties.Child = null;
 
-        foreach (ProjectRow row in _rows.Where(row => row.Matches(_search.Text)))
+        var query = _search.Text?.Trim() ?? "";
+        var matches = _rows.Where(row => row.Matches(query) || row.Binding is { } b &&
+            TemplateLabel.Missing(b).Contains(query, StringComparison.OrdinalIgnoreCase));
+        var pinned = matches.OrderByDescending(row => row.IsPinned);
+        var ordered = _sort switch
+        {
+            ProjectSort.Name => _descending ? pinned.ThenByDescending(r => r.Name) : pinned.ThenBy(r => r.Name),
+            ProjectSort.Template => _descending ? pinned.ThenByDescending(TemplateKey) : pinned.ThenBy(TemplateKey),
+            _ => _descending ? pinned.ThenByDescending(r => r.LastUsed) :
+                pinned.ThenBy(r => r.LastUsed == null).ThenBy(r => r.LastUsed)
+        };
+        static string TemplateKey(ProjectRow row) => row.Binding is { } b ? TemplateLabel.Family(b.TemplateId) : "";
+        foreach (ProjectRow row in ordered)
         {
             CardView view = BuildProjectRow(row);
             _projectRows.Add(view);
@@ -204,6 +257,7 @@ public sealed partial class MainWindow
             }
         }
 
+        if (_projectCount != null) _projectCount.Text = query.Length == 0 ? $"{_rows.Count}개" : $"{_projectRows.Count} / {_rows.Count}개";
         var chosen = _projectRows.FirstOrDefault(r => r.Tool == _selectedFolder)
             ?? _projectRows.FirstOrDefault(r => r.Tool == _managementFolder) ?? _projectRows.FirstOrDefault();
         if (chosen != null) SelectRow(chosen, focus: false);
@@ -216,7 +270,7 @@ public sealed partial class MainWindow
                 Padding = new Thickness(16, 16),
                 BorderBrush = Look.Line,
                 BorderThickness = new Thickness(0, 1, 0, 0),
-                Child = Look.Label($"「{_search.Text?.Trim()}」에 맞는 프로젝트가 없다", 13, Look.Dim),
+                Child = Look.Label("검색 결과가 없습니다.", 13, Look.Dim),
             });
         }
     }
@@ -247,7 +301,16 @@ public sealed partial class MainWindow
     private Control TableHead()
     {
         Grid grid = RowGrid();
-        string[] labels = ["프로젝트", "템플릿", "최근 작업"];
+        string[] labels = [_launcher ? "이름" : "프로젝트", "템플릿", "최근 작업"];
+        var headers = new List<(TextBlock Text, ProjectSort Sort)>();
+        void RefreshArrows()
+        {
+            foreach (var (text, sort) in headers)
+            {
+                text.Text = labels[(int)sort] + (sort != _sort ? "" : _descending ? " ↓" : " ↑");
+                text.Foreground = sort == _sort ? Look.LinkText : Look.Dim;
+            }
+        }
         for (int i = 0; i < labels.Length; i++)
         {
             TextBlock label = Look.Label(labels[i], Look.Caption, Look.Dim, FontWeight.Medium);
@@ -255,8 +318,22 @@ public sealed partial class MainWindow
             {
                 label.Margin = new Thickness(40, 0, 0, 0);
             }
-            grid.Children.Add(Cell(label, i));
+            if (!_launcher) { grid.Children.Add(Cell(label, i)); continue; }
+            var sort = (ProjectSort)i;
+            headers.Add((label, sort));
+            var button = Look.Paint(new Button { Content = label, Padding = new Thickness(0),
+                HorizontalContentAlignment = HorizontalAlignment.Left }, ButtonKind.Text);
+            AutomationProperties.SetName(button, labels[i] + " 정렬");
+            button.Click += (_, _) =>
+            {
+                _descending = sort == _sort ? !_descending : sort == ProjectSort.Recent;
+                _sort = sort;
+                RefreshArrows();
+                FillProjectRows();
+            };
+            grid.Children.Add(Cell(button, i));
         }
+        RefreshArrows();
         return Look.TableHeading(grid);
     }
 
@@ -319,8 +396,11 @@ public sealed partial class MainWindow
         else if (row.Binding is { } binding)
         {
             var warning = row.Player?.Ok == false;
-            player = Trim(view.AddLine(warning ? "설치 확인 필요" : TemplateLabel.Family(binding.TemplateId),
-                Look.Detail, warning ? Look.TodoText : Look.Soft), warning ? row.Player?.Line : TemplateLabel.Missing(binding));
+            var family = Trim(view.AddLine(TemplateLabel.Family(binding.TemplateId), Look.Detail, Look.Soft),
+                TemplateLabel.Missing(binding));
+            var version = Trim(view.AddLine(warning ? "설치 확인 필요" : binding.Version,
+                Look.Caption, warning ? Look.TodoText : Look.Dim), warning ? row.Player?.Line : TemplateLabel.Missing(binding));
+            player = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Center, Children = { family, version } };
         }
         else if (row.Player is { } match)
         {
@@ -452,7 +532,7 @@ public sealed partial class MainWindow
                 ? head.AddButton("작업 공간 열기", () => Navigate(Screen.Workbench), ButtonKind.Link)
                 : head.AddLine("선택한 프로젝트", Look.Caption, Look.Dim);
         body.Children.Add(ActionBar(Trim(head.AddLine(row.Name, 16, Look.Text, FontWeight.SemiBold), row.Name), headingAction));
-        void Detail(string key, string text, IBrush? color = null)
+        DockPanel Detail(string key, string text, IBrush? color = null)
         {
             var label = head.AddLine(key, Look.Detail, Look.Dim);
             label.TextWrapping = TextWrapping.NoWrap;
@@ -461,17 +541,23 @@ public sealed partial class MainWindow
             var value = head.AddLine(text, Look.Detail, color ?? Look.Text);
             value.TextWrapping = TextWrapping.Wrap;
             if (key == "폴더") ToolTip.SetTip(value, row.Folder);
-            body.Children.Add(new DockPanel { Children = { label, value } });
+            var line = new DockPanel { Children = { label, value } };
+            body.Children.Add(line);
+            return line;
         }
         var bench = managed ? _session!.Workbench() : null;
+        DockPanel? templateLine = null;
+        if (_launcher) body.Children.Add(new Border { Height = 1, Background = Look.Line });
         if (row.CanOpen)
         {
-            Detail("템플릿", row.Binding is { } b ? TemplateLabel.Missing(b) : row.Player?.Brief ?? "—");
+            templateLine = Detail("템플릿", row.Binding is { } b ? TemplateLabel.Missing(b) : row.Player?.Brief ?? "—");
             if (LauncherSession.SelectedLayout(row.Folder) is { } applied) Detail("사용자 템플릿", applied.Label);
             var story = bench?.Current?.Name ?? row.Story ?? row.Binding?.Story ?? "—";
             Detail("이야기", story, row.StoryMissing ? Look.TodoText : Look.Text);
         }
-        Detail("폴더", ProjectRow.ShortPath(row.Folder, _narrow ? 34 : 58), Look.Soft);
+        Detail("폴더", ProjectRow.ShortPath(row.Folder, _narrow ? 24 : 32), Look.Soft);
+        if (_launcher && row.LastUsed is { } used)
+            Detail("최근 작업", used.ToLocalTime().ToString("yyyy-MM-dd HH:mm"), Look.Soft);
         var actions = new WrapPanel();
         void Command(string label, Action action, ButtonKind kind = ButtonKind.Outline, bool enabled = true)
         {
@@ -487,24 +573,67 @@ public sealed partial class MainWindow
             if (row.IsMissing) Command("다시 찾기…", () => PickAndRun("프로젝트 폴더 선택", folder => RelocateProject(row.Folder, folder)));
             Command("목록에서 빼기", () => ForgetProject(row.Folder));
         }
+        else if (_launcher)
+        {
+            // 행 선택은 읽기 전용이다. 관리 명령을 실행할 때만 해당 작품으로 전환한다.
+            bool blocked = !managed && (Remote != null ||
+                _managementFolder != null && _session!.WorkspaceInUse(_managementFolder));
+            void Manage(Action<WorkbenchView> action)
+            {
+                if (_startingRemote || _switching || !CanChangeProject(row.Folder)) return;
+                if (_session!.Project()?.Project?.Folder != row.Folder)
+                {
+                    if (Remote != null || _managementFolder != null && _session.WorkspaceInUse(_managementFolder))
+                    {
+                        SetStatus("기존 작업 공간과 게임을 먼저 닫아 주세요.");
+                        return;
+                    }
+                    var read = _session.OpenProject(row.Folder);
+                    if (read.Project == null) { SetStatus(read.Problem ?? "프로젝트를 열 수 없습니다."); return; }
+                    _selectedFolder = row.Folder;
+                    Rebuild();
+                }
+                if (_session.Workbench() is { } current && current.Project.Folder == row.Folder)
+                    action(current);
+                else SetStatus("프로젝트 폴더를 다시 확인하세요.");
+            }
+            if (blocked) Detail("전환", "다른 프로젝트를 관리하려면 기존 작업 공간과 게임을 닫아 주세요.", Look.TodoText);
+            var choice = bench == null ? null : _session!.SelectedPlayer(bench.Project);
+            if (choice?.Problem != null) Detail("상태", choice.Problem, Look.TodoText);
+            body.Children.Add(new Border { Height = 1, Background = Look.Line });
+            Command("프로젝트 도구", () => Manage(_ => Navigate(Screen.Workbench)), enabled: !blocked);
+            if (templateLine != null && (choice?.RequiresTemplate == true || !managed && row.Binding != null))
+            {
+                var change = head.AddButton(choice?.Problem != null || row.Player?.Ok == false ? "설치 복구…" : "템플릿 변경…",
+                    () => Manage(_ => ManageTemplates(true)), ButtonKind.Link);
+                change.Padding = new Thickness(4, 0);
+                change.IsEnabled = !blocked;
+                DockPanel.SetDock(change, Dock.Right);
+                templateLine.Children.Insert(0, change);
+            }
+            Command("자료 가져오기…", () => Manage(_ => Navigate(Screen.Library)), enabled: !blocked);
+            body.Children.Add(actions);
+            actions = new WrapPanel();
+            Command("프로젝트 검사", () => Manage(current =>
+            {
+                if (current.Current?.Manuscript != null) OpenProduction(current);
+                else SetStatus("프로젝트 도구에서 검사할 원고를 선택하세요.");
+            }), enabled: !blocked && (!managed || bench?.Current?.Manuscript != null));
+            Command("내보내기…", () => Manage(current =>
+            {
+                if (current.Current != null) OpenDistribution(current);
+                else SetStatus("프로젝트 도구에서 내보낼 이야기를 선택하세요.");
+            }), enabled: !blocked && (!managed || bench?.Current != null));
+        }
         else if (bench == null)
         {
-            if (!_launcher) Command("이 프로젝트 열기", () => OpenRecent(row), ButtonKind.Primary);
-            else if (Remote == null) Command("프로젝트 도구", () =>
-            {
-                if (!CanChangeProject(row.Folder)) return;
-                var read = _session!.OpenProject(row.Folder);
-                if (read.Project == null) { SetStatus(read.Problem ?? "프로젝트를 열 수 없습니다."); return; }
-                _selectedFolder = row.Folder;
-                Navigate(Screen.Workbench);
-            });
+            Command("이 프로젝트 열기", () => OpenRecent(row), ButtonKind.Primary);
             if (_managementFolder != null && _session!.WorkspaceInUse(_managementFolder))
                 Detail("전환", _session.ActiveEditors || _session.Saving ? "저장 후 편집기를 먼저 닫으세요." :
                     "전환하기 전에 현재 게임을 종료해야 합니다.", Look.TodoText);
         }
         else
         {
-            if (_launcher) Command("프로젝트 도구", () => Navigate(Screen.Workbench));
             var choice = _session!.SelectedPlayer(bench.Project);
             if (choice.Problem != null) Detail("상태", choice.Problem, Look.TodoText);
             if (choice.RequiresTemplate)
@@ -566,8 +695,11 @@ public sealed partial class MainWindow
         }
     }
 
-    /// <summary>「폴더 추가」 — 이미 있는 프로젝트 폴더를 골라 목록에 더하고 연다.</summary>
-    private void AddFolder() => PickAndRun("프로젝트 폴더(ked-project.json이 있는 폴더)를 고른다", OpenProjectFolder);
+    private void AddFolder() => PickAndRun("프로젝트 폴더 선택", folder =>
+    {
+        if (_launcher) RegisterFolders([folder]);
+        else OpenProjectFolder(folder);
+    });
 
     private void PickNewProject()
     {

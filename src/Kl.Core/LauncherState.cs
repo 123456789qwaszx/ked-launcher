@@ -226,6 +226,16 @@ public sealed class LauncherState
     }
 
     /// <summary>그 프로젝트를 맨 앞에 두고 연 때를 적는다 — 열 때마다. 쓰지 못해도 던지지 않는다.</summary>
+    // 폴더 등록만으로 최근 작업 시각이나 현재 관리 대상을 바꾸지 않는다.
+    internal void RegisterProject(string folder)
+    {
+        if (Remembers(folder)) return;
+        LoadFailed = false;
+        _projects.Insert(Math.Min(1, _projects.Count), folder);
+        TrimProjects();
+        Save();
+    }
+
     public void TouchProject(string folder, DateTimeOffset when)
     {
         LoadFailed = false;

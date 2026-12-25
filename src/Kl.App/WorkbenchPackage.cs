@@ -16,7 +16,9 @@ internal static class WorkbenchPackage
         {
             using var pin = typeof(WorkbenchPackage).Assembly.GetManifestResourceStream("WorkbenchLock")!;
             using var version = JsonDocument.Parse(pin);
-            var info = JsonSerializer.Deserialize<Manifest>(File.ReadAllBytes(path));
+            // Windows PowerShell 5.1 writes UTF-8 with a BOM. The stream reader accepts both forms.
+            using var manifest = File.OpenRead(path);
+            var info = JsonSerializer.Deserialize<Manifest>(manifest);
             if (info == null || info.protocol != 1 || info.version != version.RootElement.GetProperty("version").GetString())
                 throw new InvalidDataException("작업 공간 버전이 맞지 않습니다. 런처와 작업 공간을 함께 업데이트하세요.");
             using var file = File.OpenRead(exe);

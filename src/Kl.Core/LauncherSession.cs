@@ -416,6 +416,15 @@ public sealed partial class LauncherSession
     /// <summary>연 프로젝트 폴더 — 마지막에 연 것이 맨 앞이다(지금 보이는 프로젝트).</summary>
     public IReadOnlyList<string> RecentProjects => _state.Projects;
 
+    public ProjectRead RegisterProject(string folder)
+    {
+        if (KedProject.Find(folder) is not { } root)
+            return new(null, $"프로젝트 폴더를 찾지 못했습니다. {KedProject.FileName} 위치를 확인하세요.");
+        var read = ReadEditableProject(root);
+        if (read.Project != null) _state.RegisterProject(root);
+        return read;
+    }
+
     /// <summary>
     /// 지금 보이는 프로젝트를 폴더에서 다시 읽는다 — 진실은 폴더다(이야기를 더하거나 빼면 다음에 읽을 때 따라온다).
     /// 연 프로젝트가 없으면 <c>null</c>. 폴더가 사라졌거나 읽지 못하면 까닭이 든 결과.

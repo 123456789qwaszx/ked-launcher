@@ -1,4 +1,7 @@
 using Avalonia.Controls;
+using Avalonia.Automation;
+using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Kl.Core.Tests;
@@ -7,6 +10,53 @@ namespace Kl.App.Tests;
 
 public sealed partial class ProjectWindowTests
 {
+    [Fact]
+    public void RegisterSortAndManageWithoutStartingWorkbench()
+    {
+        using Bench bench = new();
+        var first = FakeProject.Make(bench.Work, "moon", "달빛 아래의 약속");
+        var other = FakeProject.Make(bench.Work, "garden", "새벽의 정원");
+        var third = FakeProject.Make(bench.Work, "train", "마지막 열차");
+        var session = bench.Open();
+        session.OpenProject(first);
+        HeadlessUi.Run(() =>
+        {
+            var w = new MainWindow(session, null, false, launcher: true);
+            w.Show();
+            try
+            {
+                w.ProjectSearch.Text = "달빛";
+                Assert.True(w.DropProjectFolders([other]));
+                Assert.Equal(Screen.Projects, w.Screen);
+                Assert.Equal(other, w.ProjectDetails.Tool);
+                Assert.Equal(first, session.RecentProjects[0]);
+                Assert.Null(session.ProjectRows().Single(r => r.Folder == other).LastUsed);
+                Assert.True(w.DropProjectFolders([third, other, other]));
+                Assert.Equal(3, w.ProjectRows.Count);
+                Assert.Equal(third, w.ProjectDetails.Tool);
+                void SortName() => w.GetVisualDescendants().OfType<Button>()
+                    .Single(b => AutomationProperties.GetName(b) == "이름 정렬")
+                    .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                SortName();
+                Assert.Equal(first, w.ProjectRows.First().Tool);
+                SortName();
+                Assert.Equal(other, w.ProjectRows.First().Tool);
+                Assert.Equal(first, session.RecentProjects[0]);
+                w.ProjectRows.Single(r => r.Tool == third).Click("상단에 고정");
+                Assert.Equal(third, w.ProjectRows.First().Tool);
+                RenderShots.Save(w, "l03-projects");
+                w.Width = 820;
+                RenderShots.Save(w, "l03-narrow");
+                w.ProjectDetails.Click("프로젝트 도구");
+                Assert.Equal(third, session.RecentProjects[0]);
+                Assert.Equal(Screen.Workbench, w.Screen);
+                Assert.Null(session.WorkspaceFolder);
+                Assert.Empty(bench.Starter.Started);
+            }
+            finally { w.Close(); }
+        });
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -58,6 +108,11 @@ public sealed partial class ProjectWindowTests
             {
                 w.OnKey(Key.Down, KeyModifiers.None);
                 Assert.Equal(b.Folder, w.ProjectDetails.Tool);
+                w.ProjectSearch.Text = "Classic 1.0.0";
+                Dispatcher.UIThread.RunJobs();
+                Assert.Equal(2, w.ProjectRows.Count);
+                w.ProjectSearch.Text = "";
+                Dispatcher.UIThread.RunJobs();
                 RenderShots.Save(w, "p06-selected");
                 Assert.Equal(a.Folder, session.RecentProjects[0]);
                 Assert.Empty(bench.Starter.Started);
