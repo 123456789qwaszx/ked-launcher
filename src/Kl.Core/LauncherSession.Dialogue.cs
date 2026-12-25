@@ -38,7 +38,7 @@ public sealed partial class LauncherSession
         var root = project.Folder;
         EnsureProject(root);
         if (IsInstalledTemplate(root) || root.StartsWith(_paths.SamplesDirectory + Path.DirectorySeparatorChar,
-                StringComparison.OrdinalIgnoreCase) || !CheckTemplateMarker(root))
+                StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("편집할 내 작품과 템플릿 표식을 확인하세요.");
         if (Project()?.Project is not { } current || current.Folder != root)
             throw new InvalidDataException("현재 작품이 변경되었습니다.");
@@ -144,10 +144,7 @@ public sealed partial class LauncherSession
 
     private static bool MatchesDialogue(string root, TemplateBinding pin, string digest)
     {
-        if (!CheckTemplateMarker(root)) return false;
-        var file = ContentUnit.Resolve(root, SelectionFile);
-        if (new FileInfo(file) is not { Exists: true, Length: <= PlayerTemplate.Limit }) return false;
-        return TemplateBinding.Read(File.ReadAllBytes(file)) == pin &&
+        return KedProject.Read(root).Project?.Manifest.Binding == pin &&
             (DialogueData.CurrentHash(root) ?? CastingFile.Hash([])) == digest;
     }
 

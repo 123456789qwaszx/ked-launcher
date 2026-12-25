@@ -38,7 +38,7 @@ public sealed record ContentImport(string FilePath, string Kind, string Name)
 
     internal ContentUnit Unit() => new(Kind switch
     {
-        "원고" => $"stories/{Name}",
+        "원고" => KedProject.StoryFolderName,
         "인물" => $"assets/portraits/{Name}",
         "배경" => $"assets/backgrounds/{Name}.png",
         "컷인" => $"assets/cutin-panels/{Name}.png",
@@ -56,7 +56,7 @@ public sealed record ContentImport(string FilePath, string Kind, string Name)
         ContentUnit.RejectLink(root);
         ContentUnit.RejectLink(file);
         var unit = Unit();
-        string main = unit.IsStory ? $"{unit.Target}/{Name}{KedProject.ManuscriptSuffix}"
+        string main = unit.IsStory ? $"{unit.Target}/{KedProject.ManuscriptFile}"
             : unit.IsPortrait ? $"{unit.Target}/a/01.png" : unit.Target;
         List<string> paths = [main];
         using var input = File.OpenRead(file);
@@ -72,7 +72,7 @@ public sealed record ContentImport(string FilePath, string Kind, string Name)
             if (input.Length < 33) throw new InvalidDataException("그림 파일이 잘렸습니다.");
         }
         input.Position = 0;
-        // 선택한 목차와 그 안에 명시된 story/ 본문만 포함한다. 형제 파일이나 연출은 읽지 않는다.
+        // 선택한 목차와 그 안에 명시된 chapters/ 본문만 포함한다. 형제 파일이나 연출은 읽지 않는다.
         ContentPackage.PackFiles(unit, paths, path => path == main ? input
             : File.OpenRead(ContentUnit.Resolve(root, path[(unit.Target.Length + 1)..])), output);
     }

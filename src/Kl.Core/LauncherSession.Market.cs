@@ -179,7 +179,7 @@ public sealed partial class LauncherSession
     }
 
     // 선택한 버전들을 임시 프로젝트에 복사한 다음 완성된 폴더를 한 번에 옮긴다.
-    public ProjectRead Assemble(string parent, string name, IReadOnlyList<StudioPart> selection)
+    public ProjectRead Assemble(string parent, string name, IReadOnlyList<StudioPart> selection, InstalledTemplate? selected = null)
     {
         try
         {
@@ -197,28 +197,26 @@ public sealed partial class LauncherSession
                 throw new InvalidDataException("시작할 원고 한 편을 선택하세요.");
             if (parts.DistinctBy(p => p.Item.Unit.Target, StringComparer.OrdinalIgnoreCase).Count() != parts.Length)
                 throw new InvalidDataException("같은 이름의 에셋은 한 버전만 선택하세요.");
-            if (parts.Count(p => p.Item.Unit.IsPlayer) > 1)
-                throw new InvalidDataException("작품을 재생할 Player는 하나만 선택하세요.");
+            if (selected == null || parts.Any(p => p.Item.Unit.IsPlayer))
+                throw new InvalidDataException("설치된 템플릿을 선택하세요.");
             var owned = StudioContents().Items.ToHashSet();
             if (!parts.All(owned.Contains)) throw new InvalidDataException("보관함이나 이용 조건이 바뀌었습니다. 다시 선택하세요.");
             string scratch = Path.Combine(parent, ".ked-" + Guid.NewGuid().ToString("N"));
             string stage = Path.Combine(scratch, name);
-            var template = parts.FirstOrDefault(p => p.Item.Unit.IsPlayer)?.Item.Player;
-            if (template != null) ResolvePlayer(template, null, true);
-            string? player = template?.ProjectVersion ?? (InstalledPlayer is { } version ? PlayerMatch.Short(version) : null);
+            var package = _templates.Read(selected.Manifest.TemplateId, selected.Manifest.Version, selected.Fingerprint, true);
+            if (package.Manifest.Features.Contains("schedule"))
+                throw new InvalidDataException("일정이 필요한 템플릿은 새 프로젝트에서 시작하세요.");
             try
             {
-                if (KedProject.Create(stage, player) is { } problem) throw new InvalidDataException(problem);
+                if (KedProject.Create(stage, ProjectTemplate.From(package)) is { } problem) throw new InvalidDataException(problem);
                 using (var batch = new CastingBatch(stage))
                 {
                     foreach (var part in parts) StageContent(stage, part.Item, batch);
                     batch.Commit();
                 }
-                if (template != null)
-                    File.WriteAllBytes(Path.Combine(stage, SelectionFile), SelectionBytes(template));
                 var credits = parts.Select(p => new ProjectSource(p.Item.Id, p.Item.Unit.Target, p.Source));
                 File.WriteAllBytes(Path.Combine(stage, "ked-sources.json"), SourceBytes(credits));
-                if (KedProject.Read(stage).Project?.Stories.SingleOrDefault()?.Manuscript == null)
+                if (KedProject.Read(stage).Project?.Story?.Manuscript == null)
                     throw new InvalidDataException("원고를 열 수 없습니다.");
                 Directory.Move(stage, dest);
             }

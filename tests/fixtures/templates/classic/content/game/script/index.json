@@ -1,0 +1,7 @@
+{
+  "format": "ked-script/1",
+  "startChapterId": "ch_open",
+  "chapters": [
+    "ch_open.progression.json"
+  ]
+}

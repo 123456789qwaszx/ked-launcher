@@ -196,7 +196,6 @@ public sealed partial class ProjectWindowTests
         var project = session.CreateTemplateProject(game, bench.Work, "우리의 여름").Project!;
         FakeProject.AddStory(project.Folder, "extra", game: true);
         session.OpenProject(project.Folder);
-        session.SelectStory(project.Folder, "cycle");
         var pin = session.SelectedPlayer(project).Binding!;
         Assert.Null(session.RemoveTemplate(pin.TemplateId, pin.Version));
         HeadlessUi.Run(() =>
@@ -224,7 +223,7 @@ public sealed partial class ProjectWindowTests
                 manager.ProjectDetails.Click("프로젝트 도구");
                 Assert.True(manager.WorkbenchHead.IsEnabled("게임 열기"));
                 Assert.False(manager.ToolRow.IsEnabled("미리보기"));
-                Assert.False(Assert.Single(manager.StoryViews).IsEnabled("비교 재생"));
+                Assert.DoesNotContain("비교 재생", manager.ToolRow.Buttons);
                 File.Delete(Path.Combine(project.Folder, "ked-player.json"));
                 manager.Close();
                 manager = new MainWindow(session,null,false,launcher:true);
@@ -251,7 +250,6 @@ public sealed partial class ProjectWindowTests
         var game = session.InstallTemplate(path).Package!;
         var project = session.CreateTemplateProject(game, bench.Work, "여행 일지").Project!;
         session.OpenProject(project.Folder);
-        session.SelectStory(project.Folder, "classic");
         var pin = session.SelectedPlayer(project).Binding!;
         string manifest = Path.Combine(path, "ked-template.json");
         File.WriteAllText(manifest, File.ReadAllText(manifest).Replace("1.0.0", "1.1.0"));

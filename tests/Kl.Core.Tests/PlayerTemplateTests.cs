@@ -23,7 +23,7 @@ public sealed class PlayerTemplateTests : IDisposable
         File.WriteAllText(exe, "one");
         var root = FakeProject.Make(temp.Root, "두 번째 밤", player: "0.6");
         string story = FakeProject.AddStory(root, "시장", game: true);
-        File.WriteAllText(Path.Combine(story, "시장.vnproject.json"), """{"files":[]}""");
+        File.WriteAllText(Path.Combine(story, "project.vnproject.json"), """{"files":[]}""");
         project = session.OpenProject(root).Project!;
         item = session.RegisterPlayer("new-player", "1.2.0", "0.6", exe).Item!;
     }
@@ -80,7 +80,7 @@ public sealed class PlayerTemplateTests : IDisposable
         Directory.Delete(Path.Combine(paths.Root, "player-links"), true);
         var offer = Assert.Single(session.MarketContents().Items);
         Assert.Null(session.Collect(offer).Problem);
-        Assert.Null(session.StoreContent(project.Folder, new("stories/시장")).Problem);
+        Assert.Null(session.StoreContent(project.Folder, new("story")).Problem);
         var parts = session.StudioContents().Items;
         Assert.NotNull(session.Assemble(temp.Root, "작품", parts).Problem);
         Assert.False(Directory.Exists(Path.Combine(temp.Root, "작품")));

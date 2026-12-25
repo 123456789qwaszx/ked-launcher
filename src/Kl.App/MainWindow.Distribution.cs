@@ -24,13 +24,13 @@ public sealed partial class MainWindow
         page.Children.Add(Look.Frame(content, Look.Panel));
         if (bench?.Current == null)
         {
-            content.Children.Add(card.AddLine(bench == null ? "내보낼 프로젝트를 먼저 여세요." : "게임에서 내보낼 이야기를 선택하세요.",
+            content.Children.Add(card.AddLine(bench == null ? "내보낼 프로젝트를 먼저 여세요." : "프로젝트의 재생 데이터를 먼저 준비하세요.",
                 Look.SectionTitle, Look.Text, FontWeight.SemiBold));
         }
         else
         {
-            content.Children.Add(card.AddLine($"{bench.Project.Name}  ·  {bench.Current.Name}", Look.SectionTitle, Look.Text, FontWeight.SemiBold));
-            content.Children.Add(card.AddLine("이야기 한 편과 Player를 Windows용 ZIP으로 묶습니다. 포함할 파일과 이용 조건을 먼저 확인하세요.",
+            content.Children.Add(card.AddLine(bench.Project.Name, Look.SectionTitle, Look.Text, FontWeight.SemiBold));
+            content.Children.Add(card.AddLine("프로젝트와 Player를 Windows용 ZIP으로 묶습니다. 포함할 파일과 이용 조건을 먼저 확인하세요.",
                 Look.BodySize, Look.Soft));
             var export = card.AddButton("작품 내보내기", () => OpenDistribution(bench), ButtonKind.Primary);
             export.HorizontalAlignment = HorizontalAlignment.Left;
@@ -50,7 +50,7 @@ public sealed partial class MainWindow
         if (PendingDialogue) { SetStatus("대사를 저장하거나 입력을 취소한 뒤 배포하세요."); return; }
 #endif
         if (_session.Saving) { SetStatus("저장·합성이 끝난 뒤 다시 검사하세요."); return; }
-        var key = (bench.Project.Folder, bench.Current.Name);
+        var key = (bench.Project.Folder, bench.Project.ProjectId);
         var active = Distribution = new DistributionDialog(_session, bench,
             _exportDrafts.GetValueOrDefault(key));
         var dialog = Distribution.ShowDialog<string?>(this);
@@ -67,8 +67,8 @@ public sealed partial class MainWindow
         _exportDrafts[key] = active.Draft;
         if (!IsVisible || active.NextAction == null) return;
         if (_session.Workbench() is not { } current || current.Project.Folder != key.Folder ||
-            current.Current?.Name != key.Name)
-        { SetStatus("작품이나 이야기가 바뀌었습니다. 다시 검사하세요."); return; }
+            current.Project.ProjectId != key.ProjectId)
+        { SetStatus("작품이 바뀌었습니다. 다시 검사하세요."); return; }
         HandleInspectionAction(current, active.NextAction);
     }
 }
@@ -81,7 +81,7 @@ internal sealed partial class DistributionDialog : Window
     internal Task Operation { get; private set; } = Task.CompletedTask;
     internal CardView Actions { get; } = new("distribution");
     internal CheckBox Confirm { get; } = new() { Content = "포함 파일과 이용 조건을 확인했습니다." };
-    private readonly CheckBox _all = new() { Content = "추가 에셋 포함 · 다른 이야기의 그림과 소리도 포함될 수 있습니다." };
+    private readonly CheckBox _all = new() { Content = "추가 에셋 포함 · 사용하지 않는 그림과 소리도 포함될 수 있습니다." };
     private readonly StackPanel _details = new() { Spacing = 4 };
     private readonly LauncherSession _session;
     private readonly ProjectView _project;
@@ -114,7 +114,7 @@ internal sealed partial class DistributionDialog : Window
         Content = page;
         var top = new StackPanel { Spacing = 8, Margin = new Thickness(0, 0, 0, 12) };
         top.Children.Add(Actions.AddLine("Windows ZIP 배포", Look.SectionTitle, Look.Text, FontWeight.Bold));
-        top.Children.Add(Actions.AddLine($"{_project.Name}  /  {_story}  ·  이 이야기 한 편과 Player를 포함합니다.", Look.Detail, Look.Soft));
+        top.Children.Add(Actions.AddLine($"{_project.Name}  ·  재생 데이터와 Player를 포함합니다.", Look.Detail, Look.Soft));
         if (bench.Current.Manuscript == null)
             top.Children.Add(Actions.AddLine("원고가 없어 재생 데이터로 배포를 검사합니다.", Look.Detail, Look.Dim));
         top.Children.Add(Actions.AddLine("작품 이름 · ZIP과 실행 파일에 사용", Look.Detail, Look.Text));

@@ -4,7 +4,7 @@ public sealed partial class LauncherSession
 {
     private static readonly (string Target, string Title)[] SampleOffers =
     [
-        ("stories/dune_bazaar", "모래 시장"),
+        (KedProject.StoryFolderName, "모래 시장"),
         ("assets/portraits/maru", "마루"),
         ("assets/portraits/seori", "서리"),
         ("assets/backgrounds/bazaar_street_day.png", "시장 거리 · 낮"),

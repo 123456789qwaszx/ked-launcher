@@ -257,7 +257,6 @@ public sealed partial class MainWindow
                 return;
             }
             var read = _session.OpenProject(copy.Folder);
-            if (read.Project != null && bench.Current != null) _session.SelectStory(copy.Folder, bench.Current.Name);
             ShowProject(read, "사본을 저장하고 열었습니다.");
         };
         dialog.Opened += (_, _) => { name.Focus(); name.SelectAll(); };

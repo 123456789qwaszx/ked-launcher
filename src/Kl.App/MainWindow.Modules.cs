@@ -78,8 +78,8 @@ public sealed partial class MainWindow
             };
             string? problem = feature == PlayerFeature.Story && project.Story != null
                 ? status.StoryStartProblem(project.Story, project.Story) : status.Unavailable(feature);
-            if (tool != Tool.Assets && !current.Stories.Any(s => s.Name == project.Story && s.HasGame))
-                problem = "이 이야기의 재생 데이터를 먼저 만드세요.";
+            if (tool != Tool.Assets && current.Story is not { HasGame: true })
+                problem = "프로젝트의 재생 데이터를 먼저 만드세요.";
             return new(status.Label, version, problem);
         }
         PlaybackReply Send(Playback action)

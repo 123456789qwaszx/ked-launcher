@@ -34,7 +34,6 @@ public sealed partial class LauncherSession
         var story = bench.Current?.Name;
         string? problem = status.Problem;
         if (status.Template == null && package == null) problem ??= "게임 구성에서 검증된 Player를 작품에 연결하세요.";
-        if (package != null && story != package.Manifest.Story) problem = "템플릿에 고정한 이야기를 선택하세요.";
         if (problem == null && package != null && story != null)
         {
             try
@@ -54,7 +53,7 @@ public sealed partial class LauncherSession
         if (status.Template is { Id: PlayerTemplate.BuiltIn, Version: "0.6.0" or "0.7.0" }) features.Add("reading");
         var label = package != null ? bench.Project.Name + " · " + CatalogTemplate.Describe(package).Name :
             status.Template?.Id == PlayerTemplate.BuiltIn ? "정통 비주얼 노벨" : status.Template?.Id ?? "템플릿 미선택";
-        var selection = ContentUnit.Resolve(root,SelectionFile);
+        var selection = ContentUnit.Resolve(root,KedProject.FileName);
         var result = new WB.Start(1,WB.Start.NewId(),WB.Start.Now+90,root,bench.Project.Name,story,settings,
             FollowPlayer,label,status.Label,problem,target.Executable == null ? null : WB.Binary.Capture(target.Executable),
             features.ToArray(),target.Binding == null ? null : JsonSerializer.Serialize(target.Binding,PlayerTemplate.Json),
@@ -66,8 +65,6 @@ public sealed partial class LauncherSession
     public void WorkbenchUsed(string root,string? intent)
     {
         if (Remote?.Root != root) return;
-        if (intent?.StartsWith("story:",StringComparison.Ordinal) == true &&
-            Project()?.Project?.Stories.Any(s => s.Name == intent[6..]) == true) _state.SetPlayed(root,intent[6..]);
         _state.RecordUse(root,Now);
     }
 

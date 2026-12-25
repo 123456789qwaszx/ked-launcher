@@ -112,7 +112,7 @@ internal sealed record CastingFile(string Format, Dictionary<string, string> Bin
         {
             string name = field.Key["background/".Length..];
             string stage = ContentUnit.Resolve(source.Folder, "staging/" + name);
-            string game = ContentUnit.Resolve(source.Project, $"game/story/{source.Story}/{name}");
+            string game = ContentUnit.Resolve(source.Project, $"game/script/{name}");
             if (CastingBatch.Fingerprint(stage) != Outputs.GetValueOrDefault("staging/" + name) ||
                 CastingBatch.Fingerprint(game) != Outputs.GetValueOrDefault("game/" + name))
                 return DraftState.Changed;
@@ -127,16 +127,16 @@ internal sealed record CastingFile(string Format, Dictionary<string, string> Bin
 internal sealed record CastingSource(string Project, string Story, byte[] Manuscript, byte[]? Previous, CastingFile Saved, CastingPages Pages)
 {
     internal string Revision => CastingFile.Hash(Manuscript) + Pages.Revision + Pages.Problem + "/" + (Previous == null ? "-" : CastingFile.Hash(Previous));
-    internal string Folder => ContentUnit.Resolve(Project, $"stories/{Story}");
+    internal string Folder => ContentUnit.Resolve(Project, KedProject.StoryFolderName);
     internal string Settings => ContentUnit.Resolve(Folder, "casting.json");
 
     internal static CastingSource Read(string root, string name)
     {
         ContentUnit.RejectLink(root);
         ContentUnit.CheckPath(name);
-        if (name.Contains('/') || KedProject.Read(root).Project?.Stories.SingleOrDefault(s => s.Name == name)?.Manuscript is not { } file)
+        if (name != KedProject.StoryFolderName || KedProject.Read(root).Project?.Story?.Manuscript is not { } file)
             throw new InvalidDataException("선택한 이야기의 원고 한 개가 필요합니다.");
-        string folder = ContentUnit.Resolve(root, $"stories/{name}");
+        string folder = ContentUnit.Resolve(root, KedProject.StoryFolderName);
         ContentUnit.RejectLink(file);
         string path = ContentUnit.Resolve(folder, "casting.json");
         byte[]? previous = File.Exists(path) ? File.ReadAllBytes(path) : null;

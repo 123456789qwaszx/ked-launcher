@@ -1,24 +1,21 @@
 {
-  "format": "ked-template/1",
+  "format": "ked-template/2",
   "templateId": "ked-template-classic",
   "name": "Classic",
   "version": "1.0.0",
   "publisher": "ked-test",
   "platform": "win-x64",
   "minimumLauncher": "0.8.2",
-  "launch": "ked-launch/1",
-  "projectVersion": "0.6",
+  "launch": "ked-launch/2",
   "contentVersion": 1,
   "saveVersion": 1,
   "editVersion": 0,
-  "story": "classic",
   "executable": "../KedPlayer.exe",
   "features": [
     "studioHome",
     "distributionHome",
     "display",
-    "story",
-    "line",
+    "previewStart",
     "previewLine",
     "seek",
     "stand",
@@ -46,44 +43,44 @@
       "sha256": "a5790b06f63b7c1646f0de34b44fc108377a02fb07aa60b83aaff44deed06398"
     },
     {
-      "path": "Starter/game/story/classic/open.progression.json",
+      "path": "Starter/game/script/ch_open.progression.json",
       "sha256": "11de47a70fbf31ebf1642fc61747125a087bfa1647749e811fc1664d143a09fd"
     },
     {
-      "path": "Starter/game/story/classic/open.yarn",
+      "path": "Starter/game/script/index.json",
+      "sha256": "93d1221359ade6eb89504d882c2ad93b5259904d90240e078eaffd39921fe4b3"
+    },
+    {
+      "path": "Starter/game/script/open.yarn",
       "sha256": "bb73d71c9f6c1eb0c98112606b75350cd514ab876eb4ff9a160f676dd01f7404"
     },
     {
-      "path": "Starter/ked-project.json",
-      "sha256": "a8be4423c2dca187284dccf9c0d8b22fb6fbf008c44641e0c887a93ee19ff910"
-    },
-    {
-      "path": "Starter/stories/classic/classic.vnproject.json",
-      "sha256": "930cce5a4914325db2c81a828c80b22e8b0c039b535d3b7ae057ea81ed2e0259"
-    },
-    {
-      "path": "Starter/stories/classic/story/sf_a.vnstory.json",
+      "path": "Starter/story/chapters/sf_a.vnstory.json",
       "sha256": "1da4e450c4ec1a757ac4a24a6c165b9af4f88ae43562fc01f42f03dbac722697"
     },
     {
-      "path": "sample-project/game/story/classic/open.progression.json",
+      "path": "Starter/story/project.vnproject.json",
+      "sha256": "b7dce4d8f4a39b7a0dc5c2502ab70fadc29c08cd36c8a3ddab22deb796991525"
+    },
+    {
+      "path": "sample-project/game/script/ch_open.progression.json",
       "sha256": "11de47a70fbf31ebf1642fc61747125a087bfa1647749e811fc1664d143a09fd"
     },
     {
-      "path": "sample-project/game/story/classic/open.yarn",
+      "path": "sample-project/game/script/index.json",
+      "sha256": "93d1221359ade6eb89504d882c2ad93b5259904d90240e078eaffd39921fe4b3"
+    },
+    {
+      "path": "sample-project/game/script/open.yarn",
       "sha256": "bb73d71c9f6c1eb0c98112606b75350cd514ab876eb4ff9a160f676dd01f7404"
     },
     {
-      "path": "sample-project/ked-project.json",
-      "sha256": "a8be4423c2dca187284dccf9c0d8b22fb6fbf008c44641e0c887a93ee19ff910"
-    },
-    {
-      "path": "sample-project/stories/classic/classic.vnproject.json",
-      "sha256": "930cce5a4914325db2c81a828c80b22e8b0c039b535d3b7ae057ea81ed2e0259"
-    },
-    {
-      "path": "sample-project/stories/classic/story/sf_a.vnstory.json",
+      "path": "sample-project/story/chapters/sf_a.vnstory.json",
       "sha256": "1da4e450c4ec1a757ac4a24a6c165b9af4f88ae43562fc01f42f03dbac722697"
+    },
+    {
+      "path": "sample-project/story/project.vnproject.json",
+      "sha256": "b7dce4d8f4a39b7a0dc5c2502ab70fadc29c08cd36c8a3ddab22deb796991525"
     }
   ]
 }

@@ -146,7 +146,7 @@ public sealed partial class ProjectSessionTests
                 await Send(display with { Edit = 1, Result = "applied" });
                 Assert.Contains("화면에만", session.CurrentReading()!.Message);
                 var ack = session.CurrentReading()!;
-                string file = Path.Combine(root, "game", "story", Tale, "story.yarn");
+                string file = Path.Combine(root, "game/script", "story.yarn");
                 string original = File.ReadAllText(file);
                 File.WriteAllText(file, original.Replace("rain_1", "gone"));
                 Assert.NotNull(session.TryDisplayText(ack, "이미 사라진 줄"));

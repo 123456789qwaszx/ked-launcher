@@ -28,8 +28,7 @@ public sealed partial class ProjectSessionTests
         FakeProject.AddStory(root, "a", game: true);
         FakeProject.AddStory(root, "b", game: true);
         session.OpenProject(root);
-        Assert.Contains("선택", session.EnterGame().Note);
-        session.SelectStory(root, "a");
+        Assert.Contains("템플릿", session.EnterGame().Note);
         Assert.Equal(GameState.Closed, session.EnterGame().State);
         Directory.Move(root, root + "-away");
         Assert.Equal(StartAction.FindProject, session.BeginStartup(manage: false).Action);
@@ -50,7 +49,7 @@ public sealed partial class ProjectSessionTests
         var work = session.Workbench()!;
         var spec = session.DescribeWorkbench(root,bench.Work);
         Assert.Equal(root,spec.Tools.Single(t => t.Role == ToolsFile.AssetsRole).Target);
-        Assert.Equal(story,spec.Tools.Single(t => t.Role == ToolsFile.StagerRole).Target);
+        Assert.Equal(Path.Combine(story, "staging"),spec.Tools.Single(t => t.Role == ToolsFile.StagerRole).Target);
         Assert.Equal(work.Current!.Manuscript,spec.Tools.Single(t => t.Role == ToolsFile.WriterRole).Target);
         Assert.Empty(bench.Starter.Started);
         session.ReportWorkbench(new(spec.Id,root,false,"Closed",false,true,false));

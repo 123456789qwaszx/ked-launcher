@@ -31,7 +31,7 @@ public sealed partial class TemplateIntegrationTests
         Assert.Equal(first, LauncherSession.SelectedLayout(b.Folder));
         foreach (var p in new[] { b, project })
         {
-            var review = live.ReviewDistribution(p.Folder, game.Manifest.Story);
+            var review = live.ReviewDistribution(p.Folder, KedProject.StoryFolderName);
             Assert.Null(review.Problem);
             var zip = live.ExportDistribution(review.Review!, temp.Root, p.Name);
             Assert.Null(zip.Problem);

@@ -41,8 +41,7 @@ public sealed partial class MainWindow
             Rebuild();
             return;
         }
-        var read = _session.OpenProject(created.Folder);
-        if (read.Project != null) _session.SelectStory(created.Folder, created.Story);
+        var read = _session.OpenProject(created);
         if (_launcher && read.Project is { } project)
         {
             _search.Text = "";
@@ -85,7 +84,7 @@ public sealed partial class MainWindow
         if (choice.Package is not { } game) return card;
 
         var open = Look.Paint(new Button { Content = "게임 열기", MinWidth = 100 }, ButtonKind.Primary);
-        bool ready = bench.Current is { HasGame: true } story && story.Name == game.Manifest.Story;
+        bool ready = bench.Current is { HasGame: true };
         bool returning = false;
         head.Track("게임 열기", open, () =>
         {
@@ -104,7 +103,7 @@ public sealed partial class MainWindow
             open.Content = returning ? "게임으로" : "게임 열기";
             open.IsEnabled = state == GameState.Running || state == GameState.Closed && ready;
             note.Text = state != GameState.Closed ? session.PositionLabel(state).Label :
-                ready ? TemplateLabel.Description(game) : $"‘{game.Manifest.Story}’ 이야기와 재생 데이터를 확인하세요.";
+                ready ? TemplateLabel.Description(game) : "재생 데이터를 확인하세요.";
         }
         var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
         timer.Tick += (_, _) => Refresh();
@@ -148,7 +147,7 @@ internal sealed partial class TemplateWindow : Window
     internal InstalledTemplate? Installed { get; private set; }
     private string? _focus;
     private string? _repair;
-    internal (string Folder, string Story)? Created { get; private set; }
+    internal string? Created { get; private set; }
 
     private static TextBlock Line(string text, IBrush brush, double size = Look.Detail, FontWeight weight = FontWeight.Normal)
     {
@@ -474,7 +473,7 @@ internal sealed partial class TemplateWindow : Window
         try { read = await Task.Run(() => _session.CreateTemplateProject(game, parent, name, fromSample, release)); }
         finally { Busy(false); }
         if (read.Project == null) { Report(read.Problem!, true); FocusOn(_name); return; }
-        Created = (read.Project.Folder, game.Manifest.Story);
+        Created = read.Project.Folder;
         Close();
     }
 }

@@ -6,7 +6,7 @@ namespace Kl.Core;
 public sealed record ContentUnit(string Target)
 {
     public bool IsPlayer => Target.StartsWith("players/", StringComparison.Ordinal);
-    internal bool IsStory => Target.StartsWith("stories/", StringComparison.Ordinal);
+    internal bool IsStory => Target == KedProject.StoryFolderName;
     internal bool IsPortrait => Target.StartsWith("assets/portraits/", StringComparison.Ordinal);
     internal bool IsFolder => IsStory || IsPortrait;
 
@@ -17,7 +17,7 @@ public sealed record ContentUnit(string Target)
     public string Kind => Target.Split('/') switch
     {
         ["players", _] => "Player 템플릿",
-        ["stories", _] => "원고",
+        ["story"] => "원고",
         ["motions", _] => "모션",
         ["assets", "portraits", _] => "인물",
         ["assets", "backgrounds", _] => "배경",
@@ -34,7 +34,7 @@ public sealed record ContentUnit(string Target)
     private static bool Supported(string target) => target.Split('/') switch
     {
         ["players", var name] => PlayerTemplate.ValidKey(name),
-        ["stories", _] or ["assets", "portraits", _] => true,
+        ["story"] or ["assets", "portraits", _] => true,
         ["motions", var file] => HasSuffix(file, KedProject.MotionAuthoringSuffix),
         ["assets", "backgrounds" or "cutin-panels" or "popups" or "emojis", var file] => HasSuffix(file, ".png"),
         ["assets", "audio", var file] => HasSuffix(file, ".wav"),
@@ -78,10 +78,10 @@ public sealed record ContentUnit(string Target)
                 throw new InvalidDataException("패키지 대상과 파일의 위치가 다릅니다.");
             switch (file[(Target.Length + 1)..].Split('/'))
             {
-                case [var name] when IsStory && HasSuffix(name, KedProject.ManuscriptSuffix):
+                case [KedProject.ManuscriptFile] when IsStory:
                     manuscripts++;
                     break;
-                case ["story", var name] when IsStory && HasSuffix(name, ".vnstory.json"):
+                case ["chapters", var name] when IsStory && HasSuffix(name, ".vnstory.json"):
                 case ["character.json"] when IsPortrait:
                     break;
                 case [_, var name] when IsPortrait && HasSuffix(name, ".png"):
@@ -108,8 +108,8 @@ public sealed record ContentUnit(string Target)
                 throw new InvalidDataException("원고의 판 경로가 잘못되었습니다.");
             string relative = path.GetString()!.Replace('\\', '/');
             CheckPath(relative);
-            if (relative.Split('/') is not ["story", var name] || !HasSuffix(name, ".vnstory.json"))
-                throw new InvalidDataException("story 폴더 바로 아래의 판만 지원합니다.");
+            if (relative.Split('/') is not ["chapters", var name] || !HasSuffix(name, ".vnstory.json"))
+                throw new InvalidDataException("chapters 폴더 바로 아래의 판만 지원합니다.");
             return relative;
         }).ToArray();
     }
@@ -135,8 +135,7 @@ public sealed record ContentUnit(string Target)
 
     internal static IEnumerable<ContentUnit> Discover(ProjectView project)
     {
-        foreach (var story in project.Stories.Where(s => s.Manuscript != null))
-            yield return new($"stories/{story.Name}");
+        if (project.Story?.Manuscript != null) yield return new(KedProject.StoryFolderName);
         foreach (string kind in KedProject.AssetKindFolderNames.Append("motions").Append("players"))
         {
             string folder = kind is "motions" or "players" ? kind : $"assets/{kind}";
@@ -163,12 +162,10 @@ public sealed record ContentUnit(string Target)
         }
         if (IsStory)
         {
-            string[] manuscripts = Directory.GetFiles(folder, "*" + KedProject.ManuscriptSuffix);
-            if (manuscripts.Length != 1)
-                throw new InvalidDataException("원고 목차는 한 개여야 합니다.");
-            RejectLink(manuscripts[0]);
-            yield return Target + "/" + Path.GetFileName(manuscripts[0]);
-            using var input = File.OpenRead(manuscripts[0]);
+            string manuscript = Resolve(folder, KedProject.ManuscriptFile);
+            if (!File.Exists(manuscript)) throw new InvalidDataException("원고 목차가 없습니다.");
+            yield return Target + "/" + KedProject.ManuscriptFile;
+            using var input = File.OpenRead(manuscript);
             foreach (string path in StoryFiles(input))
                 yield return Target + "/" + path;
             yield break;

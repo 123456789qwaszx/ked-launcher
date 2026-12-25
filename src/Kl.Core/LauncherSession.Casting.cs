@@ -178,7 +178,7 @@ public sealed partial class LauncherSession
 
     private static bool HasProgression(CastingSource source)
     {
-        string folder = ContentUnit.Resolve(source.Project, $"game/story/{source.Story}");
+        string folder = ContentUnit.Resolve(source.Project, KedProject.ScriptFolder);
         return Directory.Exists(folder) && Directory.EnumerateFiles(folder, "*.progression.json").Any();
     }
 
@@ -187,7 +187,7 @@ public sealed partial class LauncherSession
     {
         string dialogue = ContentUnit.Resolve(source.Folder, "exported/yarn");
         string staging = ContentUnit.Resolve(source.Folder, "staging");
-        string game = ContentUnit.Resolve(source.Project, $"game/story/{source.Story}");
+        string game = ContentUnit.Resolve(source.Project, KedProject.ScriptFolder);
         if (!Directory.Exists(dialogue) || !HasProgression(source))
             throw new InvalidDataException("먼저 Story Director에서 저장해 대사와 재생 데이터를 내보내세요.");
         if (File.Exists(Path.Combine(staging, "compose.json")))
@@ -202,10 +202,10 @@ public sealed partial class LauncherSession
                 throw new InvalidDataException("기존 연출에 별도 장면이나 보관본이 있습니다. 배정만 저장하세요.");
 
         // 복제한 대사와 초안만으로 합성한다. 실제 작품에는 성공한 결과만 반영한다.
-        File.WriteAllText(Path.Combine(batch.Root, KedProject.FileName), """{"format":"ked-project/1"}""");
-        string tempStory = Path.Combine(batch.Root, "stories", source.Story);
+        File.Copy(ContentUnit.Resolve(source.Project, KedProject.FileName), Path.Combine(batch.Root, KedProject.FileName));
+        string tempStory = Path.Combine(batch.Root, KedProject.StoryFolderName);
         string tempStage = Directory.CreateDirectory(Path.Combine(tempStory, "staging")).FullName;
-        string tempGame = Path.Combine(batch.Root, "game/story", source.Story);
+        string tempGame = Path.Combine(batch.Root, KedProject.ScriptFolder);
         string tempDialogue = Directory.CreateDirectory(Path.Combine(tempStory, "exported/yarn")).FullName;
         Dictionary<string, string> hashes = new();
         foreach (string name in names)
@@ -262,8 +262,8 @@ public sealed partial class LauncherSession
             return;
 
         string check = Directory.CreateDirectory(Path.Combine(root, ".refresh")).FullName;
-        File.WriteAllText(Path.Combine(check, KedProject.FileName), """{"format":"ked-project/1"}""");
-        string story = Path.Combine(check, "stories", source.Story);
+        File.Copy(ContentUnit.Resolve(source.Project, KedProject.FileName), Path.Combine(check, KedProject.FileName));
+        string story = Path.Combine(check, KedProject.StoryFolderName);
         string stage = Directory.CreateDirectory(Path.Combine(story, "staging")).FullName;
         string copy = Directory.CreateDirectory(Path.Combine(story, "exported/yarn")).FullName;
         foreach (string name in names)
@@ -279,7 +279,7 @@ public sealed partial class LauncherSession
         Dictionary<string, string> verified = new();
         foreach (string name in names)
         {
-            string? hash = CastingBatch.Fingerprint(Path.Combine(check, "game/story", source.Story, name));
+            string? hash = CastingBatch.Fingerprint(Path.Combine(check, KedProject.ScriptFolder, name));
             if (hash == null || hash != CastingBatch.Fingerprint(Path.Combine(game, name))) return;
             verified.Add("game/" + name, hash);
         }

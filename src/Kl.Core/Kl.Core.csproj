@@ -6,7 +6,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="Starter/**/*" LogicalName="Starter/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
     <EmbeddedResource Include="Examples/*/*" WithCulture="false" />
     <InternalsVisibleTo Include="Kl.Core.Tests" />
   </ItemGroup>

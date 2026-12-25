@@ -25,15 +25,15 @@ public sealed partial class ProjectSessionTests
         Assert.Empty(bench.Starter.Started);
     }
 
-    private const string Tale = "비 오는 날";
+    private const string Tale = KedProject.StoryFolderName;
     private static readonly StandTarget Figure = new("rain", "a", "02", "bridge", "sun");
 
     private static ProjectView Game(Bench bench, LauncherSession session, string required = "0.5")
     {
         string root = FakeProject.Make(bench.Work, player: required);
         FakeProject.AddStory(root, Tale, manuscript: false, game: true);
-        var folder = Path.Combine(root, "game", "story", Tale);
-        File.WriteAllText(Directory.GetFiles(folder).Single(),
+        var folder = Path.Combine(root, KedProject.ScriptFolder);
+        File.WriteAllText(Directory.GetFiles(folder, "*.progression.json").Single(),
             """{"StartEpisodeId":"one","Nodes":[{"EpisodeId":"one","DialogueEntryId":"Start","NextOptions":[]}]}""");
         File.WriteAllText(Path.Combine(folder, "story.yarn"), "title: Start\n---\n비가 오네. #line:rain_1\n===\n");
         return session.OpenProject(root).Project!;
@@ -178,7 +178,7 @@ public sealed partial class ProjectSessionTests
         await bench.InstallAsync(session, Player, "0.6.0");
         Assert.False(session.PreviewLine(root, Tale, "none").Ok);
         FakeProject.AddStory(root, "second", game: true);
-        File.WriteAllText(Path.Combine(root, "game/story/second/other.yarn"), "대사 #line:rain_1\n");
+        File.WriteAllText(Path.Combine(root, "game/script/other.yarn"), "대사 #line:rain_1\n");
         Assert.False(session.PreviewLine(root, Tale, "rain_1").Ok);
         Assert.Empty(bench.Starter.Started);
     }

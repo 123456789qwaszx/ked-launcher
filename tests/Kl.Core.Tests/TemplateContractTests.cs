@@ -14,9 +14,10 @@ public sealed class TemplateContractTests
         string dir = Path.Combine(Fixtures, id);
         byte[] bytes = File.ReadAllBytes(Path.Combine(dir, TemplateManifest.FileName));
         var m = TemplateManifest.Parse(bytes, new(0, 8, 2));
-        var pin = TemplateBinding.Read(File.ReadAllBytes(Path.Combine(dir, "selection.json")));
         var package = new InstalledTemplate(m, Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytes)));
-        package.Check(KedProject.Read(Path.Combine(dir, "content")).Project!, pin);
+        var project = KedProject.View(Path.Combine(dir, "content"), ProjectManifest.New(id, ProjectTemplate.From(package)));
+        package.Check(project, project.Manifest.Binding);
+        Assert.True(project.Story!.HasGame);
         Assert.Equal("ked-template-" + id, m.TemplateId);
         Assert.Throws<InvalidDataException>(() => TemplateManifest.Parse(bytes, new(0, 8, 1)));
         Assert.Throws<InvalidDataException>(() => TemplateManifest.Parse(JsonSerializer.SerializeToUtf8Bytes(
@@ -40,6 +41,6 @@ public sealed class TemplateContractTests
         Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<PlayerTemplate>(
             """{"format":"ked-player/1","id":"x","version":"1.0.0","projectVersion":"0.6","exeSha256":null,"launch":"unknown"}""",
             PlayerTemplate.Json));
-        Assert.Equal(1, KedProject.KnownFormat);
+        Assert.Equal(2, KedProject.KnownFormat);
     }
 }

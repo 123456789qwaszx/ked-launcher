@@ -40,7 +40,7 @@ public sealed partial class StorySync
             // 명시적 저장에서만 최신 연출을 사본에 들인다. 게임 실행·배포는 새 합성까지 계속 보류한다.
             if (!before.TryGetValue(Ledger, out var ledger) || ledger == _lastLedger || WriterVersion(before) != _writerVersion)
                 throw new InvalidDataException("외부에서 원고 또는 연출이 바뀌었습니다. 입력을 보관하고 원본을 다시 여세요.");
-            CheckLedger(_root, _story, PathOf(_root, Ledger));
+            CheckLedger(_root, KedProject.StoryFolderName, PathOf(_root, Ledger));
             foreach (string file in before.Keys.Where(k => k.StartsWith(Game + "/", StringComparison.Ordinal) && k.EndsWith(".yarn")))
                 if (!before.ContainsKey($"{Manuscript}/staging/{file[(Game.Length + 1)..]}"))
                     throw new InvalidDataException("연출 파일이 없습니다. 원본과 합성 기록을 확인하세요.");
@@ -97,8 +97,8 @@ public sealed partial class StorySync
         if (removed.Any(k => !Archive(k)) || after.Keys.Except(before.Keys).Any(k => k != Ledger && !Archive(k)))
             throw new InvalidDataException("파일 구성이 바뀌었습니다. 독립판에서 원고와 연출 보관소를 확인하세요.");
 
-        if (after.ContainsKey(Ledger)) CheckLedger(copy, _story, PathOf(copy, Ledger));
-        var inspection = new DistributionStory(copy, _story);
+        if (after.ContainsKey(Ledger)) CheckLedger(copy, KedProject.StoryFolderName, PathOf(copy, Ledger));
+        var inspection = new DistributionStory(copy, KedProject.StoryFolderName);
         inspection.Inspect(false, _root);
         if (!inspection.ContainsLine(id)) throw new InvalidDataException("합성본에 선택한 줄이 없습니다.");
         if (inspection.Warnings.Any()) throw new InvalidDataException(inspection.Warnings.First());

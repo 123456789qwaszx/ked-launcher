@@ -5,7 +5,7 @@
     {
       "id": "sf_a",
       "name": "intro",
-      "path": "story/sf_a.vnstory.json"
+      "path": "chapters/sf_a.vnstory.json"
     }
   ]
 }

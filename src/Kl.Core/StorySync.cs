@@ -5,18 +5,16 @@ namespace Kl.Core;
 public sealed partial class StorySync
 {
     private readonly string _root;
-    private readonly string _story;
-    private string Manuscript => $"stories/{_story}";
-    private string Game => $"game/story/{_story}";
+    private const string Manuscript = KedProject.StoryFolderName;
+    private const string Game = KedProject.ScriptFolder;
     private string Receipt => $"{Manuscript}/.ked-sync.json";
     private string Ledger => $"{Manuscript}/staging/.composed.json";
     private string _opened;
     public StorySync(string root, string story)
     {
         ContentUnit.CheckPath(story);
-        if (story.Contains('/')) throw new InvalidDataException("이야기를 다시 선택하세요.");
+        if (story != KedProject.StoryFolderName) throw new InvalidDataException("현재 프로젝트를 확인하세요.");
         _root = root;
-        _story = story;
         var snapshot = Snapshot(root);
 #if K05_MODULES
         _version = Digest(snapshot, sourceOnly: true);
@@ -57,7 +55,7 @@ public sealed partial class StorySync
     // 원본과 일치하는 임시 사본에서 이름만 변경한 직후에 호출한다.
     internal static void RenameCopy(string root, string story)
     {
-        string stamp = PathOf(root, $"stories/{story}/.ked-sync.json");
+        string stamp = PathOf(root, "story/.ked-sync.json");
         if (File.Exists(stamp))
             File.WriteAllBytes(stamp, JsonSerializer.SerializeToUtf8Bytes(new StorySync(root, story)._opened));
     }
@@ -65,9 +63,9 @@ public sealed partial class StorySync
     internal static void CheckCurrent(string root, string story)
     {
         ContentUnit.CheckPath(story);
-        if (story.Contains('/')) throw new InvalidDataException("이야기를 다시 선택하세요.");
-        string stamp = PathOf(root, $"stories/{story}/.ked-sync.json");
-        string ledger = PathOf(root, $"stories/{story}/staging/.composed.json");
+        if (story != KedProject.StoryFolderName) throw new InvalidDataException("현재 프로젝트를 확인하세요.");
+        string stamp = PathOf(root, "story/.ked-sync.json");
+        string ledger = PathOf(root, "story/staging/.composed.json");
         if (File.Exists(stamp))
         {
             if (JsonSerializer.Deserialize<string>(File.ReadAllBytes(stamp)) != new StorySync(root, story)._opened)
@@ -87,10 +85,10 @@ public sealed partial class StorySync
             ContentUnit.CheckPath(entry.Name);
             if (entry.Name.Contains('/') || entry.Value.ValueKind != JsonValueKind.String || !names.Add(entry.Name)
                 || !string.Equals(entry.Value.GetString(), CastingBatch.Fingerprint(
-                    ContentUnit.Resolve(root, $"game/story/{story}/{entry.Name}")), StringComparison.OrdinalIgnoreCase))
+                    ContentUnit.Resolve(root, $"game/script/{entry.Name}")), StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("게임 Yarn과 합성 기록이 다릅니다. 비교 후 다시 합성하세요.");
         }
-        if (!names.SetEquals(DistributionStory.Walk(root, $"game/story/{story}")
+        if (!names.SetEquals(DistributionStory.Walk(root, $"game/script")
             .Where(p => p.EndsWith(".yarn")).Select(p => Path.GetFileName(p))))
             throw new InvalidDataException("게임 Yarn 목록이 합성 기록과 다릅니다.");
     }

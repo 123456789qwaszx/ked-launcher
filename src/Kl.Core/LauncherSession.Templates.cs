@@ -131,8 +131,8 @@ public sealed partial class LauncherSession
             var m = selected.Manifest;
             var package = _templates.Read(m.TemplateId, m.Version, selected.Fingerprint, true);
             string source = ContentUnit.Resolve(_templates.Folder(m.TemplateId, m.Version), fromSample ? SampleFolderName : "Starter");
-            var original = KedProject.Read(source);
-            return original.Project == null ? original : CopyProject(original.Project, parent, name, package, temporary, release);
+            var original = KedProject.View(source, ProjectManifest.New(name, ProjectTemplate.From(package)));
+            return CopyProject(original, parent, name, package, temporary, release);
         }
         catch (Exception e) when (CastingError(e))
         {
@@ -160,9 +160,10 @@ public sealed partial class LauncherSession
             package.Check(current, next);
             using var batch = new CastingBatch(project.Folder);
             StageLayout(project.Folder, package, release, batch);
-            string file = Path.Combine(batch.Root, SelectionFile);
-            File.WriteAllBytes(file, System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(next, PlayerTemplate.Json));
-            batch.Add(file, ContentUnit.Resolve(project.Folder, SelectionFile), selection.Revision);
+            string file = Path.Combine(batch.Root, KedProject.FileName);
+            var updated = current.Manifest with { Template = ProjectTemplate.From(package) };
+            File.WriteAllBytes(file, updated.Bytes());
+            batch.Add(file, ContentUnit.Resolve(project.Folder, KedProject.FileName), selection.Revision);
             if (WorkspaceInUse(project.Folder)) return "게임과 편집기를 먼저 닫으세요.";
             batch.Commit();
             return null;
@@ -216,7 +217,7 @@ public sealed partial class LauncherSession
             _sample = selected;
             var target = TargetOf(project, true);
             var result = target.Status.Problem is { } problem ? Blocked(target, problem) :
-                _samplePlayer.Title(project.Folder, target.Executable!, Track(project, target, selected.Manifest.Story, null));
+                _samplePlayer.Title(project.Folder, target.Executable!, Track(project, target, KedProject.StoryFolderName, null));
             _ = CleanSample(project.Folder, _samplePlayer.Owned(project.Folder));
             return result;
         }

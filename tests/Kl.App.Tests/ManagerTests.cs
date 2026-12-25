@@ -225,7 +225,6 @@ public sealed partial class ProjectWindowTests
         var project = session.CreateTemplateProject(game, bench.Work, "작업 중인 작품").Project!;
         session.OpenProject(next.Folder);
         session.OpenProject(project.Folder);
-        session.SelectStory(project.Folder, game.Manifest.Story);
         int count = 0;
         bench.Starter.CloseRequested = () => { count++; bench.Starter.ExitsAtOnce = true; return true; };
         HeadlessUi.Run(() =>

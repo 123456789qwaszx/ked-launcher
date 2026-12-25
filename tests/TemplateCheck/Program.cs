@@ -41,7 +41,7 @@ try
         foreach (bool all in new[] { false, true })
         {
             string label = name + (all ? " 추가" : " 기본");
-            var result = session.CheckDistribution(copy.Project.Folder, game.Manifest.Story, all);
+            var result = session.CheckDistribution(copy.Project.Folder, KedProject.StoryFolderName, all);
             if (result.Review is not { } review) throw new InvalidDataException(result.Problem);
             var zip = session.ExportDistribution(review, temp, label);
             if (zip.File == null) throw new InvalidDataException(zip.Problem);

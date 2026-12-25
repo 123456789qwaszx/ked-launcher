@@ -159,7 +159,7 @@ public sealed partial class LauncherSession
     {
         unit.Validate();
         string target = ContentUnit.Resolve(project, unit.Target);
-        exists = Path.Exists(target) || unit.IsStory && Path.Exists(ContentUnit.Resolve(project, $"game/story/{unit.Name}"));
+        exists = Path.Exists(target) || unit.IsStory && Path.Exists(ContentUnit.Resolve(project, KedProject.ScriptFolder));
         return target;
     }
 

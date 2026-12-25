@@ -20,7 +20,6 @@ public sealed partial class ProjectWindowTests
         TemplateFixture.First(bench.Paths, session.InstallTemplate(TemplateFixture.Package(temp, "cycle")).Package!);
         var project = session.CreateTemplateProject(game, bench.Work, "밤의 방송실").Project!;
         session.OpenProject(project.Folder);
-        session.SelectStory(project.Folder, game.Manifest.Story);
         HeadlessUi.Run(() =>
         {
             var current = bench.Open(new(0,9,1));

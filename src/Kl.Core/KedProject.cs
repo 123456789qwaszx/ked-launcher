@@ -1,24 +1,52 @@
 using System.Text;
-using System.Text.Encodings.Web;
 using System.Text.Json;
-using System.Text.Json.Nodes;
 
 namespace Kl.Core;
 
-/// <summary>프로젝트 안의 이야기 하나 — <c>stories/&lt;이야기&gt;</c>. 이름은 폴더 이름이다.
-/// 원고와 대사, 연출, 재생 데이터의 존재만 확인한다. 각 파일의 내용은 해당 툴이 검사한다.</summary>
-public sealed record ProjectStory(string Name, string Folder, IReadOnlyList<string> Manuscripts, bool HasStaging, bool HasGame, bool HasDialogue = false)
+public sealed record ProjectTemplate(string Id, string Version, string Fingerprint, int ContentVersion, int SaveVersion)
 {
-    public string? Manuscript => Manuscripts.Count == 1 ? Manuscripts[0] : null;
-    public bool CanStage => HasStaging || HasDialogue;
+    internal static ProjectTemplate From(InstalledTemplate package) =>
+        new(package.Manifest.TemplateId, package.Manifest.Version, package.Fingerprint,
+            package.Manifest.ContentVersion, package.Manifest.SaveVersion);
 }
 
-/// <summary>프로젝트 폴더를 읽은 모습(docs/SPEC.md §8.4) — 화면은 이것을 그린다.</summary>
-/// <param name="Name">프로젝트 파일의 <c>name</c> — 없으면 폴더 이름.</param>
-/// <param name="Player">프로젝트가 맞춘 플레이어의 판(<c>player</c> 칸 — "0.1") — 적지 않았으면 <c>null</c>.</param>
-/// <param name="Stories">이야기 — 이름 순.</param>
-/// <param name="MotionFiles">어휘 몸짓 · 이모지의 저작본(<c>motions/*.motion-authoring.json</c>) — 이름 순.</param>
-public sealed record ProjectView(string Folder, string Name, string? Player, IReadOnlyList<ProjectStory> Stories, IReadOnlyList<string> MotionFiles);
+public sealed record ProjectManifest(string Format, string ProjectId, string Name, ProjectTemplate Template)
+{
+    internal static ProjectManifest New(string name, ProjectTemplate template) =>
+        new("ked-project/2", Guid.NewGuid().ToString("N"), name, template);
+
+    internal void Validate()
+    {
+        if (Format != "ked-project/2" || !Guid.TryParseExact(ProjectId, "N", out var id) ||
+            id == Guid.Empty || id.ToString("N") != ProjectId || string.IsNullOrWhiteSpace(Name) ||
+            !TemplateBinding.ValidId(Template.Id) || !ToolVersion.TryParse(Template.Version, out _) ||
+            !TemplateBinding.Digest(Template.Fingerprint) || Template.ContentVersion < 1 || Template.SaveVersion < 1)
+            throw new InvalidDataException("ked-project/2 작품 ID, 이름과 템플릿 정보를 확인하세요.");
+    }
+
+    internal byte[] Bytes()
+    {
+        Validate();
+        return JsonSerializer.SerializeToUtf8Bytes(this, PlayerTemplate.Json);
+    }
+
+    internal TemplateBinding Binding => new(TemplateBinding.Protocol, ProjectId, ProjectId, Template.Id,
+        Template.Version, Template.Fingerprint, Template.ContentVersion, Template.SaveVersion, KedProject.StoryFolderName);
+}
+
+public sealed record ProjectStory(string Folder, string? Manuscript, bool HasStaging, bool HasGame, bool HasDialogue)
+{
+    public bool CanStage => HasStaging || HasDialogue;
+    public string Name => KedProject.StoryFolderName;
+}
+
+public sealed record ProjectView(string Folder, ProjectManifest Manifest, ProjectStory? Story, IReadOnlyList<string> MotionFiles)
+{
+    public string Name => Manifest.Name;
+    public string ProjectId => Manifest.ProjectId;
+    public ProjectTemplate Template => Manifest.Template;
+    public string? Player => null;
+}
 
 /// <summary>읽은 결과 — 읽었으면 <paramref name="Project"/>, 못 읽었으면 <paramref name="Problem"/>에 까닭.</summary>
 public sealed record ProjectRead(ProjectView? Project, string? Problem)
@@ -27,11 +55,6 @@ public sealed record ProjectRead(ProjectView? Project, string? Problem)
     public string? Kept { get; init; }
 }
 
-/// <summary>
-/// <b>프로젝트 폴더</b>(런타임 docs/PLAN_player.md §4) — 뿌리에 <c>ked-project.json</c>이 있는 폴더. 이야기는 <c>stories/&lt;이야기&gt;/</c>에,
-/// 플레이어가 읽는 것은 <c>game/</c>에 있다. 이야기의 목록은 어디에도 적지 않는다 — <c>stories/</c> 아래의 폴더가 곧 목록이다.
-/// 이 클래스는 틀과 견본을 만든다. 창고에서 꺼내는 일은 LauncherSession이 맡는다.
-/// </summary>
 public static class KedProject
 {
     public const string FileName = "ked-project.json";
@@ -39,13 +62,11 @@ public static class KedProject
     public const string FormatPrefix = "ked-project/";
 
     /// <summary>이 런처가 아는 프로젝트 파일의 판.</summary>
-    public const int KnownFormat = 1;
-
-    public const string StoriesFolderName = "stories";
-
+    public const int KnownFormat = 2;
+    public const string StoryFolderName = "story";
+    public const string ManuscriptFile = "project.vnproject.json";
     public const string GameFolderName = "game";
-
-    public const string GameStoryFolderName = "story";
+    public const string ScriptFolder = "game/script";
 
     public const string MotionsFolderName = "motions";
 
@@ -93,125 +114,56 @@ public static class KedProject
     /// <summary>프로젝트 폴더(뿌리)를 읽는다. 던지지 않는다 — 못 읽으면 까닭을 돌려준다.</summary>
     public static ProjectRead Read(string project)
     {
-        string file = Path.Combine(project, FileName);
-        string name = Path.GetFileName(Path.TrimEndingDirectorySeparator(project));
-        string? player = null;
-
         try
         {
-            if (!File.Exists(file))
-            {
-                return new ProjectRead(null, $"프로젝트가 아니다 — {FileName}이 없다: {project}");
-            }
-
-            if (JsonNode.Parse(File.ReadAllText(file)) is not JsonObject root)
-            {
-                return new ProjectRead(null, $"{FileName}이 JSON 객체가 아니다");
-            }
-
-            if (root["format"]?.GetValueKind() != JsonValueKind.String
-                || root["format"]!.GetValue<string>() is not { } format
-                || !format.StartsWith(FormatPrefix, StringComparison.Ordinal)
-                || !int.TryParse(format.AsSpan(FormatPrefix.Length), out int number))
-            {
-                return new ProjectRead(null, $"{FileName}의 format이 {FormatPrefix}{KnownFormat}이 아니다");
-            }
-
-            if (number > KnownFormat)
-            {
-                return new ProjectRead(null, $"이 프로젝트를 읽으려면 런처를 새 판으로 바꾼다({format})");
-            }
-
-            if (root["name"]?.GetValueKind() == JsonValueKind.String && root["name"]!.GetValue<string>() is { Length: > 0 } written)
-            {
-                name = written;
-            }
-
-            if (root["player"]?.GetValueKind() == JsonValueKind.String && root["player"]!.GetValue<string>() is { Length: > 0 } wanted)
-            {
-                player = wanted;
-            }
-
-            return new ProjectRead(new ProjectView(project, name, player, ReadStories(project), ReadMotionFiles(project)), null);
+            string file = ContentUnit.Resolve(project, FileName);
+            if (!File.Exists(file)) return new(null, $"프로젝트에 {FileName} 파일이 없습니다.");
+            if (new FileInfo(file).Length > 65536) return new(null, "프로젝트 명세가 너무 큽니다.");
+            var manifest = Parse(File.ReadAllBytes(file));
+            return new(View(project, manifest), null);
         }
-        catch (JsonException exception)
+        catch (Exception e) when (e is JsonException or InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException)
         {
-            return new ProjectRead(null, $"{FileName}이 JSON이 아니다 — {exception.Message}");
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            return new ProjectRead(null, $"프로젝트 폴더를 읽지 못했다 — {exception.Message}");
+            return new(null, $"제작 프로젝트를 열 수 없습니다 · {e.Message}");
         }
     }
 
-    public static string? StoryProblem(ProjectView project, string name, bool existingFolder = false)
+    internal static ProjectManifest Parse(byte[] bytes)
     {
-        if (name.Length == 0 || !name.All(c => char.IsAsciiLetterOrDigit(c) || c == '_') ||
-            name.ToUpperInvariant() is "CON" or "PRN" or "AUX" or "NUL" or
-                ['C', 'O', 'M', >= '1' and <= '9'] or ['L', 'P', 'T', >= '1' and <= '9'])
-        {
-            return "영문, 숫자, 밑줄(_)로 사용 가능한 이야기 이름을 입력하세요.";
-        }
-        if (existingFolder)
-        {
-            if (project.Stories.FirstOrDefault(story => story.Name == name) is not { } story ||
-                Path.Exists(Path.Combine(project.Folder, GameFolderName, GameStoryFolderName, name)))
-            {
-                return "이야기가 사라졌거나 이미 재생 데이터가 있습니다. 다른 이름으로 새 이야기를 만드세요.";
-            }
-            try
-            {
-                return Directory.EnumerateFileSystemEntries(story.Folder).Any()
-                    ? "기존 파일을 보호하기 위해 비어 있는 이야기 폴더에만 원고를 만듭니다. 다른 이름으로 새 이야기를 만드세요." : null;
-            }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-            {
-                return error.Message;
-            }
-        }
-        return project.Stories.Any(story => string.Equals(story.Name, name, StringComparison.OrdinalIgnoreCase))
-            || Path.Exists(Path.Combine(project.Folder, StoriesFolderName, name))
-            || Path.Exists(Path.Combine(project.Folder, GameFolderName, GameStoryFolderName, name))
-            ? "이미 사용 중인 이름입니다. 다른 이름을 입력하세요." : null;
+        var data = JsonSerializer.Deserialize<ProjectManifest>(bytes, PlayerTemplate.Json)
+            ?? throw new InvalidDataException("프로젝트 명세가 비어 있습니다.");
+        data.Validate();
+        return data;
     }
 
-    private static List<ProjectStory> ReadStories(string project)
+    internal static ProjectView View(string root, ProjectManifest manifest)
     {
-        string stories = Path.Combine(project, StoriesFolderName);
-        List<ProjectStory> found = [];
-
-        if (!Directory.Exists(stories))
+        string folder = ContentUnit.Resolve(root, StoryFolderName);
+        string manuscript = ContentUnit.Resolve(root, "story/" + ManuscriptFile);
+        bool HasFiles(string relative, string pattern)
         {
-            return found;
+            string path = ContentUnit.Resolve(root, relative);
+            return Directory.Exists(path) && Directory.EnumerateFiles(path, pattern).Any();
         }
+        bool game = File.Exists(ContentUnit.Resolve(root, ScriptFolder + "/index.json")) &&
+            HasFiles(ScriptFolder, "*" + ProgressionSuffix) && HasFiles(ScriptFolder, "*.yarn");
+        ProjectStory? story = !Directory.Exists(folder) && !Directory.Exists(Path.Combine(root, ScriptFolder))
+            ? null : new(folder, File.Exists(manuscript) ? manuscript : null,
+                HasFiles("story/staging", "*.yarn"), game, HasFiles("story/exported/yarn", "*.yarn"));
+        return new(root, manifest, story, ReadMotionFiles(root));
+    }
 
-        foreach (string folder in Directory.GetDirectories(stories).Order(StringComparer.OrdinalIgnoreCase))
+    public static string? ManuscriptProblem(ProjectView project)
+    {
+        try
         {
-            string name = Path.GetFileName(folder);
-
-            if (name.StartsWith('.'))
-            {
-                continue;
-            }
-
-            string[] manuscripts = Directory.GetFiles(folder, "*" + ManuscriptSuffix)
-                .Where(path => path.EndsWith(ManuscriptSuffix, StringComparison.OrdinalIgnoreCase))
-                .Order(StringComparer.OrdinalIgnoreCase)
-                .ToArray();
-
-            string dialogue = Path.Combine(folder, "exported", "yarn");
-            string game = Path.Combine(project, GameFolderName, GameStoryFolderName, name);
-
-            found.Add(new ProjectStory(
-                name,
-                folder,
-                manuscripts,
-                Directory.Exists(Path.Combine(folder, StagingFolderName)),
-                Directory.Exists(game) && Directory.EnumerateFiles(game, "*" + ProgressionSuffix).Any(),
-                Directory.Exists(dialogue) && Directory.EnumerateFiles(dialogue, "*.yarn").Any()));
+            string folder = ContentUnit.Resolve(project.Folder, StoryFolderName);
+            string game = ContentUnit.Resolve(project.Folder, ScriptFolder);
+            return File.Exists(folder) || Directory.Exists(folder) && Directory.EnumerateFileSystemEntries(folder).Any()
+                || Path.Exists(game) || Directory.Exists(Path.Combine(project.Folder, "stories"))
+                ? "기존 원고 또는 재생 자료가 있습니다. 원고를 복구한 뒤 다시 여세요." : null;
         }
-
-        return found;
+        catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException) { return e.Message; }
     }
 
     private static List<string> ReadMotionFiles(string project)
@@ -225,13 +177,7 @@ public static class KedProject
             : [];
     }
 
-    /// <summary>
-    /// 빈 프로젝트의 틀을 세운다(docs/SPEC.md §8.5) — <c>ked-project.json</c> · <c>.gitignore</c> · <c>.gitattributes</c> · <c>stories/</c> · <c>game/</c> ·
-    /// <c>assets/</c>와 그 아래의 종류 폴더 여섯(비어 있다).
-    /// 이미 프로젝트이거나 그 이름의 것이 있으면 손대지 않고 까닭을 돌려준다. 이름은 폴더 이름이다.
-    /// </summary>
-    /// <param name="player">맞출 플레이어의 판("0.1") — 모르면 <c>null</c>(칸을 적지 않는다).</param>
-    public static string? Create(string folder, string? player)
+    public static string? Create(string folder, ProjectTemplate template)
     {
         try
         {
@@ -244,7 +190,7 @@ public static class KedProject
                     : $"프로젝트 안에는 프로젝트를 만들지 않는다 — 바깥 폴더가 프로젝트다: {outer}";
             }
 
-            foreach (string taken in new[] { StoriesFolderName, GameFolderName, AssetsFolderName, ".gitignore", ".gitattributes" })
+            foreach (string taken in new[] { StoryFolderName, "stories", GameFolderName, AssetsFolderName, ".gitignore", ".gitattributes" })
             {
                 if (Directory.Exists(Path.Combine(project, taken)) || File.Exists(Path.Combine(project, taken)))
                 {
@@ -252,33 +198,15 @@ public static class KedProject
                 }
             }
 
-            Directory.CreateDirectory(Path.Combine(project, StoriesFolderName));
-            Directory.CreateDirectory(Path.Combine(project, GameFolderName));
-
-            foreach (string kind in AssetKindFolderNames)
-            {
-                Directory.CreateDirectory(Path.Combine(project, AssetsFolderName, kind));
-            }
-
-            JsonObject root = new()
-            {
-                ["format"] = FormatPrefix + KnownFormat,
-                ["name"] = Path.GetFileName(Path.TrimEndingDirectorySeparator(project)),
-            };
-
-            if (player is not null)
-            {
-                root["player"] = player;
-            }
-
-            JsonSerializerOptions options = new() { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
-
-            File.WriteAllText(Path.Combine(project, FileName), root.ToJsonString(options).ReplaceLineEndings("\n") + "\n", Utf8);
+            var manifest = ProjectManifest.New(Path.GetFileName(Path.TrimEndingDirectorySeparator(project)), template);
+            byte[] bytes = manifest.Bytes();
+            Directory.CreateDirectory(project);
+            using (var file = new FileStream(Path.Combine(project, FileName), FileMode.CreateNew)) file.Write(bytes);
             File.WriteAllText(Path.Combine(project, ".gitignore"), GitIgnore, Utf8);
             File.WriteAllText(Path.Combine(project, ".gitattributes"), GitAttributes, Utf8);
             return null;
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or InvalidDataException or JsonException)
         {
             return exception.Message;
         }
@@ -306,33 +234,33 @@ public static class KedProject
             {
                 return $"프로젝트 안에는 받지 않는다 — {outer}";
             }
-
-            // 빈 폴더도 옮긴다 — 폴더가 있다는 것이 뜻인 자리가 있다(연출 층 staging · 빈 stories).
-            Directory.CreateDirectory(destination);
-
-            foreach (string folder in Directory.GetDirectories(source, "*", SearchOption.AllDirectories))
+            if (Read(source).Project is not { } original) return "견본 명세를 확인하세요.";
+            var full = Path.GetFullPath(destination);
+            if (full.StartsWith(Path.TrimEndingDirectorySeparator(Path.GetFullPath(source)) + Path.DirectorySeparatorChar,
+                StringComparison.OrdinalIgnoreCase)) return "견본 밖에 저장하세요.";
+            void CopyFolder(string from, string to)
             {
-                Directory.CreateDirectory(Path.Combine(destination, Path.GetRelativePath(source, folder)));
-            }
-
-            foreach (string file in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
-            {
-                string relative = Path.GetRelativePath(source, file);
-
-                if (relative.EndsWith(TempSuffix, StringComparison.OrdinalIgnoreCase)
-                    || PerMachineFiles.Contains(relative, StringComparer.OrdinalIgnoreCase))
+                ContentUnit.RejectLink(from);
+                Directory.CreateDirectory(to);
+                foreach (var entry in Directory.EnumerateFileSystemEntries(from))
                 {
-                    continue;
+                    string name = Path.GetFileName(entry);
+                    if (name.Equals(".ked", StringComparison.OrdinalIgnoreCase) ||
+                        name.EndsWith(TempSuffix, StringComparison.OrdinalIgnoreCase) ||
+                        PerMachineFiles.Contains(name, StringComparer.OrdinalIgnoreCase)) continue;
+                    ContentUnit.RejectLink(entry);
+                    string target = Path.Combine(to, name);
+                    if (Directory.Exists(entry)) CopyFolder(entry, target);
+                    else File.Copy(entry, target);
                 }
-
-                string target = Path.Combine(destination, relative);
-                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-                File.Copy(file, target);
             }
-
+            CopyFolder(source, destination);
+            StorySync.CheckCurrent(destination, StoryFolderName);
+            File.WriteAllBytes(Path.Combine(destination, FileName), ProjectManifest.New(original.Name, original.Template).Bytes());
+            StorySync.RenameCopy(destination, StoryFolderName);
             return null;
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or InvalidDataException or JsonException)
         {
             return exception.Message;
         }
@@ -342,6 +270,7 @@ public static class KedProject
     private const string GitIgnore =
         "# 플레이어와 툴이 주고받는 파일 — Git에 올리지 않는다.\n" +
         "# 기록(켤 때마다 새로 쓴다)\n" +
+        ".ked/\n" +
         "player.log\n" +
         "# 툴이 플레이어에게 보내는 요청\n" +
         "player-request.json\n" +

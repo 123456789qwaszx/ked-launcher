@@ -1,7 +1,5 @@
 using System.Security.Cryptography;
-using System.Text.Encodings.Web;
 using System.Text.Json;
-using System.Text.Json.Nodes;
 
 namespace Kl.Core;
 
@@ -42,7 +40,8 @@ public sealed partial class LauncherSession
             RequireStableProject(source.Folder);
             (parent, string destination) = ProjectDestination(parent, name, sample);
 
-            if (KedProject.Read(source.Folder).Project == null) throw new InvalidDataException("원본을 다시 여세요.");
+            if (package == null && KedProject.Read(source.Folder).Project?.Manifest != source.Manifest)
+                throw new InvalidDataException("원본을 다시 여세요.");
             var before = CopyInventory(source.Folder);
             stage = Directory.CreateDirectory(Path.Combine(parent, $".ked-copy-{Guid.NewGuid():N}")).FullName;
             foreach (var (relative, hash) in before)
@@ -54,54 +53,31 @@ public sealed partial class LauncherSession
             if (!before.SequenceEqual(CopyInventory(stage)) || !before.SequenceEqual(CopyInventory(source.Folder)))
                 throw new IOException("복사 중 원본이 바뀌었습니다. 변경 내용을 확인하고 다시 저장하세요.");
 
+            if (package == null && KedProject.Read(stage).Project?.Manifest != source.Manifest)
+                throw new InvalidDataException("복사 중 작품 명세가 바뀌었습니다.");
+            if (package == null) StorySync.CheckCurrent(stage, KedProject.StoryFolderName);
+            var manifest = ProjectManifest.New(name, source.Template);
+            File.WriteAllBytes(Path.Combine(stage, KedProject.FileName), manifest.Bytes());
             var copy = KedProject.Read(stage).Project ?? throw new InvalidDataException("사본의 프로젝트 파일을 읽을 수 없습니다.");
-            string selectionPath = Path.Combine(stage, SelectionFile);
-            bool required = CheckTemplateMarker(stage);
-            TemplateBinding? binding = package?.Bind();
-            if (File.Exists(selectionPath))
+            if (copy.Story is { } story)
             {
-                if (new FileInfo(selectionPath).Length > PlayerTemplate.Limit)
-                    throw new InvalidDataException("선택 파일이 너무 큽니다.");
-                byte[] bytes = File.ReadAllBytes(selectionPath);
-                if (IsBound(bytes)) binding = TemplateBinding.Read(bytes).NewCopy();
+                CheckCopyPaths(stage, story.Folder);
+                if (package != null) StorySync.CheckCurrent(stage, story.Name);
+                StorySync.RenameCopy(stage, story.Name);
             }
-            if (binding != null)
+            if (package != null)
             {
-                var installed = _templates.Read(binding.TemplateId, binding.Version, binding.Fingerprint, true);
-                installed.Check(copy, binding);
+                package.Check(copy, manifest.Binding);
                 if (release != null)
                 {
                     using var batch = new CastingBatch(stage);
-                    StageLayout(stage, installed, release, batch);
+                    StageLayout(stage, package, release, batch);
                     batch.Commit();
                 }
-                if (installed.Dialogue is { } spec) DialogueData.Read(stage, spec);
-                File.WriteAllBytes(selectionPath, JsonSerializer.SerializeToUtf8Bytes(binding, PlayerTemplate.Json));
-                File.WriteAllText(Path.Combine(stage, RequiredSelection), TemplateBinding.Protocol);
+                if (package.Dialogue is { } spec) DialogueData.Read(stage, spec);
+                _templates.Read(copy.Template.Id, copy.Template.Version, copy.Template.Fingerprint, true);
             }
-            else if (required)
-                throw new InvalidDataException("작품의 템플릿 선택 파일을 복구하세요.");
-            else if (File.Exists(selectionPath))
-            {
-                // 외부 실행 경로는 프로그램의 로컬 연결에만 둔다. 선택 파일은 정해진 명세만 받는다.
-                using var input = File.OpenRead(Path.Combine(stage, SelectionFile));
-                if (input.Length > PlayerTemplate.Limit ||
-                    JsonSerializer.Deserialize<Selection>(input, PlayerTemplate.Json) is not { Format: "ked-player-selection/1" } selection)
-                    throw new InvalidDataException("작품의 Player 선택 파일을 확인하세요.");
-                selection.Template?.Validate();
-            }
-            foreach (var story in copy.Stories)
-            {
-                CheckCopyPaths(stage, story.Folder);
-                StorySync.CheckCurrent(stage, story.Name);
-            }
-            string manifest = Path.Combine(stage, KedProject.FileName);
-            var data = JsonNode.Parse(File.ReadAllText(manifest))!.AsObject();
-            data["name"] = name;
-            File.WriteAllText(manifest, data.ToJsonString(new JsonSerializerOptions
-                { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping }).ReplaceLineEndings("\n") + "\n");
-            foreach (var story in copy.Stories) StorySync.RenameCopy(stage, story.Name);
-            if (KedProject.Read(stage).Project?.Name != name) throw new InvalidDataException("새 작품 이름을 확인할 수 없습니다.");
+            if (KedProject.Read(stage).Project?.Manifest != manifest) throw new InvalidDataException("사본의 명세가 변경되었습니다.");
             RequireStableProject(source.Folder);
             Directory.Move(stage, destination);
             stage = null;
@@ -124,35 +100,15 @@ public sealed partial class LauncherSession
     // 독립 도구로 사본을 열어도 원본이나 외부 폴더에 쓰지 않도록 내보내기와 합성 경로를 확인한다.
     private static void CheckCopyPaths(string root, string story)
     {
-        void Check(string folder, string? path)
-        {
-            if (string.IsNullOrWhiteSpace(path)) return;
-            string normalized = path.Replace('\\', '/');
-            if (normalized.Contains(':') || normalized.StartsWith('/') ||
-                !Path.GetFullPath(normalized, folder).StartsWith(root + Path.DirectorySeparatorChar, StringComparison.Ordinal))
-                throw new InvalidDataException("작품 밖으로 연결된 내보내기 또는 합성 경로를 독립 도구에서 확인하세요.");
-        }
-
-        string staging = Path.Combine(story, "staging");
-        string settings = Path.Combine(staging, "compose.json");
-        if (File.Exists(settings))
-        {
-            using var data = JsonDocument.Parse(File.ReadAllBytes(settings));
-            foreach (var item in data.RootElement.EnumerateObject())
-                switch (item.Name.ToLowerInvariant())
-                {
-                    case "dialogue" or "out": Check(staging, item.Value.GetString()); break;
-                    case "motions" when item.Value.ValueKind == JsonValueKind.Array:
-                        foreach (var motion in item.Value.EnumerateArray()) Check(staging, motion.GetString());
-                        break;
-                }
-        }
+        if (File.Exists(Path.Combine(story, "staging", "compose.json")))
+            throw new InvalidDataException("작품 밖으로 연결될 수 있는 합성 설정을 제거하세요.");
         string history = Path.Combine(story, "exported", ".delivered.json");
         if (!File.Exists(history)) return;
         using var record = JsonDocument.Parse(File.ReadAllBytes(history));
         if (record.RootElement.TryGetProperty("files", out var entries))
             foreach (var entry in entries.EnumerateArray())
-                if (entry.TryGetProperty("folder", out var path)) Check(story, path.GetString());
+                if (entry.GetProperty("folder").GetString() != "../../game/script")
+                    throw new InvalidDataException("작품 밖으로 연결될 수 있는 원고 출력 경로를 확인하세요.");
     }
 
     private static SortedDictionary<string, string?> CopyInventory(string root)
@@ -167,10 +123,10 @@ public sealed partial class LauncherSession
             foreach (var path in Directory.EnumerateFileSystemEntries(folder))
             {
                 string name = Path.GetFileName(path);
-                if (folder == root && name is not (LayoutPin or KedProject.FileName or SelectionFile or RequiredSelection or "ked-sources.json" or
-                    "stories" or "game" or "assets" or "motions" or "players" or "art-src" or ".gitignore" or
+                if (folder == root && name is not (LayoutPin or KedProject.FileName or "ked-sources.json" or
+                    "story" or "game" or "assets" or "motions" or "art-src" or ".gitignore" or
                     ".gitattributes" or "README.md" or "LICENSE" or "LICENSE.txt")) continue;
-                if (name.StartsWith(".ked-", StringComparison.OrdinalIgnoreCase) && name != ".ked-sync.json" ||
+                if (name == ".ked" || name.StartsWith(".ked-", StringComparison.OrdinalIgnoreCase) && name != ".ked-sync.json" ||
                     name.ToLowerInvariant() is ".git" or ".vs" or "player-request.json" or "player-trace.json"
                         or "player.lock" or "player.log" or "runtime.target.json" ||
                     Path.GetExtension(name).ToLowerInvariant() is ".tmp" or ".log" or ".lock" or ".bak" or ".part")

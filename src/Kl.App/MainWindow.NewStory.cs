@@ -8,31 +8,18 @@ namespace Kl.App;
 
 public sealed partial class MainWindow
 {
-    private (string Folder, string Name)? _creating;
+    private string? _creating;
 
-    // 편집기 프로세스가 뜬 시점에는 원고가 아직 없다. 돌아왔을 때 실제 저장된 원고만 선택한다.
     internal void SelectCreatedStory()
     {
-        if (_creating is not { } pending || _session?.Project()?.Project is not { } project)
-        {
-            return;
-        }
-        if (project.Folder != pending.Folder)
-        {
-            _creating = null;
-            return;
-        }
-
-        // 설치 대화상자가 닫히거나 편집기가 켜지는 동안에도 창이 활성화될 수 있다.
-        // 다른 이야기를 직접 고르기 전까지 다음 활성화에서 다시 확인한다.
-        if (project.Stories.Any(s => s.Name == pending.Name && s.Manuscripts.Count == 1) &&
-            CanChangeProject() && _session.SelectStory(project.Folder, pending.Name))
-        {
-            _creating = null;
-            Rebuild();
-            SetStatus($"작업 중 · {pending.Name}");
-        }
+        if (_creating == null || _session?.Project()?.Project is not { } project) return;
+        if (project.ProjectId != _creating) { _creating = null; return; }
+        if (project.Story?.Manuscript == null) return;
+        _creating = null;
+        Rebuild();
+        SetStatus("원고가 생성되었습니다.");
     }
+
 
     private bool _preparingEditor;
     private async void InstallAndOpen(WorkbenchView bench, WorkbenchTool tool, string? file)
@@ -47,13 +34,13 @@ public sealed partial class MainWindow
             if (!await EditorInstall.Ensure(this, _session!, bench, tool, SetStatus, Current)) return;
             Rebuild();
             if (_session!.Workbench()?.Tools.FirstOrDefault(t => t.Role == tool.Role) is not { Installed: true } installed) return;
-            if (file == null && bench.Choices(tool.Role).Count > 1) _toolRow.Click(tool.Label);
-            else OpenTool(bench, installed, null, file);
+            if (_session.Workbench()?.Project.Manifest == bench.Project.Manifest)
+                OpenTool(bench, installed, null, file);
         }
         finally { _preparingEditor = false; }
     }
 
-    private async void PrepareStory(WorkbenchView bench, WorkbenchTool tool, string? existing = null)
+    private async void PrepareStory(WorkbenchView bench, WorkbenchTool tool)
     {
         LauncherSession session = _session!;
         bool install = !tool.Installed || !session.SupportsStoryCreation(tool.Tool);
@@ -76,14 +63,13 @@ public sealed partial class MainWindow
             {
                 _focusTool = tool.Tool;
                 Go(Screen.Tools);
-                SetStatus("새 이야기 만들기를 지원하는 Story Director가 필요합니다. 새로 고침 후 버전을 확인하세요.");
+                SetStatus("원고 만들기를 지원하는 Story Director가 필요합니다. 새로 고침 후 버전을 확인하세요.");
                 return;
             }
             change = new(tool.Tool, card.Title, card.Picked, version);
         }
 
-        string title = existing is not null ? "원고 만들기"
-            : bench.Project.Stories.Count == 0 ? "첫 이야기 만들기" : "새 이야기";
+        string title = "원고 만들기";
         StackPanel body = new() { Margin = new Thickness(24), Spacing = 12 };
         Window dialog = new()
         {
@@ -92,10 +78,7 @@ public sealed partial class MainWindow
         };
         CardView view = new("prepare");
         body.Children.Add(view.AddLine(bench.Project.Name, 13, Look.Dim));
-        body.Children.Add(view.AddLine("이야기 이름", 18, Look.Text, FontWeight.SemiBold));
-        TextBox input = new() { Text = existing ?? (bench.Project.Stories.Count == 0 ? "MainStory" : ""), IsReadOnly = existing is not null };
-        body.Children.Add(input);
-        body.Children.Add(view.AddLine("영문, 숫자, 밑줄(_)을 사용할 수 있습니다.\n첫 챕터와 대사 카드가 함께 열립니다.", 13, Look.Soft));
+        body.Children.Add(view.AddLine("Story Director에서 첫 챕터와 대사를 작성합니다.", 14, Look.Text));
         if (change is not null)
         {
             string action = tool.Installed ? "업데이트" : "설치";
@@ -117,18 +100,10 @@ public sealed partial class MainWindow
         ok.IsDefault = true;
         buttons.Children.Add(ok);
         body.Children.Add(buttons);
-        void Validate()
+        if (KedProject.ManuscriptProblem(bench.Project) is { } problem)
         {
-            string? problem = KedProject.StoryProblem(bench.Project, input.Text ?? "", existing is not null);
             error.Text = problem;
-            error.IsVisible = problem is not null;
-            ok.IsEnabled = problem is null;
-        }
-        input.TextChanged += (_, _) => Validate();
-        Validate();
-        if (existing is null)
-        {
-            dialog.Opened += (_, _) => { input.Focus(); input.SelectAll(); };
+            ok.IsEnabled = false;
         }
         if (!await dialog.ShowDialog<bool>(this))
         {
@@ -147,9 +122,8 @@ public sealed partial class MainWindow
         }
         if (!IsVisible || _screen != Screen.Workbench || session.Workbench() is not { } now ||
             now.Project.Folder != bench.Project.Folder || now.Current?.Name != bench.Current?.Name) return;
-        string name = input.Text!;
-        RunResult result = session.CreateStory(bench.Project.Folder, name, existing is not null);
-        if (result.Ok) _creating = (bench.Project.Folder, name);
-        SetStatus(result.Ok ? $"{name} · Story Director에 원고 생성을 요청했습니다." : result.Reason!);
+        RunResult result = session.CreateManuscript(bench.Project);
+        if (result.Ok) _creating = bench.Project.ProjectId;
+        SetStatus(result.Ok ? "Story Director에 원고 생성을 요청했습니다." : result.Reason!);
     }
 }

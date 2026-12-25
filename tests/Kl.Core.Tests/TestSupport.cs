@@ -139,33 +139,35 @@ internal static class FakeProject
         string project = Path.Combine(parent, folderName);
         Directory.CreateDirectory(project);
 
-        string nameLine = name is null ? string.Empty : $$""", "name": "{{name}}" """;
-        string playerLine = player is null ? string.Empty : $$""", "player": "{{player}}" """;
-        File.WriteAllText(Path.Combine(project, KedProject.FileName), $$"""{ "format": "ked-project/1"{{nameLine}}{{playerLine}} }""");
+        var template = new ProjectTemplate("ked-template-classic", "1.0.0", new string('a', 64), 1, 1);
+        var manifest = new ProjectManifest("ked-project/2", Guid.NewGuid().ToString("N"), name ?? folderName, template);
+        File.WriteAllBytes(Path.Combine(project, KedProject.FileName), System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(manifest, System.Text.Json.JsonSerializerOptions.Web));
         return project;
     }
 
     /// <summary>이야기 하나를 더한다 — 원고 · 연출 층 · 게임 쪽의 진행 JSON을 고른 대로. 이야기 폴더를 돌려준다.</summary>
     public static string AddStory(string project, string story, bool manuscript = true, bool staging = false, bool game = false)
     {
-        string folder = Path.Combine(project, KedProject.StoriesFolderName, story);
+        string folder = Path.Combine(project, KedProject.StoryFolderName);
         Directory.CreateDirectory(folder);
 
         if (manuscript)
         {
-            File.WriteAllText(Path.Combine(folder, story + KedProject.ManuscriptSuffix), "{}");
+            File.WriteAllText(Path.Combine(folder, KedProject.ManuscriptFile), "{}");
         }
 
         if (staging)
         {
-            Directory.CreateDirectory(Path.Combine(folder, KedProject.StagingFolderName));
+            File.WriteAllText(Path.Combine(Directory.CreateDirectory(Path.Combine(folder, KedProject.StagingFolderName)).FullName, "scene.yarn"), "title: Start");
         }
 
         if (game)
         {
-            string gameFolder = Path.Combine(project, KedProject.GameFolderName, KedProject.GameStoryFolderName, story);
+            string gameFolder = Path.Combine(project, KedProject.ScriptFolder);
             Directory.CreateDirectory(gameFolder);
-            File.WriteAllText(Path.Combine(gameFolder, story + "_01.progression.json"), "{}");
+            File.WriteAllText(Path.Combine(gameFolder, "index.json"), $$"""{"format":"ked-script/1","startChapterId":"{{story}}","chapters":["{{story}}.progression.json"]}""");
+            File.WriteAllText(Path.Combine(gameFolder, story + ".progression.json"), $$"""{"ChapterId":"{{story}}"}""");
+            File.WriteAllText(Path.Combine(gameFolder, story + ".yarn"), "title: Start");
         }
 
         return folder;

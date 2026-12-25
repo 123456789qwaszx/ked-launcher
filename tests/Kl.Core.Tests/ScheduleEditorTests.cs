@@ -34,7 +34,7 @@ public sealed partial class TemplateIntegrationTests
         var copy = session.SaveProjectCopy(project, temp.Root, "사본").Project!;
         Assert.Equal(saved, File.ReadAllBytes(Path.Combine(copy.Folder, DialogueData.FileName)));
         Assert.NotEqual(choice.Binding!.ProjectId, session.SelectedPlayer(copy).Binding!.ProjectId);
-        var (review, problem) = session.ReviewDistribution(project.Folder, "cycle");
+        var (review, problem) = session.ReviewDistribution(project.Folder, "story");
         Assert.Null(problem);
         var zip = session.ExportDistribution(review!, temp.Root, "배포본");
         Assert.Null(zip.Problem);
@@ -68,7 +68,7 @@ public sealed partial class TemplateIntegrationTests
         doc.Draft.Change(new(DateTop: 65));
         Assert.Null(session.SaveDialogue(doc));
         Assert.Equal(1, (int)JsonNode.Parse(File.ReadAllBytes(path))!["initialRapport"]!);
-        Assert.Null(session.ReviewDistribution(project.Folder, "cycle").Review);
+        Assert.Null(session.ReviewDistribution(project.Folder, "story").Review);
         Assert.True(new DialogueResult("dialogue", doc.Revision, "rejected", "dateTop", "Invalid offset").Valid());
     }
 }

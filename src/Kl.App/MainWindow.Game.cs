@@ -34,8 +34,8 @@ public sealed partial class MainWindow
             showing = busy;
             button.Content = busy ? "게임 창 보기" : "게임 실행";
             button.IsEnabled = busy || bench.Play.CanPlay;
-            note.Text = busy ? "게임 창 보기는 현재 화면을 유지합니다. 미리보기는 선택한 이야기를 처음부터 재생합니다."
-                : bench.Play.CanPlay ? "게임 실행은 별도 창에서 타이틀을 엽니다. 미리보기는 선택한 이야기부터 시작합니다."
+            note.Text = busy ? "게임 창 보기는 현재 화면을 유지합니다. 미리보기는 프로젝트를 처음부터 재생합니다."
+                : bench.Play.CanPlay ? "게임 실행은 별도 창에서 타이틀을 엽니다. 미리보기는 프로젝트부터 시작합니다."
                 : bench.Play.Sub;
         }
         _refreshGame = Refresh;

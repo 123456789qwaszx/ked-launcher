@@ -101,7 +101,7 @@ public sealed partial class TemplateIntegrationTests
         var saved = File.ReadAllBytes(config);
         var damaged = Path.Combine(project.Folder, DialogueData.ImagePath(picture.Hash));
         File.WriteAllBytes(damaged, File.ReadAllBytes(Picture("reject")));
-        Assert.NotNull(session.ReviewDistribution(project.Folder, "classic").Problem);
+        Assert.NotNull(session.ReviewDistribution(project.Folder, "story").Problem);
         doc = session.OpenDialogue(project, pin).Document!;
         Assert.Equal(Path.GetFileName(damaged), doc.Draft.Current.BrokenImage);
         doc.Draft.Change(doc.Draft.Current with { Size = 31 });
@@ -118,14 +118,14 @@ public sealed partial class TemplateIntegrationTests
         Assert.Equal(104, check.Values.Bottom);
         Assert.Equal(36, check.Values.Size);
         Assert.Equal(File.ReadAllBytes(Picture(action == "repair" ? "all" : "reject")), File.ReadAllBytes(damaged));
-        Assert.Null(session.ReviewDistribution(project.Folder, "classic").Problem);
+        Assert.Null(session.ReviewDistribution(project.Folder, "story").Problem);
     }
 
     [Fact]
     public void DialoguePreviewSkipsCaptionsAndChoicesAndPrefersSpokenLines()
     {
         var project = Create(Install(classic));
-        var file = Path.Combine(project.Folder, "game/story/classic/open.yarn");
+        var file = Path.Combine(project.Folder, "game/script/open.yarn");
         File.WriteAllText(file, """
             시작 #line:caption #caption
             -> 선택 #line:choice
@@ -134,11 +134,11 @@ public sealed partial class TemplateIntegrationTests
             독백 #line:alone
             마루: 안녕! #line:greeting
             """);
-        Assert.Equal("greeting", DistributionStory.DialogueExample(project.Folder, "classic"));
+        Assert.Equal("greeting", DistributionStory.DialogueExample(project.Folder, "story"));
         File.WriteAllText(file, "독백 #line:alone");
-        Assert.Equal("alone", DistributionStory.DialogueExample(project.Folder, "classic"));
+        Assert.Equal("alone", DistributionStory.DialogueExample(project.Folder, "story"));
         File.WriteAllText(file, "제목 #caption #line:caption");
-        Assert.Null(DistributionStory.DialogueExample(project.Folder, "classic"));
+        Assert.Null(DistributionStory.DialogueExample(project.Folder, "story"));
     }
 
     [Theory]
@@ -154,7 +154,7 @@ public sealed partial class TemplateIntegrationTests
         string file = Path.Combine(dir.FullName, "overrides.json");
         File.WriteAllText(file, json);
         Assert.Null(session.OpenDialogue(project, session.SelectedPlayer(project)).Document);
-        Assert.NotNull(session.CheckDistribution(project.Folder, "classic", false).Problem);
+        Assert.NotNull(session.CheckDistribution(project.Folder, "story", false).Problem);
         Assert.Equal(json, File.ReadAllText(file));
     }
 
@@ -176,6 +176,6 @@ public sealed partial class TemplateIntegrationTests
         var data = JsonNode.Parse(File.ReadAllBytes(file))!;
         Assert.Equal(42, (int)data["dialogue"]!["removed"]!);
         Assert.Equal("a", (string)data["rules"]!["date"]!);
-        Assert.NotNull(session.ReviewDistribution(project.Folder, "classic").Problem);
+        Assert.NotNull(session.ReviewDistribution(project.Folder, "story").Problem);
     }
 }

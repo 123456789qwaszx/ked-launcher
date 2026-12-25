@@ -96,23 +96,34 @@ public sealed partial class MainWindow
             Height = Look.CommandHeight,
             VerticalContentAlignment = VerticalAlignment.Center
         });
+        var templates = _session.ProjectTemplates();
+        var picker = Look.PaintCombo(new ComboBox { ItemsSource = templates.Select(t => t.Label).ToArray(),
+            SelectedIndex = Array.FindIndex(templates, t => t.Fingerprint == _studioTemplate?.Fingerprint),
+            PlaceholderText = "설치된 템플릿 선택" });
+        _studioTemplate = picker.SelectedIndex < 0 ? null : templates[picker.SelectedIndex];
+
         var create = head.AddButton("저장 위치 선택…", () => PickAndRun("새 작품 폴더를 만들 위치", StartStudio), ButtonKind.Primary);
         var summary = head.AddLine("", Look.Detail, Look.LinkText);
         var reset = head.AddButton("선택 해제", () => { _chosen.Clear(); Rebuild(); }, ButtonKind.Text);
         void Update()
         {
             int stories = _chosen.Count(p => p.Item.Unit.Kind == "원고");
-            var selected = _chosen.FirstOrDefault(p => p.Item.Player != null)?.Item.Player;
-            string? issue = selected == null ? null : _session.PlayerProblem(selected);
+            string? issue = _studioTemplate == null ? "설치된 템플릿을 선택하세요." : null;
             bool conflict = _chosen.DistinctBy(p => p.Item.Unit.Target, StringComparer.OrdinalIgnoreCase).Count() != _chosen.Count;
             summary.Text = _assembling ? "선택한 항목을 확인 중입니다…" : conflict ? "이름이 겹치는 항목은 한 버전만 선택하세요." :
-                issue ?? $"원고 {stories} / 1    ·    에셋 {_chosen.Count - stories - (selected == null ? 0 : 1)}개    ·    {selected?.Label ?? "기본 Player"}";
+                issue ?? $"원고 {stories} / 1    ·    에셋 {_chosen.Count - stories}개";
             create.IsEnabled = !_assembling && issue == null && stories == 1 && !conflict && !string.IsNullOrWhiteSpace(title.Text);
             reset.IsEnabled = !_assembling && _chosen.Count > 0;
         }
         title.TextChanged += (_, _) => { if (title == StudioName) { _projectTitle = title.Text ?? ""; Update(); } };
         title.IsEnabled = !_assembling;
         page.Children.Add(ActionBar(title, create));
+        picker.SelectionChanged += (_, _) =>
+        {
+            _studioTemplate = picker.SelectedIndex < 0 ? null : templates[picker.SelectedIndex];
+            Update();
+        };
+        page.Children.Add(picker);
         page.Children.Add(ActionBar(summary, reset));
         if (changed || library.Problems.Count > 0)
             page.Children.Add(head.AddLine(library.Problems.FirstOrDefault() ?? "변경된 패키지를 선택에서 제외했습니다.", Look.Detail, Look.TodoText));
@@ -120,7 +131,6 @@ public sealed partial class MainWindow
         {
             ("01    시나리오", true, false),
             ("02    그림 · 소리 · 모션", false, false),
-            ("03    Player 템플릿 · 선택하지 않으면 런처 기본값", false, true)
         })
         {
             var rows = library.Items.Where(p => (p.Item.Unit.Kind == "원고") == story && p.Item.Unit.IsPlayer == player).ToArray();
@@ -190,6 +200,7 @@ public sealed partial class MainWindow
         return scroll;
     }
 
+    private InstalledTemplate? _studioTemplate;
     internal void StartStudio(string parent)
     {
         if (!_assembling && _screen == Screen.Studio)
@@ -201,7 +212,8 @@ public sealed partial class MainWindow
         _assembling = true;
         Rebuild();
         ProjectRead result;
-        try { result = await Task.Run(() => _session!.Assemble(parent, name, parts)); }
+        var selected = _studioTemplate;
+        try { result = await Task.Run(() => _session!.Assemble(parent, name, parts, selected)); }
         finally { _assembling = false; }
         if (result.Project is not { } project)
         {

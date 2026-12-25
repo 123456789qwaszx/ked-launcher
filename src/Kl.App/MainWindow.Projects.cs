@@ -164,7 +164,7 @@ public sealed partial class MainWindow
         DockPanel header = new();
         StackPanel actions = new() { Orientation = Orientation.Horizontal, Spacing = 12 };
         _search.Width = _narrow ? 204 : 268;
-        _search.PlaceholderText = _narrow ? "프로젝트 검색" : "이름 · 템플릿 · 이야기 · 경로 검색";
+        _search.PlaceholderText = _narrow ? "프로젝트 검색" : "이름 · 템플릿 · 경로 검색";
         if (_managementFolder == null)
             actions.Children.Add(head.AddButton("자료 가져오기…", () => Navigate(Screen.Library), ButtonKind.Text));
         actions.Children.Add(_search);
@@ -545,8 +545,6 @@ public sealed partial class MainWindow
         {
             templateLine = Detail("템플릿", row.Binding is { } b ? TemplateLabel.Missing(b) : row.Player?.Brief ?? "—");
             if (LauncherSession.SelectedLayout(row.Folder) is { } applied) Detail("사용자 템플릿", applied.Label);
-            var story = bench?.Current?.Name ?? row.Story ?? row.Binding?.Story ?? "—";
-            Detail("이야기", story, row.StoryMissing ? Look.TodoText : Look.Text);
         }
         Detail("폴더", ProjectRow.ShortPath(row.Folder, _narrow ? 24 : 32), Look.Soft);
         if (_launcher && row.LastUsed is { } used)
@@ -610,9 +608,9 @@ public sealed partial class MainWindow
             Command("검사 및 배포…", () => Manage(current =>
             {
                 if (current.Current != null) OpenDistribution(current, inspectProject: true);
-                else SetStatus("프로젝트 도구에서 검사할 이야기를 선택하세요.");
+                else SetStatus("먼저 원고를 작성하고 저장하세요.");
             }), enabled: !blocked && (!managed || bench?.Current != null));
-            if (managed && bench?.Current == null) Detail("배포", "프로젝트 도구에서 이야기를 선택하세요.", Look.TodoText);
+            if (managed && bench?.Current == null) Detail("배포", "먼저 원고를 작성하고 저장하세요.", Look.TodoText);
         }
         else if (bench == null)
         {

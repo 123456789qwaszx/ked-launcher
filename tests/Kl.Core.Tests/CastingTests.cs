@@ -22,9 +22,10 @@ public sealed class CastingTests : IDisposable
         _session = new(_paths, new ToolsFile("fake", [Fake.Tool]), new FolderReleaseSource(_temp.Sub("feed")), new FakeStarter(), new(0, 5, 0));
         _project = FakeProject.Make(_temp.Root);
         _folder = FakeProject.AddStory(_project, "festival", game: true);
-        Put(_folder, "festival.vnproject.json", Manifest);
+        File.Delete(Path.Combine(_project, "game/script/festival.yarn"));
+        Put(_folder, "project.vnproject.json", Manifest);
         Put(_folder, "exported/yarn/" + Scene, Dialogue);
-        _game = Path.Combine(_project, "game/story/festival");
+        _game = Path.Combine(_project, "game/script");
         Put(_game, Scene, Dialogue);
         Put(_project, "assets/backgrounds/night.png", "png");
         Put(_project, "assets/audio/jazz.wav", "wav");
@@ -47,13 +48,13 @@ public sealed class CastingTests : IDisposable
         else File.WriteAllText(path, text);
     }
 
-    private CastingPlan Plan() => _session.LoadCasting(_project, "festival").Plan!;
+    private CastingPlan Plan() => _session.LoadCasting(_project, "story").Plan!;
     private static Dictionary<string, CastingOption> Pick(CastingPlan plan) =>
         plan.Fields.ToDictionary(f => f.Key, f => plan.Options.First(o => o.Kind == f.Kind));
 
     private static void Compose(string stage)
     {
-        string game = Path.GetFullPath(Path.Combine(stage, "../../../game/story/festival"));
+        string game = Path.GetFullPath(Path.Combine(stage, "../../game/script"));
         Put(game, Scene, File.ReadAllText(Path.Combine(stage, Scene)));
         Put(stage, ".composed.json", """{"files":{}}""");
     }
@@ -70,7 +71,7 @@ public sealed class CastingTests : IDisposable
         Assert.True(File.Exists(Path.Combine(_project, Face)));
         Assert.True(File.Exists(Path.Combine(_project, "assets/portraits/leaf/character.json")));
         Assert.Equal(Face, Plan().Saved["speaker/하린"]);
-        Assert.Equal(Manifest, File.ReadAllText(Path.Combine(_folder, "festival.vnproject.json")));
+        Assert.Equal(Manifest, File.ReadAllText(Path.Combine(_folder, "project.vnproject.json")));
         Assert.False(Directory.Exists(Path.Combine(_folder, "staging")));
         Assert.Equal(Dialogue, File.ReadAllText(Path.Combine(_game, Scene)));
         Assert.NotNull(_session.SaveCasting(plan, Pick(plan), false).Problem);
@@ -136,7 +137,7 @@ public sealed class CastingTests : IDisposable
         Assert.NotNull(_session.SaveCasting(plan, picks, false).Problem);
         picks["speaker/하린"] = new(CastingKind.Portrait, "../escape", "bad");
         Assert.NotNull(_session.SaveCasting(plan, picks, false).Problem);
-        Put(_folder, "festival.vnproject.json", Manifest + " ");
+        Put(_folder, "project.vnproject.json", Manifest + " ");
         Assert.NotNull(_session.SaveCasting(plan, Pick(plan), false).Problem);
         Assert.False(File.Exists(Path.Combine(_project, Face)));
     }
@@ -183,7 +184,7 @@ public sealed class CastingTests : IDisposable
     public void 손상된_배정표를_초기화하지_않는다()
     {
         Put(_folder, "casting.json", "{broken");
-        Assert.NotNull(_session.LoadCasting(_project, "festival").Problem);
+        Assert.NotNull(_session.LoadCasting(_project, "story").Problem);
         Assert.Equal("{broken", File.ReadAllText(Path.Combine(_folder, "casting.json")));
     }
 
@@ -197,7 +198,7 @@ public sealed class CastingTests : IDisposable
             Compose(stage);
             if (File.ReadAllText(Path.Combine(stage, "../exported/yarn", Scene)).Contains("잘 지내"))
             {
-                string game = Path.GetFullPath(Path.Combine(stage, "../../../game/story/festival"));
+                string game = Path.GetFullPath(Path.Combine(stage, "../../game/script"));
                 Put(game, Scene, File.ReadAllText(Path.Combine(stage, Scene)).Replace("안녕", "잘 지내"));
                 Put(stage, ".composed.json", """{"files":{"updated":true}}""");
             }
@@ -232,7 +233,7 @@ public sealed class CastingTests : IDisposable
         var picks = Pick(plan);
         picks["speaker/하린"] = plan.Options.Single(o => o.Path == Face);
         Assert.Null(_session.SaveCasting(plan, picks, false).Problem);
-        Put(_folder, "festival.vnproject.json", Manifest.Replace("하린", "임시").Replace("시구레", "하린").Replace("임시", "시구레"));
+        Put(_folder, "project.vnproject.json", Manifest.Replace("하린", "임시").Replace("시구레", "하린").Replace("임시", "시구레"));
         var next = Plan();
         Assert.False(next.NeedsReview);
         Assert.Equal(Face, next.Saved["speaker/시구레"]);
@@ -245,7 +246,7 @@ public sealed class CastingTests : IDisposable
     {
         var plan = Plan();
         Assert.Null(_session.SaveCasting(plan, Pick(plan), false).Problem);
-        Put(_folder, "festival.vnproject.json", Manifest.Replace("sigure", "harin"));
+        Put(_folder, "project.vnproject.json", Manifest.Replace("sigure", "harin"));
         var next = Plan();
         Assert.True(next.NeedsReview);
         Assert.DoesNotContain("speaker/하린", next.Saved.Keys);
@@ -298,7 +299,7 @@ public sealed class CastingTests : IDisposable
         var reopened = Plan();
         Assert.DoesNotContain(reopened.Options, o => o.Package == item);
         Assert.Equal(next.Path, reopened.Saved[field]);
-        var sources = _session.CheckProduction(_project, "festival").Report!.Sources;
+        var sources = _session.CheckProduction(_project, "story").Report!.Sources;
         Assert.Contains(sources, s => s.Id == item.Id && s.Target == next.ImportTarget);
         Assert.Contains(item.Id[..8], File.ReadAllText(Path.Combine(_game, Scene)));
         if (path == Face) Assert.Equal(Face, reopened.Saved["speaker/시구레"]);
@@ -320,11 +321,11 @@ public sealed class CastingTests : IDisposable
     [Fact]
     public void 원고_본문_누락과_이전_내보내기를_구분한다()
     {
-        Put(_folder, "festival.vnproject.json", Manifest.Insert(1, "\"files\":[{\"path\":\"story/a.vnstory.json\"}],"));
+        Put(_folder, "project.vnproject.json", Manifest.Insert(1, "\"files\":[{\"path\":\"chapters/a.vnstory.json\"}],"));
         var missing = Plan();
         Assert.Contains("누락", missing.DraftProblem);
         Assert.NotNull(_session.WriteCasting(missing, Pick(missing), Compose).Problem);
-        Put(_folder, "story/a.vnstory.json", """
+        Put(_folder, "chapters/a.vnstory.json", """
             {"nodes":[{"script":{"primaryLocale":"ko","lines":[{"id":"ln_1"}],
                 "locales":[{"locale":"ko","entries":{"ln_1":{"speaker":"하린","text":"수정된 대사"}}}]}}]}
             """);
@@ -341,7 +342,7 @@ public sealed class CastingTests : IDisposable
         var plan = Plan();
         Assert.Null(_session.SaveCasting(plan, Pick(plan), false).Problem);
         var other = new LauncherSession(_paths, new ToolsFile("fake", [Fake.Tool]), new FolderReleaseSource(_temp.Sub("feed")), new FakeStarter(), new(0, 5, 0));
-        ProductionReport Read() => other.CheckProduction(_project, "festival").Report!;
+        ProductionReport Read() => other.CheckProduction(_project, "story").Report!;
         var saved = Read();
         Assert.Equal(DraftState.Pending, saved.Plan.State);
         Assert.True(saved.Exported);
@@ -366,8 +367,8 @@ public sealed class CastingTests : IDisposable
     [Fact]
     public void 일부_장면만_내보낸_원고는_미완성이다()
     {
-        Put(_folder, "festival.vnproject.json", Manifest.Replace("학교 앞", "학교 뒤"));
-        var check = _session.CheckProduction(_project, "festival").Report!;
+        Put(_folder, "project.vnproject.json", Manifest.Replace("학교 앞", "학교 뒤"));
+        var check = _session.CheckProduction(_project, "story").Report!;
         Assert.False(check.Exported);
         Assert.Contains("내보낸 장면", check.Next);
         Assert.All(check.Materials, m => Assert.Equal(MaterialState.Unassigned, m.State));
@@ -381,7 +382,7 @@ public sealed class CastingTests : IDisposable
         Assert.NotNull(_session.SaveCasting(plan, Pick(plan), false).Problem);
         Assert.False(File.Exists(Path.Combine(_project, Face)));
         Assert.False(File.Exists(Path.Combine(_folder, "casting.json")));
-        Assert.NotNull(_session.CheckProduction(_project, "festival").Report!.SourceProblem);
+        Assert.NotNull(_session.CheckProduction(_project, "story").Report!.SourceProblem);
         Assert.Equal("{}", File.ReadAllText(Path.Combine(_project, "ked-sources.json")));
     }
 

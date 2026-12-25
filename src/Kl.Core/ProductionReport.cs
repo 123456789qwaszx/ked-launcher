@@ -70,12 +70,12 @@ public sealed partial class LauncherSession
             }
             var scenes = plan.Fields.Where(f => f.Kind == CastingKind.Background).ToArray();
             bool game = scenes.Length > 0 && scenes.All(f =>
-                new FileInfo(ContentUnit.Resolve(root, $"game/story/{story}/" + f.Key["background/".Length..])) is { Exists: true, Length: > 0 });
+                new FileInfo(ContentUnit.Resolve(root, $"game/script/" + f.Key["background/".Length..])) is { Exists: true, Length: > 0 });
             if (KedProject.Read(root).Project is not { } view) return (null, "프로젝트를 다시 확인하세요.");
             var player = TargetOf(view, true).Status;
             return (new(plan, materials, sources, plan.SourceProblem, game, player.Problem)
             {
-                StoryProblem = player.StoryStartProblem(story, _state.SelectedStory(root))
+                StoryProblem = player.StoryStartProblem(story, KedProject.StoryFolderName)
             }, null);
         }
         catch (Exception ex) when (CastingError(ex)) { return (null, ex.Message); }

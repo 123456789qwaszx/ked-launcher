@@ -4,78 +4,43 @@ namespace Kl.Core.Tests;
 public sealed class KedProjectTests
 {
     [Fact]
-    public void 프로젝트의_이름과_이야기와_몸짓_저작본을_읽는다()
+    public void 빈_작품과_원고와_재생본을_독립적으로_판독한다()
     {
         using TempFolder temp = new();
-        string project = FakeProject.Make(temp.Root, player: "0.1");
-        FakeProject.AddStory(project, "b_tale", staging: true, game: true);
-        FakeProject.AddStory(project, "a_tale", manuscript: false);
-        FakeProject.AddStory(project, ".hidden");
-        string motions = FakeProject.AddMotions(project);
-
-        // 원고가 둘이면 어느 것인지 모른다 — 고르지 않는다.
-        string twins = FakeProject.AddStory(project, "c_twins");
-        File.WriteAllText(Path.Combine(twins, "other" + KedProject.ManuscriptSuffix), "{}");
-
-        ProjectRead read = KedProject.Read(project);
-
-        Assert.Null(read.Problem);
-        ProjectView view = read.Project!;
-        Assert.Equal(project, view.Folder);
-        Assert.Equal("지어낸 작품", view.Name);
-        Assert.Equal("0.1", view.Player);
-        Assert.Equal(new[] { "a_tale", "b_tale", "c_twins" }, view.Stories.Select(story => story.Name).ToArray());
-
-        ProjectStory bare = view.Stories[0];
-        Assert.Null(bare.Manuscript);
-        Assert.False(bare.HasStaging);
-        Assert.False(bare.HasGame);
-
-        ProjectStory staged = view.Stories[1];
-        Assert.Equal(Path.Combine(project, "stories", "b_tale", "b_tale.vnproject.json"), staged.Manuscript);
-        Assert.Equal(Path.Combine(project, "stories", "b_tale"), staged.Folder);
-        Assert.True(staged.HasStaging);
-        Assert.True(staged.HasGame);
-
-        Assert.Null(view.Stories[2].Manuscript);
-        Assert.Equal(new[] { motions }, view.MotionFiles.ToArray());
-    }
-
-    [Fact]
-    public void 이름을_적지_않았으면_폴더_이름이고_이야기가_없어도_프로젝트다()
-    {
-        using TempFolder temp = new();
-        string project = FakeProject.Make(temp.Root, "빈-작품", name: null);
-
-        ProjectView view = KedProject.Read(project).Project!;
-
-        Assert.Equal("빈-작품", view.Name);
-        Assert.Null(view.Player);
-        Assert.Empty(view.Stories);
-        Assert.Empty(view.MotionFiles);
+        string folder = FakeProject.Make(temp.Root);
+        var empty = KedProject.Read(folder).Project!;
+        Assert.Null(empty.Story);
+        Assert.Null(KedProject.ManuscriptProblem(empty));
+        Assert.False(Directory.Exists(Path.Combine(folder, "story")));
+        var story = FakeProject.AddStory(folder, "chapter", game: true);
+        Directory.CreateDirectory(Path.Combine(story, "staging"));
+        var written = KedProject.Read(folder).Project!;
+        Assert.True(written.Story!.HasGame);
+        Assert.NotNull(written.Story.Manuscript);
+        Assert.False(written.Story.HasStaging);
+        File.Delete(written.Story.Manuscript!);
+        var playback = KedProject.Read(folder).Project!;
+        Assert.Null(playback.Story!.Manuscript);
+        Assert.True(playback.Story.HasGame);
+        Assert.NotNull(KedProject.ManuscriptProblem(playback));
+        Assert.Equal(empty.ProjectId, playback.ProjectId);
     }
 
     [Theory]
-    [InlineData(null, "ked-project.json이 없다")]
-    [InlineData("{ broken", "JSON이 아니다")]
-    [InlineData("[]", "JSON 객체가 아니다")]
-    [InlineData("""{ "name": "x" }""", "format")]
-    [InlineData("""{ "format": "other/1" }""", "format")]
-    [InlineData("""{ "format": "ked-project/x" }""", "format")]
-    [InlineData("""{ "format": "ked-project/2" }""", "런처를 새 판으로")]
-    public void 읽을_수_없는_프로젝트는_까닭을_말한다(string? json, string expected)
+    [InlineData("{}", false)]
+    [InlineData("""{"format":"ked-project/1"}""", false)]
+    [InlineData("not-json", false)]
+    [InlineData("\"distribution\":true", true)]
+    [InlineData("\"name\":\"duplicate\"", true)]
+    [InlineData("\"story\":\"old\"", true)]
+    public void 잘못된_명세는_열지_않는다(string input, bool append)
     {
         using TempFolder temp = new();
-
-        if (json is not null)
-        {
-            File.WriteAllText(Path.Combine(temp.Root, KedProject.FileName), json);
-        }
-
-        ProjectRead read = KedProject.Read(temp.Root);
-
-        Assert.Null(read.Project);
-        Assert.Contains(expected, read.Problem);
+        string folder = FakeProject.Make(temp.Root);
+        string path = Path.Combine(folder, KedProject.FileName);
+        string json = File.ReadAllText(path);
+        File.WriteAllText(path, append ? json[..^1] + "," + input + "}" : input);
+        Assert.Null(KedProject.Read(folder).Project);
     }
 
     [Fact]
@@ -92,46 +57,20 @@ public sealed class KedProjectTests
     }
 
     [Fact]
-    public void 빈_프로젝트의_틀을_세운다()
+    public void 빈_프로젝트에_설치_경로를_남기지_않는다()
     {
         using TempFolder temp = new();
-        string folder = Path.Combine(temp.Root, "새-작품");
-
-        Assert.Null(KedProject.Create(folder, "0.1"));
-
-        ProjectView view = KedProject.Read(folder).Project!;
-        Assert.Equal("새-작품", view.Name);
-        Assert.Equal("0.1", view.Player);
-        Assert.Empty(view.Stories);
-        Assert.True(Directory.Exists(Path.Combine(folder, "stories")));
-        Assert.True(Directory.Exists(Path.Combine(folder, "game")));
-
-        // 그림 · 소리의 자리 — 플레이어가 읽는 종류 폴더 여섯을 빈 채로(소리는 플레이어 0.3부터).
-        foreach (string kind in new[] { "backgrounds", "portraits", "emojis", "cutin-panels", "popups", "audio" })
-        {
-            Assert.Empty(Directory.EnumerateFileSystemEntries(Path.Combine(folder, "assets", kind)));
-        }
-
-        // PC마다의 파일은 올리지 않고, 툴이 쓰는 글은 LF로 묶는다 — 견본 프로젝트와 같다.
-        string ignore = File.ReadAllText(Path.Combine(folder, ".gitignore"));
-        Assert.Contains("player.log\n", ignore);
-        Assert.Contains("player-request.json\n", ignore);
-        Assert.Contains("player.lock\n", ignore);
-        Assert.Contains("*.tmp\n", ignore);
-        Assert.Contains("*.yarn text eol=lf\n", File.ReadAllText(Path.Combine(folder, ".gitattributes")));
-        Assert.DoesNotContain("\r", File.ReadAllText(Path.Combine(folder, KedProject.FileName)));
+        string folder = Path.Combine(temp.Root, "빈 작품");
+        Assert.Null(KedProject.Create(folder, Pin));
+        var project = KedProject.Read(folder).Project!;
+        Assert.Equal(Pin, project.Template);
+        Assert.Equal("빈 작품", project.Name);
+        Assert.Null(project.Story);
+        Assert.False(File.Exists(Path.Combine(folder, "ked-player.json")));
+        Assert.False(Directory.Exists(Path.Combine(folder, "story")));
     }
 
-    [Fact]
-    public void 맞출_플레이어를_모르면_player_칸을_적지_않는다()
-    {
-        using TempFolder temp = new();
-
-        Assert.Null(KedProject.Create(temp.Root, null));
-
-        Assert.DoesNotContain("player", File.ReadAllText(Path.Combine(temp.Root, KedProject.FileName)));
-        Assert.Null(KedProject.Read(temp.Root).Project!.Player);
-    }
+    private static readonly ProjectTemplate Pin = new("ked-template-classic", "1.0.0", new string('a', 64), 1, 1);
 
     [Fact]
     public void 이미_프로젝트이거나_프로젝트_안이거나_쓰던_폴더면_틀을_세우지_않는다()
@@ -145,10 +84,10 @@ public sealed class KedProjectTests
         string withAssets = temp.Sub("with-assets");
         Directory.CreateDirectory(Path.Combine(withAssets, "assets"));
 
-        Assert.Contains("이미 프로젝트다", KedProject.Create(project, null));
-        Assert.Contains("프로젝트 안에는", KedProject.Create(Path.Combine(project, "inner"), null));
-        Assert.Contains("stories", KedProject.Create(used, null));
-        Assert.Contains("assets", KedProject.Create(withAssets, null));
+        Assert.Contains("이미 프로젝트다", KedProject.Create(project, Pin));
+        Assert.Contains("프로젝트 안에는", KedProject.Create(Path.Combine(project, "inner"), Pin));
+        Assert.Contains("stories", KedProject.Create(used, Pin));
+        Assert.Contains("assets", KedProject.Create(withAssets, Pin));
 
         Assert.Equal(before, File.ReadAllText(Path.Combine(project, KedProject.FileName)));
         Assert.False(Directory.Exists(Path.Combine(project, "inner")));
@@ -164,14 +103,14 @@ public sealed class KedProjectTests
         File.WriteAllText(Path.Combine(source, "player.log"), "log");
         File.WriteAllText(Path.Combine(source, "player-request.json"), "{}");
         File.WriteAllText(Path.Combine(source, "player.lock"), string.Empty);
-        File.WriteAllText(Path.Combine(source, "game", "story", "tale", "scene.yarn.tmp"), "half");
+        File.WriteAllText(Path.Combine(source, "game", "script", "scene.yarn.tmp"), "half");
         File.WriteAllText(Path.Combine(source, ".gitignore"), "player.log\n");
 
         string destination = Path.Combine(temp.Sub("mine"), "sample-project");
 
         Assert.Null(KedProject.CopySample(source, destination));
 
-        ProjectStory story = Assert.Single(KedProject.Read(destination).Project!.Stories);
+        ProjectStory story = KedProject.Read(destination).Project!.Story!;
         Assert.True(story.HasStaging);
         Assert.True(story.HasGame);
         Assert.True(File.Exists(Path.Combine(destination, ".gitignore")));

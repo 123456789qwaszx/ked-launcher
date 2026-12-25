@@ -11,11 +11,11 @@ public sealed class MarketTests : IDisposable
     public MarketTests()
     {
         paths = new(temp.Sub("launcher"));
-        session = new(paths, new ToolsFile("fake", [Fake.Tool]), new FolderReleaseSource(temp.Sub("source")), new FakeStarter(), new(0, 5, 0));
+        session = new(paths, new ToolsFile("fake", [Fake.Tool]), new FolderReleaseSource(temp.Sub("source")), new FakeStarter(), new(0, 8, 2));
         original = FakeProject.Make(temp.Root, "draft");
         var story = FakeProject.AddStory(original, "moon");
-        File.WriteAllText(Path.Combine(story, "moon.vnproject.json"), """{"files":[]}""");
-        manuscript = session.StoreContent(original, new("stories/moon")).Item!;
+        File.WriteAllText(Path.Combine(story, "project.vnproject.json"), """{"files":[]}""");
+        manuscript = session.StoreContent(original, new("story")).Item!;
     }
 
     public void Dispose() => temp.Dispose();
@@ -88,13 +88,14 @@ public sealed class MarketTests : IDisposable
         Assert.NotNull(session.ListLocally(offer.Item, info).Problem);
         var parts = session.StudioContents().Items;
         Assert.Equal(info, Assert.Single(parts).Source);
-        var project = session.Assemble(temp.Root, "새로운 밤", parts).Project!;
+        var package = session.InstallTemplate(TemplateFixture.Package(temp, "classic")).Package;
+        var project = session.Assemble(temp.Root, "새로운 밤", parts, package).Project!;
         Assert.Equal("새로운 밤", project.Name);
-        Assert.NotNull(Assert.Single(project.Stories).Manuscript);
+        Assert.NotNull(project.Story?.Manuscript);
         var json = File.ReadAllText(Path.Combine(project.Folder, "ked-sources.json"));
         Assert.Contains(manuscript.Id, json);
         Assert.DoesNotContain(temp.Root, json);
-        Assert.NotNull(session.Assemble(temp.Root, "새로운 밤", parts).Problem);
+        Assert.NotNull(session.Assemble(temp.Root, "새로운 밤", parts, package).Problem);
     }
 
     [Fact]

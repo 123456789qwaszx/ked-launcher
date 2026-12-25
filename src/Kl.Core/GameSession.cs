@@ -31,14 +31,11 @@ public sealed partial class LauncherSession
             case GameState.Starting: return new(GameState.Starting, "실행 요청 중");
             case GameState.Unknown: return new(GameState.Unknown, "이미 열린 Player를 확인하세요. Alt+Tab으로 전환할 수 있습니다.");
         }
-        var story = _state.SelectedStory(root);
-        if (story == null && project.Stories.Count == 1 && SelectStory(root, project.Stories[0].Name))
-            story = project.Stories[0].Name;
-        if (story == null) return Error("게임 구성에서 재생할 이야기를 선택하세요.");
+        if (project.Story is not { HasGame: true } story) return Error("재생 데이터를 먼저 만드세요.");
         var status = PlaybackStatus(project);
         if (status.Problem != null) return Error(status.Problem);
         if (status.Template == null && status.Package == null) return Error("게임 구성에서 검증된 Player를 작품에 연결하세요.");
-        var result = StartGame(root, story);
+        var result = StartGame(root, story.Name);
         return result.Ok ? new(GameState.Starting, "실행 요청 중") : Error(result.Message);
     }
 }

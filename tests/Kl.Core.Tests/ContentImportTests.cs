@@ -10,7 +10,7 @@ public sealed class ContentImportTests : IDisposable
     public ContentImportTests()
     {
         paths = new(temp.Sub("launcher"));
-        session = new(paths, new ToolsFile("fake", [Fake.Tool]), new FolderReleaseSource(temp.Sub("source")), new FakeStarter(), new(0, 6, 0));
+        session = new(paths, new ToolsFile("fake", [Fake.Tool]), new FolderReleaseSource(temp.Sub("source")), new FakeStarter(), new(0, 8, 2));
     }
 
     public void Dispose() => temp.Dispose();
@@ -52,15 +52,15 @@ public sealed class ContentImportTests : IDisposable
         Assert.Equal("draft", source.Name);
         File.WriteAllText(path, """{"files":[{"path":"../bad.vnstory.json"}]}""");
         Assert.NotNull(session.ImportContent(source, listing).Problem);
-        File.WriteAllText(path, """{"files":[{"path":"story/a.vnstory.json"}]}""");
+        File.WriteAllText(path, """{"files":[{"path":"chapters/a.vnstory.json"}]}""");
         Assert.NotNull(session.ImportContent(source, listing).Problem);
         Assert.Empty(session.MarketContents().Items);
-        string folder = temp.Sub("story");
+        string folder = temp.Sub("chapters");
         File.WriteAllText(Path.Combine(folder, "a.vnstory.json"), """{"nodes":[]}""");
         File.WriteAllText(Path.Combine(folder, "unrelated.vnstory.json"), "{}");
         Assert.Null(session.ImportContent(source, listing).Problem);
         Assert.Equal(2, Assert.Single(session.LibraryContents().Items).Count);
-        Assert.NotNull(session.Assemble(temp.Root, "새 작품", session.StudioContents().Items).Project);
+        Assert.NotNull(session.Assemble(temp.Root, "새 작품", session.StudioContents().Items, session.InstallTemplate(TemplateFixture.Package(temp, "classic")).Package).Project);
     }
 
     [Fact]

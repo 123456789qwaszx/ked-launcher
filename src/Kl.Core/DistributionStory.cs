@@ -54,7 +54,7 @@ internal sealed class DistributionStory(string root, string story)
     {
         ContentUnit.CheckPath(story);
         if (story.Contains('/')) throw new InvalidDataException("이야기 이름을 확인하세요.");
-        string folder = "game/story/" + story;
+        string folder = KedProject.ScriptFolder;
         foreach (string file in Walk(root, folder))
             if (file.EndsWith(".yarn", StringComparison.OrdinalIgnoreCase) ||
                 file.EndsWith(KedProject.ProgressionSuffix, StringComparison.OrdinalIgnoreCase) ||
@@ -175,7 +175,7 @@ internal sealed class DistributionStory(string root, string story)
     internal static string? DialogueExample(string root, string story)
     {
         string? fallback = null;
-        foreach (var file in Walk(root, "game/story/" + story))
+        foreach (var file in Walk(root, KedProject.ScriptFolder))
         {
             if (!file.EndsWith(".yarn", StringComparison.OrdinalIgnoreCase)) continue;
             foreach (var raw in File.ReadLines(ContentUnit.Resolve(root, file)))
@@ -196,14 +196,14 @@ internal sealed class DistributionStory(string root, string story)
     internal static bool HasUniqueLine(ProjectView project, string story, string id)
     {
         bool found = false;
-        foreach (string file in Walk(project.Folder, "game/story"))
+        foreach (string file in Walk(project.Folder, KedProject.ScriptFolder))
         {
             if (!file.EndsWith(".yarn", StringComparison.OrdinalIgnoreCase)) continue;
             foreach (var raw in File.ReadLines(ContentUnit.Resolve(project.Folder, file)))
             {
                 var line = DialogueText(raw);
                 if (line.StartsWith("//", StringComparison.Ordinal) || LineId(line) != id) continue;
-                if (found || !file.StartsWith($"game/story/{story}/", StringComparison.Ordinal)) return false;
+                if (found || !file.StartsWith("game/script/", StringComparison.Ordinal)) return false;
                 found = true;
             }
         }

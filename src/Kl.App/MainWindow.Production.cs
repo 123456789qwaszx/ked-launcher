@@ -54,7 +54,7 @@ internal sealed partial class DistributionDialog
         Content = page;
         var top = new StackPanel { Spacing = 8, Margin = new Thickness(0, 0, 0, 14) };
         top.Children.Add(view.AddLine("프로젝트 검사", Look.SectionTitle, Look.Text, FontWeight.Bold));
-        top.Children.Add(view.AddLine($"{_project.Name}  /  {_story}", Look.Detail, Look.Soft));
+        top.Children.Add(view.AddLine(_project.Name, Look.Detail, Look.Soft));
         var status = view.AddLine("원고와 배정, 재생 파일을 확인하고 있습니다…", Look.BodySize, Look.Soft);
         top.Children.Add(status);
         DockPanel.SetDock(top, Dock.Top);
@@ -144,12 +144,12 @@ internal sealed partial class DistributionDialog
             Line($"{title}    {m.Detail}{source}", m.State is MaterialState.Invalid or MaterialState.Missing);
         }
         foreach (string note in plan.Warnings.Distinct().Where(w => w != report.Next)) Line(note, true);
-        Section("작품에 가져온 자료 · 현재 이야기의 배정 기준");
+        Section("작품에 가져온 자료 · 프로젝트의 배정 기준");
         if (report.SourceProblem != null) Line(report.SourceProblem, true);
         else if (report.Sources.Count == 0) Line("기록된 출처가 없습니다.");
         foreach (var part in report.Sources)
         {
-            string bound = part.Target == "stories/" + plan.Story ? "현재 원고" : report.Materials.Any(m => m.Credit == part) ? "배정됨" : "그 외";
+            string bound = part.Target == KedProject.StoryFolderName ? "현재 원고" : report.Materials.Any(m => m.Credit == part) ? "배정됨" : "그 외";
             Line($"{bound} · {part.Target} · {part.Id[..8]}" + (part.Source is { } source ?
                 $"\n{source.Title} · {source.Creator} · {source.Terms}" : " · 출처 기록 없음"));
         }

@@ -196,12 +196,12 @@ internal sealed class TemplateStore(LauncherPaths paths, ToolVersion launcher)
             foreach (string name in new[] { "sample-project", "Starter" })
             {
                 string root = Path.Combine(stage, name);
-                var project = KedProject.Read(root).Project ?? throw new InvalidDataException($"{name}의 작품 파일을 확인하세요.");
-                item.Check(project, item.Bind());
-                if (project.Stories.Single(s => s.Name == m.Story).Manuscripts.Count != 1)
+                var project = KedProject.View(root, ProjectManifest.New(name, ProjectTemplate.From(item)));
+                item.Check(project, project.Manifest.Binding);
+                if (project.Story?.Manuscript == null)
                     throw new InvalidDataException($"{name}의 편집 원고를 확인하세요.");
-                StorySync.CheckCurrent(root, m.Story);
-                var data = new DistributionStory(root, m.Story);
+                StorySync.CheckCurrent(root, KedProject.StoryFolderName);
+                var data = new DistributionStory(root, KedProject.StoryFolderName);
                 data.Inspect(false);
                 TemplateContent.Extra(root, item, data);
             }

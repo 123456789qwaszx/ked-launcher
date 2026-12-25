@@ -43,14 +43,14 @@ public sealed partial class LauncherSession
         RequireStableProject(project);
         EnsureProject(project);
         var view = KedProject.Read(project).Project ?? throw new InvalidDataException("작품을 다시 여세요.");
-        if (!view.Stories.Any(s => s.Name == story && s.HasGame))
-            throw new InvalidDataException("선택한 이야기의 재생 데이터가 없습니다.");
+        if (view.Story is not { HasGame: true } || story != KedProject.StoryFolderName)
+            throw new InvalidDataException("프로젝트에 재생 데이터가 없습니다.");
         StorySync.CheckCurrent(project, story);
         string source = SourceVersion(project, story);
         var data = new DistributionStory(project, story) { ForDistribution = true };
         data.Inspect(allAssets);
         var sources = ReadSources(project, out _);
-        if (view.Stories.Single(s => s.Name == story).Manuscript != null)
+        if (view.Story.Manuscript != null)
         {
             var (plan, issue) = LoadCasting(project, story);
             if (issue != null) data.Warnings.Add("원고 확인 필요 · " + issue);
@@ -70,7 +70,7 @@ public sealed partial class LauncherSession
         if (package != null)
         {
             if (target.Binding?.Story != story)
-                throw new InvalidDataException("템플릿의 배포 대상 이야기를 선택하세요.");
+                throw new InvalidDataException("프로젝트에 연결된 템플릿을 확인하세요.");
             if (TemplateContent.Extra(project, package, data) is { } digest &&
                 Feedback(target.Binding, digest) is { State: "rejected" } rejection)
                 throw new InvalidDataException($"Player가 이 게임 구성을 거절했습니다 · {rejection.Property} · {rejection.Reason}");
@@ -126,7 +126,7 @@ public sealed partial class LauncherSession
         }));
         var review = new DistributionReview(project, story, allAssets, view.Name, label,
             data.Episodes, data.Lines, files.Sum(f => f.Size), [.. data.Files], runtime, credits, [.. data.Warnings], revision);
-        return new(review, package?.Manifest.ProjectVersion ?? player!.ProjectVersion, run, [.. files], target.Binding);
+        return new(review, package?.Manifest.ContentVersion.ToString() ?? player!.ProjectVersion, run, [.. files], target.Binding);
     }
 
     private static string[] RuntimeFiles(string folder, string run, PlayerTemplate player, SortedSet<string> warnings, bool requiredOnly = false)
@@ -178,7 +178,7 @@ public sealed partial class LauncherSession
     private static string DistributionCredits(ProjectView project, string story, string label, PlayerTemplate? player,
         DistributionStory data, ProjectSource[] sources)
     {
-        var targets = new SortedSet<string>(StringComparer.Ordinal) { "stories/" + story };
+        var targets = new SortedSet<string>(StringComparer.Ordinal) { KedProject.StoryFolderName };
         if (player != null) targets.Add(player.Unit.Target);
         foreach (string file in data.Files)
         {
@@ -189,7 +189,7 @@ public sealed partial class LauncherSession
                 || file == "game/emojis.json") targets.Add(file);
         }
         StringBuilder text = new();
-        text.AppendLine(project.Name).AppendLine($"이야기 · {story}").AppendLine($"Player · {label}");
+        text.AppendLine(project.Name).AppendLine($"Player · {label}");
         if (player == null) text.AppendLine("게임 이용 조건 · Notices.txt");
         foreach (var target in targets)
         {

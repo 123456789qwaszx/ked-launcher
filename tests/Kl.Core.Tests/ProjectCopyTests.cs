@@ -15,13 +15,13 @@ public sealed partial class ProjectSessionTests
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             File.WriteAllText(path, data);
         }
-        string[] keep = ["stories/part/story/book.vnstory.json", "stories/part/staging/old.retired.yarn",
-            "stories/part/casting.json", "stories/part/exported/yarn/book.yarn", "game/story/part/book.yarn",
+        string[] keep = ["story/chapters/book.vnstory.json", "story/staging/old.retired.yarn",
+            "story/casting.json", "story/exported/yarn/book.yarn", "game/script/book.yarn",
             "assets/backgrounds/key.png", "motions/card.motion-authoring.json", "art-src/cover.png", "ked-sources.json"];
         foreach (string file in keep) Put(file, "{}");
         Put("ked-player.json", """{"format":"ked-player-selection/1","template":null}""");
         string[] exclude = ["player.log", "player-request.json", "player-trace.json", "player.lock", "local.json",
-            "stories/part/file.tmp", "stories/part/runtime.target.json", ".ked-backup-test/old.yarn",
+            "story/file.tmp", "story/runtime.target.json", ".ked-backup-test/old.yarn",
             "player-links/runtime.json", "logs/notes", "game/old.log", ".git/config"];
         foreach (string file in exclude) Put(file, "제외");
         var source = session.OpenProject(root).Project!;
@@ -29,8 +29,11 @@ public sealed partial class ProjectSessionTests
         Assert.Null(result.Problem);
         var copy = result.Project!;
         Assert.Equal("이름 있는 사본", copy.Name);
-        Assert.True(Assert.Single(copy.Stories).HasStaging);
-        foreach (string file in keep.Append("ked-player.json"))
+        Assert.True(copy.Story!.HasStaging);
+        Assert.NotEqual(source.ProjectId, copy.ProjectId);
+        Assert.Equal(source.Template, copy.Template);
+        Assert.False(File.Exists(Path.Combine(copy.Folder, "ked-player.json")));
+        foreach (string file in keep)
             Assert.Equal(File.ReadAllBytes(Path.Combine(root, file)), File.ReadAllBytes(Path.Combine(copy.Folder, file)));
         foreach (string file in exclude)
         {
@@ -65,9 +68,11 @@ public sealed partial class ProjectSessionTests
         string root = FakeProject.Make(bench.Work);
         string story = FakeProject.AddStory(root, "scene");
         var project = session.OpenProject(root).Project!;
-        File.WriteAllText(Path.Combine(root, "ked-player.json"), """{"format":"ked-player-selection/1","template":null,"exe":"run"}""");
+        string path = Path.Combine(root, KedProject.FileName);
+        var bytes = File.ReadAllBytes(path);
+        File.WriteAllText(path, "{}");
         Assert.Null(session.SaveProjectCopy(project, bench.Work, "미완성").Project);
-        File.WriteAllText(Path.Combine(root, "ked-player.json"), """{"format":"ked-player-selection/1","template":null}""");
+        File.WriteAllBytes(path, bytes);
         File.WriteAllText(Path.Combine(story, ".ked-sync.json"), "\"old\"");
         Assert.Null(session.SaveProjectCopy(project, bench.Work, "미완성").Project);
         Assert.False(Directory.Exists(Path.Combine(bench.Work, "미완성")));

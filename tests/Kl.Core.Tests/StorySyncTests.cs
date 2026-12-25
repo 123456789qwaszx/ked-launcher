@@ -35,7 +35,7 @@ public sealed partial class ProjectSessionTests
         Assert.NotNull(review.Review);
         File.AppendAllText(manuscript, " ");
         Assert.Null(session.ExportDistribution(review.Review, bench.Work, "시험").File);
-        File.WriteAllText(Path.Combine(root,"stories",Tale,".ked-sync.json"),"");
+        File.WriteAllText(Path.Combine(root,"story",".ked-sync.json"),"");
         StorySync.RenameCopy(root,Tale);
         Assert.NotNull(session.ReviewDistribution(root, Tale).Review);
         File.AppendAllText(manuscript, " ");
@@ -45,11 +45,11 @@ public sealed partial class ProjectSessionTests
 
     private static string Prepare(string root)
     {
-        var folder = Path.Combine(root, "stories", Tale);
+        var folder = Path.Combine(root, "story");
         string export = Directory.CreateDirectory(Path.Combine(folder, "exported")).FullName;
-        foreach (var p in Directory.GetFiles(Path.Combine(root, "game", "story", Tale), "*.progression.json"))
+        foreach (var p in Directory.GetFiles(Path.Combine(root, "game/script"), "*.progression.json"))
             File.Copy(p, Path.Combine(export, Path.GetFileName(p)));
-        string source = Path.Combine(Directory.CreateDirectory(Path.Combine(folder, "story")).FullName, "one.vnstory.json");
+        string source = Path.Combine(Directory.CreateDirectory(Path.Combine(folder, "chapters")).FullName, "one.vnstory.json");
         File.WriteAllText(source, "{}");
         return source;
     }
@@ -72,9 +72,9 @@ public sealed partial class ProjectSessionTests
     {
         using Bench bench = new();
         string root = Game(bench, bench.Open()).Folder;
-        var folder = Directory.CreateDirectory(Path.Combine(root, "stories", Tale, "staging")).FullName;
+        var folder = Directory.CreateDirectory(Path.Combine(root, "story", "staging")).FullName;
         string path = Path.Combine(folder, ".composed.json");
-        string game = Path.Combine(root, "game", "story", Tale, "story.yarn");
+        string game = Path.Combine(root, "game/script", "story.yarn");
         File.WriteAllText(path, "{}");
         Assert.Throws<InvalidDataException>(() => StorySync.CheckCurrent(root, Tale));
         var files = new Dictionary<string, string> { ["story.yarn"] = CastingBatch.Fingerprint(game)! };

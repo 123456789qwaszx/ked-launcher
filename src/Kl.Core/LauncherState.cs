@@ -28,8 +28,6 @@ public sealed class LauncherState
     private readonly HashSet<string> _pinned = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, DateTimeOffset> _activity = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, DateTimeOffset> _opened = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, string> _selected = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, string> _played = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>기억하는 프로젝트의 수 — 넘으면 오래된 것부터 잊는다(v0.3.0부터 20 — 전엔 8).</summary>
     public const int MaxProjects = 20;
@@ -114,25 +112,6 @@ public sealed class LauncherState
                     state.Window = placement.IsSane ? placement : null;
                 }
 
-                ReadStories("played", state._played);
-                ReadStories("selectedStory", state._selected);
-
-                void ReadStories(string key, Dictionary<string, string> stories)
-                {
-                    if (root[key] is not JsonObject entries)
-                    {
-                        return;
-                    }
-
-                    foreach ((string folder, JsonNode? value) in entries)
-                    {
-                        if (state.Remembers(folder) && value?.GetValueKind() == JsonValueKind.String && value.GetValue<string>() is { Length: > 0 } story)
-                        {
-                            stories[folder] = story;
-                        }
-                    }
-                }
-
                 // 마지막으로 연 때(v0.3.0부터) — 없으면 모르는 것이다.
                 ReadTimes("opened", state._opened);
                 ReadTimes("activity", state._activity);
@@ -203,27 +182,6 @@ public sealed class LauncherState
     /// <summary>그 프로젝트를 마지막으로 연 때 — 모르면(옛 런처가 쓴 파일) <c>null</c>.</summary>
     public DateTimeOffset? Opened(string folder) => _opened.TryGetValue(folder, out DateTimeOffset when) ? when : null;
 
-    /// <summary>그 프로젝트에서 마지막에 튼 이야기 — 없으면 <c>null</c>.</summary>
-    public string? Played(string folder) => _played.TryGetValue(folder, out string? story) ? story : null;
-
-    /// <summary>그 프로젝트에서 이 이야기를 틀었다고 적는다 — 기억하는 프로젝트만. 쓰지 못해도 던지지 않는다.</summary>
-    public void SetPlayed(string folder, string story) => RememberStory(_played, folder, story);
-
-    /// <summary>비교 재생과 무관하게 프로젝트마다 작업할 이야기를 기억한다.</summary>
-    public string? SelectedStory(string folder) => _selected.GetValueOrDefault(folder);
-
-    public void SelectStory(string folder, string story) => RememberStory(_selected, folder, story);
-
-    private void RememberStory(Dictionary<string, string> stories, string folder, string story)
-    {
-        if (!Remembers(folder) || stories.GetValueOrDefault(folder) == story)
-        {
-            return;
-        }
-
-        stories[folder] = story;
-        Save();
-    }
 
     /// <summary>그 프로젝트를 맨 앞에 두고 연 때를 적는다 — 열 때마다. 쓰지 못해도 던지지 않는다.</summary>
     // 폴더 등록만으로 최근 작업 시각이나 현재 관리 대상을 바꾸지 않는다.
@@ -300,8 +258,6 @@ public sealed class LauncherState
         _pinned.Remove(folder);
         _opened.Remove(folder);
         _activity.Remove(folder);
-        _played.Remove(folder);
-        _selected.Remove(folder);
     }
 
     /// <summary>그 프로젝트를 잊는다 — 폴더는 건드리지 않는다.</summary>
@@ -375,23 +331,7 @@ public sealed class LauncherState
             }
         }
 
-        JsonObject played = [];
-        JsonObject selected = [];
-
-        foreach (string folder in _projects)
-        {
-            if (_played.TryGetValue(folder, out string? story))
-            {
-                played[folder] = story;
-            }
-
-            if (SelectedStory(folder) is { } choice)
-            {
-                selected[folder] = choice;
-            }
-        }
-
-        JsonObject root = new() { ["format"] = Format, ["picked"] = picked, ["projects"] = projects, ["opened"] = opened, ["played"] = played, ["selectedStory"] = selected };
+        JsonObject root = new() { ["format"] = Format, ["picked"] = picked, ["projects"] = projects, ["opened"] = opened };
 
         root["autoInstallEditors"] = AutoInstallEditors;
         root["followPlayer"] = FollowPlayer;

@@ -39,15 +39,14 @@ public sealed partial class LauncherSession
     private static string SourceVersion(string folder, string story)
     {
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        var paths = DistributionStory.Walk(folder, "game/story")
-            .Concat(DistributionStory.Walk(folder, "stories/" + story))
-            .Append(KedProject.FileName).Append(SelectionFile);
+        var paths = DistributionStory.Walk(folder, KedProject.ScriptFolder)
+            .Concat(DistributionStory.Walk(folder, KedProject.StoryFolderName))
+            .Append(KedProject.FileName);
         foreach (var relative in paths)
         {
             if (!relative.EndsWith(".yarn", StringComparison.OrdinalIgnoreCase) &&
                 !relative.EndsWith(".json", StringComparison.OrdinalIgnoreCase)) continue;
             string file = ContentUnit.Resolve(folder, relative);
-            if (relative == SelectionFile && !File.Exists(file)) continue;
             using var input = File.OpenRead(file);
             hash.AppendData(Encoding.UTF8.GetBytes(relative + "\0"));
             hash.AppendData(SHA256.HashData(input));
@@ -99,7 +98,7 @@ public sealed partial class LauncherSession
             if (report.Mode == "error") return ("게임이 요청을 거절했습니다", false);
         }
         if (report?.Line == null || report.Mode is "idle" or "error" ||
-            current.Request.Story is not { } story || _state.SelectedStory(channel.Folder) != story)
+            current.Request.Story is not { } story || KedProject.StoryFolderName != story)
             return ("게임 실행 중 · 현재 대사 미확인", false);
         return ("게임 실행 중 · " + report.Line + EditStatus(current, report), true);
     }
@@ -119,8 +118,6 @@ public sealed partial class LauncherSession
         var report = state.Report;
         if (report.Mode is "idle" or "home" or "stand") return Unknown("현재 표시된 대사가 없습니다");
         if (report.Mode == "error") return Unknown("Player가 요청한 위치를 열지 못했습니다");
-        if (_state.SelectedStory(channel.Folder) is { } selected && selected != request.Story)
-            return Unknown("선택한 이야기와 재생 위치가 다릅니다");
         if (Project()?.Project is not { } project || !ConfirmSource(project, request, report, verify))
             return Unknown("원고·재생본 또는 줄 ID를 다시 확인하세요");
         string label = preview ? "줄 미리보기" : "현재 대사";

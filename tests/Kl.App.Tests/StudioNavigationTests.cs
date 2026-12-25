@@ -91,24 +91,15 @@ public sealed partial class ProjectWindowTests
         {
             var w = new MainWindow(session, null, false) { Width = 820, Height = 520 };
             w.Show();
-            RadioButton Option(string s) => w.GetVisualDescendants().OfType<RadioButton>().Single(b => b.Content as string == s);
             try
             {
                 Dispatcher.UIThread.RunJobs();
-                var story = Assert.Single(w.StoryViews).Root;
-                Assert.True(story.IsEffectivelyVisible);
-                RenderShots.Save(w, "studio-list");
-                Option("프로젝트 도구").IsChecked = true;
-                Assert.False(story.IsEffectivelyVisible);
-                Assert.False(Option("이야기 목록").IsChecked);
-                RenderShots.Save(w, "studio-project-tools");
-                Option("이야기 목록").IsChecked = true;
-                Assert.True(story.IsEffectivelyVisible);
+                Assert.DoesNotContain(w.GetVisualDescendants().OfType<RadioButton>(), b => b.Content as string == "이야기 목록");
                 Assert.Equal(current, session.Workbench()!.Current?.Name);
                 w.Width = 1280;
                 Dispatcher.UIThread.RunJobs();
                 Assert.Empty(w.GetVisualDescendants().OfType<RadioButton>());
-                Assert.True(Assert.Single(w.StoryViews).Root.IsEffectivelyVisible);
+                Assert.Equal(current, session.Workbench()!.Current?.Name);
             }
             finally { w.Close(); }
         });

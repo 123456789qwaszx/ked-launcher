@@ -465,7 +465,6 @@ public sealed partial class LauncherSession
     public ProjectRead RelocateProject(string missing, string folder)
     {
         bool pinned = _state.IsPinned(missing);
-        string? selected = _state.SelectedStory(missing);
         ProjectRead read = OpenProject(folder);
 
         if (read.Project is { } project && !string.Equals(project.Folder, missing, StringComparison.OrdinalIgnoreCase))
@@ -473,10 +472,6 @@ public sealed partial class LauncherSession
             if (pinned)
             {
                 _state.PinProject(project.Folder, true);
-            }
-            if (selected is not null && _state.SelectedStory(project.Folder) is null && project.Stories.Any(story => story.Name == selected))
-            {
-                _state.SelectStory(project.Folder, selected);
             }
             _state.ForgetProject(missing);
         }
@@ -522,15 +517,12 @@ public sealed partial class LauncherSession
 
             ProjectRead read = Directory.Exists(folder) ? ReadEditableProject(folder) : new ProjectRead(null, ProjectRow.MissingProblem);
             ProjectView? project = read.Project;
-            string? story = _state.SelectedStory(folder) ?? _state.Played(folder);
             var selection = project == null ? null : SelectedPlayer(project);
             rows.Add(new ProjectRow(folder, project?.Name ?? fallback, read.Problem,
                 selection is null ? null : MatchPlayer(project!, selection), opened, sample, project is null ? null : NewerSample(project))
             {
                 Binding = selection?.Binding,
                 IsPinned = _state.IsPinned(folder),
-                Story = story,
-                StoryMissing = project is not null && story is not null && !project.Stories.Any(item => item.Name == story),
                 LastUsed = _state.LastUsed(folder),
             });
         }
@@ -555,13 +547,13 @@ public sealed partial class LauncherSession
 
         var project = Project()?.Project;
         if ((folder is not null && folder != _state.Projects[0])
-            || project?.Stories.Any(item => item.Name == story && item.HasGame) != true)
+            || project?.Story is not { HasGame: true } || story != KedProject.StoryFolderName)
         {
-            return new PlayResult(PlayOutcome.Failed, $"{story} — 재생 데이터를 찾을 수 없다");
+            return new PlayResult(PlayOutcome.Failed, "프로젝트의 재생 데이터를 찾을 수 없습니다.");
         }
 
         var target = TargetOf(project, true);
-        if (target.Status.StoryStartProblem(story, _state.SelectedStory(project.Folder)) is { } error)
+        if (target.Status.StoryStartProblem(story, project.Story.Name) is { } error)
             return Blocked(target, error);
         if (_observe || target.Binding != null)
         {
@@ -573,7 +565,6 @@ public sealed partial class LauncherSession
 
         if (result.Ok)
         {
-            _state.SetPlayed(_state.Projects[0], story);
             _state.RecordUse(_state.Projects[0], Now);
         }
 
@@ -596,41 +587,28 @@ public sealed partial class LauncherSession
     }
 
     /// <summary>폴더와 원고는 편집기가 만든다. 설치나 입력을 기다리는 동안 바뀐 대상은 열지 않는다.</summary>
-    public RunResult CreateStory(string projectFolder, string name, bool existingFolder = false)
+    public RunResult CreateManuscript(ProjectView expected)
     {
-        if (Project()?.Project is not { } project || project.Folder != projectFolder)
+        if (Project()?.Project is not { } project || project.Folder != expected.Folder || project.Manifest != expected.Manifest)
         {
             return new(false, "작업 중인 프로젝트가 바뀌었습니다.");
         }
-        if (KedProject.StoryProblem(project, name, existingFolder) is { } problem)
+        if (KedProject.ManuscriptProblem(project) is { } problem)
         {
             return new(false, problem);
         }
         if (_tools.ToolOf(ToolsFile.WriterRole) is not { } writer ||
             ToolCard.Pick(_installed.List(writer), _state.Picked(writer)) is not { Manifest.CanCreateStory: true } picked)
         {
-            return new(false, "새 이야기 만들기를 지원하는 Story Director가 필요합니다.");
+            return new(false, "원고 만들기를 지원하는 Story Director가 필요합니다.");
         }
-        string path = Path.Combine(project.Folder, KedProject.StoriesFolderName, name);
-        RunResult result = _runner.Run(picked, existingFolder ? "--init-story" : "--create-story", path);
+        string path = Path.Combine(project.Folder, KedProject.StoryFolderName);
+        RunResult result = _runner.Run(picked, Directory.Exists(path) ? "--init-story" : "--create-story", path);
         if (result.Ok)
         {
             _state.RecordUse(project.Folder, Now);
         }
         return result;
-    }
-
-    public bool SelectStory(string folder, string name)
-    {
-        if (Project()?.Project is not { } project || project.Folder != folder || !project.Stories.Any(item => item.Name == name))
-        {
-            return false;
-        }
-
-        if (Remote != null && _state.SelectedStory(folder) is { } old && old != name) return false;
-        _state.SelectStory(folder, name);
-        _state.RecordUse(folder, Now);
-        return true;
     }
 
     /// <summary>
@@ -644,17 +622,7 @@ public sealed partial class LauncherSession
             return null;
         }
 
-        // 옛 기록은 최초 선택에만 쓴다. 사라진 원고를 다른 이야기로 대신 열지 않는다.
-        string? selected = _state.SelectedStory(project.Folder);
-        ProjectStory? focus = selected is null
-            ? WorkbenchView.FocusStory(project, _state.Played(project.Folder))
-            : project.Stories.FirstOrDefault(story => story.Name == selected);
-
-        if (selected is null && focus is not null)
-        {
-            _state.SelectStory(project.Folder, focus.Name);
-        }
-
+        var focus = project.Story;
         Dictionary<string, ToolCard> cards = Cards().ToDictionary(card => card.Tool, StringComparer.Ordinal);
         List<WorkbenchTool> tools = [];
 
@@ -670,9 +638,7 @@ public sealed partial class LauncherSession
             tools.Add(new WorkbenchTool(role, label, tool, card?.Title ?? tool, card?.Picked, path, what, problem));
         }
 
-        WorkbenchPlay play = focus is null && project.Stories.Count > 0
-            ? new WorkbenchPlay(null, false, $"선택한 이야기 ‘{selected}’을 찾을 수 없다")
-            : PlayOf(project, focus);
+        WorkbenchPlay play = PlayOf(project, focus);
         return new WorkbenchView(project, tools, focus, play);
     }
 
@@ -682,10 +648,10 @@ public sealed partial class LauncherSession
 
         return focus switch
         {
-            null => new WorkbenchPlay(null, false, "이야기가 아직 없다"),
-            { HasGame: false } => new WorkbenchPlay(focus.Name, false, $"{focus.Name} — 재생 데이터가 없다"),
+            null => new WorkbenchPlay(null, false, "아직 원고가 없습니다"),
+            { HasGame: false } => new WorkbenchPlay(focus.Name, false, "재생 데이터가 없습니다."),
             _ when choice.Problem != null => new WorkbenchPlay(focus.Name, false, choice.Problem),
-            _ => new WorkbenchPlay(focus.Name, true, $"{choice.Label} · {focus.Name}"),
+            _ => new WorkbenchPlay(focus.Name, true, choice.Label),
         };
     }
 
@@ -699,17 +665,12 @@ public sealed partial class LauncherSession
             return new RunResult(false, "연 프로젝트가 없다");
         }
 
-        if (expected is not null && (expected.Project.Folder != bench.Project.Folder || expected.Play.Story != bench.Play.Story
+        if (expected is not null && (expected.Project.Folder != bench.Project.Folder || expected.Project.Manifest != bench.Project.Manifest
             || (file is null && expected.Tools.FirstOrDefault(tool => tool.Role == role)?.Path != button.Path)))
         {
             return new RunResult(false, "열 대상이 바뀌었다 — 새로 고침 후 다시 선택한다");
         }
 
-        var choice = SelectedPlayer(bench.Project);
-        if (choice.RequiresTemplate && choice.Problem != null)
-            return new(false, choice.Problem + " · 원고는 작품 폴더에서 읽기 전용으로 확인하세요.");
-        if (choice.Binding != null && bench.Current?.Name != choice.Binding.Story)
-            return new(false, "템플릿에서 사용하는 대상 이야기를 먼저 선택하세요.");
 
         RunResult Record(RunResult result)
         {
@@ -722,7 +683,7 @@ public sealed partial class LauncherSession
 
         if (file is not null)
         {
-            return bench.Choices(role).Contains(file)
+            return role == ToolsFile.WriterRole && file == bench.Current?.Manuscript
                 ? Record(OpenWith(role, file))
                 : new RunResult(false, "선택한 파일을 찾을 수 없다");
         }
@@ -739,7 +700,7 @@ public sealed partial class LauncherSession
 
         if (role == ToolsFile.WriterRole)
         {
-            return new(false, "새 이야기의 이름을 먼저 정하세요.");
+            return new(false, "먼저 원고를 만드세요.");
         }
 
         return ToolCard.Pick(_installed.List(button.Tool), _state.Picked(button.Tool)) is { } picked
@@ -941,7 +902,6 @@ public sealed partial class LauncherSession
     private ProjectRead CopySample(string bundled, ToolVersion version)
     {
         if (SampleLinkProblem() is { } link) return new(null, link);
-        string? start = null;
         // 복사를 마치고 다시 읽은 뒤에만 작업 경로에 놓는다. 실패 시 다음 열기를 가로막지 않는다.
         string staging = Path.Combine(_paths.SamplesDirectory, $".sample-{Guid.NewGuid():N}");
         try
@@ -950,18 +910,6 @@ public sealed partial class LauncherSession
                 return new(null, $"견본을 받지 못했다 — {problem}");
             ProjectRead check = KedProject.Read(staging);
             if (check.Project == null) return check;
-            // 시작 ID는 새 사본에만 적용한다. 파일 경로로 해석하거나 다른 이야기로 대신하지 않는다.
-            string marker = Path.Combine(Path.GetDirectoryName(bundled)!, "sample-start.txt");
-            if (File.Exists(marker))
-            {
-                start = File.ReadAllText(marker).Trim();
-                if (!check.Project.Stories.Any(story => story.Name == start && story.HasGame))
-                    return new(null, "견본의 시작 이야기와 재생 데이터를 확인하세요. Player 설치 폴더의 sample-start.txt를 확인하세요.");
-            }
-            else if (check.Project.Stories.Count == 1)
-            {
-                start = check.Project.Stories[0].Name;
-            }
             Directory.Move(staging, _paths.SampleProject);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -984,7 +932,6 @@ public sealed partial class LauncherSession
         }
 
         var opened = OpenProject(_paths.SampleProject);
-        if (opened.Project != null && start != null) _state.SelectStory(_paths.SampleProject, start);
         return opened;
     }
 
@@ -1016,17 +963,7 @@ public sealed partial class LauncherSession
         return candidate;
     }
 
-    /// <summary>빈 프로젝트의 틀을 그 폴더에 세우고 연다 — 깐 플레이어가 있으면 그 판을 <c>player</c> 칸에 적는다.</summary>
-    public ProjectRead NewProject(string folder)
-    {
-        if (Remote != null || WorkspaceFolder != null) return new(null, "작업 공간을 닫은 뒤 새 작품을 만드세요.");
-        string? player = InstalledPlayer is { } version ? PlayerMatch.Short(version) : null;
-
-        return KedProject.Create(folder, player) is { } problem
-            ? new ProjectRead(null, $"프로젝트를 만들지 못했다 — {problem}")
-            : OpenProject(folder);
-    }
-
+    public ProjectRead NewProject(string folder) => new(null, "새 프로젝트에서 템플릿을 선택하세요.");
     /// <summary>주소를 브라우저로 연다 — 릴리스 노트 · 설명서 · 런처의 새 판.</summary>
     public string? OpenPage(string url) => _starter.Open(url);
 

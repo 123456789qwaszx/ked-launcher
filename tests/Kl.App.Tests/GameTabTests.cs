@@ -17,7 +17,8 @@ public sealed partial class ProjectWindowTests
         StarterFixture.Prepare(bench.Paths, Player);
         Directory.CreateDirectory(Path.Combine(bench.Paths.Root, "studio"));
         File.WriteAllText(Path.Combine(bench.Paths.Root, "studio", "first-sample"), "1");
-        string root = session.CreateStarter(bench.Work, "내 작품", Kl.Core.LauncherSession.StarterPlayer).Project!.Folder;
+        string root = FakeProject.Make(bench.Work, "내 작품");
+        FakeProject.AddStory(root, "first", game: true);
         session.OpenProject(root);
         HeadlessUi.Run(() =>
         {

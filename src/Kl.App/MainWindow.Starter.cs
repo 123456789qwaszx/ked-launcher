@@ -14,7 +14,7 @@ public sealed partial class MainWindow
     private async void ShowStarterDialog()
     {
         if (_session is not { } session || !CanChangeProject()) return;
-        var body = DialogBody("새 작품", "그림과 음악이 있는 대사 세 줄로 시작합니다. 스토리 탭에서 자유롭게 고쳐 보세요.");
+        var body = DialogBody("새 작품", "선택한 템플릿의 시작 자료로 작품을 만듭니다.");
         var dialog = StarterDialog = ProjectDialog("새 작품", body);
         var name = Look.PaintBox(new TextBox { Name = "StarterName", MaxLength = 80, PlaceholderText = "작품 이름을 입력하세요" });
         var parent = Look.PaintBox(new TextBox { Name = "StarterParent", Text = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
@@ -22,11 +22,11 @@ public sealed partial class MainWindow
         var browse = ModuleButton("찾아보기", _ => PickAndRun("작품을 저장할 상위 폴더 선택", folder => parent.Text = folder, dialog));
         browse.Margin = new Thickness(8, 0, 0, 0);
         DockPanel.SetDock(browse, Dock.Right);
-        var template = session.PreferredStarter;
-        var problem = session.PlayerProblem(template);
+        var templates = session.ProjectTemplates();
+        string? problem = templates.Length == 0 ? "템플릿 탭에서 먼저 템플릿을 추가하세요." : null;
         var picker = Look.PaintCombo(new ComboBox
         {
-            ItemsSource = new[] { "정통 비주얼 노벨  ·  별이 그려진 편지" },
+            ItemsSource = templates.Select(t => t.Label).ToArray(),
             SelectedIndex = 0, HorizontalAlignment = HorizontalAlignment.Stretch, IsEnabled = problem == null
         });
         var play = new CheckBox { Content = "만든 뒤 바로 실행", Foreground = Look.Text, IsChecked = true };
@@ -53,7 +53,8 @@ public sealed partial class MainWindow
         dialog.Closing += (_, e) => e.Cancel = saving;
         create.Click += async (_, _) =>
         {
-            if (saving || picker.SelectedIndex != 0) return;
+            if (saving || picker.SelectedIndex < 0) return;
+            var template = templates[picker.SelectedIndex];
             string folder = parent.Text?.Trim() ?? "", title = name.Text?.Trim() ?? "";
             bool run = play.IsChecked == true;
             saving = true;
@@ -61,7 +62,7 @@ public sealed partial class MainWindow
             status.IsVisible = true;
             status.Foreground = Look.Dim;
             status.Text = "첫 장면을 준비하고 있습니다…";
-            var result = await Task.Run(() => session.CreateStarter(folder, title, template));
+            var result = await Task.Run(() => session.CreateTemplateProject(template, folder, title));
             saving = false;
             body.IsEnabled = true;
             if (result.Project is not { } project)
@@ -72,9 +73,8 @@ public sealed partial class MainWindow
             }
             dialog.Close();
             var read = session.OpenProject(project.Folder);
-            if (read.Project != null) session.SelectStory(project.Folder, "first");
             ShowProject(read, "첫 장면을 만들었습니다.");
-            if (run && read.Project != null) SetStatus(session.Play("first", project.Folder).Message);
+            if (run && read.Project != null) SetStatus(session.Play(KedProject.StoryFolderName, project.Folder).Message);
         };
         dialog.Opened += (_, _) => name.Focus();
         await dialog.ShowDialog(this);

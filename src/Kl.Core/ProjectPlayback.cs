@@ -29,9 +29,7 @@ public sealed record PlayerStatus(PlayerTemplate? Template, string Label, string
 
     // 작품 홈은 열 수 있어도 이야기 직행은 지원하지 않을 수 있다.
     public string? StoryStartProblem(string story, string? selected) =>
-        Unavailable(PlayerFeature.Story) ??
-        (Package != null && (story != Package.Manifest.Story || story != selected)
-            ? "템플릿에 고정한 이야기를 선택하세요." : null);
+        Unavailable(PlayerFeature.Story) ?? (story != KedProject.StoryFolderName ? "현재 프로젝트를 확인하세요." : null);
 
     public string? Unavailable(PlayerFeature feature)
     {
@@ -111,7 +109,7 @@ public sealed partial class LauncherSession
     public PlayResult StartGame(string folder, string story)
     {
         if (Project()?.Project is not { } project || project.Folder != folder ||
-            _state.SelectedStory(folder) != story || !project.Stories.Any(s => s.Name == story && s.HasGame))
+            project.Story is not { HasGame: true } || story != KedProject.StoryFolderName)
             return new(PlayOutcome.Failed, "작품과 재생할 이야기를 다시 확인하세요.");
         var target = TargetOf(project, true);
         if (target.Status.Problem is { } error) return Blocked(target, error);
@@ -120,7 +118,6 @@ public sealed partial class LauncherSession
             StorySync.CheckCurrent(folder, story);
             if (target.Status.Package is { } package)
             {
-                if (story != package.Manifest.Story) return Blocked(target, "템플릿에 고정한 이야기를 선택하세요.");
                 var data = new DistributionStory(folder, story);
                 data.Inspect(false);
                 TemplateContent.Extra(folder, package, data);
@@ -143,11 +140,11 @@ public sealed partial class LauncherSession
     private PlayResult SendLine(string folder, string story, string id, PlayerFeature feature, long? atUs, string? homeRequest = null)
     {
         if (Project()?.Project is not { } project || project.Folder != folder ||
-            !project.Stories.Any(s => s.Name == story && s.HasGame))
+            project.Story is not { HasGame: true } || story != KedProject.StoryFolderName)
             return new(PlayOutcome.Failed, "작품과 이야기의 재생 데이터를 다시 확인하세요.");
         var target = TargetOf(project, true);
-        if (atUs < 0 || target.Binding is { } binding && (binding.Story != story || _state.SelectedStory(folder) != story))
-            return Blocked(target, "선택한 이야기와 미리보기 시간을 확인하세요.");
+        if (atUs < 0 || target.Binding is { } binding && (binding.Story != story))
+            return Blocked(target, "프로젝트와 미리보기 시간을 확인하세요.");
         if (target.Status.Unavailable(feature) is { } reason) return Blocked(target, reason);
         try
         {

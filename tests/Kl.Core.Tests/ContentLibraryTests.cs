@@ -76,11 +76,11 @@ public sealed class ContentLibraryTests : IDisposable
     [Fact]
     public void 다른_런처에서_원고를_받아_목차에_있는_판만_꺼낸다()
     {
-        Put("stories/dawn/project.vnproject.json", """{"files":[{"path":"story/sf_one.vnstory.json"}]}""");
-        Put("stories/dawn/story/sf_one.vnstory.json", """{"name":"새벽","nodes":[]}""");
-        Put("stories/dawn/story/old.vnstory.json");
-        Put("stories/dawn/runtime.target.json");
-        Put("stories/dawn/staging/compose.json");
+        Put("story/project.vnproject.json", """{"files":[{"path":"chapters/sf_one.vnstory.json"}]}""");
+        Put("story/chapters/sf_one.vnstory.json", """{"name":"새벽","nodes":[]}""");
+        Put("story/story/old.vnstory.json");
+        Put("story/runtime.target.json");
+        Put("story/staging/compose.json");
         var unit = Assert.Single(_session.ProjectContents(_source).Items);
         var item = _session.StoreContent(_source, unit).Item!;
         Assert.Equal(2, item.Count);
@@ -88,10 +88,10 @@ public sealed class ContentLibraryTests : IDisposable
         Assert.Equal(item, other.ImportPackage(Path.Combine(_paths.LibraryDirectory, item.FileName)).Item);
         Directory.Delete(_source, true);
         Assert.Null(other.ApplyContent(_target, item).Problem);
-        var story = Assert.Single(KedProject.Read(_target).Project!.Stories);
+        var story = KedProject.Read(_target).Project!.Story!;
         Assert.NotNull(story.Manuscript);
         Assert.Equal(2, Directory.GetFiles(story.Folder, "*", SearchOption.AllDirectories).Length);
-        Assert.Contains("새벽", File.ReadAllText(Path.Combine(story.Folder, "story/sf_one.vnstory.json")));
+        Assert.Contains("새벽", File.ReadAllText(Path.Combine(story.Folder, "chapters/sf_one.vnstory.json")));
     }
 
     [Fact]
@@ -186,10 +186,10 @@ public sealed class ContentLibraryTests : IDisposable
     [Fact]
     public void 빠진_판과_바깥_경로는_원고에_담지_않는다()
     {
-        var unit = new ContentUnit("stories/start");
-        Put("stories/start/start.vnproject.json", """{"files":[{"path":"story/notfound.vnstory.json"}]}""");
+        var unit = new ContentUnit("story");
+        Put("story/project.vnproject.json", """{"files":[{"path":"chapters/notfound.vnstory.json"}]}""");
         Assert.NotNull(_session.StoreContent(_source, unit).Problem);
-        Put("stories/start/start.vnproject.json", """{"files":[{"path":"../other.vnstory.json"}]}""");
+        Put("story/project.vnproject.json", """{"files":[{"path":"../other.vnstory.json"}]}""");
         Assert.NotNull(_session.StoreContent(_source, unit).Problem);
         Assert.Empty(Directory.EnumerateFileSystemEntries(_paths.LibraryDirectory));
     }
@@ -209,9 +209,9 @@ public sealed class ContentLibraryTests : IDisposable
     [Fact]
     public void 링크와_이미_있는_게임_경로를_보호한다()
     {
-        Put("stories/night/story.vnproject.json", """{"files":[]}""");
-        Directory.CreateDirectory(Path.Combine(_target, "game/story/night"));
-        var story = _session.StoreContent(_source, new("stories/night")).Item!;
+        Put("story/project.vnproject.json", """{"files":[]}""");
+        Directory.CreateDirectory(Path.Combine(_target, "game/script"));
+        var story = _session.StoreContent(_source, new("story")).Item!;
         Assert.NotNull(_session.ApplyContent(_target, story).Problem);
         if (OperatingSystem.IsWindows()) return;
         Put("assets/audio/rain.wav");
@@ -227,9 +227,9 @@ public sealed class ContentLibraryTests : IDisposable
     [Fact]
     public void 잘못된_본문은_창고에_등록하지_않는다()
     {
-        Put("stories/dawn/project.vnproject.json", """{"files":[{"path":"story/a.vnstory.json"}]}""");
-        Put("stories/dawn/story/a.vnstory.json", "{");
-        Assert.Contains("본문 형식", _session.StoreContent(_source, new("stories/dawn")).Problem);
+        Put("story/project.vnproject.json", """{"files":[{"path":"chapters/a.vnstory.json"}]}""");
+        Put("story/chapters/a.vnstory.json", "{");
+        Assert.Contains("본문 형식", _session.StoreContent(_source, new("story")).Problem);
         Assert.Empty(_session.LibraryContents().Items);
     }
 }

@@ -42,7 +42,7 @@ public sealed partial class MainWindow
         Casting = null;
         if (result == null) return;
         Rebuild();
-        SetStatus($"{plan.Story} · 배정 저장 · 보관함에서 {result.Copied}개 복사" +
+        SetStatus($"배정 저장 · 보관함에서 {result.Copied}개 복사" +
             (result.Scenes == 0 ? " · 기존 연출 유지" : $" · {result.Scenes}개 장면에 초안을 적용했습니다. 연출 또는 재생에서 확인하세요."));
     }
 }
@@ -83,7 +83,7 @@ internal sealed class CastingDialog : Window
         Content = page;
         StackPanel header = new() { Spacing = 8, Margin = new Thickness(0, 0, 0, 16) };
         header.Children.Add(Look.Label(Title, Look.PageTitle, Look.Text, FontWeight.Bold));
-        var story = Look.Label(plan.Story, Look.BodySize, Look.LinkText);
+        var story = Look.Label(Path.GetFileName(plan.Project), Look.BodySize, Look.LinkText);
         story.TextTrimming = TextTrimming.CharacterEllipsis;
         ToolTip.SetTip(story, plan.Project);
         var state = new DockPanel();

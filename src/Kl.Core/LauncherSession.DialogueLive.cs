@@ -27,8 +27,7 @@ public sealed partial class LauncherSession
             var state = channel.Read();
             if (!state.Connected) return Waiting("연결 종료 · 표시 미확인");
             if (game != GameState.Running) return Waiting("실행 대기 · 표시 미확인");
-            if (state.Request.Binding != doc.Binding || state.Request.Story != doc.Binding.Story ||
-                _state.SelectedStory(root) != doc.Binding.Story)
+            if (state.Request.Binding != doc.Binding || state.Request.Story != doc.Binding.Story)
                 return Waiting("실행한 이야기 확인 필요");
             if (state.Report is not { } report) return Waiting("응답 대기 · 표시 미확인");
             if (report.Mode == "error") return Waiting("재생 요청 거절 · 표시 미확인");
@@ -52,8 +51,6 @@ public sealed partial class LauncherSession
         GameAction Error(string message) => new(GameState.Closed, message);
         if (doc.Draft.Dirty) return Error("게임 구성을 먼저 저장하세요.");
         if (CheckDialogue(doc) is { } problem) return Error(problem);
-        if (_state.SelectedStory(doc.Project.Folder) != doc.Binding.Story)
-            return Error("템플릿에 지정된 이야기를 선택하세요.");
         return EnterGame();
     }
 
