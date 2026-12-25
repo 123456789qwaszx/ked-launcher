@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "format": {
+      "const": "ked-start/3"
+    },
+    "edition": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{32}$"
+    },
+    "player": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]+\\.exe$"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    }
+  },
+  "required": [
+    "format",
+    "edition",
+    "player",
+    "sha256"
+  ],
+  "additionalProperties": false
+}

@@ -1,0 +1,67 @@
+{
+  "version": 2,
+  "id": "55555555555555555555555555555555",
+  "expires": 1800000090,
+  "root": "D:\\KED\\야간 열차",
+  "projectId": "33333333333333333333333333333333",
+  "projectHash": "307d419e20b5ec7ef4bac5e2da1f202e58eb82c3763610a797b3e184bcef95fe",
+  "settings": "D:\\KED\\settings.json",
+  "follow": true,
+  "openHome": true,
+  "player": {
+    "path": "D:\\KED\\bin\\KedPlayer.exe",
+    "hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  },
+  "features": [
+    "studioHome",
+    "distributionHome",
+    "display",
+    "previewStart",
+    "previewLine",
+    "seek",
+    "stand",
+    "replaceText"
+  ],
+  "problem": null,
+  "tools": [
+    {
+      "role": "writer",
+      "id": "writer",
+      "label": "writer",
+      "version": "1.0.0",
+      "program": {
+        "path": "D:\\KED\\bin\\writer.exe",
+        "hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      },
+      "composer": null,
+      "problem": null
+    },
+    {
+      "role": "stager",
+      "id": "stager",
+      "label": "stager",
+      "version": "1.0.0",
+      "program": {
+        "path": "D:\\KED\\bin\\stager.exe",
+        "hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      },
+      "composer": {
+        "path": "D:\\KED\\bin\\composer.exe",
+        "hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      },
+      "problem": null
+    },
+    {
+      "role": "assets",
+      "id": "assets",
+      "label": "assets",
+      "version": "1.0.0",
+      "program": {
+        "path": "D:\\KED\\bin\\assets.exe",
+        "hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      },
+      "composer": null,
+      "problem": null
+    }
+  ]
+}

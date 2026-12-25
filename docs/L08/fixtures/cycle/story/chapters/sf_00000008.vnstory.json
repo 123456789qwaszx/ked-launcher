@@ -1,0 +1,41 @@
+{
+  "formatVersion": 3,
+  "fileId": "sf_00000008",
+  "name": "ch_alone",
+  "nodes": [
+    {
+      "id": "nd_00000011",
+      "kind": "dialogue",
+      "name": "ch_alone_intro",
+      "layout": {
+        "x": 0,
+        "y": 0,
+        "width": 380,
+        "writingHeight": 240,
+        "fitHeight": true
+      },
+      "script": {
+        "primaryLocale": "ko-KR",
+        "sourceRevision": 1,
+        "lines": [
+          {
+            "id": "demo_011",
+            "revision": 1
+          }
+        ],
+        "locales": [
+          {
+            "locale": "ko-KR",
+            "entries": {
+              "demo_011": {
+                "text": "우편함에는 아무것도 없었다."
+              }
+            }
+          }
+        ]
+      },
+      "episodeMark": "ch_alone_intro",
+      "lines": []
+    }
+  ]
+}

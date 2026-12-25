@@ -1,0 +1,23 @@
+{
+  "ChapterId": "ch_alone",
+  "DisplayName": "귀가",
+  "StartEpisodeId": "ch_alone_intro",
+  "Stats": [],
+  "Nodes": [
+    {
+      "EpisodeId": "ch_alone_intro",
+      "Title": "귀가",
+      "IndexText": "",
+      "DialogueEntryId": "ch_alone_intro",
+      "VisibleConditions": [],
+      "UnlockConditions": [],
+      "NextOptions": [],
+      "EventKey": "",
+      "SceneId": "room",
+      "Position": {
+        "X": 0,
+        "Y": 0
+      }
+    }
+  ]
+}

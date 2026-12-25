@@ -1,0 +1,13 @@
+{
+  "format": "ked-project/2",
+  "projectId": "33333333333333333333333333333333",
+  "name": "�߰� ����",
+  "template": {
+    "id": "ked-template-classic",
+    "version": "1.0.0",
+    "fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "contentVersion": 1,
+    "saveVersion": 1
+  },
+  "distribution": true
+}

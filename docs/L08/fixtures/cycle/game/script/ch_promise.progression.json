@@ -1,0 +1,48 @@
+{
+  "ChapterId": "ch_promise",
+  "DisplayName": "약속",
+  "StartEpisodeId": "ch_promise_intro",
+  "Stats": [],
+  "Nodes": [
+    {
+      "EpisodeId": "ch_promise_intro",
+      "Title": "약속",
+      "IndexText": "",
+      "DialogueEntryId": "ch_promise_intro",
+      "VisibleConditions": [],
+      "UnlockConditions": [],
+      "NextOptions": [
+        {
+          "TargetEpisodeId": "ch_promise_outro",
+          "ChoiceLabel": "",
+          "Auto": true,
+          "VisibleConditions": [],
+          "Conditions": [],
+          "LockedReasonText": "",
+          "StatChanges": []
+        }
+      ],
+      "EventKey": "",
+      "SceneId": "room",
+      "Position": {
+        "X": 0,
+        "Y": 0
+      }
+    },
+    {
+      "EpisodeId": "ch_promise_outro",
+      "Title": "약속 · 귀로",
+      "IndexText": "",
+      "DialogueEntryId": "ch_promise_outro",
+      "VisibleConditions": [],
+      "UnlockConditions": [],
+      "NextOptions": [],
+      "EventKey": "",
+      "SceneId": "room",
+      "Position": {
+        "X": 760,
+        "Y": 0
+      }
+    }
+  ]
+}

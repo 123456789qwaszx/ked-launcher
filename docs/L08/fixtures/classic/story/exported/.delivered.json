@@ -1,0 +1,22 @@
+{
+  "files": [
+    {
+      "format": "Progression",
+      "folder": "../../game/script",
+      "name": "a_arrive.progression.json",
+      "sha256": "1197951d8dd8a7f870d87335511e6ceac9e52ddfd376b228e79d855fae039376"
+    },
+    {
+      "format": "ScriptIndex",
+      "folder": "../../game/script",
+      "name": "index.json",
+      "sha256": "c36b9ea55a3c45a327ac48c5d0cb62a3463022c24daaccf2c009e2b2c7302f8c"
+    },
+    {
+      "format": "Progression",
+      "folder": "../../game/script",
+      "name": "z_depart.progression.json",
+      "sha256": "60a24e98387524368ed7e3687f5cd6ef93f60b96f9da00bac431039ac853d437"
+    }
+  ]
+}

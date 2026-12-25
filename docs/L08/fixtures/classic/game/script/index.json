@@ -1,0 +1,8 @@
+{
+  "format": "ked-script/1",
+  "startChapterId": "z_depart",
+  "chapters": [
+    "z_depart.progression.json",
+    "a_arrive.progression.json"
+  ]
+}

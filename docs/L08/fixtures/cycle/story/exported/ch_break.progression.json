@@ -1,0 +1,23 @@
+{
+  "ChapterId": "ch_break",
+  "DisplayName": "휴식",
+  "StartEpisodeId": "ch_break_intro",
+  "Stats": [],
+  "Nodes": [
+    {
+      "EpisodeId": "ch_break_intro",
+      "Title": "휴식",
+      "IndexText": "",
+      "DialogueEntryId": "ch_break_intro",
+      "VisibleConditions": [],
+      "UnlockConditions": [],
+      "NextOptions": [],
+      "EventKey": "",
+      "SceneId": "room",
+      "Position": {
+        "X": 0,
+        "Y": 0
+      }
+    }
+  ]
+}

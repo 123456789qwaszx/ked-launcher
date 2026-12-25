@@ -1,0 +1,206 @@
+[
+  {
+    "argv": [
+      "--project",
+      "D:\\KED\\야간 열차",
+      "--ked-launch",
+      "studioHome"
+    ],
+    "distribution": false,
+    "accept": true
+  },
+  {
+    "argv": [
+      "--project",
+      "D:\\KED\\야간 열차",
+      "--ked-launch",
+      "previewStart"
+    ],
+    "distribution": false,
+    "accept": true
+  },
+  {
+    "argv": [
+      "--project",
+      "D:\\KED\\야간 열차",
+      "--ked-launch",
+      "previewLine",
+      "--preview-line",
+      "line:demo_001"
+    ],
+    "distribution": false,
+    "accept": true
+  },
+  {
+    "argv": [
+      "--project",
+      "D:\\KED\\야간 열차",
+      "--ked-launch",
+      "seek",
+      "--preview-line",
+      "line:demo_001",
+      "--at-us",
+      "600000"
+    ],
+    "distribution": false,
+    "accept": true
+  },
+  {
+    "argv": [
+      "--project",
+      "D:\\KED\\야간 열차",
+      "--ked-launch",
+      "stand",
+      "--stand",
+      "actor",
+      "--background",
+      "room"
+    ],
+    "distribution": false,
+    "accept": true
+  },
+  {
+    "argv": [
+      "--project",
+      "D:\\KED\\야간 열차",
+      "--ked-launch",
+      "distributionHome"
+    ],
+    "distribution": true,
+    "accept": true
+  },
+  {
+    "argv": [
+      "--project",
+      "D:\\KED\\야간 열차",
+      "--ked-launch",
+      "studioHome",
+      "--story",
+      "main"
+    ],
+    "distribution": false,
+    "accept": false
+  },
+  {
+    "argv": [
+      "--project",
+      "D:\\KED\\야간 열차",
+      "--ked-launch",
+      "previewLine"
+    ],
+    "distribution": false,
+    "accept": false
+  },
+  {
+    "argv": [
+      "--project",
+      "D:\\KED\\야간 열차",
+      "--ked-launch",
+      "seek",
+      "--preview-line",
+      "line:demo_001",
+      "--at-us",
+      "-1"
+    ],
+    "distribution": false,
+    "accept": false
+  },
+  {
+    "argv": [
+      "--project",
+      "D:\\KED\\야간 열차",
+      "--ked-launch",
+      "seek",
+      "--preview-line",
+      "line:demo_001",
+      "--at-us",
+      "9223372036854775808"
+    ],
+    "distribution": false,
+    "accept": false
+  },
+  {
+    "argv": [
+      "--project",
+      "D:\\KED\\야간 열차",
+      "--ked-launch",
+      "studioHome",
+      "--project",
+      "D:\\KED\\야간 열차"
+    ],
+    "distribution": false,
+    "accept": false
+  },
+  {
+    "argv": [
+      "--project",
+      "D:\\KED\\야간 열차",
+      "--ked-launch",
+      "distributionHome"
+    ],
+    "distribution": false,
+    "accept": false
+  },
+  {
+    "argv": [
+      "--project",
+      "D:\\KED\\야간 열차",
+      "--ked-launch",
+      "stand",
+      "--stand",
+      "../actor"
+    ],
+    "distribution": false,
+    "accept": false
+  },
+  {
+    "argv": [
+      "--project",
+      "D:\\KED\\야간 열차",
+      "--ked-launch",
+      "studioHome",
+      "--target-id",
+      "x"
+    ],
+    "distribution": false,
+    "accept": false
+  },
+  {
+    "argv": [
+      "--project",
+      "D:\\KED\\야간 열차",
+      "--ked-launch",
+      "previewLine",
+      "--preview-line",
+      "line:demo_001",
+      "--preview-line",
+      "line:demo_001"
+    ],
+    "distribution": false,
+    "accept": false
+  },
+  {
+    "argv": [
+      "--project",
+      "D:\\KED\\야간 열차",
+      "--ked-launch",
+      "previewStart",
+      "--at-us",
+      "0"
+    ],
+    "distribution": false,
+    "accept": false
+  },
+  {
+    "argv": [
+      "--project",
+      "D:\\KED\\야간 열차",
+      "--ked-launch",
+      "previewLine",
+      "--preview-line",
+      "line:demo_001"
+    ],
+    "distribution": true,
+    "accept": false
+  }
+]

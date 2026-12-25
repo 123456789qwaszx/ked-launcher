@@ -1,0 +1,7 @@
+{
+  "format": "ked-script/1",
+  "startChapterId": "letter",
+  "chapters": [
+    "letter.progression.json"
+  ]
+}

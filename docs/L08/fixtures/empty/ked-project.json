@@ -1,0 +1,12 @@
+{
+  "format": "ked-project/2",
+  "projectId": "11111111111111111111111111111111",
+  "name": "빈 작품",
+  "template": {
+    "id": "ked-template-classic",
+    "version": "1.0.0",
+    "fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "contentVersion": 1,
+    "saveVersion": 1
+  }
+}

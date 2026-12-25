@@ -1,0 +1,28 @@
+{
+  "formatVersion": 5,
+  "title": "첫 편지",
+  "startNode": "nd_00000001",
+  "files": [
+    {
+      "id": "sf_00000001",
+      "name": "letter",
+      "path": "chapters/sf_00000001.vnstory.json"
+    }
+  ],
+  "chapters": [
+    {
+      "chapterId": "letter",
+      "displayName": "발신인",
+      "episodes": [
+        {
+          "episodeId": "letter_intro",
+          "x": 0,
+          "y": 0,
+          "title": "발신인",
+          "sceneId": "room"
+        }
+      ]
+    }
+  ],
+  "speakers": []
+}

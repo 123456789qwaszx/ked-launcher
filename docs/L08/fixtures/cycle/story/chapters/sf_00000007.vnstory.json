@@ -1,0 +1,41 @@
+{
+  "formatVersion": 3,
+  "fileId": "sf_00000007",
+  "name": "ch_together",
+  "nodes": [
+    {
+      "id": "nd_00000010",
+      "kind": "dialogue",
+      "name": "ch_together_intro",
+      "layout": {
+        "x": 0,
+        "y": 0,
+        "width": 380,
+        "writingHeight": 240,
+        "fitHeight": true
+      },
+      "script": {
+        "primaryLocale": "ko-KR",
+        "sourceRevision": 1,
+        "lines": [
+          {
+            "id": "demo_010",
+            "revision": 1
+          }
+        ],
+        "locales": [
+          {
+            "locale": "ko-KR",
+            "entries": {
+              "demo_010": {
+                "text": "우리는 함께 마지막 편지를 부쳤다."
+              }
+            }
+          }
+        ]
+      },
+      "episodeMark": "ch_together_intro",
+      "lines": []
+    }
+  ]
+}

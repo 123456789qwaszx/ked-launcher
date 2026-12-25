@@ -1,0 +1,12 @@
+{
+  "format": "ked-project/2",
+  "projectId": "22222222222222222222222222222222",
+  "name": "첫 편지",
+  "template": {
+    "id": "ked-template-classic",
+    "version": "1.0.0",
+    "fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "contentVersion": 1,
+    "saveVersion": 1
+  }
+}

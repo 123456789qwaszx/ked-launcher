@@ -1,0 +1,41 @@
+{
+  "formatVersion": 3,
+  "fileId": "sf_00000002",
+  "name": "a_arrive",
+  "nodes": [
+    {
+      "id": "nd_00000002",
+      "kind": "dialogue",
+      "name": "a_arrive_intro",
+      "layout": {
+        "x": 0,
+        "y": 0,
+        "width": 380,
+        "writingHeight": 240,
+        "fitHeight": true
+      },
+      "script": {
+        "primaryLocale": "ko-KR",
+        "sourceRevision": 1,
+        "lines": [
+          {
+            "id": "demo_002",
+            "revision": 1
+          }
+        ],
+        "locales": [
+          {
+            "locale": "ko-KR",
+            "entries": {
+              "demo_002": {
+                "text": "먼저 내린 사람이 역에서 손을 흔들었다."
+              }
+            }
+          }
+        ]
+      },
+      "episodeMark": "a_arrive_intro",
+      "lines": []
+    }
+  ]
+}

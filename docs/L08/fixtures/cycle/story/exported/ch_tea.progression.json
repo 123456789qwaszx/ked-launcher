@@ -1,0 +1,48 @@
+{
+  "ChapterId": "ch_tea",
+  "DisplayName": "찻집",
+  "StartEpisodeId": "ch_tea_intro",
+  "Stats": [],
+  "Nodes": [
+    {
+      "EpisodeId": "ch_tea_intro",
+      "Title": "찻집",
+      "IndexText": "",
+      "DialogueEntryId": "ch_tea_intro",
+      "VisibleConditions": [],
+      "UnlockConditions": [],
+      "NextOptions": [
+        {
+          "TargetEpisodeId": "ch_tea_outro",
+          "ChoiceLabel": "",
+          "Auto": true,
+          "VisibleConditions": [],
+          "Conditions": [],
+          "LockedReasonText": "",
+          "StatChanges": []
+        }
+      ],
+      "EventKey": "",
+      "SceneId": "room",
+      "Position": {
+        "X": 0,
+        "Y": 0
+      }
+    },
+    {
+      "EpisodeId": "ch_tea_outro",
+      "Title": "찻집 · 귀로",
+      "IndexText": "",
+      "DialogueEntryId": "ch_tea_outro",
+      "VisibleConditions": [],
+      "UnlockConditions": [],
+      "NextOptions": [],
+      "EventKey": "",
+      "SceneId": "room",
+      "Position": {
+        "X": 760,
+        "Y": 0
+      }
+    }
+  ]
+}

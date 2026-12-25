@@ -1,0 +1,48 @@
+{
+  "ChapterId": "ch_meet",
+  "DisplayName": "도서관",
+  "StartEpisodeId": "ch_meet_intro",
+  "Stats": [],
+  "Nodes": [
+    {
+      "EpisodeId": "ch_meet_intro",
+      "Title": "도서관",
+      "IndexText": "",
+      "DialogueEntryId": "ch_meet_intro",
+      "VisibleConditions": [],
+      "UnlockConditions": [],
+      "NextOptions": [
+        {
+          "TargetEpisodeId": "ch_meet_outro",
+          "ChoiceLabel": "",
+          "Auto": true,
+          "VisibleConditions": [],
+          "Conditions": [],
+          "LockedReasonText": "",
+          "StatChanges": []
+        }
+      ],
+      "EventKey": "",
+      "SceneId": "room",
+      "Position": {
+        "X": 0,
+        "Y": 0
+      }
+    },
+    {
+      "EpisodeId": "ch_meet_outro",
+      "Title": "도서관 · 귀로",
+      "IndexText": "",
+      "DialogueEntryId": "ch_meet_outro",
+      "VisibleConditions": [],
+      "UnlockConditions": [],
+      "NextOptions": [],
+      "EventKey": "",
+      "SceneId": "room",
+      "Position": {
+        "X": 760,
+        "Y": 0
+      }
+    }
+  ]
+}

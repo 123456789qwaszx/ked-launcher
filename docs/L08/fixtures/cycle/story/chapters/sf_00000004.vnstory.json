@@ -1,0 +1,75 @@
+{
+  "formatVersion": 3,
+  "fileId": "sf_00000004",
+  "name": "ch_promise",
+  "nodes": [
+    {
+      "id": "nd_00000006",
+      "kind": "dialogue",
+      "name": "ch_promise_intro",
+      "layout": {
+        "x": 0,
+        "y": 0,
+        "width": 380,
+        "writingHeight": 240,
+        "fitHeight": true
+      },
+      "script": {
+        "primaryLocale": "ko-KR",
+        "sourceRevision": 1,
+        "lines": [
+          {
+            "id": "demo_006",
+            "revision": 1
+          }
+        ],
+        "locales": [
+          {
+            "locale": "ko-KR",
+            "entries": {
+              "demo_006": {
+                "text": "저녁 일곱 시에 만나자."
+              }
+            }
+          }
+        ]
+      },
+      "episodeMark": "ch_promise_intro",
+      "lines": []
+    },
+    {
+      "id": "nd_00000007",
+      "kind": "dialogue",
+      "name": "ch_promise_outro",
+      "layout": {
+        "x": 760,
+        "y": 0,
+        "width": 380,
+        "writingHeight": 240,
+        "fitHeight": true
+      },
+      "script": {
+        "primaryLocale": "ko-KR",
+        "sourceRevision": 1,
+        "lines": [
+          {
+            "id": "demo_007",
+            "revision": 1
+          }
+        ],
+        "locales": [
+          {
+            "locale": "ko-KR",
+            "entries": {
+              "demo_007": {
+                "text": "나는 시계를 맞췄다."
+              }
+            }
+          }
+        ]
+      },
+      "episodeMark": "ch_promise_outro",
+      "lines": []
+    }
+  ]
+}

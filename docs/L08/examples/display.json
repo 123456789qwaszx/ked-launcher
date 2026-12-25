@@ -1,0 +1,150 @@
+{
+  "pending": {
+    "version": 2,
+    "session": "55555555555555555555555555555555",
+    "request": "66666666666666666666666666666666",
+    "projectId": "33333333333333333333333333333333",
+    "pid": 1234,
+    "revision": 1,
+    "mode": "previewLine",
+    "line": "line:demo_001",
+    "editable": true
+  },
+  "cases": [
+    {
+      "reply": {
+        "version": 2,
+        "session": "55555555555555555555555555555555",
+        "request": "66666666666666666666666666666666",
+        "projectId": "33333333333333333333333333333333",
+        "pid": 1234,
+        "revision": 1,
+        "mode": "previewLine",
+        "line": "line:demo_001",
+        "editable": true
+      },
+      "consumed": false,
+      "accept": true
+    },
+    {
+      "reply": {
+        "version": 2,
+        "session": "77777777777777777777777777777777",
+        "request": "66666666666666666666666666666666",
+        "projectId": "33333333333333333333333333333333",
+        "pid": 1234,
+        "revision": 1,
+        "mode": "previewLine",
+        "line": "line:demo_001",
+        "editable": true
+      },
+      "consumed": false,
+      "accept": false
+    },
+    {
+      "reply": {
+        "version": 2,
+        "session": "55555555555555555555555555555555",
+        "request": "66666666666666666666666666666666",
+        "projectId": "22222222222222222222222222222222",
+        "pid": 1234,
+        "revision": 1,
+        "mode": "previewLine",
+        "line": "line:demo_001",
+        "editable": true
+      },
+      "consumed": false,
+      "accept": false
+    },
+    {
+      "reply": {
+        "version": 2,
+        "session": "55555555555555555555555555555555",
+        "request": "99999999999999999999999999999999",
+        "projectId": "33333333333333333333333333333333",
+        "pid": 1234,
+        "revision": 1,
+        "mode": "previewLine",
+        "line": "line:demo_001",
+        "editable": true
+      },
+      "consumed": false,
+      "accept": false
+    },
+    {
+      "reply": {
+        "version": 2,
+        "session": "55555555555555555555555555555555",
+        "request": "66666666666666666666666666666666",
+        "projectId": "33333333333333333333333333333333",
+        "pid": 1234,
+        "revision": 0,
+        "mode": "previewLine",
+        "line": "line:demo_001",
+        "editable": true
+      },
+      "consumed": false,
+      "accept": false
+    },
+    {
+      "reply": {
+        "version": 2,
+        "session": "55555555555555555555555555555555",
+        "request": "66666666666666666666666666666666",
+        "projectId": "33333333333333333333333333333333",
+        "pid": 1235,
+        "revision": 1,
+        "mode": "previewLine",
+        "line": "line:demo_001",
+        "editable": true
+      },
+      "consumed": false,
+      "accept": false
+    },
+    {
+      "reply": {
+        "version": 2,
+        "session": "55555555555555555555555555555555",
+        "request": "66666666666666666666666666666666",
+        "projectId": "33333333333333333333333333333333",
+        "pid": 1234,
+        "revision": 1,
+        "mode": "previewLine",
+        "line": "line:demo_002",
+        "editable": true
+      },
+      "consumed": false,
+      "accept": false
+    },
+    {
+      "reply": {
+        "version": 2,
+        "session": "55555555555555555555555555555555",
+        "request": "66666666666666666666666666666666",
+        "projectId": "33333333333333333333333333333333",
+        "pid": 1234,
+        "revision": 1,
+        "mode": "seek",
+        "line": "line:demo_001",
+        "editable": true
+      },
+      "consumed": false,
+      "accept": false
+    },
+    {
+      "reply": {
+        "version": 2,
+        "session": "55555555555555555555555555555555",
+        "request": "66666666666666666666666666666666",
+        "projectId": "33333333333333333333333333333333",
+        "pid": 1234,
+        "revision": 1,
+        "mode": "previewLine",
+        "line": "line:demo_001",
+        "editable": true
+      },
+      "consumed": true,
+      "accept": false
+    }
+  ]
+}

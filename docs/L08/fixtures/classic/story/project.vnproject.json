@@ -1,0 +1,46 @@
+{
+  "formatVersion": 5,
+  "title": "야간 열차",
+  "startNode": "nd_00000001",
+  "files": [
+    {
+      "id": "sf_00000001",
+      "name": "z_depart",
+      "path": "chapters/sf_00000001.vnstory.json"
+    },
+    {
+      "id": "sf_00000002",
+      "name": "a_arrive",
+      "path": "chapters/sf_00000002.vnstory.json"
+    }
+  ],
+  "chapters": [
+    {
+      "chapterId": "z_depart",
+      "displayName": "막차",
+      "episodes": [
+        {
+          "episodeId": "z_depart_intro",
+          "x": 0,
+          "y": 0,
+          "title": "막차",
+          "sceneId": "room"
+        }
+      ]
+    },
+    {
+      "chapterId": "a_arrive",
+      "displayName": "종점",
+      "episodes": [
+        {
+          "episodeId": "a_arrive_intro",
+          "x": 0,
+          "y": 0,
+          "title": "종점",
+          "sceneId": "room"
+        }
+      ]
+    }
+  ],
+  "speakers": []
+}

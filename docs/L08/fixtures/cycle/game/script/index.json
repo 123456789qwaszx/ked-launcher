@@ -1,0 +1,14 @@
+{
+  "format": "ked-script/1",
+  "startChapterId": "ch_open",
+  "chapters": [
+    "ch_open.progression.json",
+    "ch_meet.progression.json",
+    "ch_tea.progression.json",
+    "ch_promise.progression.json",
+    "ch_break.progression.json",
+    "ch_letter.progression.json",
+    "ch_together.progression.json",
+    "ch_alone.progression.json"
+  ]
+}

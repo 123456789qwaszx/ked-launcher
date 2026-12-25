@@ -1,0 +1,41 @@
+{
+  "formatVersion": 3,
+  "fileId": "sf_00000001",
+  "name": "z_depart",
+  "nodes": [
+    {
+      "id": "nd_00000001",
+      "kind": "dialogue",
+      "name": "z_depart_intro",
+      "layout": {
+        "x": 0,
+        "y": 0,
+        "width": 380,
+        "writingHeight": 240,
+        "fitHeight": true
+      },
+      "script": {
+        "primaryLocale": "ko-KR",
+        "sourceRevision": 1,
+        "lines": [
+          {
+            "id": "demo_001",
+            "revision": 1
+          }
+        ],
+        "locales": [
+          {
+            "locale": "ko-KR",
+            "entries": {
+              "demo_001": {
+                "text": "나는 표를 두 장 샀다."
+              }
+            }
+          }
+        ]
+      },
+      "episodeMark": "z_depart_intro",
+      "lines": []
+    }
+  ]
+}

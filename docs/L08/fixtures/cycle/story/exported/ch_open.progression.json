@@ -1,0 +1,23 @@
+{
+  "ChapterId": "ch_open",
+  "DisplayName": "도입",
+  "StartEpisodeId": "ch_open_intro",
+  "Stats": [],
+  "Nodes": [
+    {
+      "EpisodeId": "ch_open_intro",
+      "Title": "도입",
+      "IndexText": "",
+      "DialogueEntryId": "ch_open_intro",
+      "VisibleConditions": [],
+      "UnlockConditions": [],
+      "NextOptions": [],
+      "EventKey": "",
+      "SceneId": "room",
+      "Position": {
+        "X": 0,
+        "Y": 0
+      }
+    }
+  ]
+}

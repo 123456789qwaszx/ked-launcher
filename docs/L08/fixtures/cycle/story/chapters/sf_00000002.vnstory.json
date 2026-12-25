@@ -1,0 +1,75 @@
+{
+  "formatVersion": 3,
+  "fileId": "sf_00000002",
+  "name": "ch_meet",
+  "nodes": [
+    {
+      "id": "nd_00000002",
+      "kind": "dialogue",
+      "name": "ch_meet_intro",
+      "layout": {
+        "x": 0,
+        "y": 0,
+        "width": 380,
+        "writingHeight": 240,
+        "fitHeight": true
+      },
+      "script": {
+        "primaryLocale": "ko-KR",
+        "sourceRevision": 1,
+        "lines": [
+          {
+            "id": "demo_002",
+            "revision": 1
+          }
+        ],
+        "locales": [
+          {
+            "locale": "ko-KR",
+            "entries": {
+              "demo_002": {
+                "text": "책갈피마다 주소가 적혀 있었다."
+              }
+            }
+          }
+        ]
+      },
+      "episodeMark": "ch_meet_intro",
+      "lines": []
+    },
+    {
+      "id": "nd_00000003",
+      "kind": "dialogue",
+      "name": "ch_meet_outro",
+      "layout": {
+        "x": 760,
+        "y": 0,
+        "width": 380,
+        "writingHeight": 240,
+        "fitHeight": true
+      },
+      "script": {
+        "primaryLocale": "ko-KR",
+        "sourceRevision": 1,
+        "lines": [
+          {
+            "id": "demo_003",
+            "revision": 1
+          }
+        ],
+        "locales": [
+          {
+            "locale": "ko-KR",
+            "entries": {
+              "demo_003": {
+                "text": "첫 번째 주소를 수첩에 옮겼다."
+              }
+            }
+          }
+        ]
+      },
+      "episodeMark": "ch_meet_outro",
+      "lines": []
+    }
+  ]
+}

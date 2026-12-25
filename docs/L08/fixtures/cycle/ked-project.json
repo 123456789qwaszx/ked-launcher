@@ -1,0 +1,12 @@
+{
+  "format": "ked-project/2",
+  "projectId": "44444444444444444444444444444444",
+  "name": "일곱 번째 우편함",
+  "template": {
+    "id": "ked-template-cycle",
+    "version": "1.0.0",
+    "fingerprint": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "contentVersion": 1,
+    "saveVersion": 1
+  }
+}

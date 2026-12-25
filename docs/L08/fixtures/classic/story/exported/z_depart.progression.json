@@ -1,0 +1,23 @@
+{
+  "ChapterId": "z_depart",
+  "DisplayName": "막차",
+  "StartEpisodeId": "z_depart_intro",
+  "Stats": [],
+  "Nodes": [
+    {
+      "EpisodeId": "z_depart_intro",
+      "Title": "막차",
+      "IndexText": "",
+      "DialogueEntryId": "z_depart_intro",
+      "VisibleConditions": [],
+      "UnlockConditions": [],
+      "NextOptions": [],
+      "EventKey": "",
+      "SceneId": "room",
+      "Position": {
+        "X": 0,
+        "Y": 0
+      }
+    }
+  ]
+}

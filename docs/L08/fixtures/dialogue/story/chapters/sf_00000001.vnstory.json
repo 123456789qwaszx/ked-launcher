@@ -1,0 +1,41 @@
+{
+  "formatVersion": 3,
+  "fileId": "sf_00000001",
+  "name": "letter",
+  "nodes": [
+    {
+      "id": "nd_00000001",
+      "kind": "dialogue",
+      "name": "letter_intro",
+      "layout": {
+        "x": 0,
+        "y": 0,
+        "width": 380,
+        "writingHeight": 240,
+        "fitHeight": true
+      },
+      "script": {
+        "primaryLocale": "ko-KR",
+        "sourceRevision": 1,
+        "lines": [
+          {
+            "id": "demo_001",
+            "revision": 1
+          }
+        ],
+        "locales": [
+          {
+            "locale": "ko-KR",
+            "entries": {
+              "demo_001": {
+                "text": "편지를 보낸 사람은 나였다."
+              }
+            }
+          }
+        ]
+      },
+      "episodeMark": "letter_intro",
+      "lines": []
+    }
+  ]
+}

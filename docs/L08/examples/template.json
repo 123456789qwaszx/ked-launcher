@@ -1,0 +1,30 @@
+{
+  "format": "ked-template/2",
+  "templateId": "ked-template-classic",
+  "name": "Classic",
+  "publisher": "KED",
+  "version": "1.0.0",
+  "platform": "win-x64",
+  "minimumLauncher": "1.0.0",
+  "launch": "ked-launch/2",
+  "contentVersion": 1,
+  "saveVersion": 1,
+  "editVersion": 1,
+  "executable": "Player/KedPlayer.exe",
+  "features": [
+    "studioHome",
+    "distributionHome",
+    "display",
+    "previewStart",
+    "previewLine",
+    "seek",
+    "stand",
+    "replaceText"
+  ],
+  "files": [
+    {
+      "path": "Player/KedPlayer.exe",
+      "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    }
+  ]
+}

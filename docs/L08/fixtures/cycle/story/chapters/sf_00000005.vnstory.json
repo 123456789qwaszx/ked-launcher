@@ -1,0 +1,41 @@
+{
+  "formatVersion": 3,
+  "fileId": "sf_00000005",
+  "name": "ch_break",
+  "nodes": [
+    {
+      "id": "nd_00000008",
+      "kind": "dialogue",
+      "name": "ch_break_intro",
+      "layout": {
+        "x": 0,
+        "y": 0,
+        "width": 380,
+        "writingHeight": 240,
+        "fitHeight": true
+      },
+      "script": {
+        "primaryLocale": "ko-KR",
+        "sourceRevision": 1,
+        "lines": [
+          {
+            "id": "demo_008",
+            "revision": 1
+          }
+        ],
+        "locales": [
+          {
+            "locale": "ko-KR",
+            "entries": {
+              "demo_008": {
+                "text": "오늘은 천천히 걸었다."
+              }
+            }
+          }
+        ]
+      },
+      "episodeMark": "ch_break_intro",
+      "lines": []
+    }
+  ]
+}

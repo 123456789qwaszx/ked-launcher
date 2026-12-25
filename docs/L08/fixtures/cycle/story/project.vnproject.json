@@ -1,0 +1,196 @@
+{
+  "formatVersion": 5,
+  "title": "일곱 번째 우편함",
+  "startNode": "nd_00000001",
+  "files": [
+    {
+      "id": "sf_00000001",
+      "name": "ch_open",
+      "path": "chapters/sf_00000001.vnstory.json"
+    },
+    {
+      "id": "sf_00000002",
+      "name": "ch_meet",
+      "path": "chapters/sf_00000002.vnstory.json"
+    },
+    {
+      "id": "sf_00000003",
+      "name": "ch_tea",
+      "path": "chapters/sf_00000003.vnstory.json"
+    },
+    {
+      "id": "sf_00000004",
+      "name": "ch_promise",
+      "path": "chapters/sf_00000004.vnstory.json"
+    },
+    {
+      "id": "sf_00000005",
+      "name": "ch_break",
+      "path": "chapters/sf_00000005.vnstory.json"
+    },
+    {
+      "id": "sf_00000006",
+      "name": "ch_letter",
+      "path": "chapters/sf_00000006.vnstory.json"
+    },
+    {
+      "id": "sf_00000007",
+      "name": "ch_together",
+      "path": "chapters/sf_00000007.vnstory.json"
+    },
+    {
+      "id": "sf_00000008",
+      "name": "ch_alone",
+      "path": "chapters/sf_00000008.vnstory.json"
+    }
+  ],
+  "chapters": [
+    {
+      "chapterId": "ch_open",
+      "displayName": "도입",
+      "episodes": [
+        {
+          "episodeId": "ch_open_intro",
+          "x": 0,
+          "y": 0,
+          "title": "도입",
+          "sceneId": "room"
+        }
+      ]
+    },
+    {
+      "chapterId": "ch_meet",
+      "displayName": "도서관",
+      "episodes": [
+        {
+          "episodeId": "ch_meet_intro",
+          "x": 0,
+          "y": 0,
+          "title": "도서관",
+          "sceneId": "room"
+        },
+        {
+          "episodeId": "ch_meet_outro",
+          "x": 760,
+          "y": 0,
+          "title": "도서관 · 귀로",
+          "sceneId": "room"
+        }
+      ],
+      "edges": [
+        {
+          "from": "ch_meet_intro",
+          "to": "ch_meet_outro",
+          "auto": true
+        }
+      ]
+    },
+    {
+      "chapterId": "ch_tea",
+      "displayName": "찻집",
+      "episodes": [
+        {
+          "episodeId": "ch_tea_intro",
+          "x": 0,
+          "y": 0,
+          "title": "찻집",
+          "sceneId": "room"
+        },
+        {
+          "episodeId": "ch_tea_outro",
+          "x": 760,
+          "y": 0,
+          "title": "찻집 · 귀로",
+          "sceneId": "room"
+        }
+      ],
+      "edges": [
+        {
+          "from": "ch_tea_intro",
+          "to": "ch_tea_outro",
+          "auto": true
+        }
+      ]
+    },
+    {
+      "chapterId": "ch_promise",
+      "displayName": "약속",
+      "episodes": [
+        {
+          "episodeId": "ch_promise_intro",
+          "x": 0,
+          "y": 0,
+          "title": "약속",
+          "sceneId": "room"
+        },
+        {
+          "episodeId": "ch_promise_outro",
+          "x": 760,
+          "y": 0,
+          "title": "약속 · 귀로",
+          "sceneId": "room"
+        }
+      ],
+      "edges": [
+        {
+          "from": "ch_promise_intro",
+          "to": "ch_promise_outro",
+          "auto": true
+        }
+      ]
+    },
+    {
+      "chapterId": "ch_break",
+      "displayName": "휴식",
+      "episodes": [
+        {
+          "episodeId": "ch_break_intro",
+          "x": 0,
+          "y": 0,
+          "title": "휴식",
+          "sceneId": "room"
+        }
+      ]
+    },
+    {
+      "chapterId": "ch_letter",
+      "displayName": "답장",
+      "episodes": [
+        {
+          "episodeId": "ch_letter_intro",
+          "x": 0,
+          "y": 0,
+          "title": "답장",
+          "sceneId": "room"
+        }
+      ]
+    },
+    {
+      "chapterId": "ch_together",
+      "displayName": "동행",
+      "episodes": [
+        {
+          "episodeId": "ch_together_intro",
+          "x": 0,
+          "y": 0,
+          "title": "동행",
+          "sceneId": "room"
+        }
+      ]
+    },
+    {
+      "chapterId": "ch_alone",
+      "displayName": "귀가",
+      "episodes": [
+        {
+          "episodeId": "ch_alone_intro",
+          "x": 0,
+          "y": 0,
+          "title": "귀가",
+          "sceneId": "room"
+        }
+      ]
+    }
+  ],
+  "speakers": []
+}

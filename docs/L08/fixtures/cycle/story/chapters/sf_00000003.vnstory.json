@@ -1,0 +1,75 @@
+{
+  "formatVersion": 3,
+  "fileId": "sf_00000003",
+  "name": "ch_tea",
+  "nodes": [
+    {
+      "id": "nd_00000004",
+      "kind": "dialogue",
+      "name": "ch_tea_intro",
+      "layout": {
+        "x": 0,
+        "y": 0,
+        "width": 380,
+        "writingHeight": 240,
+        "fitHeight": true
+      },
+      "script": {
+        "primaryLocale": "ko-KR",
+        "sourceRevision": 1,
+        "lines": [
+          {
+            "id": "demo_004",
+            "revision": 1
+          }
+        ],
+        "locales": [
+          {
+            "locale": "ko-KR",
+            "entries": {
+              "demo_004": {
+                "text": "빈 찻잔을 창가에 놓았다."
+              }
+            }
+          }
+        ]
+      },
+      "episodeMark": "ch_tea_intro",
+      "lines": []
+    },
+    {
+      "id": "nd_00000005",
+      "kind": "dialogue",
+      "name": "ch_tea_outro",
+      "layout": {
+        "x": 760,
+        "y": 0,
+        "width": 380,
+        "writingHeight": 240,
+        "fitHeight": true
+      },
+      "script": {
+        "primaryLocale": "ko-KR",
+        "sourceRevision": 1,
+        "lines": [
+          {
+            "id": "demo_005",
+            "revision": 1
+          }
+        ],
+        "locales": [
+          {
+            "locale": "ko-KR",
+            "entries": {
+              "demo_005": {
+                "text": "유리창에 숫자가 나타났다."
+              }
+            }
+          }
+        ]
+      },
+      "episodeMark": "ch_tea_outro",
+      "lines": []
+    }
+  ]
+}

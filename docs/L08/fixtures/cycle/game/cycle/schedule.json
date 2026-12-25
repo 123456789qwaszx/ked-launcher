@@ -1,0 +1,110 @@
+[
+  {
+    "Id": "open",
+    "Slot": "morning",
+    "First": 1,
+    "Last": 1,
+    "Place": null,
+    "Requires": null,
+    "Minimum": 0,
+    "Priority": 100,
+    "Mode": "once",
+    "ChapterId": "ch_open"
+  },
+  {
+    "Id": "meet",
+    "Slot": "free",
+    "First": 1,
+    "Last": 3,
+    "Place": "library",
+    "Requires": null,
+    "Minimum": 0,
+    "Priority": 20,
+    "Mode": "once",
+    "ChapterId": "ch_meet"
+  },
+  {
+    "Id": "promise",
+    "Slot": "free",
+    "First": 2,
+    "Last": 3,
+    "Place": "library",
+    "Requires": "meet",
+    "Minimum": 1,
+    "Priority": 30,
+    "Mode": "once",
+    "ChapterId": "ch_promise"
+  },
+  {
+    "Id": "read",
+    "Slot": "free",
+    "First": 1,
+    "Last": 3,
+    "Place": "library",
+    "Requires": null,
+    "Minimum": 0,
+    "Priority": 0,
+    "Mode": "repeat",
+    "ChapterId": "ch_break"
+  },
+  {
+    "Id": "tea",
+    "Slot": "free",
+    "First": 1,
+    "Last": 3,
+    "Place": "cafe",
+    "Requires": null,
+    "Minimum": 0,
+    "Priority": 20,
+    "Mode": "once",
+    "ChapterId": "ch_tea"
+  },
+  {
+    "Id": "rest",
+    "Slot": "free",
+    "First": 1,
+    "Last": 3,
+    "Place": "cafe",
+    "Requires": null,
+    "Minimum": 0,
+    "Priority": 0,
+    "Mode": "repeat",
+    "ChapterId": "ch_break"
+  },
+  {
+    "Id": "letter",
+    "Slot": "evening",
+    "First": 2,
+    "Last": 3,
+    "Place": null,
+    "Requires": "promise",
+    "Minimum": 2,
+    "Priority": 10,
+    "Mode": "once",
+    "ChapterId": "ch_letter"
+  },
+  {
+    "Id": "together",
+    "Slot": "ending",
+    "First": 3,
+    "Last": 3,
+    "Place": null,
+    "Requires": "letter",
+    "Minimum": 0,
+    "Priority": 10,
+    "Mode": "once",
+    "ChapterId": "ch_together"
+  },
+  {
+    "Id": "alone",
+    "Slot": "ending",
+    "First": 3,
+    "Last": 3,
+    "Place": null,
+    "Requires": null,
+    "Minimum": 0,
+    "Priority": 0,
+    "Mode": "once",
+    "ChapterId": "ch_alone"
+  }
+]

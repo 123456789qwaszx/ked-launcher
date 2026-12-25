@@ -1,0 +1,22 @@
+{
+  "files": [
+    {
+      "format": "ScriptIndex",
+      "folder": "../../game/script",
+      "name": "index.json",
+      "sha256": "aea1fd631c493ecfd66507d07b8d24bbda2bb652e2b1008fac9b52be898d06a6"
+    },
+    {
+      "format": "DialogueYarn",
+      "folder": "../../game/script",
+      "name": "letter_room.yarn",
+      "sha256": "2124a04baf431d43c394b118392a3c81c066fc14ca0c7c9f27699a6087ba545d"
+    },
+    {
+      "format": "Progression",
+      "folder": "../../game/script",
+      "name": "letter.progression.json",
+      "sha256": "5a47005bd43026bd9e8f448a7f9bf22061eaa38846e6067d7dc89ad51246cbc1"
+    }
+  ]
+}

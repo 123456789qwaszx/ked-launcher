@@ -1,0 +1,41 @@
+{
+  "formatVersion": 3,
+  "fileId": "sf_00000006",
+  "name": "ch_letter",
+  "nodes": [
+    {
+      "id": "nd_00000009",
+      "kind": "dialogue",
+      "name": "ch_letter_intro",
+      "layout": {
+        "x": 0,
+        "y": 0,
+        "width": 380,
+        "writingHeight": 240,
+        "fitHeight": true
+      },
+      "script": {
+        "primaryLocale": "ko-KR",
+        "sourceRevision": 1,
+        "lines": [
+          {
+            "id": "demo_009",
+            "revision": 1
+          }
+        ],
+        "locales": [
+          {
+            "locale": "ko-KR",
+            "entries": {
+              "demo_009": {
+                "text": "내 글씨로 쓴 편지가 도착했다."
+              }
+            }
+          }
+        ]
+      },
+      "episodeMark": "ch_letter_intro",
+      "lines": []
+    }
+  ]
+}

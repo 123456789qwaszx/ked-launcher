@@ -1,0 +1,23 @@
+{
+  "ChapterId": "letter",
+  "DisplayName": "발신인",
+  "StartEpisodeId": "letter_intro",
+  "Stats": [],
+  "Nodes": [
+    {
+      "EpisodeId": "letter_intro",
+      "Title": "발신인",
+      "IndexText": "",
+      "DialogueEntryId": "letter_intro",
+      "VisibleConditions": [],
+      "UnlockConditions": [],
+      "NextOptions": [],
+      "EventKey": "",
+      "SceneId": "room",
+      "Position": {
+        "X": 0,
+        "Y": 0
+      }
+    }
+  ]
+}

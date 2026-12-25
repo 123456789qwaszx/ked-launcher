@@ -1,0 +1,106 @@
+{
+  "files": [
+    {
+      "format": "DialogueYarn",
+      "folder": "../../game/script",
+      "name": "ch_alone_room.yarn",
+      "sha256": "da38725ec9d2216e465154bb7fb9e15c30574a4257dfcf4d61edcadf43619317"
+    },
+    {
+      "format": "Progression",
+      "folder": "../../game/script",
+      "name": "ch_alone.progression.json",
+      "sha256": "68d753994759740bd2be0e7a99befc54f0c8588b9f2e9b743bde277842708e21"
+    },
+    {
+      "format": "DialogueYarn",
+      "folder": "../../game/script",
+      "name": "ch_break_room.yarn",
+      "sha256": "a3c3814b0df516654ead4ae340b0cedab3eda3605f6cfe86d0197c0bb9b98cbf"
+    },
+    {
+      "format": "Progression",
+      "folder": "../../game/script",
+      "name": "ch_break.progression.json",
+      "sha256": "7f95a345cd65521b36bc0a15056d7f479fa45f8e713a3c6dfdbeeff8bdd137e1"
+    },
+    {
+      "format": "DialogueYarn",
+      "folder": "../../game/script",
+      "name": "ch_letter_room.yarn",
+      "sha256": "c26f135e43cfa029df6f9adca5dc8ec0a1022c0b0f93e07383ec4885cf82eec7"
+    },
+    {
+      "format": "Progression",
+      "folder": "../../game/script",
+      "name": "ch_letter.progression.json",
+      "sha256": "1576ea3808372207845b95675b94f64d992074b3b7edb26154e528cdd6a40a78"
+    },
+    {
+      "format": "DialogueYarn",
+      "folder": "../../game/script",
+      "name": "ch_meet_room.yarn",
+      "sha256": "9e371527e48c7775e78c7b0b5315f091300e1b85e49c4023aebb15e2ed343eb0"
+    },
+    {
+      "format": "Progression",
+      "folder": "../../game/script",
+      "name": "ch_meet.progression.json",
+      "sha256": "33b3e07208528020389c55490d2c7fe2ed11fc768061b03f53f040ef6654c2a2"
+    },
+    {
+      "format": "DialogueYarn",
+      "folder": "../../game/script",
+      "name": "ch_open_room.yarn",
+      "sha256": "e3da5c9d12aac0ce9a4c30c96fffe255c3d40a2a9e139e8ff72cc457d1ce1237"
+    },
+    {
+      "format": "Progression",
+      "folder": "../../game/script",
+      "name": "ch_open.progression.json",
+      "sha256": "2113d22ef661d328a7a9e4823f870b632c733fc25b0d760a8be60edebe86c1f2"
+    },
+    {
+      "format": "DialogueYarn",
+      "folder": "../../game/script",
+      "name": "ch_promise_room.yarn",
+      "sha256": "e4a10f20ce1eb148afe41e8e881ffba85f47bedc4bf90a073db529f60bdd69bf"
+    },
+    {
+      "format": "Progression",
+      "folder": "../../game/script",
+      "name": "ch_promise.progression.json",
+      "sha256": "a106cc0d4344c0d802f7d8224c6c7b5e5b0933d83249aa34ab60838eb468626c"
+    },
+    {
+      "format": "DialogueYarn",
+      "folder": "../../game/script",
+      "name": "ch_tea_room.yarn",
+      "sha256": "46ad0c48b26633d2f5e72c45f8bf657db7fab7e126ec7243b0e0e5684e6125e7"
+    },
+    {
+      "format": "Progression",
+      "folder": "../../game/script",
+      "name": "ch_tea.progression.json",
+      "sha256": "776def0c31a8e56dab11853900625a1d9c45009389876be118fae2157f170946"
+    },
+    {
+      "format": "DialogueYarn",
+      "folder": "../../game/script",
+      "name": "ch_together_room.yarn",
+      "sha256": "bfa0af25813b1cfd5cb6c4a8ebf6596c72deca4161b1e634ca420e85e2b264a6"
+    },
+    {
+      "format": "Progression",
+      "folder": "../../game/script",
+      "name": "ch_together.progression.json",
+      "sha256": "0feb1f8aeef74873fe1f47448c298be3341643573176e56182cea56de5a2db32"
+    },
+    {
+      "format": "ScriptIndex",
+      "folder": "../../game/script",
+      "name": "index.json",
+      "sha256": "02f3e68c17a726cfde0eddb924a7637538d679ab1dc7edd2424b46b2a229ed7e"
+    }
+  ]
+}

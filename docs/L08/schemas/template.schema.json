@@ -1,0 +1,112 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "format": {
+      "const": "ked-template/2"
+    },
+    "templateId": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9_-]+$"
+    },
+    "name": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "publisher": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "platform": {
+      "const": "win-x64"
+    },
+    "minimumLauncher": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "launch": {
+      "const": "ked-launch/2"
+    },
+    "contentVersion": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "saveVersion": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "editVersion": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "executable": {
+      "type": "string",
+      "pattern": "^Player/[A-Za-z0-9_-]+\\.exe$"
+    },
+    "features": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "studioHome",
+          "distributionHome",
+          "display",
+          "previewStart",
+          "previewLine",
+          "seek",
+          "stand",
+          "replaceText",
+          "schedule"
+        ]
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "pattern": "^(Player|Starter|Editor|sample-project)/([a-zA-Z0-9가-힣_-][a-zA-Z0-9가-힣_. -]*/)*[^./\\\\:][^/\\\\:]*$"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        },
+        "required": [
+          "path",
+          "sha256"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "catalog": {
+      "type": "object"
+    }
+  },
+  "required": [
+    "format",
+    "templateId",
+    "name",
+    "publisher",
+    "version",
+    "platform",
+    "minimumLauncher",
+    "launch",
+    "contentVersion",
+    "saveVersion",
+    "editVersion",
+    "executable",
+    "features",
+    "files"
+  ],
+  "additionalProperties": false
+}

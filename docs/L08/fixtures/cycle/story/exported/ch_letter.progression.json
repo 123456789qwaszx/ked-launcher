@@ -1,0 +1,23 @@
+{
+  "ChapterId": "ch_letter",
+  "DisplayName": "답장",
+  "StartEpisodeId": "ch_letter_intro",
+  "Stats": [],
+  "Nodes": [
+    {
+      "EpisodeId": "ch_letter_intro",
+      "Title": "답장",
+      "IndexText": "",
+      "DialogueEntryId": "ch_letter_intro",
+      "VisibleConditions": [],
+      "UnlockConditions": [],
+      "NextOptions": [],
+      "EventKey": "",
+      "SceneId": "room",
+      "Position": {
+        "X": 0,
+        "Y": 0
+      }
+    }
+  ]
+}
