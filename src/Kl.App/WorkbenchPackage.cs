@@ -8,6 +8,9 @@ internal static class WorkbenchPackage
     private sealed record Manifest(string version, int protocol, string sha256);
 
     internal static void Check(string exe)
+        => Read(exe, verify: true);
+
+    internal static string Read(string exe, bool verify = false)
     {
         var path = Path.Combine(Path.GetDirectoryName(exe)!, "workbench.json");
         if (!File.Exists(exe) || !File.Exists(path))
@@ -21,8 +24,12 @@ internal static class WorkbenchPackage
             var info = JsonSerializer.Deserialize<Manifest>(manifest);
             if (info == null || info.protocol != 1 || info.version != version.RootElement.GetProperty("version").GetString())
                 throw new InvalidDataException("작업 공간 버전이 맞지 않습니다. 런처와 작업 공간을 함께 업데이트하세요.");
-            using var file = File.OpenRead(exe);
-            if (info.sha256 != Convert.ToHexString(SHA256.HashData(file))) throw new JsonException();
+            if (verify)
+            {
+                using var file = File.OpenRead(exe);
+                if (info.sha256 != Convert.ToHexString(SHA256.HashData(file))) throw new JsonException();
+            }
+            return info.version;
         }
         catch (JsonException)
         {

@@ -93,13 +93,14 @@ public sealed partial class MainWindow
         header.Children.Add(right);
         StackPanel title = new() { Spacing = 4 };
         var path = Across(6);
-        path.Children.Add(_toolsHead.AddButton("설정", () => Navigate(Screen.Settings), ButtonKind.Link));
-        path.Children.Add(Look.Label(" /  도구 관리", 17, Look.Text, FontWeight.SemiBold));
+        if (!_launcher) path.Children.Add(_toolsHead.AddButton("설정", () => Navigate(Screen.Settings), ButtonKind.Link));
+        path.Children.Add(_toolsHead.AddLine(_launcher ? "설치 및 업데이트" : " /  도구 관리", 17, Look.Text, FontWeight.SemiBold));
         title.Children.Add(path);
-        string counts = $"설치 {cards.Count(card => card.Picked is not null)}개  ·  업데이트 {updates.Count}개";
-        if (!_narrow && _checkedAt is { } checkedAt)
+        string counts = $"제작 도구 {cards.Count(card => card.Picked is not null)}/{cards.Count}개 설치  ·  ";
+        counts += _session.Offline ? "오프라인" : $"업데이트 {updates.Count}개";
+        if (!_session.Offline && !_narrow && _checkedAt is { } checkedAt)
         {
-            counts += $"  ·  마지막 확인 {checkedAt:HH:mm}";
+            counts += $"  ·  마지막 조회 시도 {checkedAt:HH:mm}";
         }
         title.Children.Add(Look.Label(counts, Look.Detail, Look.Dim));
         header.Children.Add(title);
@@ -107,12 +108,13 @@ public sealed partial class MainWindow
         var automatic = new CheckBox
         {
             Content = "처음 사용하는 편집기 자동 설치", IsChecked = _session.AutoInstallEditors,
-            Foreground = Look.Text, IsEnabled = _session.WriteProblem == null,
+            Foreground = Look.Text, IsEnabled = !_session.Offline && _session.WriteProblem == null,
         };
         automatic.IsCheckedChanged += (_, _) => _session.AutoInstallEditors = automatic.IsChecked == true;
         page.Children.Add(new StackPanel { Spacing = 3, Children =
         {
-            automatic, Look.Label("설치된 도구의 버전은 직접 변경할 때까지 유지됩니다.", Look.Caption, Look.Dim),
+            automatic, Look.Label(_session.Offline ? "오프라인에서는 설치된 도구만 사용할 수 있습니다." :
+                "자동 설치 대상은 Story Director·Tools·Assets입니다. 모두 업데이트는 아래 제작 도구에만 적용됩니다.", Look.Caption, Look.Dim),
         } });
 
         if (_pending is { } plan)
@@ -152,6 +154,8 @@ public sealed partial class MainWindow
         {
             page.Children.Add(BuildPinNotice(summary, cards));
         }
+
+        if (_launcher) page.Children.Add(BuildComponents());
 
         if (focused is not null)
         {
@@ -333,6 +337,7 @@ public sealed partial class MainWindow
             return row;
         }
 
+        if (_session!.Offline) return view.AddLine(card.Picked == null ? "미설치" : "설치됨", Look.Detail, Look.Soft);
         TextBlock state = view.AddLine(card.StateText, Look.Detail, Look.Soft);
         if (card.Status == CardStatus.NotInstalledUnknown)
         {

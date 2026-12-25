@@ -144,7 +144,14 @@ public sealed record ToolCard(
 
         return new ToolCard(
             tool,
-            shown?.Name ?? tool,
+            shown?.Name ?? tool switch
+            {
+                "ked-story-director" => "Story Director",
+                "ked-story-tools" => "Story Tools",
+                "ked-presentation-runtime" => "공용 Player",
+                "ked-story-assets" => "Story Assets",
+                _ => tool,
+            },
             role switch
             {
                 ToolsFile.WriterRole => "시나리오 및 분기 편집",

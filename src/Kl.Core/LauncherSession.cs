@@ -15,7 +15,8 @@ public sealed partial class LauncherSession
     public const string PlayerLocationName = "player";
 
     private readonly LauncherPaths _paths;
-    private bool Offline { get; init; }
+    public bool Offline { get; }
+    public ToolReleases LauncherReleases { get { lock (_gate) return _self; } }
     private readonly ToolsFile _tools;
     private readonly ReleaseCatalog _catalog;
     private readonly InstalledTools _installed;
@@ -39,9 +40,11 @@ public sealed partial class LauncherSession
         IProcessStarter starter,
         ToolVersion launcherVersion,
         Func<DateTimeOffset>? clock = null,
-        ProgramLocations? locations = null)
+        ProgramLocations? locations = null,
+        bool offline = false)
     {
         _paths = paths;
+        Offline = offline;
         _tools = tools.Active();
         _starter = starter;
         _locations = locations;
@@ -67,10 +70,10 @@ public sealed partial class LauncherSession
 
         foreach (string tool in _tools.Tools)
         {
-            _releases[tool] = _catalog.Cached(tool);
+            _releases[tool] = offline ? ToolReleases.Unknown(tool) : _catalog.Cached(tool);
         }
 
-        _self = _catalog.Cached(SelfTool);
+        _self = offline ? ToolReleases.Unknown(SelfTool) : _catalog.Cached(SelfTool);
 
         // 자리 파일이 없거나 죽은 자리를 가리키면 메운다 — 살아 있는 자리는 덮지 않는다(마지막에 켠 것이 이긴다).
         WriteLocations(onlyMissing: true);
@@ -95,7 +98,7 @@ public sealed partial class LauncherSession
 
         return new LauncherSession(
             paths, tools, source, new SystemProcessStarter(), launcherVersion,
-            locations: new ProgramLocations(ProgramLocations.DefaultDirectory())) { Offline = offline };
+            locations: new ProgramLocations(ProgramLocations.DefaultDirectory()), offline: offline);
     }
 
     public ToolVersion LauncherVersion => _launcherVersion;

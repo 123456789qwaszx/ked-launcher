@@ -42,6 +42,12 @@ public sealed partial class MainWindow
 
         _changeResult = null;
         _confirmRemove = null;
+        if (_session.Offline)
+        {
+            if (!quiet) SetStatus("오프라인 모드에서는 업데이트를 확인할 수 없습니다.");
+            if (_screen == Screen.Tools) Rebuild();
+            return;
+        }
         _refreshing = true;
         const string checking = "업데이트 확인 중…";
         if (!quiet) SetStatus(checking);
@@ -58,8 +64,11 @@ public sealed partial class MainWindow
             if (!quiet && StatusText == checking)
             {
                 int unknown = _session.Cards().Count(card => card.CheckFailed);
-                SetStatus(unknown == 0 ? $"업데이트 확인 완료 · {_checkedAt:HH:mm}"
-                    : $"도구 {unknown}개의 최신 버전을 확인하지 못했습니다. 설치된 도구는 계속 사용할 수 있습니다.");
+                var failures = new List<string>();
+                if (unknown > 0) failures.Add($"도구 {unknown}개");
+                if (_session.LauncherReleases is { Problem: not null } or { Latest: null } or { NeedsNewerLauncher: true }) failures.Add("런처");
+                SetStatus(failures.Count == 0 ? $"업데이트 확인 완료 · {_checkedAt:HH:mm}"
+                    : $"{string.Join(", ", failures)}의 최신 버전을 확인하지 못했습니다. 설치된 도구는 계속 사용할 수 있습니다.");
             }
         }
         finally

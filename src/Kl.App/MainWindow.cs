@@ -266,6 +266,16 @@ public sealed partial class MainWindow : Window
         }
         tabs.Children.Add(Tab("프로젝트", Screen.Projects));
         tabs.Children.Add(Tab("템플릿", Screen.Templates));
+        if (_launcher)
+        {
+            var installs = Tab("설치", Screen.Tools);
+            var label = Across(7);
+            label.Children.Add(new TextBlock { Text = "설치", VerticalAlignment = VerticalAlignment.Center });
+            label.Children.Add(_toolsDot);
+            installs.Content = label;
+            Avalonia.Automation.AutomationProperties.SetName(installs, "설치");
+            tabs.Children.Add(installs);
+        }
 #if K05_ASSETS
         tabs.Children.Add(Tab("리소스", Screen.Assets));
 #endif
@@ -273,7 +283,7 @@ public sealed partial class MainWindow : Window
         var face = Across(7);
         face.Children.Add(Look.Icon(Look.ToolsIcon, Look.Soft, 16));
         face.Children.Add(new TextBlock { Text = "설정", VerticalAlignment = VerticalAlignment.Center });
-        face.Children.Add(_toolsDot);
+        if (!_launcher) face.Children.Add(_toolsDot);
         settings.Content = face;
         Avalonia.Automation.AutomationProperties.SetName(settings, "설정");
         DockPanel.SetDock(settings, Dock.Right);
@@ -313,7 +323,8 @@ public sealed partial class MainWindow : Window
                 "배포" => _screen == Screen.Distribution,
 #endif
                 "템플릿" => _screen == Screen.Templates,
-                "설정" => _screen is Screen.Settings or Screen.Tools,
+                "설치" => _screen == Screen.Tools,
+                "설정" => _screen == Screen.Settings || _screen == Screen.Tools && !_navButtons.ContainsKey("설치"),
                 _ => _screen is Screen.Projects or Screen.Workbench or Screen.Library or Screen.Studio,
             };
 #if K05_MODULES
