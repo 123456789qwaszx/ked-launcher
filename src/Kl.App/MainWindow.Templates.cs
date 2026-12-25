@@ -27,7 +27,7 @@ public sealed partial class MainWindow
         if (!IsVisible) return;
         if (dialog.BrowseCatalog)
         {
-            Navigate(Screen.Templates);
+            ShowTemplateList(false);
             return;
         }
         if (dialog.Installed is { } installed)
@@ -312,7 +312,8 @@ internal sealed partial class TemplateWindow : Window
             _body.Children.Add(list);
         }
         if (_repair == null && current == null) _body.Children.Add(add);
-        Report(message ?? "버전을 변경하거나 제거하려면 게임과 편집기를 먼저 닫으세요.", error);
+        Report(message ?? (current == null ? "버전을 제거하려면 게임과 편집기를 먼저 닫으세요." :
+            "선택한 버전은 이 작품에만 적용됩니다."), error);
         FocusOn(focus ?? (current == null ? folder : _close));
     }
 
@@ -346,7 +347,7 @@ internal sealed partial class TemplateWindow : Window
                 Confirm("버전 변경", $"‘{_project!.Name}’에 사용할 버전을 변경합니다.\n{_applied?.Label ?? pin.Version} → {game.Label} 원본\n다른 작품은 그대로 유지됩니다.",
                     "버전 변경 확인", () => _session.ChangeTemplateVersion(_project, selection!, game), game.Fingerprint)));
         }
-        if (entry.Id.Length > 0)
+        if (_project == null && entry.Id.Length > 0)
         {
             var remove = Command("설치 제거", ButtonKind.Text, () =>
                 Confirm("설치 제거", $"{label} 설치를 제거합니다. 이 버전을 쓰는 모든 작품은 다시 설치할 때까지 실행할 수 없습니다. 작품 파일은 유지됩니다.",

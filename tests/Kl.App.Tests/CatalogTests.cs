@@ -157,6 +157,48 @@ public sealed partial class ProjectWindowTests
     }
 
     [Fact]
+    public void MissingOriginalKeepsReleasesAndDoesNotOfferCreation()
+    {
+        using Bench bench = new();
+        using TempFolder temp = new();
+        var session = bench.Open(new(0, 9, 1));
+        var path = TemplateFixture.Package(temp, "classic");
+        TemplateFixture.EnableEditor(path);
+        var game = session.InstallTemplate(path).Package!;
+        var item = session.CreateUserTemplate(game, "여름");
+        var release = session.PublishTemplate(item);
+        HeadlessUi.Run(() =>
+        {
+            var w = new MainWindow(session, null, false, launcher:true);
+            w.Show();
+            try
+            {
+                w.Nav.Click("템플릿");
+                w.TemplateHead.Click("내 템플릿");
+                w.TemplateHead.Click("설치 관리…");
+                Dispatcher.UIThread.RunJobs();
+                var dialog = Assert.IsType<TemplateWindow>(w.Templates);
+                ClickTemplate(dialog, "설치 제거");
+                EscapeTemplate(dialog);
+                Assert.Single(session.TemplateList());
+                ClickTemplate(dialog, "설치 제거");
+                ClickTemplate(dialog, "제거 확인");
+                ClickTemplate(dialog, "닫기");
+                Assert.Equal(release, Assert.Single(session.Releases(item)));
+                Assert.DoesNotContain(w.GetVisualDescendants().OfType<Button>(), b => b.Content is "새 프로젝트…" or "편집본 열기");
+                ClickTemplate(w, "원본 찾기");
+                HeadlessUi.Pump(w.Templates!.Import(path));
+                Dispatcher.UIThread.RunJobs();
+                w.TemplateHead.Click("내 템플릿");
+                Dispatcher.UIThread.RunJobs();
+                Assert.True(TemplateButton(w, "편집본 열기").IsVisible);
+                Assert.Equal("v1", Assert.Single(w.GetVisualDescendants().OfType<ComboBox>()).SelectedItem);
+            }
+            finally { w.Templates?.Close(); w.Close(); }
+        });
+    }
+
+    [Fact]
     public void TemplateCopyIsOnlySelectableAfterConfirmation()
     {
         using Bench bench = new();
@@ -182,12 +224,37 @@ public sealed partial class ProjectWindowTests
                 ClickTemplate(form, "복사본 만들기");
                 var item = Assert.Single(session.UserTemplates());
                 Assert.Empty(session.Releases(item));
+                Assert.Empty(w.TemplateRows);
+                Assert.Empty(w.GetVisualDescendants().OfType<ComboBox>());
+                RenderShots.Save(w, "l05-draft");
                 ClickTemplate(w, "편집본 열기");
                 Assert.Empty(w.OwnedWindows);
                 Dispatcher.UIThread.RunJobs();
                 ClickTemplate(w, "새 버전 확정…");
                 ClickTemplate(w.OwnedWindows.Single(), "확정");
                 var version = Assert.Single(session.Releases(item));
+                ClickTemplate(w, "새 버전 확정…");
+                ClickTemplate(w.OwnedWindows.Single(), "확정");
+                var picker = Assert.Single(w.GetVisualDescendants().OfType<ComboBox>());
+                Assert.Equal("v2", picker.SelectedItem);
+                picker.SelectedIndex = 1;
+                Assert.Equal("v1", picker.SelectedItem);
+                w.TemplateHead.Click("카탈로그");
+                Assert.NotEmpty(w.TemplateRows);
+                RenderShots.Save(w, "l05-catalog");
+                w.TemplateHead.Click("내 템플릿");
+                Dispatcher.UIThread.RunJobs();
+                Assert.Equal("v1", Assert.Single(w.GetVisualDescendants().OfType<ComboBox>()).SelectedItem);
+                RenderShots.Save(w, "l05-library");
+                w.Width = 820;
+                HeadlessUi.Pump(Task.Delay(80));
+                RenderShots.Save(w, "l05-narrow");
+                var use = w.GetVisualDescendants().OfType<Button>().Single(b =>
+                    Avalonia.Automation.AutomationProperties.GetName(b) == "여름 · 새 프로젝트…");
+                use.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                Dispatcher.UIThread.RunJobs();
+                Assert.Equal("v1", ProjectPicker(w.Templates!, "ProjectVersion").SelectedItem);
+                EscapeTemplate(w.Templates!);
                 Assert.Null(LauncherSession.SelectedLayout(project.Folder));
                 w.Nav.Click("프로젝트");
                 w.ProjectDetails.Click("템플릿 변경…");

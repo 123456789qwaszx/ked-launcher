@@ -12,6 +12,7 @@ public sealed partial class MainWindow
 {
     private sealed record TemplateSelection(string Id, string? Fingerprint);
     private TemplateSelection? _catalogSelection;
+    private bool _myTemplates;
     private string? _returnToRow;
     private bool _startingSample;
     private string? _confirmTemplateRemoval;
@@ -20,7 +21,15 @@ public sealed partial class MainWindow
 
     private void SelectTemplate(string id, string? fingerprint = null)
     {
+        _myTemplates = false;
         _catalogSelection = new(id, fingerprint);
+        Navigate(Screen.Templates);
+    }
+
+    private void ShowTemplateList(bool mine)
+    {
+        _myTemplates = mine;
+        _catalogSelection = null;
         Navigate(Screen.Templates);
     }
 
@@ -35,16 +44,31 @@ public sealed partial class MainWindow
     private Control BuildTemplates()
     {
         var entries = _session!.TemplateList(refresh: false);
-        var catalog = _session.TemplateCatalog();
+        var catalog = _myTemplates ? Array.Empty<CatalogTemplate>() : _session.TemplateCatalog();
         var head = TemplateHead = new("templates");
         TemplateRows.Clear();
         var page = new StackPanel { Spacing = 12, MaxWidth = 1100, Margin = new Thickness(30, 26) };
         if (!catalog.Any(t => t.Id == _catalogSelection?.Id)) _catalogSelection = null;
-        page.Children.Add(head.AddLine("템플릿 카탈로그", 20, Look.Text, FontWeight.SemiBold));
-        page.Children.Add(CatalogRows(catalog));
-        AddUserTemplates(page, entries);
+        var tabs = Across(4);
+        void Tab(string label, bool mine)
+        {
+            var tab = head.AddButton(label, () => ShowTemplateList(mine), ButtonKind.Text, 15);
+            tab.CornerRadius = default;
+            tab.BorderThickness = new Thickness(0, 0, 0, 2);
+            tab.BorderBrush = mine == _myTemplates ? Look.Accent : Look.Transparent;
+            tab.Foreground = mine == _myTemplates ? Look.Text : Look.Dim;
+            tab.FontWeight = mine == _myTemplates ? FontWeight.SemiBold : FontWeight.Normal;
+            tabs.Children.Add(tab);
+        }
+        Tab("카탈로그", false);
+        Tab("내 템플릿", true);
+        page.Children.Add(ActionBar(tabs, _myTemplates
+            ? head.AddButton("설치 관리…", () => ManageTemplates())
+            : head.AddLine($"전체 {catalog.Count}개", Look.Detail, Look.Dim)));
         if (entries.Any(e => e.Problem != null))
             page.Children.Add(head.AddButton("설치 확인이 필요한 템플릿이 있습니다 · 설치 관리", () => ManageTemplates(), ButtonKind.Link));
+        if (_myTemplates) AddUserTemplates(page, entries);
+        else page.Children.Add(CatalogRows(catalog));
         return new ScrollViewer { Content = page };
     }
 
@@ -82,20 +106,22 @@ public sealed partial class MainWindow
     private Control CatalogRows(IReadOnlyList<CatalogTemplate> catalog)
     {
         var stack = new StackPanel();
-        Grid Columns(Control name, Control purpose, Control tags, Control? arrow = null)
+        Grid Columns(Control name, Control purpose, Control tags, Control status, Control? arrow = null)
         {
-            var grid = new Grid { ColumnDefinitions = new("1.15*,3*,2*,16"), ColumnSpacing = 18 };
+            var grid = new Grid { ColumnDefinitions = new("1.15*,3*,2*,86,16"), ColumnSpacing = _narrow ? 10 : 18 };
             grid.Children.Add(name);
             Grid.SetColumn(purpose, 1);
             grid.Children.Add(purpose);
             Grid.SetColumn(tags, 2);
             grid.Children.Add(tags);
-            if (arrow != null) { Grid.SetColumn(arrow, 3); grid.Children.Add(arrow); }
+            Grid.SetColumn(status, 3);
+            grid.Children.Add(status);
+            if (arrow != null) { Grid.SetColumn(arrow, 4); grid.Children.Add(arrow); }
             return grid;
         }
         TextBlock Column(string text) => Look.Label(text, Look.Caption, Look.Soft);
         stack.Children.Add(new Border { Padding = new Thickness(17, 10), Background = Look.Nav,
-            Child = Columns(Column("이름"), Column("용도"), Column("태그")) });
+            Child = Columns(Column("이름"), Column("용도"), Column("태그"), Column("상태")) });
         foreach (var item in catalog)
         {
             bool expanded = _catalogSelection?.Id == item.Id;
@@ -105,15 +131,22 @@ public sealed partial class MainWindow
                 else SelectTemplate(item.Id);
             } };
             TemplateRows.Add(view);
+            var state = _templateAdds.ContainsKey(item.Id) ? "추가 중…" :
+                item.NeedsRepair ? "설치 확인 필요" : item.Versions.Count > 0 ? "추가됨" :
+                item.Available ? "추가 가능" : "준비 중";
+            var status = view.AddLine(state, Look.Detail, item.NeedsRepair ? Look.TodoText :
+                item.Versions.Count > 0 ? Look.OkText : Look.Dim);
+            if (expanded) TemplateHead.Track(status);
             var row = Look.Paint(new Button
             {
                 HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
                 Padding = new Thickness(16, 14), CornerRadius = default,
                 Content = Columns(view.AddLine(item.Info.Name, 16, Look.Text, FontWeight.SemiBold),
                     view.AddLine(item.Info.Purpose, 14, Look.Text), CatalogTags(view, item.Info),
+                    status,
                     Look.Label(expanded ? "⌄" : "›", 20, Look.Soft))
             }, ButtonKind.Text);
-            AutomationProperties.SetName(row, $"{item.Info.Name} · {item.Info.Purpose} · {string.Join(", ", item.Info.Tags)} · {(expanded ? "접기" : "펼치기")}");
+            AutomationProperties.SetName(row, $"{item.Info.Name} · {item.Info.Purpose} · {string.Join(", ", item.Info.Tags)} · {state} · {(expanded ? "접기" : "펼치기")}");
             view.Track(item.Info.Name, row, view.Open);
             view.Root = new Border { BorderBrush = Look.Line, BorderThickness = new Thickness(0, 1, 0, 0), Child = row };
             stack.Children.Add(view.Root);
@@ -147,9 +180,7 @@ public sealed partial class MainWindow
                 context.Children.Add(picker);
             }
             else context.Children.Add(head.AddLine(game.Manifest.Version, 14, Look.Text));
-            context.Children.Add(head.AddLine("추가됨", Look.Detail, Look.OkText));
         }
-        else if (item.NeedsRepair) context.Children.Add(head.AddLine("설치 확인 필요", Look.Detail, Look.Soft));
         if (item.NeedsRepair || item.Versions.Count > 1 || (game != null && !item.Available))
             context.Children.Add(head.AddButton("설치 관리", () => ManageTemplates(family: item.Id), ButtonKind.Link));
         if (game == null)
@@ -158,8 +189,6 @@ public sealed partial class MainWindow
                 context.Children.Add(head.AddButton("추가 취소", () => pending.Cancel()));
             else if (item.Available)
                 context.Children.Add(head.AddButton("추가", () => AddTemplate(item), ButtonKind.Primary));
-            else if (!item.NeedsRepair)
-                context.Children.Add(head.AddLine("준비 중", Look.Detail, Look.Soft));
         }
         else if (item.Available)
         {

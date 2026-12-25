@@ -281,9 +281,7 @@ public sealed partial class ProjectWindowTests
                 ClickTemplate(dialog, "버전 변경 확인");
                 var updated = pin with { Fingerprint = next.Fingerprint, Version = next.Manifest.Version };
                 Assert.Equal(updated, session.SelectedPlayer(project).Binding);
-                var remove = dialog.GetVisualDescendants().OfType<Button>().First(b => b.Content as string == "설치 제거");
-                remove.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                EscapeTemplate(dialog);
+                Assert.DoesNotContain(dialog.GetVisualDescendants().OfType<Button>(), b => b.Content is "설치 제거");
                 Assert.Equal(3, session.TemplateList().Count);
                 ClickTemplate(dialog, "닫기");
                 Assert.Contains("Classic 1.1.0", manager.ProjectDetails.Lines);
