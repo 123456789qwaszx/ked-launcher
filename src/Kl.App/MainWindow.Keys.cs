@@ -78,22 +78,8 @@ public sealed partial class MainWindow
 
     private bool OnProjectsKey(Key key, bool ctrl, bool none)
     {
-        if (none && key is Key.Up or Key.Down && FocusManager?.GetFocusedElement() is Button focused)
-        {
-            int index = _templateChoices.IndexOf(focused);
-            if (index >= 0)
-            {
-                int next = Math.Clamp(index + (key == Key.Down ? 1 : -1), 0, _templateChoices.Count - 1);
-                _templateChoices[next].Focus();
-                return true;
-            }
-        }
         switch (key)
         {
-            case Key.Escape when none && _choosingTemplate:
-                _choosingTemplate = false;
-                Rebuild();
-                return true;
             case Key.F when ctrl && _rowsHost is not null:
                 _search.Focus();
                 _search.SelectAll();

@@ -20,7 +20,6 @@ public sealed partial class MainWindow
     {
         if (_session == null) return;
         SetStatus("");
-        _choosingTemplate = false;
         var plan = _session.Startup();
         if (plan.Action != StartAction.OpenProject || plan.Project?.Folder != project.Folder)
         {

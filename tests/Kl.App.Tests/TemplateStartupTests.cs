@@ -114,7 +114,7 @@ public sealed partial class ProjectWindowTests
             try
             {
                 manager.ProjectsHead.Click("새 프로젝트");
-                manager.DownloadedTemplates!.Click("템플릿 둘러보기");
+                ClickTemplate(manager.Templates!, "템플릿 둘러보기");
                 manager.ManageTemplates(install: true);
                 var dialog = manager.Templates!;
                 HeadlessUi.Pump(dialog.Import(zip));
@@ -123,7 +123,9 @@ public sealed partial class ProjectWindowTests
                 Assert.Contains("견본 실행", manager.TemplateHead.Buttons);
                 Assert.Contains("추가됨", manager.TemplateHead.Lines);
                 manager.Nav.Click("프로젝트");
-                Assert.Contains(CatalogTemplate.Classic, manager.DownloadedTemplates!.Buttons);
+                manager.ProjectsHead.Click("새 프로젝트");
+                Assert.Equal("Classic", ProjectPicker(manager.Templates!).SelectedItem);
+                EscapeTemplate(manager.Templates!);
                 manager.Close();
 
                 Assert.Empty(bench.Starter.Started);
@@ -169,17 +171,18 @@ public sealed partial class ProjectWindowTests
 
                 Assert.Contains("새 프로젝트", manager.ProjectsHead.Buttons);
                 manager.ProjectsHead.Click("새 프로젝트");
-                Assert.Null(manager.Templates);
+                var form = Assert.IsType<TemplateWindow>(manager.Templates);
                 Assert.Equal(Screen.Projects, manager.Screen);
-                var picker = Assert.IsType<CardView>(manager.DownloadedTemplates);
-                Assert.Equal(healthy > 0, picker.Buttons.Contains(CatalogTemplate.Classic));
-                Assert.Equal(healthy > 1, picker.Buttons.Contains(CatalogTemplate.Cycle));
-                if (RenderShots.Enabled)
+                RenderShots.Save(form, $"downloaded-{healthy}-{damaged}");
+                if (healthy == 0) ClickTemplate(form, "템플릿 둘러보기");
+                else
                 {
-                    HeadlessUi.Pump(Task.Delay(100));
-                    RenderShots.Save(manager, $"downloaded-{healthy}-{damaged}");
+                    Assert.Equal(healthy, ProjectPicker(form).ItemCount);
+                    Assert.Equal("Classic", ProjectPicker(form).SelectedItem);
+                    if (healthy > 1) Assert.Contains("Cycle", ProjectPicker(form).Items);
+                    EscapeTemplate(form);
+                    manager.Nav.Click("템플릿");
                 }
-                picker.Click("템플릿 둘러보기");
                 Assert.Equal(2, manager.TemplateRows.Count);
                 Assert.Equal(damaged, manager.TemplateHead.Buttons.Any(b => b.Contains("설치 확인")));
                 Assert.DoesNotContain(manager.TemplateRows, row => row.Buttons.Contains("견본 실행"));

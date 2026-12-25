@@ -184,7 +184,6 @@ public sealed partial class MainWindow : Window
         }
         if (screen != Screen.Templates) _catalogSelection = null;
         _confirmTemplateRemoval = null;
-        if (screen is not (Screen.Projects or Screen.Templates)) _choosingTemplate = false;
         _screen = screen;
         Rebuild();
     }
@@ -417,7 +416,7 @@ public sealed partial class MainWindow : Window
 
         List<string> parts = [_screen.ToString(), _session.InstalledPlayer?.ToString() ?? string.Empty];
 
-        if (_screen == Screen.Templates || (_screen == Screen.Projects && _choosingTemplate))
+        if (_screen == Screen.Templates)
             parts.AddRange(_session.TemplateList(refresh: false).Select(t => $"{t.Id}|{t.Version}|{t.Package?.Fingerprint}|{t.Problem}"));
         if (_screen == Screen.Projects)
         {

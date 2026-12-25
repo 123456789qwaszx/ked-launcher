@@ -247,7 +247,7 @@ public sealed partial class MainWindow
         _templateAdds.Remove(id);
         if (result.Problem != null && !cancel.IsCancellationRequested) _templateErrors[id] = result.Problem;
         if (!IsVisible) return;
-        if (_screen == Screen.Templates || (_screen == Screen.Projects && _choosingTemplate)) Rebuild();
+        if (_screen == Screen.Templates) Rebuild();
         if (_screen == Screen.Templates && _catalogSelection?.Id == id)
             SetStatus(result.Problem ?? $"{name} 추가 완료");
     }

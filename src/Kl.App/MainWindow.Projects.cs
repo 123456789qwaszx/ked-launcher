@@ -26,9 +26,6 @@ public sealed partial class MainWindow
     });
 
     private CardView _projectsHead = new(string.Empty);
-    private bool _choosingTemplate;
-    private readonly List<Button> _templateChoices = [];
-    internal CardView? DownloadedTemplates { get; private set; }
     private CardView? _selectedRow;
     private StackPanel? _rowsHost;
     private IReadOnlyList<ProjectRow> _rows = [];
@@ -55,8 +52,6 @@ public sealed partial class MainWindow
     {
         _projectRows.Clear();
         _projectsHead = new CardView(string.Empty);
-        DownloadedTemplates = null;
-        _templateChoices.Clear();
         _selectedRow = null;
         _rowsHost = null;
         _properties = null;
@@ -137,7 +132,6 @@ public sealed partial class MainWindow
         {
             _selectedFolder = selected;
             _search.Text = "";
-            _choosingTemplate = false;
             Navigate(Screen.Projects);
             _selectedRow?.Root?.BringIntoView();
         }
@@ -184,7 +178,6 @@ public sealed partial class MainWindow
         heading.Children.Add(_projectCount);
         header.Children.Add(heading);
         page.Children.Add(header);
-        if (_choosingTemplate) page.Children.Add(BuildDownloadedTemplates());
         var plan = _session.Startup();
         if (plan.Action == StartAction.FindProject)
         {
@@ -701,67 +694,7 @@ public sealed partial class MainWindow
         else OpenProjectFolder(folder);
     });
 
-    private void PickNewProject()
-    {
-        if (_session == null || Templates != null || !CanChangeProject()) return;
-        _choosingTemplate = true;
-        Navigate(Screen.Projects);
-    }
-
-    private Control BuildDownloadedTemplates()
-    {
-        var view = DownloadedTemplates = new CardView("downloaded");
-        var rows = new StackPanel();
-        var browse = view.AddButton("템플릿 둘러보기", () => Navigate(Screen.Templates), ButtonKind.Link);
-        var header = ActionBar(view.AddLine("내 템플릿", 14, Look.Text, FontWeight.SemiBold), browse);
-        header.Margin = new Thickness(14, 4, 0, 4);
-        var catalog = CatalogTemplate.From(_session!.TemplateList(refresh: false));
-        foreach (var item in catalog)
-        {
-            // 같은 템플릿의 이전 버전은 카탈로그 상세 화면에서 선택한다.
-            if (item.Versions.FirstOrDefault() is not { } game) continue;
-            var name = view.AddLine(item.Info.Name, 14, Look.Text, FontWeight.SemiBold);
-            var purpose = view.AddLine(item.Info.Purpose, 13, Look.Soft);
-            name.TextWrapping = purpose.TextWrapping = TextWrapping.NoWrap;
-            name.TextTrimming = purpose.TextTrimming = TextTrimming.CharacterEllipsis;
-            Grid.SetColumn(purpose, 1);
-            var row = Look.Paint(new Button
-            {
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                Padding = new Thickness(14, 10), CornerRadius = default,
-                Content = new Grid { ColumnDefinitions = new("1*,3*"), ColumnSpacing = 12, Children = { name, purpose } }
-            }, ButtonKind.Text);
-            AutomationProperties.SetName(row, $"{item.Info.Name} · {item.Info.Purpose}");
-            view.Track(item.Id, row, () => ManageTemplates(create: game));
-            _templateChoices.Add(row);
-            rows.Children.Add(new Border { BorderBrush = Look.Line, BorderThickness = new Thickness(0, 1, 0, 0), Child = row });
-        }
-        foreach (var item in _session.UserTemplates())
-        {
-            var game = catalog.SelectMany(t => t.Versions).FirstOrDefault(item.Uses);
-            if (game == null || _session.Releases(item).FirstOrDefault() is not { } release) continue;
-            var button = view.AddButton($"{release.Label}    ·    {game.Label}", () => ManageTemplates(create: game, release: release), ButtonKind.Text);
-            button.HorizontalAlignment = HorizontalAlignment.Stretch;
-            button.HorizontalContentAlignment = HorizontalAlignment.Left;
-            button.Padding = new Thickness(14, 10);
-            _templateChoices.Add(button);
-            rows.Children.Add(button);
-        }
-        if (rows.Children.Count == 0)
-        {
-            var hint = view.AddLine(catalog.Any(t => t.NeedsRepair)
-                ? "사용 가능한 템플릿이 없습니다. 템플릿 탭에서 설치 상태를 확인하세요."
-                : "아직 추가한 템플릿이 없습니다. 템플릿 탭에서 원하는 템플릿을 추가하세요.", 13, Look.Soft);
-            hint.Margin = new Thickness(14, 6, 14, 16);
-            rows.Children.Add(hint);
-        }
-        var panel = Look.Frame(new StackPanel { Children = { header, new ScrollViewer { MaxHeight = 180, Content = rows } } }, Look.Panel);
-        panel.Width = 560;
-        panel.HorizontalAlignment = HorizontalAlignment.Right;
-        panel.Loaded += (_, _) => (_templateChoices.FirstOrDefault() ?? browse).Focus();
-        return panel;
-    }
+    private void PickNewProject() => ManageTemplates(newProject: true);
 
     /// <summary>「다시 찾기…」 — 사라진 프로젝트의 옮긴 자리를 연다. 열었으면 옛 자리는 목록에서 빠진다.</summary>
     internal void RelocateProject(string missing, string folder)

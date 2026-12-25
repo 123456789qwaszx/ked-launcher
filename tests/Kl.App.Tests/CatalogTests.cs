@@ -31,7 +31,7 @@ public sealed partial class ProjectWindowTests
             try
             {
                 w.OnKey(Key.N, KeyModifiers.Control);
-                w.Nav.Click("템플릿");
+                ClickTemplate(w.Templates!, "템플릿 둘러보기");
                 Assert.DoesNotContain("다운로드", w.TemplateHead.Buttons);
                 w.TemplateRows[1].Open();
                 Assert.Contains("준비 중", w.TemplateHead.Lines);
@@ -68,7 +68,9 @@ public sealed partial class ProjectWindowTests
                 Assert.Empty(w.OwnedWindows);
                 Assert.Empty(bench.Starter.Started);
                 w.Nav.Click("프로젝트");
-                Assert.Contains(id, w.DownloadedTemplates!.Buttons);
+                w.ProjectsHead.Click("새 프로젝트");
+                Assert.Equal("Classic", ProjectPicker(w.Templates!).SelectedItem);
+                EscapeTemplate(w.Templates!);
             }
             finally { w.Close(); }
         });
@@ -94,7 +96,7 @@ public sealed partial class ProjectWindowTests
                     RenderShots.Save(w, name);
                 }
                 Assert.Equal(Screen.Projects, w.Screen);
-                w.DownloadedTemplates!.Click("템플릿 둘러보기");
+                ClickTemplate(w.Templates!, "템플릿 둘러보기");
                 Assert.Equal(Screen.Templates, w.Screen);
                 Assert.Empty(w.OwnedWindows);
                 var row = w.TemplateRows.Single(t => t.Tool == CatalogTemplate.Classic);
@@ -217,16 +219,14 @@ public sealed partial class ProjectWindowTests
             {
                 Assert.True(w.OnKey(Key.N, KeyModifiers.Control));
                 Assert.Equal(Screen.Projects, w.Screen);
-                Assert.Contains(CatalogTemplate.Classic, w.DownloadedTemplates!.Buttons);
-                Assert.DoesNotContain(CatalogTemplate.Cycle, w.DownloadedTemplates.Buttons);
+                Assert.Equal("Classic", Assert.Single(ProjectPicker(w.Templates!).Items));
                 Assert.Null(session.Project());
-                w.DownloadedTemplates.Click(CatalogTemplate.Classic);
                 var form = Assert.IsType<TemplateWindow>(w.Templates);
                 Dispatcher.UIThread.RunJobs();
                 var fields = form.GetVisualDescendants().OfType<TextBox>();
                 fields.Single(t => t.Name == "WorkName").Text = "새 방송";
                 fields.Single(t => t.Name == "ParentFolder").Text = bench.Work;
-                ClickTemplate(form, "새 프로젝트 만들기");
+                ClickTemplate(form, "만들기");
                 for (int i = 0; i < 100 && w.Templates != null; i++) HeadlessUi.Pump(Task.Delay(30));
                 Assert.Equal(Path.Combine(bench.Work, "새 방송"), session.Project()!.Project!.Folder);
                 Assert.Equal("classic", session.Workbench()!.Current!.Name);

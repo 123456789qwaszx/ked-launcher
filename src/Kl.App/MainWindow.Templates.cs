@@ -18,13 +18,18 @@ public sealed partial class MainWindow
     internal List<CardView> TemplateRows { get; } = [];
 
     internal async void ManageTemplates(bool forCurrent = false, InstalledTemplate? create = null,
-        bool install = false, string? family = null, UserRelease? release = null)
+        bool install = false, string? family = null, UserRelease? release = null, bool newProject = false)
     {
         if (_session == null || Templates != null || !CanChangeProject()) return;
-        var dialog = Templates = new TemplateWindow(_session, forCurrent, create, install, family, release);
+        var dialog = Templates = new TemplateWindow(_session, forCurrent, create, install, family, release, newProject);
         await dialog.ShowDialog(this);
         Templates = null;
         if (!IsVisible) return;
+        if (dialog.BrowseCatalog)
+        {
+            Navigate(Screen.Templates);
+            return;
+        }
         if (dialog.Installed is { } installed)
         {
             SelectTemplate(installed.Manifest.TemplateId, installed.Fingerprint);
@@ -38,6 +43,15 @@ public sealed partial class MainWindow
         }
         var read = _session.OpenProject(created.Folder);
         if (read.Project != null) _session.SelectStory(created.Folder, created.Story);
+        if (_launcher && read.Project is { } project)
+        {
+            _search.Text = "";
+            _selectedFolder = project.Folder;
+            Navigate(Screen.Projects);
+            _selectedRow?.Root.BringIntoView();
+            SetStatus($"{project.Name} 프로젝트를 만들었습니다.");
+            return;
+        }
         ShowProject(read, "새 프로젝트를 만들었습니다.");
     }
 
@@ -127,7 +141,8 @@ internal sealed partial class TemplateWindow : Window
     private CancellationTokenSource? _install;
     private bool _busy, _detail;
     private readonly string? _family;
-    private readonly UserRelease? _release;
+    internal bool BrowseCatalog { get; private set; }
+    private readonly Button _submit = Command("만들기", ButtonKind.Primary);
     private UserRelease? _applied;
     private readonly bool _installOnly;
     internal InstalledTemplate? Installed { get; private set; }
@@ -157,16 +172,16 @@ internal sealed partial class TemplateWindow : Window
     }
 
     internal TemplateWindow(LauncherSession session, bool forCurrent = false, InstalledTemplate? create = null,
-        bool install = false, string? family = null, UserRelease? release = null)
+        bool install = false, string? family = null, UserRelease? release = null, bool newProject = false)
     {
         _session = session;
         _family = family;
-        _release = release;
+        newProject |= create != null;
         _installOnly = install;
         _project = forCurrent ? session.Project()?.Project : null;
-        Title = create != null ? "새 프로젝트" : install ? "템플릿 가져오기" : "템플릿 관리";
-        Width = install ? 510 : create != null ? 560 : 760;
-        Height = install ? 280 : create != null ? 480 : 656;
+        Title = newProject ? "새 프로젝트" : install ? "템플릿 가져오기" : "템플릿 관리";
+        Width = install ? 510 : newProject ? 590 : 760;
+        Height = install ? 280 : newProject ? 540 : 656;
         MinWidth = 400; MinHeight = install ? 245 : 420;
         Background = Look.Body;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -192,7 +207,8 @@ internal sealed partial class TemplateWindow : Window
             if (_busy) _install?.Cancel();
             else Back();
         };
-        var buttons = Row(_cancel, _close);
+        _submit.IsVisible = false;
+        var buttons = Row(_cancel, _submit, _close);
         DockPanel.SetDock(buttons, Dock.Right);
         _status.VerticalAlignment = VerticalAlignment.Center;
         _status.MaxLines = 3;
@@ -201,7 +217,7 @@ internal sealed partial class TemplateWindow : Window
         DockPanel.SetDock(footer, Dock.Bottom);
         _scroll = new ScrollViewer { Content = _body };
         Content = new DockPanel { Margin = new Thickness(22), Children = { footer, _scroll } };
-        if (create != null) Creation(create);
+        if (newProject) Creation(create, release);
         else if (install) InstallPage();
         else Library();
     }
@@ -384,27 +400,10 @@ internal sealed partial class TemplateWindow : Window
         FocusOn(folder);
     }
 
-    private void Creation(InstalledTemplate game)
-    {
-        Page("새 프로젝트", false);
-        _close.Content = "취소";
-        _body.Children.Add(Line($"{CatalogTemplate.Describe(game).Name}　{game.Manifest.Version}", Look.LinkText, 16, FontWeight.SemiBold));
-        if (_release != null) _body.Children.Add(Line(_release.Label, Look.Text, 15));
-        _body.Children.Add(_form);
-        _body.Children.Add(Line("템플릿의 시작 자료를 복사합니다. 시작 자료에는 예시 대본이 포함될 수 있습니다.", Look.Soft));
-        var create = Command("새 프로젝트 만들기", ButtonKind.Primary);
-        var copy = Command("견본 사본 만들기");
-        create.Click += async (_, _) => await Create(game, false);
-        copy.Click += async (_, _) => await Create(game, true);
-        _body.Children.Add(Row(create, copy));
-        Report("원본은 그대로 두고 새 폴더에 저장합니다.");
-        FocusOn(_name);
-    }
-
     private void Busy(bool busy)
     {
         _busy = busy;
-        _body.IsEnabled = _close.IsEnabled = !busy;
+        _body.IsEnabled = _submit.IsEnabled = _close.IsEnabled = !busy;
         _cancel.IsVisible = busy && _install != null;
     }
 
@@ -453,7 +452,7 @@ internal sealed partial class TemplateWindow : Window
         }
     }
 
-    private async Task Create(InstalledTemplate game, bool fromSample)
+    private async Task Create(InstalledTemplate game, bool fromSample, UserRelease? release)
     {
         if (_busy) return;
         string parent = _parent.Text?.Trim() ?? "", name = _name.Text?.Trim() ?? "";
@@ -471,7 +470,7 @@ internal sealed partial class TemplateWindow : Window
         Busy(true);
         Report("작품 사본을 확인하고 있습니다…");
         ProjectRead read;
-        try { read = await Task.Run(() => _session.CreateTemplateProject(game, parent, name, fromSample, _release)); }
+        try { read = await Task.Run(() => _session.CreateTemplateProject(game, parent, name, fromSample, release)); }
         finally { Busy(false); }
         if (read.Project == null) { Report(read.Problem!, true); FocusOn(_name); return; }
         Created = (read.Project.Folder, game.Manifest.Story);
