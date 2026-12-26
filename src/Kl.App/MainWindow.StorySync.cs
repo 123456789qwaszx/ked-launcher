@@ -69,7 +69,7 @@ public sealed partial class MainWindow
         {
             try
             {
-                var play = _session.PreviewLine(project.Root, project.Story, edit.Id);
+                var play = _session.PreviewLine(project.Root, edit.Id);
                 message += (play.Ok ? " · " : " · 미리보기 실패 · ") + play.Message;
             }
             catch (Exception) { message += " · 저장 후 Player 연결 실패"; }

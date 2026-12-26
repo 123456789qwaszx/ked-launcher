@@ -106,7 +106,7 @@ public sealed partial class LauncherSession
     private sealed record DialogueReceipt(string? Request, DialogueResult Report);
     private readonly ConcurrentDictionary<(TemplateBinding, string), DialogueReceipt> _results = new();
     private string FeedbackFile(TemplateBinding pin, string digest) => ContentUnit.Resolve(_paths.Root,
-        $"cache/dialogue/{pin.ProjectId}/{pin.TargetId}/{pin.Fingerprint}/{digest}.json");
+        $"cache/dialogue/{pin.ProjectId}/{pin.Fingerprint}/{digest}.json");
 
     // 표시 완료는 현재 실행에서 확인한다. 거절 결과는 작품 밖에 남겨 재시작 후 같은 수정본을 보호한다.
     private void ReportDialogue(string folder, TemplateBinding pin, string request, DialogueResult result)

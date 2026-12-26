@@ -19,7 +19,7 @@ public sealed partial class ProjectWindowTests
         var root = FakeProject.Make(bench.Work, "sample", "별이 오는 밤");
         var folder = FakeProject.AddStory(root, "night", manuscript: manuscript, game: !manuscript);
         if (manuscript)
-            File.WriteAllText(Path.Combine(folder, "night.vnproject.json"), """
+            File.WriteAllText(Path.Combine(folder, KedProject.ManuscriptFile), """
                 {"speakers":[],"chapters":[{"chapterId":"night","episodes":[{"sceneId":"학교"}]}]}
                 """);
         session.OpenProject(root);
@@ -36,7 +36,7 @@ public sealed partial class ProjectWindowTests
                 HeadlessUi.Pump(dialog.Operation);
                 if (manuscript)
                 {
-                    Assert.Contains("별이 오는 밤  /  night", dialog.ProjectActions.Lines);
+                    Assert.Contains("별이 오는 밤", dialog.ProjectActions.Lines);
                     dialog.ProjectActions.Click("Windows ZIP 배포…");
                     HeadlessUi.Pump(dialog.Operation);
                 }

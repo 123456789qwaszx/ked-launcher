@@ -15,7 +15,7 @@ public sealed record CastingOption(CastingKind Kind, string Path, string Label, 
         SeparateCopy ? $"{Label}  ·  별도 복사" : $"{Label}  ·  보관함 {Package.Id[..6]}";
 }
 
-public sealed record CastingPlan(string Project, string Story, string Revision, IReadOnlyList<CastingField> Fields,
+public sealed record CastingPlan(string Project, string Revision, IReadOnlyList<CastingField> Fields,
     IReadOnlyList<CastingOption> Options, IReadOnlyDictionary<string, string> Saved, IReadOnlyList<string> Warnings,
     bool HasDialogue, bool CanCompose, bool HasDraft, bool NeedsReview = false, DraftState State = DraftState.None, string? DraftProblem = null)
 {
@@ -124,24 +124,24 @@ internal sealed record CastingFile(string Format, Dictionary<string, string> Bin
     internal static string Hash(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
 }
 
-internal sealed record CastingSource(string Project, string Story, byte[] Manuscript, byte[]? Previous, CastingFile Saved, CastingPages Pages)
+internal sealed record CastingSource(string Project, string ProjectId, byte[] Manuscript, byte[]? Previous, CastingFile Saved, CastingPages Pages)
 {
-    internal string Revision => CastingFile.Hash(Manuscript) + Pages.Revision + Pages.Problem + "/" + (Previous == null ? "-" : CastingFile.Hash(Previous));
+    internal string Revision => ProjectId + "/" + CastingFile.Hash(Manuscript) + Pages.Revision + Pages.Problem + "/" + (Previous == null ? "-" : CastingFile.Hash(Previous));
     internal string Folder => ContentUnit.Resolve(Project, KedProject.StoryFolderName);
     internal string Settings => ContentUnit.Resolve(Folder, "casting.json");
 
-    internal static CastingSource Read(string root, string name)
+    internal static CastingSource Read(string root)
     {
         ContentUnit.RejectLink(root);
-        ContentUnit.CheckPath(name);
-        if (name != KedProject.StoryFolderName || KedProject.Read(root).Project?.Story?.Manuscript is not { } file)
-            throw new InvalidDataException("선택한 이야기의 원고 한 개가 필요합니다.");
+        var project = KedProject.Read(root).Project;
+        if (project?.Story?.Manuscript is not { } file)
+            throw new InvalidDataException("프로젝트에 원고가 필요합니다.");
         string folder = ContentUnit.Resolve(root, KedProject.StoryFolderName);
         ContentUnit.RejectLink(file);
         string path = ContentUnit.Resolve(folder, "casting.json");
         byte[]? previous = File.Exists(path) ? File.ReadAllBytes(path) : null;
         byte[] manifest = File.ReadAllBytes(file);
-        return new(root, name, manifest, previous, CastingFile.Read(previous), CastingPages.Read(folder, manifest));
+        return new(root, project.ProjectId, manifest, previous, CastingFile.Read(previous), CastingPages.Read(folder, manifest));
     }
 
     // Story Director의 장면 파일 이름 규칙. 충돌한 이름으로 두 장면을 잘못 연결하지 않는다.

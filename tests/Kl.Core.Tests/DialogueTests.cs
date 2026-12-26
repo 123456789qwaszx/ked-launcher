@@ -69,9 +69,8 @@ public sealed partial class TemplateIntegrationTests
         var copy = session.SaveProjectCopy(project, temp.Root, "사본").Project!;
         var clone = session.SelectedPlayer(copy).Binding!;
         Assert.NotEqual(pin.Binding!.ProjectId, clone.ProjectId);
-        Assert.NotEqual(pin.Binding.TargetId, clone.TargetId);
         Assert.Equal(File.ReadAllBytes(config), File.ReadAllBytes(Path.Combine(copy.Folder, DialogueData.FileName)));
-        var (review, problem) = session.ReviewDistribution(root, "classic");
+        var (review, problem) = session.ReviewDistribution(root);
         Assert.Null(problem);
         var zip = session.ExportDistribution(review!, temp.Root, "배포본");
         Assert.Null(zip.Problem);
@@ -80,7 +79,7 @@ public sealed partial class TemplateIntegrationTests
         Assert.Single(files.Entries, x => x.FullName.EndsWith(DialogueData.ImagePath(replacement.Hash)));
         Assert.DoesNotContain(files.Entries, x => x.FullName.EndsWith(DialogueData.ImagePath(image.Hash)) || x.FullName.Contains("Editor/"));
         File.WriteAllBytes(Path.Combine(root, DialogueData.ImagePath(replacement.Hash)), image.Bytes);
-        Assert.Contains("지문", session.ReviewDistribution(root, "classic").Problem);
+        Assert.Contains("지문", session.ReviewDistribution(root).Problem);
         Assert.NotNull(session.SaveProjectCopy(project, temp.Root, "깨진 사본").Problem);
     }
 
@@ -101,7 +100,7 @@ public sealed partial class TemplateIntegrationTests
         var saved = File.ReadAllBytes(config);
         var damaged = Path.Combine(project.Folder, DialogueData.ImagePath(picture.Hash));
         File.WriteAllBytes(damaged, File.ReadAllBytes(Picture("reject")));
-        Assert.NotNull(session.ReviewDistribution(project.Folder, "story").Problem);
+        Assert.NotNull(session.ReviewDistribution(project.Folder).Problem);
         doc = session.OpenDialogue(project, pin).Document!;
         Assert.Equal(Path.GetFileName(damaged), doc.Draft.Current.BrokenImage);
         doc.Draft.Change(doc.Draft.Current with { Size = 31 });
@@ -118,7 +117,7 @@ public sealed partial class TemplateIntegrationTests
         Assert.Equal(104, check.Values.Bottom);
         Assert.Equal(36, check.Values.Size);
         Assert.Equal(File.ReadAllBytes(Picture(action == "repair" ? "all" : "reject")), File.ReadAllBytes(damaged));
-        Assert.Null(session.ReviewDistribution(project.Folder, "story").Problem);
+        Assert.Null(session.ReviewDistribution(project.Folder).Problem);
     }
 
     [Fact]
@@ -134,11 +133,11 @@ public sealed partial class TemplateIntegrationTests
             독백 #line:alone
             마루: 안녕! #line:greeting
             """);
-        Assert.Equal("greeting", DistributionStory.DialogueExample(project.Folder, "story"));
+        Assert.Equal("greeting", DistributionStory.DialogueExample(project.Folder));
         File.WriteAllText(file, "독백 #line:alone");
-        Assert.Equal("alone", DistributionStory.DialogueExample(project.Folder, "story"));
+        Assert.Equal("alone", DistributionStory.DialogueExample(project.Folder));
         File.WriteAllText(file, "제목 #caption #line:caption");
-        Assert.Null(DistributionStory.DialogueExample(project.Folder, "story"));
+        Assert.Null(DistributionStory.DialogueExample(project.Folder));
     }
 
     [Theory]
@@ -154,7 +153,7 @@ public sealed partial class TemplateIntegrationTests
         string file = Path.Combine(dir.FullName, "overrides.json");
         File.WriteAllText(file, json);
         Assert.Null(session.OpenDialogue(project, session.SelectedPlayer(project)).Document);
-        Assert.NotNull(session.CheckDistribution(project.Folder, "story", false).Problem);
+        Assert.NotNull(session.CheckDistribution(project.Folder, false).Problem);
         Assert.Equal(json, File.ReadAllText(file));
     }
 
@@ -176,6 +175,6 @@ public sealed partial class TemplateIntegrationTests
         var data = JsonNode.Parse(File.ReadAllBytes(file))!;
         Assert.Equal(42, (int)data["dialogue"]!["removed"]!);
         Assert.Equal("a", (string)data["rules"]!["date"]!);
-        Assert.NotNull(session.ReviewDistribution(project.Folder, "story").Problem);
+        Assert.NotNull(session.ReviewDistribution(project.Folder).Problem);
     }
 }

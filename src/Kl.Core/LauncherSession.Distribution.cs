@@ -7,7 +7,7 @@ namespace Kl.Core;
 
 public sealed record DistributionCheck(DistributionReview? Review, string? Problem, string[] Missing);
 
-public sealed record DistributionReview(string Project, string Story, bool AllAssets, string Title, string Player,
+public sealed record DistributionReview(string Project, bool AllAssets, string Title, string Player,
     int Episodes, int Lines, long Bytes, string[] Content, string[] Runtime, string Credits, string[] Warnings, string Revision);
 
 public sealed partial class LauncherSession
@@ -20,39 +20,38 @@ public sealed partial class LauncherSession
         digest.Equals("dbccfa3faae05fe53fe7feb6381f8fb58e00e424707dba0624b6cfd97c404053", StringComparison.OrdinalIgnoreCase);
 
     private sealed record ExportFile(string Source, string Name, string Hash, long Size);
-    private sealed record ExportPlan(DistributionReview Review, string ProjectVersion, string Run, ExportFile[] Files,
-        TemplateBinding? Binding);
+    private sealed record ExportPlan(DistributionReview Review, ProjectManifest Manifest, string Run, ExportFile[] Files);
 
-    public (DistributionReview? Review, string? Problem) ReviewDistribution(string project, string story, bool allAssets = false)
+    public (DistributionReview? Review, string? Problem) ReviewDistribution(string project, bool allAssets = false)
     {
-        var check = CheckDistribution(project, story, allAssets);
+        var check = CheckDistribution(project, allAssets);
         return (check.Review, check.Problem);
     }
 
-    public DistributionCheck CheckDistribution(string project, string story, bool allAssets)
+    public DistributionCheck CheckDistribution(string project, bool allAssets)
     {
-        try { return new(PrepareDistribution(project, story, allAssets).Review, null, []); }
+        try { return new(PrepareDistribution(project, allAssets).Review, null, []); }
         catch (InvalidDataException e) when (e.Data["MissingAssets"] is string[] keys)
         { return new(null, e.Message, keys); }
         catch (Exception e) when (CastingError(e)) { return new(null, e.Message, []); }
     }
 
-    private ExportPlan PrepareDistribution(string project, string story, bool allAssets, CancellationToken cancellation = default)
+    private ExportPlan PrepareDistribution(string project, bool allAssets, CancellationToken cancellation = default)
     {
         cancellation.ThrowIfCancellationRequested();
         RequireStableProject(project);
         EnsureProject(project);
         var view = KedProject.Read(project).Project ?? throw new InvalidDataException("작품을 다시 여세요.");
-        if (view.Story is not { HasGame: true } || story != KedProject.StoryFolderName)
+        if (view.Story is not { HasGame: true })
             throw new InvalidDataException("프로젝트에 재생 데이터가 없습니다.");
-        StorySync.CheckCurrent(project, story);
-        string source = SourceVersion(project, story);
-        var data = new DistributionStory(project, story) { ForDistribution = true };
-        data.Inspect(allAssets);
+        StorySync.CheckCurrent(project);
+        string source = SourceVersion(project);
+        var data = new DistributionStory(project) { ForDistribution = true };
+        data.InspectIndexed(allAssets);
         var sources = ReadSources(project, out _);
         if (view.Story.Manuscript != null)
         {
-            var (plan, issue) = LoadCasting(project, story);
+            var (plan, issue) = LoadCasting(project);
             if (issue != null) data.Warnings.Add("원고 확인 필요 · " + issue);
             if (plan?.DraftProblem is { } problem) throw new InvalidDataException(problem);
             if (plan is { State: DraftState.Pending } || plan?.NeedsReview == true)
@@ -63,26 +62,17 @@ public sealed partial class LauncherSession
 
         var target = TargetOf(view, true);
         if (target.Status.Problem != null) throw new InvalidDataException(target.Status.Problem);
-        var player = target.Status.Template;
-        var package = target.Status.Package;
-        if (player == null && package == null)
-            throw new InvalidDataException("도구 관리에서 Player를 설치하거나 프로젝트 편집 화면에서 외부 Player를 선택하세요.");
-        if (package != null)
-        {
-            if (target.Binding?.Story != story)
-                throw new InvalidDataException("프로젝트에 연결된 템플릿을 확인하세요.");
-            if (TemplateContent.Extra(project, package, data) is { } digest &&
-                Feedback(target.Binding, digest) is { State: "rejected" } rejection)
-                throw new InvalidDataException($"Player가 이 게임 구성을 거절했습니다 · {rejection.Property} · {rejection.Reason}");
-        }
-        var executable = target.Executable!;
-        if (player != null && DistributionCommands.Check(player, data.Commands) is { } warning) data.Warnings.Add(warning);
+        if (target.Status.Package is not { } package || target.Binding != view.Manifest.Binding ||
+            target.Executable is not { } executable)
+            throw new InvalidDataException("프로젝트에 고정된 템플릿을 확인하세요.");
+        if (TemplateContent.Extra(project, package, data) is { } digest &&
+            Feedback(target.Binding, digest) is { State: "rejected" } rejection)
+            throw new InvalidDataException($"Player가 이 게임 구성을 거절했습니다 · {rejection.Property} · {rejection.Reason}");
         string playerFolder = Path.GetDirectoryName(executable)!;
         string run = Path.GetFileName(executable);
-        string[] runtime = package == null ? RuntimeFiles(playerFolder, run, player!, data.Warnings) :
-            [.. package.Manifest.Files.Where(f => f.Path.StartsWith("Player/", StringComparison.Ordinal)).Select(f => f.Path[7..])];
-        string label = package?.Label ?? player!.Label;
-        string credits = DistributionCredits(view, story, label, player, data, sources);
+        string[] runtime = [.. package.Manifest.Files.Where(f => f.Path.StartsWith("Player/", StringComparison.Ordinal)).Select(f => f.Path[7..])];
+        string label = package.Label;
+        string credits = DistributionCredits(view, label, data, sources);
         var files = new List<ExportFile>();
         void Include(string root, string relative, string name)
         {
@@ -97,25 +87,17 @@ public sealed partial class LauncherSession
         }
         Include(_paths.Root, "export/KedStart.exe", "start.exe");
         foreach (string relative in runtime) Include(playerFolder, relative, "Player/" + relative);
-        if (package != null)
-        {
-            var digests = package.Manifest.Files.ToDictionary(f => f.Path, f => f.Sha256);
-            if (files.Any(f => f.Name != "start.exe" && digests[f.Name] != f.Hash))
-                throw new InvalidDataException("검사하는 동안 템플릿 파일이 바뀌었습니다.");
-        }
+        var digests = package.Manifest.Files.ToDictionary(f => f.Path, f => f.Sha256);
+        if (files.Any(f => f.Name != "start.exe" && digests[f.Name] != f.Hash))
+            throw new InvalidDataException("검사하는 동안 템플릿 파일이 바뀌었습니다.");
         foreach (string relative in data.Files) Include(project, relative, "Content/" + relative);
         if (files.Select(f => f.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != files.Count)
             throw new InvalidDataException("Windows에서 이름이 겹치는 파일이 있습니다.");
-        if (player?.ExeSha256 != null && files.Single(f => f.Name == "Player/" + run).Hash != player.ExeSha256)
-            throw new InvalidDataException("Player가 바뀌었습니다.");
         if (files.Any(f => ChangesPlayerRegistration(f.Name, f.Hash)))
             data.Warnings.Add("Player 0.6.0 · 수신자 PC의 공용 Player 경로가 바뀔 수 있습니다. 배포 전 등록 생략을 지원하는 빌드로 교체하세요.");
         string revision = CastingFile.Hash(JsonSerializer.SerializeToUtf8Bytes(new
         {
-            view.Name,
-            view.Player,
-            story,
-            player,
+            view.Manifest,
             target.Revision,
             source,
             allAssets,
@@ -123,9 +105,9 @@ public sealed partial class LauncherSession
             credits,
             data.Warnings
         }));
-        var review = new DistributionReview(project, story, allAssets, view.Name, label,
+        var review = new DistributionReview(project, allAssets, view.Name, label,
             data.Episodes, data.Lines, files.Sum(f => f.Size), [.. data.Files], runtime, credits, [.. data.Warnings], revision);
-        return new(review, package?.Manifest.ContentVersion.ToString() ?? player!.ProjectVersion, run, [.. files], target.Binding);
+        return new(review, view.Manifest, run, [.. files]);
     }
 
     private static string[] RuntimeFiles(string folder, string run, PlayerTemplate player, SortedSet<string> warnings, bool requiredOnly = false)
@@ -174,11 +156,10 @@ public sealed partial class LauncherSession
         return [.. files];
     }
 
-    private static string DistributionCredits(ProjectView project, string story, string label, PlayerTemplate? player,
+    private static string DistributionCredits(ProjectView project, string label,
         DistributionStory data, ProjectSource[] sources)
     {
         var targets = new SortedSet<string>(StringComparer.Ordinal) { KedProject.StoryFolderName };
-        if (player != null) targets.Add(player.Unit.Target);
         foreach (string file in data.Files)
         {
             if (file.StartsWith("assets/portraits/", StringComparison.Ordinal)) targets.Add(string.Join('/', file.Split('/').Take(3)));
@@ -189,7 +170,7 @@ public sealed partial class LauncherSession
         }
         StringBuilder text = new();
         text.AppendLine(project.Name).AppendLine($"Player · {label}");
-        if (player == null) text.AppendLine("게임 이용 조건 · Player/Notices.txt");
+        text.AppendLine("게임 이용 조건 · Player/Notices.txt");
         foreach (var target in targets)
         {
             var credit = sources.FirstOrDefault(c => c.Target == target);
@@ -220,7 +201,7 @@ public sealed partial class LauncherSession
                 throw new InvalidDataException("프로젝트 밖의 저장 위치를 선택하세요.");
             string destination = ContentUnit.Resolve(parent, title + ".zip");
             if (Path.Exists(destination)) throw new InvalidDataException("같은 이름의 ZIP이 이미 있습니다. 이름이나 저장 위치를 바꾸세요.");
-            var plan = PrepareDistribution(reviewed.Project, reviewed.Story, reviewed.AllAssets, cancellation);
+            var plan = PrepareDistribution(reviewed.Project, reviewed.AllAssets, cancellation);
             if (plan.Review.Revision != reviewed.Revision) throw new InvalidDataException("검토 후 파일이 바뀌었습니다. 다시 검사하세요.");
             string edition = Guid.NewGuid().ToString("N");
             string content = $"Content/{edition}/";
@@ -248,31 +229,30 @@ public sealed partial class LauncherSession
                     using var stream = zip.CreateEntry(name).Open();
                     stream.Write(bytes);
                 }
-                var start = new Dictionary<string, object>
+                Add(GameStart.FileName, JsonSerializer.SerializeToUtf8Bytes(new
                 {
-                    ["format"] = plan.Binding == null ? GameStart.Format : GameStart.HomeFormat,
-                    ["edition"] = edition,
-                    ["player"] = plan.Run,
-                    ["story"] = reviewed.Story,
-                    ["sha256"] = plan.Files.Single(f => f.Name == "Player/" + plan.Run).Hash
-                };
-                if (plan.Binding != null) start["binding"] = plan.Binding;
-                Add(GameStart.FileName, JsonSerializer.SerializeToUtf8Bytes(start, PlayerTemplate.Json));
+                    format = GameStart.Format,
+                    edition,
+                    player = plan.Run,
+                    sha256 = plan.Files.Single(f => f.Name == "Player/" + plan.Run).Hash
+                }));
                 Add(content + KedProject.FileName, JsonSerializer.SerializeToUtf8Bytes(new
                 {
-                    format = "ked-project/1",
-                    name = title,
-                    player = plan.ProjectVersion
-                }));
+                    plan.Manifest.Format,
+                    plan.Manifest.ProjectId,
+                    Name = title,
+                    plan.Manifest.Template,
+                    Distribution = true
+                }, PlayerTemplate.Json));
                 string credits = title + plan.Review.Credits[plan.Review.Title.Length..];
                 Add("Credits.txt", Encoding.UTF8.GetBytes(credits));
                 string readme = $"{title}\r\n\r\n압축을 새 폴더에 모두 풀고 {gameName} 파일을 실행하세요.\r\n" +
                     "Player 폴더 안의 파일은 직접 실행하지 마세요. 쓰기 가능한 경로에 풀어 주세요.\r\n" +
-                    "폴더를 옮기거나 새 배포본으로 교체하면 이전 저장 기록을 찾지 못할 수 있습니다.\r\n" +
+                    "저장 기록은 게임 폴더와 별도로 사용자 계정에 보관됩니다.\r\n" +
                     "창작자와 이용 조건은 Credits.txt에서 확인하세요.\r\n";
                 Add("README.txt", Encoding.UTF8.GetBytes(readme));
             }
-            if (PrepareDistribution(reviewed.Project, reviewed.Story, reviewed.AllAssets, cancellation).Review.Revision != reviewed.Revision)
+            if (PrepareDistribution(reviewed.Project, reviewed.AllAssets, cancellation).Review.Revision != reviewed.Revision)
                 throw new InvalidDataException("압축 중 작품이 바뀌었습니다. 다시 검사하세요.");
             cancellation.ThrowIfCancellationRequested();
             File.Move(pending, destination);

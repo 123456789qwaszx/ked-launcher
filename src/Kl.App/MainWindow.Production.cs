@@ -63,7 +63,7 @@ internal sealed partial class DistributionDialog
         string? problem;
         try
         {
-            (report, problem) = await Task.Run(() => _session.CheckProduction(_project.Folder, _story));
+            (report, problem) = await Task.Run(() => _session.CheckProduction(_project.Folder));
         }
         finally { _busy = false; }
 

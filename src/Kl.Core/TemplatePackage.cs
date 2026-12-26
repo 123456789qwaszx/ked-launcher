@@ -147,7 +147,7 @@ internal static class TemplateContent
         if (paths.Count == 0 || !paths.SetEquals(DistributionStory.Walk(root, "story")
             .Where(name => name.EndsWith(".vnstory.json", StringComparison.OrdinalIgnoreCase))))
             throw new InvalidDataException("원고 목록과 챕터 파일이 다릅니다.");
-        var playback = new DistributionStory(root, KedProject.StoryFolderName);
+        var playback = new DistributionStory(root);
         playback.InspectIndexed();
         Extra(root, package, playback);
     }

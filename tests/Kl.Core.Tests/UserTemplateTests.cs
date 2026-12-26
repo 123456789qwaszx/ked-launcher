@@ -45,7 +45,7 @@ public sealed partial class TemplateIntegrationTests
         Assert.Equal(first, LauncherSession.SelectedLayout(other.Folder));
         Assert.Equal(second, LauncherSession.SelectedLayout(project.Folder));
         Assert.Equal(second, restarted.Releases(item).First());
-        var review = restarted.ReviewDistribution(other.Folder, "classic");
+        var review = restarted.ReviewDistribution(other.Folder);
         Assert.Null(review.Problem);
         var zip = restarted.ExportDistribution(review.Review!, temp.Root, "독립 배포");
         Assert.Null(zip.Problem);

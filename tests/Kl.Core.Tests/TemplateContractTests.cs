@@ -37,7 +37,7 @@ public sealed class TemplateContractTests
     public void RefuseUntrustedPathsCommandsAndLegacyExtensions()
     {
         Assert.Throws<InvalidDataException>(() => TemplateManifest.Parse(File.ReadAllBytes(Path.Combine(Fixtures, "invalid-path.json")), default));
-        Assert.Throws<JsonException>(() => TemplateBinding.Read(File.ReadAllBytes(Path.Combine(Fixtures, "invalid-selection.json"))));
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<ProjectManifest>(File.ReadAllBytes(Path.Combine(Fixtures, "invalid-selection.json")), PlayerTemplate.Json));
         Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<PlayerTemplate>(
             """{"format":"ked-player/1","id":"x","version":"1.0.0","projectVersion":"0.6","exeSha256":null,"launch":"unknown"}""",
             PlayerTemplate.Json));

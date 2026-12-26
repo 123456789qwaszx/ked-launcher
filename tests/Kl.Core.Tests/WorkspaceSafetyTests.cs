@@ -16,7 +16,7 @@ public sealed partial class ProjectSessionTests
         else File.WriteAllText(Path.Combine(Directory.CreateDirectory(Path.Combine(root,".ked","test")).FullName,"pending.json"),"[]");
         Assert.Contains("저장",session.SaveProjectCopy(project,bench.Work,"copy").Problem);
         Assert.False(Directory.Exists(Path.Combine(bench.Work,"copy")));
-        Assert.Contains("저장",session.ReviewDistribution(root,"day").Problem);
+        Assert.Contains("저장",session.ReviewDistribution(root).Problem);
         Assert.Throws<InvalidDataException>(() => session.RequireStableProject(root));
     }
 }

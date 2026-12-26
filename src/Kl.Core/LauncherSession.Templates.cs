@@ -178,7 +178,7 @@ public sealed partial class LauncherSession
             package.Check(current, next);
             if (old.Version != next.Version)
             {
-                var data = new DistributionStory(current.Folder, KedProject.StoryFolderName);
+                var data = new DistributionStory(current.Folder);
                 data.InspectIndexed();
                 TemplateContent.Extra(current.Folder, package, data);
             }
@@ -241,7 +241,7 @@ public sealed partial class LauncherSession
             _sample = selected;
             var target = TargetOf(project, true);
             var result = target.Status.Problem is { } problem ? Blocked(target, problem) :
-                _samplePlayer.Title(project.Folder, target.Executable!, Track(project, target, KedProject.StoryFolderName, null));
+                _samplePlayer.Title(project.Folder, target.Executable!, Track(project, target, null));
             _ = CleanSample(project.Folder, _samplePlayer.Owned(project.Folder));
             return result;
         }

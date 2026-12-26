@@ -55,7 +55,7 @@ public sealed partial class LauncherSession
 
             if (package == null && KedProject.Read(stage).Project?.Manifest != source.Manifest)
                 throw new InvalidDataException("복사 중 작품 명세가 바뀌었습니다.");
-            if (package == null) StorySync.CheckCurrent(stage, KedProject.StoryFolderName);
+            if (package == null) StorySync.CheckCurrent(stage);
             var manifest = ProjectManifest.New(name, source.Template);
             File.WriteAllBytes(Path.Combine(stage, KedProject.FileName), manifest.Bytes());
             var copy = KedProject.Read(stage).Project ?? throw new InvalidDataException("사본의 프로젝트 파일을 읽을 수 없습니다.");
@@ -64,11 +64,11 @@ public sealed partial class LauncherSession
                 CheckCopyPaths(stage, story.Folder);
                 if (package != null)
                 {
-                    StorySync.CheckCurrent(stage, story.Name);
+                    StorySync.CheckCurrent(stage);
                     SeedTemplateOutputs(stage, Path.GetFileName(source.Folder), package.Manifest);
-                    StorySync.CheckCurrent(stage, story.Name);
+                    StorySync.CheckCurrent(stage);
                 }
-                StorySync.RenameCopy(stage, story.Name);
+                StorySync.RenameCopy(stage);
             }
             if (package != null)
             {
@@ -81,6 +81,11 @@ public sealed partial class LauncherSession
                 }
                 if (package.Dialogue is { } spec) DialogueData.Read(stage, spec);
                 _templates.Read(copy.Template.Id, copy.Template.Version, copy.Template.Fingerprint, true);
+            }
+            else if (File.Exists(Path.Combine(stage, DialogueData.FileName)) &&
+                SelectedPlayer(source).Package?.Dialogue is { } installedSpec)
+            {
+                DialogueData.Read(stage, installedSpec);
             }
             if (KedProject.Read(stage).Project?.Manifest != manifest) throw new InvalidDataException("사본의 명세가 변경되었습니다.");
             RequireStableProject(source.Folder);

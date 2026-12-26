@@ -30,8 +30,8 @@ public sealed record ProjectManifest(string Format, string ProjectId, string Nam
         return JsonSerializer.SerializeToUtf8Bytes(this, PlayerTemplate.Json);
     }
 
-    internal TemplateBinding Binding => new(TemplateBinding.Protocol, ProjectId, ProjectId, Template.Id,
-        Template.Version, Template.Fingerprint, Template.ContentVersion, Template.SaveVersion, KedProject.StoryFolderName);
+    internal TemplateBinding Binding => new(ProjectId, Template.Id,
+        Template.Version, Template.Fingerprint, Template.ContentVersion, Template.SaveVersion);
 }
 
 public sealed record ProjectStory(string Folder, string? Manuscript, bool HasStaging, bool HasGame, bool HasDialogue)
@@ -255,9 +255,9 @@ public static class KedProject
                 }
             }
             CopyFolder(source, destination);
-            StorySync.CheckCurrent(destination, StoryFolderName);
+            StorySync.CheckCurrent(destination);
             File.WriteAllBytes(Path.Combine(destination, FileName), ProjectManifest.New(original.Name, original.Template).Bytes());
-            StorySync.RenameCopy(destination, StoryFolderName);
+            StorySync.RenameCopy(destination);
             return null;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or InvalidDataException or JsonException)

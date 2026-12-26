@@ -535,10 +535,9 @@ public sealed partial class LauncherSession
         => Directory.Exists(folder) ? _starter.Open(folder) : $"폴더가 없다 — {folder}";
 
     /// <summary>
-    /// 지금 프로젝트의 이야기를 플레이어에서 처음부터 튼다(<see cref="PlayerLink"/>). 작품이 지정한 Player가 우선이다. 기본값이면 런처가 고른 판을 쓰고,
-    /// 깔지 않았으면 PC의 자리 파일이 가리키는 것이다(소스에서 지은 플레이어를 한 번 켠 PC).
+    /// 현재 프로젝트에 고정된 템플릿으로 처음부터 미리 본다.
     /// </summary>
-    public PlayResult Play(string story, string? folder = null)
+    public PlayResult Play(string? folder = null)
     {
         if (_state.Projects.Count == 0)
         {
@@ -547,21 +546,21 @@ public sealed partial class LauncherSession
 
         var project = Project()?.Project;
         if ((folder is not null && folder != _state.Projects[0])
-            || project?.Story is not { HasGame: true } || story != KedProject.StoryFolderName)
+            || project?.Story is not { HasGame: true })
         {
             return new PlayResult(PlayOutcome.Failed, "프로젝트의 재생 데이터를 찾을 수 없습니다.");
         }
 
         var target = TargetOf(project, true);
-        if (target.Status.StoryStartProblem(story, project.Story.Name) is { } error)
+        if (target.Status.Unavailable(PlayerFeature.PreviewStart) is { } error)
             return Blocked(target, error);
         if (_observe || target.Binding != null)
         {
-            try { StorySync.CheckCurrent(project.Folder, story); }
+            try { StorySync.CheckCurrent(project.Folder); }
             catch (Exception e) when (ContentError(e)) { return new(PlayOutcome.Failed, e.Message); }
         }
         PlayResult result = _player.PreviewStart(project.Folder, target.Executable!,
-            Track(project, target, story, null, "previewStart"));
+            Track(project, target, null, "previewStart"));
 
         if (result.Ok)
         {

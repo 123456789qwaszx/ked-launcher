@@ -11,41 +11,33 @@ public sealed class DistributionTests : IDisposable
     private readonly string player;
     private readonly string code;
     private readonly string chapter;
-    private const string Story = "여름 밤";
     private const string Graph = """
-        {"StartEpisodeId":"e1","Nodes":[{"EpisodeId":"e1","DialogueEntryId":"Start","NextOptions":[{"TargetEpisodeId":"e2"}]},
+        {"ChapterId":"ch_open","StartEpisodeId":"e1","Nodes":[{"EpisodeId":"e1","DialogueEntryId":"Start","NextOptions":[{"TargetEpisodeId":"e2"}]},
         {"EpisodeId":"e2","DialogueEntryId":"End","NextOptions":[]}]}
         """;
 
     public DistributionTests()
     {
         var paths = new LauncherPaths(temp.Sub("launcher"));
-        session = new(paths, new ToolsFile("owner", [Fake.Tool]), new FolderReleaseSource(temp.Root), new FakeStarter(), new(0, 5, 0));
-        root = FakeProject.Make(temp.Root, "제작 중", player: "0.6");
-        FakeProject.AddStory(root, Story, manuscript: false, game: true);
-        game = Path.Combine(root, "game", "story", Story);
-        chapter = Directory.GetFiles(game).Single();
+        session = new(paths, new ToolsFile("owner", [Fake.Tool]), new FolderReleaseSource(temp.Root), new FakeStarter(), new(0, 8, 2));
+        var package = session.InstallTemplate(TemplateFixture.Package(temp, "classic")).Package!;
+        var created = session.CreateTemplateProject(package, temp.Root, "제작 중", false);
+        root = session.OpenProject(created.Project!.Folder).Project!.Folder;
+        game = Path.Combine(root, "game", "script");
+        chapter = Path.Combine(game, "ch_open.progression.json");
         File.WriteAllText(chapter, Graph);
-        code = Path.Combine(game, "night.yarn");
+        code = Path.Combine(game, "open.yarn");
         File.WriteAllText(code, "title: Start\n---\n안녕 #line:a\n===\ntitle: End\n---\n끝 #line:b\n===\n");
-        player = Path.Combine(temp.Sub("custom build"), "My Player.exe");
-        File.WriteAllText(player, "player");
+        player = Path.Combine(paths.Root, "templates", package.Manifest.TemplateId, package.Manifest.Version, "Player", "KedPlayer.exe");
         string entry = Path.Combine(Directory.CreateDirectory(Path.Combine(paths.Root, "export")).FullName, "KedStart.exe");
         File.WriteAllText(entry, "starter");
-        var item = session.RegisterPlayer("moon", "2.0.0", "0.6", player).Item!;
-        Assert.Null(session.ListLocally(item, new Listing("달빛", "개발팀", "연습용")).Problem);
-        File.Delete(Path.Combine(paths.LibraryDirectory, item.FileName));
-        Assert.Null(session.Collect(Assert.Single(session.MarketContents().Items)).Problem);
-        Assert.Null(session.ApplyContent(root, item).Problem);
-        var project = KedProject.Read(root).Project!;
-        Assert.Null(session.SelectPlayer(project, session.SelectedPlayer(project), item.Player));
     }
 
     public void Dispose() => temp.Dispose();
 
     private DistributionReview Inspect()
     {
-        var (review, error) = session.ReviewDistribution(root, Story);
+        var (review, error) = session.ReviewDistribution(root);
         Assert.Null(error);
         return Assert.IsType<DistributionReview>(review);
     }
@@ -64,38 +56,57 @@ public sealed class DistributionTests : IDisposable
     {
         File.WriteAllText(Path.Combine(game, "unexpected.txt"), "private");
         File.WriteAllText(Path.Combine(root, "player-request.json"), "{}");
-        File.WriteAllText(Path.Combine(Path.GetDirectoryName(player)!, "personal.txt"), "private");
-        FakeProject.AddStory(root, "다른 이야기", game: true);
         var review = Inspect();
         Assert.Equal(2, review.Episodes);
         Assert.Equal(2, review.Lines);
-        Assert.Equal(2, review.Content.Length);
-        Assert.Single(review.Runtime);
-        Assert.Contains("개발팀", review.Credits);
+        Assert.Equal(3, review.Content.Length);
+        Assert.Equal(5, review.Runtime.Length);
+        Assert.Contains("Player/Notices.txt", review.Credits);
         string folder = Export("배포 시험");
         string moved = Path.Combine(temp.Root, "새 위치");
         Directory.Move(folder, moved);
         var start = GameStart.Prepare(moved);
         Assert.False(start.UseShellExecute);
-        Assert.Equal(Path.Combine(moved, "Player", "My Player.exe"), start.FileName);
+        Assert.Equal(Path.Combine(moved, "Player", "KedPlayer.exe"), start.FileName);
         Assert.Equal("1", start.Environment["KED_PLAYER_SKIP_REGISTRATION"]);
         Assert.Equal(Path.Combine(moved, "Player"), start.WorkingDirectory);
         Assert.Equal("starter", File.ReadAllText(Path.Combine(moved, "배포 시험.exe")));
-        Assert.Equal(["--project", start.ArgumentList[1], "--story", Story], start.ArgumentList);
+        Assert.Equal(["--project", start.ArgumentList[1], "--ked-launch", "distributionHome"], start.ArgumentList);
         Assert.StartsWith(Path.Combine(moved, "Content"), start.ArgumentList[1]);
-        Assert.Equal(8, Directory.GetFiles(moved, "*", SearchOption.AllDirectories).Length);
+        Assert.Equal(13, Directory.GetFiles(moved, "*", SearchOption.AllDirectories).Length);
         Assert.DoesNotContain(temp.Root, File.ReadAllText(Path.Combine(moved, "start.json")));
-        Assert.DoesNotContain("다른 이야기", File.ReadAllText(Path.Combine(moved, "Credits.txt")));
+        Assert.False(Directory.Exists(Path.Combine(start.ArgumentList[1], "story")));
+        Assert.False(File.Exists(Path.Combine(start.ArgumentList[1], "game/script/unexpected.txt")));
+        Assert.Null(KedProject.Read(start.ArgumentList[1]).Project);
         File.WriteAllText(start.FileName, "changed");
         Assert.Throws<InvalidDataException>(() => GameStart.Prepare(moved));
     }
 
     [Fact]
-    public void DifferentExportsHaveSeparateSaveIdentitiesAndCannotOverwrite()
+    public void StartupRequiresDistributionManifestAndIndex()
+    {
+        var folder = Export("검사");
+        var content = GameStart.Prepare(folder).ArgumentList[1];
+        var path = Path.Combine(content, KedProject.FileName);
+        var shipped = File.ReadAllBytes(path);
+        File.Copy(Path.Combine(root, KedProject.FileName), path, true);
+        Assert.Throws<InvalidDataException>(() => GameStart.Prepare(folder));
+        File.WriteAllBytes(path, shipped);
+        File.Delete(Path.Combine(content, "game/script/index.json"));
+        Assert.Throws<FileNotFoundException>(() => GameStart.Prepare(folder));
+    }
+
+    [Fact]
+    public void DifferentEditionsShareProjectIdentityAndCannotOverwrite()
     {
         string a = GameStart.Prepare(Export("하나")).ArgumentList[1];
         string b = GameStart.Prepare(Export("둘")).ArgumentList[1];
         Assert.NotEqual(Path.GetFileName(a), Path.GetFileName(b));
+        foreach (var edition in new[] { a, b })
+        {
+            using var shipped = System.Text.Json.JsonDocument.Parse(File.ReadAllBytes(Path.Combine(edition, KedProject.FileName)));
+            Assert.Equal(KedProject.Read(root).Project!.ProjectId, shipped.RootElement.GetProperty("projectId").GetString());
+        }
         Assert.NotNull(session.ExportDistribution(Inspect(), temp.Root, "하나").Problem);
         Assert.NotNull(session.ExportDistribution(Inspect(), temp.Root, "../escape").Problem);
         Assert.NotNull(session.ExportDistribution(Inspect(), root, "원본").Problem);
@@ -109,7 +120,7 @@ public sealed class DistributionTests : IDisposable
     {
         string field = from == "End" ? "DialogueEntryId" : "TargetEpisodeId";
         File.WriteAllText(chapter, Graph.Replace($"{field}\":\"{from}", $"{field}\":\"{to}"));
-        Assert.NotNull(session.ReviewDistribution(root, Story).Problem);
+        Assert.NotNull(session.ReviewDistribution(root).Problem);
     }
 
     [Theory]
@@ -120,7 +131,7 @@ public sealed class DistributionTests : IDisposable
     public void MissingStaticReferencesBlockReview(string command)
     {
         File.WriteAllText(code, File.ReadAllText(code).Replace("안녕", command + "\n안녕"));
-        Assert.NotNull(session.ReviewDistribution(root, Story).Problem);
+        Assert.NotNull(session.ReviewDistribution(root).Problem);
     }
 
     [Fact]
@@ -129,17 +140,14 @@ public sealed class DistributionTests : IDisposable
         string folder = Path.GetDirectoryName(player)!;
         string list = Path.Combine(folder, "ked-runtime-files.json");
         File.WriteAllText(list, """["../private.txt"]""");
-        Assert.NotNull(session.ReviewDistribution(root, Story).Problem);
-        File.WriteAllText(list, """["data.bin"]""");
-        Assert.NotNull(session.ReviewDistribution(root, Story).Problem);
-        File.WriteAllText(Path.Combine(folder, "data.bin"), "before");
+        Assert.NotNull(session.ReviewDistribution(root).Problem);
+        File.Delete(list);
         var review = Inspect();
-        Assert.Contains("data.bin", review.Runtime);
-        File.WriteAllText(Path.Combine(folder, "data.bin"), "after");
+        Assert.Contains("UnityPlayer.dll", review.Runtime);
+        File.WriteAllText(player, "other");
         Assert.NotNull(session.ExportDistribution(review, temp.Root, "changed").Problem);
         Assert.False(File.Exists(Path.Combine(temp.Root, "changed.zip")));
-        File.WriteAllText(player, "other");
-        Assert.NotNull(session.ReviewDistribution(root, Story).Problem);
+        Assert.NotNull(session.ReviewDistribution(root).Problem);
     }
 
     [Fact]
@@ -148,7 +156,7 @@ public sealed class DistributionTests : IDisposable
         var audio = Directory.CreateDirectory(Path.Combine(root, "assets", "audio"));
         File.WriteAllBytes(Path.Combine(audio.FullName, "unused.wav"), [.. "RIFF0000WAVE"u8, .. new byte[32]]);
         Assert.DoesNotContain("assets/audio/unused.wav", Inspect().Content);
-        Assert.Contains("assets/audio/unused.wav", session.ReviewDistribution(root, Story, true).Review!.Content);
+        Assert.Contains("assets/audio/unused.wav", session.ReviewDistribution(root, true).Review!.Content);
     }
 
     [Theory]
@@ -168,7 +176,7 @@ public sealed class DistributionTests : IDisposable
     {
         string folder = Export("경로 검사");
         string info = Path.Combine(folder, GameStart.FileName);
-        File.WriteAllText(info, File.ReadAllText(info).Replace("My Player.exe", "../Elsewhere.exe"));
+        File.WriteAllText(info, File.ReadAllText(info).Replace("KedPlayer.exe", "../Elsewhere.exe"));
         Assert.Throws<InvalidDataException>(() => GameStart.Prepare(folder));
     }
 
@@ -197,7 +205,7 @@ public sealed class DistributionTests : IDisposable
     public void MissingWaveIsActionableAndLockedContentBlocksPublication()
     {
         File.WriteAllText(code, File.ReadAllText(code).Replace("안녕", "<<at start sfx bell>>\n안녕"));
-        var check = session.CheckDistribution(root, Story, false);
+        var check = session.CheckDistribution(root, false);
         Assert.Null(check.Review);
         Assert.Equal("assets/audio/bell.wav", Assert.Single(check.Missing));
         var dir = Directory.CreateDirectory(Path.Combine(root, "assets", "audio"));

@@ -27,7 +27,7 @@ public sealed partial class LauncherSession
             var state = channel.Read();
             if (!state.Connected) return Waiting("연결 종료 · 표시 미확인");
             if (game != GameState.Running) return Waiting("실행 대기 · 표시 미확인");
-            if (state.Request.Binding != doc.Binding || state.Request.Story != doc.Binding.Story)
+            if (state.Request.Binding != doc.Binding || state.Request.Intent == "stand")
                 return Waiting("실행한 이야기 확인 필요");
             if (state.Report is not { } report) return Waiting("응답 대기 · 표시 미확인");
             if (report.Mode == "error") return Waiting("재생 요청 거절 · 표시 미확인");
@@ -64,9 +64,9 @@ public sealed partial class LauncherSession
             if (CheckDialogue(doc) is { } problem) return Error(problem);
             if (!InspectDialogue(doc).CanPreview || _player.Channel?.Read() is not { Report.Mode: "home" } home)
                 return Error("이 작품의 게임 홈에서만 대사 미리보기를 열 수 있습니다.");
-            var id = DistributionStory.DialogueExample(doc.Project.Folder, doc.Binding.Story);
+            var id = DistributionStory.DialogueExample(doc.Project.Folder);
             if (id == null) return Error("미리 볼 대사 줄이 없습니다. 게임에서 대화 화면을 열어 주세요.");
-            var sent = SendLine(doc.Project.Folder, doc.Binding.Story, id, PlayerFeature.PreviewLine, null, home.Request.Id);
+            var sent = SendLine(doc.Project.Folder, id, PlayerFeature.PreviewLine, null, home.Request.Id);
             if (sent.Ok) _player.ShowGame(doc.Project.Folder);
             return sent;
         }

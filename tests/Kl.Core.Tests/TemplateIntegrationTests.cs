@@ -74,7 +74,7 @@ public sealed partial class TemplateIntegrationTests : IDisposable
         File.WriteAllBytes(Path.Combine(root, "assets/music/unrelated.png"), png);
         File.WriteAllBytes(Path.Combine(root, "assets/title/draft.png"), png);
         File.WriteAllBytes(Path.Combine(root, "assets/backgrounds/unused.png"), png);
-        var (review, issue) = session.ReviewDistribution(root, "story", allAssets);
+        var (review, issue) = session.ReviewDistribution(root, allAssets);
         Assert.Null(issue);
         var (fileName, problem) = session.ExportDistribution(review!, temp.Root, "배포");
         Assert.Null(problem);
@@ -129,13 +129,13 @@ public sealed partial class TemplateIntegrationTests : IDisposable
         var work = Create(Install(classic));
         foreach (bool all in new[] { false, true })
         {
-            var check = session.CheckDistribution(work.Folder, "story", all);
+            var check = session.CheckDistribution(work.Folder, all);
             Assert.Null(check.Review);
             Assert.Contains(relative, check.Problem);
             Assert.Contains(key, check.Problem);
             if (key == "music") Assert.Equal("assets/audio/reply.wav", Assert.Single(check.Missing));
         }
-        Assert.True(session.StartGame(work.Folder, "story").Ok);
+        Assert.True(session.StartGame(work.Folder).Ok);
     }
 
     [Fact]
@@ -174,7 +174,7 @@ public sealed partial class TemplateIntegrationTests : IDisposable
         Assert.NotNull(session.ChangeTemplateVersion(project, pin, a));
         Assert.Null(session.RemoveTemplate(a.Manifest.TemplateId, "1.1.0"));
         Assert.NotNull(session.PlaybackStatus(project).Problem);
-        Assert.False(session.StartGame(project.Folder, "story").Ok);
+        Assert.False(session.StartGame(project.Folder).Ok);
         Assert.Null(session.InstallTemplate(classic, update.Fingerprint).Problem);
         Assert.Null(session.PlaybackStatus(project).Problem);
         File.Delete(Path.Combine(project.Folder, KedProject.FileName));
@@ -196,8 +196,8 @@ public sealed partial class TemplateIntegrationTests : IDisposable
         Assert.NotNull(session.SelectPlayer(work, broken, null));
         Assert.Null(session.SaveProjectCopy(work, temp.Root, "잘못된 사본").Project);
         Assert.False(Directory.Exists(Path.Combine(temp.Root, "잘못된 사본")));
-        Assert.False(session.StartGame(work.Folder, "story").Ok);
-        Assert.NotNull(session.ReviewDistribution(work.Folder, "story").Problem);
+        Assert.False(session.StartGame(work.Folder).Ok);
+        Assert.NotNull(session.ReviewDistribution(work.Folder).Problem);
         Assert.Empty(starter.Started);
         File.WriteAllBytes(file, original);
         Assert.Equal(pin, session.SelectedPlayer(work).Binding);
@@ -211,9 +211,9 @@ public sealed partial class TemplateIntegrationTests : IDisposable
     {
         var work = Create(Install(cycle));
         File.WriteAllText(Path.Combine(work.Folder, TemplateContent.Schedule), content);
-        var play = session.StartGame(work.Folder, "story");
+        var play = session.StartGame(work.Folder);
         Assert.False(play.Ok);
-        foreach (string? problem in new[] { play.Message, session.ReviewDistribution(work.Folder, "story").Problem })
+        foreach (string? problem in new[] { play.Message, session.ReviewDistribution(work.Folder).Problem })
         {
             Assert.Contains(TemplateContent.Schedule, problem);
             Assert.Contains("dawn", problem);
@@ -236,21 +236,21 @@ public sealed partial class TemplateIntegrationTests : IDisposable
         var work = Create(Install(source));
         var player = session.PlaybackStatus(work);
         Assert.Null(player.Unavailable(PlayerFeature.PreviewLine));
-        Assert.Contains("이야기 직접 시작", player.StoryStartProblem(game, game));
-        Assert.False(session.Play(game).Ok);
-        Assert.False(session.GoToLine(work.Folder, "story", "open").Ok);
+        Assert.Contains("이야기 직접 시작", player.Unavailable(PlayerFeature.PreviewStart));
+        Assert.False(session.Play().Ok);
+        Assert.False(session.GoToLine(work.Folder, "open").Ok);
         Assert.Empty(starter.Started);
         // 시험용 원고에는 화자나 장면이 없다. 검사 화면을 열 수 있는 최소 화자를 추가한다.
         string file = Path.Combine(work.Folder, "story", KedProject.ManuscriptFile);
         var manuscript = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(file))!;
         manuscript["speakers"] = System.Text.Json.Nodes.JsonNode.Parse("""[{"name":"여행자"}]""");
         File.WriteAllText(file, manuscript.ToJsonString());
-        var check = session.CheckProduction(work.Folder, "story");
+        var check = session.CheckProduction(work.Folder);
         Assert.Null(check.Problem);
         Assert.Null(check.Report!.PlayerProblem);
         Assert.Contains("이야기 직접 시작", check.Report.StoryProblem);
         Assert.False(check.Report.ReadyToPreview);
-        Assert.True(session.StartGame(work.Folder, "story").Ok);
+        Assert.True(session.StartGame(work.Folder).Ok);
         Assert.Contains("studioHome", Assert.Single(starter.Arguments));
         session.ObservePlayer(false);
     }
@@ -314,7 +314,6 @@ public sealed partial class TemplateIntegrationTests : IDisposable
         var c = session.SaveProjectCopy(a, temp.Root, "작품 C").Project!;
         var pins = new[] { a, b, c }.Select(p => session.SelectedPlayer(p).Binding!).ToArray();
         Assert.Equal(3, pins.Select(p => p.ProjectId).Distinct().Count());
-        Assert.Equal(3, pins.Select(p => p.TargetId).Distinct().Count());
         Assert.Equal(text, File.ReadAllText(Path.Combine(b.Folder, line)));
         Assert.Contains("반가워", File.ReadAllText(Path.Combine(c.Folder, line)));
         Assert.Equal(installed.Fingerprint, Install(classic).Fingerprint);
@@ -326,20 +325,20 @@ public sealed partial class TemplateIntegrationTests : IDisposable
         var a = Install(classic);
         var b = Install(cycle);
         var work = Create(a);
-        Assert.True(session.StartGame(work.Folder, "story").Ok);
+        Assert.True(session.StartGame(work.Folder).Ok);
         Assert.NotNull(session.RemoveTemplate(a.Manifest.TemplateId, "1.0.0"));
         Assert.NotNull(session.ChangeTemplateVersion(work, session.SelectedPlayer(work), a));
-        Assert.False(session.StartGame(work.Folder, "story").Ok);
+        Assert.False(session.StartGame(work.Folder).Ok);
         Assert.Single(starter.Started);
         starter.ExitsAtOnce = true;
         Assert.False(session.GameRunning(work.Folder));
         var other = Create(b, "다음 날");
-        Assert.False(session.Play("cycle").Ok);
-        Assert.False(session.PreviewLine(other.Folder, "story", "open").Ok);
-        Assert.False(session.GoToLine(other.Folder, "story", "open").Ok);
+        Assert.False(session.Play().Ok);
+        Assert.False(session.PreviewLine(other.Folder, "open").Ok);
+        Assert.False(session.GoToLine(other.Folder, "open").Ok);
         Assert.False(session.ShowStand(other.Folder, new("a",null,null,null,null)).Ok);
         Assert.Single(starter.Started);
-        Assert.True(session.StartGame(other.Folder, "story").Ok);
+        Assert.True(session.StartGame(other.Folder).Ok);
         Assert.Equal(2, starter.Started.Count);
         Assert.All(starter.Arguments, args =>
         {
@@ -353,7 +352,7 @@ public sealed partial class TemplateIntegrationTests : IDisposable
         Assert.Equal(other.Folder, session.Project()!.Project!.Folder);
         Assert.False(Directory.Exists(starter.Arguments.Last()[1]));
         File.AppendAllText(Path.Combine(starter.Started[1].Directory, "UnityPlayer.dll"), "X");
-        Assert.False(session.StartGame(other.Folder, "story").Ok);
+        Assert.False(session.StartGame(other.Folder).Ok);
     }
 
     [Theory]
@@ -369,8 +368,8 @@ public sealed partial class TemplateIntegrationTests : IDisposable
         var result = intent switch
         {
             "stand" => session.ShowStand(work.Folder, new("a",null,null,null,null)),
-            "previewStart" => session.Play("story"),
-            _ => session.PreviewLine(work.Folder, "story", "open", intent == "seek" ? 123 : null)
+            "previewStart" => session.Play(),
+            _ => session.PreviewLine(work.Folder, "open", intent == "seek" ? 123 : null)
         };
         Assert.True(result.Ok, result.Message);
         var args = Assert.Single(starter.Arguments);
@@ -397,7 +396,7 @@ public sealed partial class TemplateIntegrationTests : IDisposable
             Path.Combine(root, "story/exported/open.progression.json"));
         Directory.CreateDirectory(Path.Combine(root, "story/staging"));
         var editor = session.OpenDialogue(project, session.SelectedPlayer(project)).Document!;
-        Assert.True(session.StartGame(root, "story").Ok);
+        Assert.True(session.StartGame(root).Ok);
         var ticket = starter.StudioTicket!.Split(':');
         var home = new DisplayReport(2, ticket[1], project.ProjectId,
             ticket[2], 1, null, "home", false, 0, null, 1234);
@@ -419,7 +418,7 @@ public sealed partial class TemplateIntegrationTests : IDisposable
             return System.Text.Encoding.UTF8.GetString(result);
         }
         await Send(home with { Pid = 1235 });
-        Assert.False(session.PreviewLine(root, "story", "open").Ok);
+        Assert.False(session.PreviewLine(root, "open").Ok);
         Assert.False(session.InspectDialogue(editor).CanPreview);
         var pending = new DialogueResult("dialogue", editor.Revision, "pending");
         await Send(home with { Design = pending with { State = "displayed" } });
@@ -433,7 +432,7 @@ public sealed partial class TemplateIntegrationTests : IDisposable
         var sent = session.PreviewDialogue(editor);
         Assert.True(sent.Ok, sent.Message);
         Assert.False(session.PreviewDialogue(editor).Ok);
-        Assert.False(session.PreviewLine(root, "story", "open").Ok);
+        Assert.False(session.PreviewLine(root, "open").Ok);
         string file = Path.Combine(root, PlayerLink.RequestFileName);
         using var doc = JsonDocument.Parse(File.ReadAllBytes(file));
         Assert.Equal("previewLine", doc.RootElement.GetProperty("kedLaunch").GetString());
@@ -460,8 +459,8 @@ public sealed partial class TemplateIntegrationTests : IDisposable
         Assert.Null(session.DialogueStatus(editor));
         await Send(preview with { Design = reject });
         Assert.Equal(reject, session.DialogueStatus(editor));
-        Assert.Contains("범위 오류", session.CheckDistribution(root, "story", false).Problem);
-        Assert.Contains("범위 오류", NewSession().CheckDistribution(root, "story", false).Problem);
+        Assert.Contains("범위 오류", session.CheckDistribution(root, false).Problem);
+        Assert.Contains("범위 오류", NewSession().CheckDistribution(root, false).Problem);
         await Send(preview with { Design = new("dialogue", editor.Revision, "displayed") });
         Assert.Equal("displayed", session.DialogueStatus(editor)!.State);
         Assert.Equal("line:open", session.InspectDialogue(editor).Line);
@@ -498,9 +497,9 @@ public sealed partial class TemplateIntegrationTests : IDisposable
         string output = Path.Combine(root,yarn);
         File.WriteAllText(output, File.ReadAllText(output).Replace("안녕", "저장한 대사"));
         File.WriteAllText(Path.Combine(root,"story/.ked-sync.json"),"");
-        StorySync.RenameCopy(root, "story");
+        StorySync.RenameCopy(root);
         Assert.Null(session.CurrentReading(true)!.Line);
-        Assert.True(session.PreviewLine(root, "story", "open").Ok);
+        Assert.True(session.PreviewLine(root, "open").Ok);
         using var updated = JsonDocument.Parse(File.ReadAllBytes(file));
         string? request = updated.RootElement.GetProperty("studioRequest").GetString();
         Assert.NotEqual(preview.Request, request);
@@ -509,7 +508,7 @@ public sealed partial class TemplateIntegrationTests : IDisposable
         await Send(preview with { Revision = 3, Request = request });
         Assert.Equal("open", session.CurrentReading(true)!.Line);
         Assert.Single(starter.Started);
-        var review = session.CheckDistribution(root, "story", false).Review!;
+        var review = session.CheckDistribution(root, false).Review!;
         var exported = session.ExportDistribution(review, temp.Root, "원고 변경본");
         Assert.Null(exported.Problem);
         using var zip = ZipFile.OpenRead(exported.File!);
@@ -519,7 +518,7 @@ public sealed partial class TemplateIntegrationTests : IDisposable
         Assert.Null(session.DialogueStatus(editor));
         await Send(preview with { Revision = 4, Request = request, Design = displayed });
         Assert.Equal(displayed, session.DialogueStatus(editor));
-        Assert.True(session.PreviewLine(root, "story", "open").Ok);
+        Assert.True(session.PreviewLine(root, "open").Ok);
         starter.ExitsAtOnce = true;
         Assert.Equal(GameState.Unknown, session.InspectGame(root));
         Assert.Null(session.DialogueStatus(editor));
@@ -540,7 +539,7 @@ public sealed partial class TemplateIntegrationTests : IDisposable
         var images = Directory.CreateDirectory(Path.Combine(root, "game/theme/images"));
         File.WriteAllBytes(Path.Combine(images.FullName, "box.png"), Convert.FromBase64String(
             "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="));
-        var (review, problem) = session.ReviewDistribution(root, game);
+        var (review, problem) = session.ReviewDistribution(root);
         Assert.Null(problem);
         var editions = new HashSet<string>();
         foreach (var title in new[] { "첫 배포", "두 번째" })
@@ -552,8 +551,11 @@ public sealed partial class TemplateIntegrationTests : IDisposable
             var start = GameStart.Prepare(moved);
             Assert.Contains("distributionHome", start.ArgumentList);
             Assert.DoesNotContain("--story", start.ArgumentList);
-            Assert.Contains(pin.ProjectId, start.ArgumentList);
-            Assert.Contains(pin.TargetId, start.ArgumentList);
+            Assert.Equal(["--project", start.ArgumentList[1], "--ked-launch", "distributionHome"], start.ArgumentList);
+            using var shipped = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(start.ArgumentList[1], KedProject.FileName)));
+            Assert.Equal(pin.ProjectId, shipped.RootElement.GetProperty("projectId").GetString());
+            Assert.True(shipped.RootElement.GetProperty("distribution").GetBoolean());
+            Assert.Equal(pin.Fingerprint, shipped.RootElement.GetProperty("template").GetProperty("fingerprint").GetString());
             Assert.Equal("1", start.Environment[GameStart.SkipRegistration]);
             Assert.False(start.Environment.ContainsKey("KED_STUDIO_READING"));
             Assert.Equal(game, File.ReadAllText(Path.Combine(start.WorkingDirectory, "KedPlayer_Data/globalgamemanagers")));
@@ -569,7 +571,7 @@ public sealed partial class TemplateIntegrationTests : IDisposable
                 Assert.Equal(2, Directory.GetFiles(content, "*.progression.json", SearchOption.AllDirectories).Length);
             }
             string meta = Path.Combine(moved, GameStart.FileName);
-            File.WriteAllText(meta, File.ReadAllText(meta).Replace(pin.TargetId, pin.ProjectId));
+            File.WriteAllText(meta, File.ReadAllText(meta).Replace("ked-start/3", "ked-start/2"));
             Assert.Throws<InvalidDataException>(() => GameStart.Prepare(moved));
             Assert.DoesNotContain(Directory.GetFiles(moved, "*", SearchOption.AllDirectories),
                 file => Path.GetFileName(file) is "ked-player.json" or "player-request.json" or "save.json" or
@@ -584,8 +586,8 @@ public sealed partial class TemplateIntegrationTests : IDisposable
         if (game == "cycle")
         {
             File.Delete(Path.Combine(root, "game/script/ch_end.progression.json"));
-            Assert.NotNull(session.ReviewDistribution(root, game).Problem);
-            Assert.False(session.StartGame(root, game).Ok);
+            Assert.NotNull(session.ReviewDistribution(root).Problem);
+            Assert.False(session.StartGame(root).Ok);
         }
     }
 }

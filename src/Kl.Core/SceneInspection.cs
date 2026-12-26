@@ -34,14 +34,14 @@ public sealed partial class LauncherSession
             state.Report.Line != "line:" + reading.Line) return null;
         if (_sceneText is not { } saved || saved.Request != reading.Request || saved.Revision != reading.Revision)
         {
-            try { _sceneText = (reading.Request, reading.Revision, CommandsAt(channel.Folder, reading.Story, reading.Line)); }
+            try { _sceneText = (reading.Request, reading.Revision, CommandsAt(channel.Folder, reading.Line)); }
             catch (Exception e) when (ContentError(e)) { return null; }
         }
         return new(reading, state.Report.Scene, _sceneText.Value.Source);
     }
 
     // 분기나 애니메이션의 실제 결과를 추정하지 않는다. 같은 노드 내에서 해당 줄에 붙은 명령만 보인다.
-    internal static string CommandsAt(string folder, string story, string id)
+    internal static string CommandsAt(string folder, string id)
     {
         foreach (var path in DistributionStory.Walk(folder, KedProject.ScriptFolder).Where(p => p.EndsWith(".yarn", StringComparison.OrdinalIgnoreCase)))
         {

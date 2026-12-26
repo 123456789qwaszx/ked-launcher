@@ -13,7 +13,7 @@ public sealed class PlayerTemplateTests : IDisposable
     private readonly LibraryItem item;
 
     private LauncherSession Restart() => new(paths, new ToolsFile("owner", [Fake.Tool]),
-        new FolderReleaseSource(temp.Root), starter, new(0, 5, 0), locations: new(temp.Sub("locations")));
+        new FolderReleaseSource(temp.Root), starter, new(0, 8, 2), locations: new(temp.Sub("locations")));
 
     public PlayerTemplateTests()
     {
@@ -21,22 +21,15 @@ public sealed class PlayerTemplateTests : IDisposable
         session = Restart();
         exe = Path.Combine(temp.Sub("build one"), "Full Player.exe");
         File.WriteAllText(exe, "one");
-        var root = FakeProject.Make(temp.Root, "두 번째 밤", player: "0.6");
-        string story = FakeProject.AddStory(root, "시장", game: true);
-        File.WriteAllText(Path.Combine(story, "project.vnproject.json"), """{"files":[]}""");
-        project = session.OpenProject(root).Project!;
+        var installed = session.InstallTemplate(TemplateFixture.Package(temp, "classic")).Package!;
+        var created = session.CreateTemplateProject(installed, temp.Root, "두 번째 밤");
+        project = session.OpenProject(created.Project!.Folder).Project!;
         item = session.RegisterPlayer("new-player", "1.2.0", "0.6", exe).Item!;
     }
 
     public void Dispose() => temp.Dispose();
 
-    private void Choose()
-    {
-        Assert.Null(session.ApplyContent(project.Folder, item).Problem);
-        var option = Assert.Single(session.ProjectPlayers(project).Items);
-        Assert.Null(option.Problem);
-        Assert.Null(session.SelectPlayer(project, session.SelectedPlayer(project), option.Template));
-    }
+    private string Pinned => Path.Combine(paths.Root, "templates", project.Template.Id, project.Template.Version, "Player", "KedPlayer.exe");
 
     [Fact]
     public void OpensThePinnedPlayerAfterRestartWithoutAffectingOtherProjects()
@@ -46,28 +39,25 @@ public sealed class PlayerTemplateTests : IDisposable
         string fallback = Path.Combine(temp.Root, "default.exe");
         File.WriteAllText(fallback, "default");
         new ProgramLocations(temp.Sub("locations")).Write("player", fallback);
-        Choose();
         var reopened = Restart();
-        Assert.Equal(PlayOutcome.Started, reopened.Play("시장").Outcome);
-        Assert.Equal((exe, Path.GetDirectoryName(exe)), Assert.Single(starter.Started));
-        Assert.Equal(["--project", project.Folder, "--story", "시장"], Assert.Single(starter.Arguments));
-        Assert.DoesNotContain(temp.Root, File.ReadAllText(Path.Combine(project.Folder, "ked-player.json")));
+        Assert.Equal(PlayOutcome.Started, reopened.Play().Outcome);
+        Assert.Equal((Pinned, Path.GetDirectoryName(Pinned)), Assert.Single(starter.Started));
+        Assert.Equal(["--project", project.Folder, "--ked-launch", "previewStart"], Assert.Single(starter.Arguments));
+        Assert.DoesNotContain(temp.Root, File.ReadAllText(Path.Combine(project.Folder, KedProject.FileName)));
         reopened.OpenProject(other);
-        Assert.True(reopened.Play("시장").Ok);
-        Assert.Equal(fallback, starter.Started.Last().File);
+        Assert.False(reopened.Play().Ok);
         reopened.OpenProject(project.Folder);
-        File.AppendAllText(exe, "changed");
-        Assert.False(reopened.Play("시장").Ok);
-        File.Delete(exe);
-        Assert.False(reopened.Play("시장").Ok);
-        Assert.Equal(2, starter.Started.Count);
-        Assert.Null(reopened.SelectPlayer(project, reopened.SelectedPlayer(project), null));
-        Assert.True(reopened.Play("시장").Ok);
-        Assert.Equal(fallback, starter.Started.Last().File);
+        File.AppendAllText(Pinned, "changed");
+        Assert.False(reopened.Play().Ok);
+        File.Delete(Pinned);
+        Assert.False(reopened.Play().Ok);
+        Assert.Single(starter.Started);
+        Assert.NotNull(reopened.SelectPlayer(project, reopened.SelectedPlayer(project), null));
+        Assert.False(reopened.Play().Ok);
     }
 
     [Fact]
-    public void OfferContainsOnlyTheContractAndAssemblyRequiresTheSameLocalBuild()
+    public void OfferContainsOnlyTheContractAndCannotReplaceInstalledTemplate()
     {
         using (var archive = ZipFile.OpenRead(Path.Combine(paths.LibraryDirectory, item.FileName)))
         {
@@ -89,10 +79,10 @@ public sealed class PlayerTemplateTests : IDisposable
         Assert.NotNull(session.ConnectPlayer(item.Player!, copy));
         File.Copy(exe, copy, true);
         Assert.Null(session.ConnectPlayer(item.Player!, copy));
-        var made = session.Assemble(temp.Root, "작품", parts).Project!;
-        Assert.Equal("0.6", made.Player);
-        Assert.Equal(item.Player, Restart().SelectedPlayer(made).Template);
-        Assert.Contains(item.Id, File.ReadAllText(Path.Combine(made.Folder, "ked-sources.json")));
+        var selected = session.SelectedPlayer(project);
+        Assert.NotNull(session.Assemble(temp.Root, "작품", parts, selected.Package).Problem);
+        Assert.False(Directory.Exists(Path.Combine(temp.Root, "작품")));
+        Assert.Equal(selected.Binding, session.SelectedPlayer(project).Binding);
         Assert.Null(session.RegisterPlayer("other", "1.0.0", "0.6", exe).Problem);
         Assert.NotNull(session.Assemble(temp.Root, "둘", session.StudioContents().Items).Problem);
     }
@@ -119,30 +109,34 @@ public sealed class PlayerTemplateTests : IDisposable
     public void PreventsStaleSwitchAndDoesNotSendToAnUnknownRunningPlayer()
     {
         var stale = session.SelectedPlayer(project);
-        Choose();
+        Directory.CreateDirectory(Path.Combine(project.Folder, ".ked"));
+        File.AppendAllText(Path.Combine(project.Folder, KedProject.FileName), " ");
+        Assert.NotEqual(stale.Revision, session.SelectedPlayer(project).Revision);
         Assert.NotNull(session.SelectPlayer(project, stale, null));
         var current = session.SelectedPlayer(project);
         using (File.Open(Path.Combine(project.Folder, PlayerLink.LockFileName), FileMode.Create, FileAccess.Write, FileShare.None))
         {
             Assert.NotNull(session.SelectPlayer(project, current, null));
-            Assert.False(session.Play("시장").Ok);
+            Assert.False(session.Play().Ok);
             Assert.False(File.Exists(Path.Combine(project.Folder, PlayerLink.RequestFileName)));
         }
         starter.ExitsAtOnce = false;
-        Assert.True(session.Play("시장").Ok);
+        Assert.True(session.Play().Ok);
         Assert.NotNull(session.SelectPlayer(project, current, null));
         using (File.Open(Path.Combine(project.Folder, PlayerLink.LockFileName), FileMode.Open, FileAccess.Write, FileShare.None))
-            Assert.Equal(PlayOutcome.Requested, session.Play("시장").Outcome);
+            Assert.False(session.Play().Ok);
+        Assert.False(File.Exists(Path.Combine(project.Folder, PlayerLink.RequestFileName)));
     }
 
     [Fact]
-    public void MalformedSelectionCanBeResetWithoutRunningIt()
+    public void MalformedProjectCannotRunOrResetToAnExternalPlayer()
     {
-        var file = Path.Combine(project.Folder, "ked-player.json");
+        var file = Path.Combine(project.Folder, KedProject.FileName);
         File.WriteAllText(file, """{"format":"ked-player-selection/1","template":null,"run":"cmd.exe"}""");
-        Assert.False(session.Play("시장").Ok);
+        Assert.False(session.Play().Ok);
         Assert.Empty(starter.Started);
-        Assert.Null(session.SelectPlayer(project, session.SelectedPlayer(project), null));
-        Assert.Null(session.SelectedPlayer(project).Problem);
+        Assert.NotNull(session.SelectPlayer(project, session.SelectedPlayer(project), null));
+        Assert.NotNull(session.SelectedPlayer(project).Problem);
+        Assert.Contains("cmd.exe", File.ReadAllText(file));
     }
 }

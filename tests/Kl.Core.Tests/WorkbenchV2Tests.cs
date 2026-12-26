@@ -113,10 +113,10 @@ public sealed partial class TemplateIntegrationTests
         var root = project.Folder;
         var result = intent switch
         {
-            "studioHome" => session.StartGame(root, "story"),
-            "previewStart" => session.Play("story"),
+            "studioHome" => session.StartGame(root),
+            "previewStart" => session.Play(),
             "stand" => session.ShowStand(root, new("actor", "a", "02", "pier", "other")),
-            _ => session.PreviewLine(root, "story", "open", intent == "seek" ? 600000 : null)
+            _ => session.PreviewLine(root, "open", intent == "seek" ? 600000 : null)
         };
         Assert.True(result.Ok, result.Message);
         string[] extra = intent switch

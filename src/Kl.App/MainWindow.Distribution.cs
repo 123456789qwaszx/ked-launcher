@@ -9,7 +9,7 @@ namespace Kl.App;
 
 public sealed partial class MainWindow
 {
-    private readonly Dictionary<(string Folder, string Story), ExportDraft> _exportDrafts = [];
+    private readonly Dictionary<(string Folder, string ProjectId), ExportDraft> _exportDrafts = [];
     internal DistributionDialog? Distribution { get; private set; }
 
 #if K05_MODULES
@@ -54,7 +54,7 @@ public sealed partial class MainWindow
         var active = Distribution = new DistributionDialog(_session, bench,
             _exportDrafts.GetValueOrDefault(key));
         var dialog = Distribution.ShowDialog<string?>(this);
-        if (inspectProject && bench.Current.Manuscript != null) active.InspectProject();
+        if (inspectProject && bench.Project.Story?.Manuscript != null) active.InspectProject();
         else active.Inspect();
         var file = await dialog;
         Distribution = null;
@@ -85,7 +85,6 @@ internal sealed partial class DistributionDialog : Window
     private readonly StackPanel _details = new() { Spacing = 4 };
     private readonly LauncherSession _session;
     private readonly ProjectView _project;
-    private readonly string _story;
     private readonly TextBlock _status;
     private readonly TextBox _title;
     private readonly Button _save;
@@ -105,7 +104,6 @@ internal sealed partial class DistributionDialog : Window
         _session = session;
         _bench = bench;
         _project = bench.Project;
-        _story = bench.Current!.Name;
         Title = "검사 및 배포";
         Width = 780; Height = 706; MinWidth = 620; MinHeight = 500;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -115,7 +113,7 @@ internal sealed partial class DistributionDialog : Window
         var top = new StackPanel { Spacing = 8, Margin = new Thickness(0, 0, 0, 12) };
         top.Children.Add(Actions.AddLine("Windows ZIP 배포", Look.SectionTitle, Look.Text, FontWeight.Bold));
         top.Children.Add(Actions.AddLine($"{_project.Name}  ·  재생 데이터와 Player를 포함합니다.", Look.Detail, Look.Soft));
-        if (bench.Current.Manuscript == null)
+        if (_project.Story?.Manuscript == null)
             top.Children.Add(Actions.AddLine("원고가 없어 재생 데이터로 배포를 검사합니다.", Look.Detail, Look.Dim));
         top.Children.Add(Actions.AddLine("작품 이름 · ZIP과 실행 파일에 사용", Look.Detail, Look.Text));
         _title = Look.PaintBox(new TextBox { Text = draft?.Title ?? _project.Name, Name = "ExportTitle", MaxLength = 80 });
@@ -139,7 +137,7 @@ internal sealed partial class DistributionDialog : Window
             _export?.Cancel();
         });
         _back = Actions.AddButton("프로젝트 검사", InspectProject, ButtonKind.Text);
-        _back.IsVisible = bench.Current.Manuscript != null;
+        _back.IsVisible = _project.Story?.Manuscript != null;
         buttons.Children.Add(_back);
         buttons.Children.Add(_cancel);
         buttons.Children.Add(_refresh);
@@ -182,7 +180,7 @@ internal sealed partial class DistributionDialog : Window
         Update();
         try
         {
-            var (review, problem, missing) = await Task.Run(() => _session.CheckDistribution(_project.Folder, _story, all));
+            var (review, problem, missing) = await Task.Run(() => _session.CheckDistribution(_project.Folder, all));
             if (review == null)
             {
                 _status.Text = "배포 차단 · 수정한 뒤 다시 검사하세요.";

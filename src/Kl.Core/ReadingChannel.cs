@@ -6,7 +6,7 @@ using System.Text.Json;
 namespace Kl.Core;
 
 // 프로세스마다 임의의 세션을 하나 발급한다. 공유 요청 파일에는 요청 ID만 남긴다.
-internal sealed record ReadingRequest(string Id, string? Story, string? Line, string? Source,
+internal sealed record ReadingRequest(string Id, string? Line, string? Source,
     TemplateBinding? Binding = null, string? Intent = null, bool Replace = false, Action<DialogueResult>? OnDialogue = null,
     string? FromHome = null);
 internal sealed record DisplayReport(int Version, string Session, string ProjectId, string? Request, long Revision,

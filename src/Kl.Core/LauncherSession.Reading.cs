@@ -3,7 +3,7 @@ using System.Text;
 
 namespace Kl.Core;
 
-public sealed record PlayerReading(string Request, string Story, string? Line, long Revision, long Edit,
+public sealed record PlayerReading(string Request, string? Line, long Revision, long Edit,
     bool Preview, bool CanReplace, string Message);
 
 public sealed partial class LauncherSession
@@ -21,21 +21,21 @@ public sealed partial class LauncherSession
         }
     }
 
-    private ReadingRequest? Track(ProjectView project, TargetPlayer target, string? story, string? line, string intent = "studioHome")
+    private ReadingRequest? Track(ProjectView project, TargetPlayer target, string? line, string intent = "studioHome")
     {
         if (target.Binding == null) return null;
         string? source = null;
-        try { if (story != null) source = SourceVersion(project.Folder, story); }
+        try { if (intent != "stand") source = SourceVersion(project.Folder); }
         catch (Exception e) when (ContentError(e)) { /* 원본을 확인하지 못해도 일반 실행은 허용한다. */ }
         string id = Guid.NewGuid().ToString("N");
-        return new(id, story, line, source, target.Binding, intent,
+        return new(id, line, source, target.Binding, intent,
             target.Status.Package?.Manifest.Features.Contains("replaceText") == true,
             target.Binding is { } binding && target.Status.Package?.Dialogue != null
                 ? report => ReportDialogue(project.Folder, binding, id, report) : null);
     }
 
     // 줄 요청과 원고·재생본의 기준을 묶되 파일 이름, 경로, 원고는 전송하지 않는다.
-    private static string SourceVersion(string folder, string story)
+    private static string SourceVersion(string folder)
     {
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         var paths = DistributionStory.Walk(folder, KedProject.ScriptFolder)
@@ -66,9 +66,9 @@ public sealed partial class LauncherSession
     {
         try
         {
-            StorySync.CheckCurrent(project.Folder, request.Story!);
-            return request.Source != null && request.Source == SourceVersion(project.Folder, request.Story!) &&
-                    DistributionStory.HasUniqueLine(project, request.Story!, report.Line![5..]);
+            StorySync.CheckCurrent(project.Folder);
+            return request.Binding == project.Manifest.Binding && request.Source != null && request.Source == SourceVersion(project.Folder) &&
+                    DistributionStory.HasUniqueLine(project, report.Line![5..]);
         }
         catch (Exception e) when (ContentError(e)) { return false; }
     }
@@ -97,7 +97,7 @@ public sealed partial class LauncherSession
             if (report.Mode == "error") return ("게임이 요청을 거절했습니다", false);
         }
         if (report?.Line == null || report.Mode is "idle" or "error" ||
-            current.Request.Story is not { } story || KedProject.StoryFolderName != story)
+            current.Request.Intent == "stand")
             return ("게임 실행 중 · 현재 대사 미확인", false);
         return ("게임 실행 중 · " + report.Line + EditStatus(current, report), true);
     }
@@ -107,9 +107,9 @@ public sealed partial class LauncherSession
         if (_player.Channel is not { } channel || _state.Projects.FirstOrDefault() != channel.Folder) return null;
         var state = channel.Read();
         var request = state.Request;
-        if (request.Story == null) return null;
+        if (request.Intent == "stand") return null;
         bool preview = request.Intent is "previewStart" or "previewLine" or "seek";
-        PlayerReading Unknown(string reason) => new(request.Id, request.Story, null, 0, 0, preview, false, reason);
+        PlayerReading Unknown(string reason) => new(request.Id, null, 0, 0, preview, false, reason);
         if (!_player.Alive(channel.Folder)) return Unknown("Player가 종료되었습니다");
         if (!state.Connected) return Unknown("Player 연결 종료 또는 응답 미지원");
         if (!PlayerLink.IsRunning(channel.Folder)) return Unknown("Player의 작품 잠금을 확인할 수 없습니다");
@@ -120,7 +120,7 @@ public sealed partial class LauncherSession
         if (Project()?.Project is not { } project || !ConfirmSource(project, request, report, verify))
             return Unknown("원고·재생본 또는 줄 ID를 다시 확인하세요");
         string label = preview ? "줄 미리보기" : "현재 대사";
-        return new(request.Id, request.Story, report.Line![5..], report.Revision, report.Edit,
+        return new(request.Id, report.Line![5..], report.Revision, report.Edit,
             preview, report.Editable && (request.Binding == null || request.Replace) && !state.Pending, $"{label} · {report.Line[5..]}{EditStatus(state, report)}");
     }
 

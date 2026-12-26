@@ -74,7 +74,7 @@ public sealed partial class MainWindow
             dialog.Close();
             var read = session.OpenProject(project.Folder);
             ShowProject(read, "첫 장면을 만들었습니다.");
-            if (run && read.Project != null) SetStatus(session.Play(KedProject.StoryFolderName, project.Folder).Message);
+            if (run && read.Project != null) SetStatus(session.Play(project.Folder).Message);
         };
         dialog.Opened += (_, _) => name.Focus();
         await dialog.ShowDialog(this);

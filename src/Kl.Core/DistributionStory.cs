@@ -2,8 +2,8 @@ using System.Text.Json;
 
 namespace Kl.Core;
 
-// 선택한 이야기의 재생본에서 정적인 참조만 찾는다. 동적 참조는 검토 시 추가 재료를 포함할 수 있다.
-internal sealed class DistributionStory(string root, string story)
+// 프로젝트의 재생본에서 정적인 참조만 찾는다. 동적 참조는 검토 시 추가 재료를 포함할 수 있다.
+internal sealed class DistributionStory(string root)
 {
     internal HashSet<string> Commands { get; } = new(StringComparer.Ordinal);
     internal HashSet<string> Music { get; } = new(StringComparer.OrdinalIgnoreCase);
@@ -52,9 +52,8 @@ internal sealed class DistributionStory(string root, string story)
 
     private sealed record ScriptIndex(string Format, string StartChapterId, string[] Chapters);
     private readonly HashSet<string> _episodeIds = new(StringComparer.Ordinal);
-    private bool _indexed;
 
-    internal void InspectIndexed()
+    internal void InspectIndexed(bool allAssets = false)
     {
         const string index = "game/script/index.json";
         using var stream = File.OpenRead(ContentUnit.Resolve(root, index));
@@ -69,17 +68,14 @@ internal sealed class DistributionStory(string root, string story)
             .Where(path => path.EndsWith(KedProject.ProgressionSuffix, StringComparison.OrdinalIgnoreCase));
         if (!expected.SetEquals(actual))
             throw new InvalidDataException($"{index} · 목차와 실제 진행 파일이 다릅니다.");
-        _indexed = true;
-        Inspect(false);
+        Inspect(allAssets);
         Files.Add(index);
         if (!Chapters.Contains(list.StartChapterId))
             throw new InvalidDataException($"{index} · 시작 챕터가 없습니다.");
     }
 
-    internal void Inspect(bool allAssets, string? assetRoot = null)
+    private void Inspect(bool allAssets)
     {
-        ContentUnit.CheckPath(story);
-        if (story.Contains('/')) throw new InvalidDataException("이야기 이름을 확인하세요.");
         string folder = KedProject.ScriptFolder;
         foreach (string file in Walk(root, folder))
             if (file.EndsWith(".yarn", StringComparison.OrdinalIgnoreCase) ||
@@ -113,8 +109,7 @@ internal sealed class DistributionStory(string root, string story)
         foreach (string node in _calls)
             if (!_nodes.Contains(node)) throw new InvalidDataException($"연결된 Yarn 노드를 찾을 수 없습니다 · {node}");
 
-        assetRoot ??= root;
-        foreach (string file in Walk(assetRoot, "assets"))
+        foreach (string file in Walk(root, "assets"))
         {
             // Classic의 추가 참조도 같은 색인에서 찾는다. 원래 경로를 보존하고 선택한 파일만 검사한다.
             if (ForDistribution && (file.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ||
@@ -124,10 +119,10 @@ internal sealed class DistributionStory(string root, string story)
             if (!_assets.Remove(file) && !portrait && !allAssets) continue;
             if (file.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
             {
-                using var settings = JsonDocument.Parse(File.ReadAllBytes(ContentUnit.Resolve(assetRoot, file)));
+                using var settings = JsonDocument.Parse(File.ReadAllBytes(ContentUnit.Resolve(root, file)));
                 if (settings.RootElement.ValueKind != JsonValueKind.Object) throw new InvalidDataException(file);
             }
-            else CastingMedia.Check(assetRoot, new(file.EndsWith(".wav", StringComparison.OrdinalIgnoreCase)
+            else CastingMedia.Check(root, new(file.EndsWith(".wav", StringComparison.OrdinalIgnoreCase)
                     ? CastingKind.Music : CastingKind.Background, file, file));
             Files.Add(file);
         }
@@ -164,31 +159,21 @@ internal sealed class DistributionStory(string root, string story)
     {
         using var doc = Json(file);
         var chapter = doc.RootElement;
-        if (_indexed)
-        {
-            string key = Text(chapter, "ChapterId");
-            if (key.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('_' or '-')) ||
-                file != $"game/script/{key}{KedProject.ProgressionSuffix}")
-                throw new InvalidDataException($"{file} · ChapterId와 파일 이름이 다릅니다.");
-        }
-        if (chapter.TryGetProperty("ChapterId", out var idValue) && idValue.ValueKind == JsonValueKind.String)
-            Chapters.Add(idValue.GetString()!);
+        string key = Text(chapter, "ChapterId");
+        if (key.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('_' or '-')) ||
+            file != $"game/script/{key}{KedProject.ProgressionSuffix}")
+            throw new InvalidDataException($"{file} · ChapterId와 파일 이름이 다릅니다.");
+        Chapters.Add(key);
         string start = Text(chapter, "StartEpisodeId");
         Dictionary<string, string[]> graph = new(StringComparer.Ordinal);
         foreach (var node in chapter.GetProperty("Nodes").EnumerateArray())
         {
             string id = Text(node, "EpisodeId");
-            if (_indexed)
-            {
-                if (!_episodeIds.Add(id)) throw new InvalidDataException($"중복 에피소드 · {id}");
-                _calls.Add(Text(node, "DialogueEntryId"));
-                if (node.GetProperty("NextOptions").ValueKind != JsonValueKind.Array)
-                    throw new InvalidDataException($"{file} · 분기 목록을 확인하세요.");
-            }
-            else if (node.TryGetProperty("DialogueEntryId", out var entry) && entry.GetString() is { Length: > 0 } title)
-                _calls.Add(title);
-            string[] targets = node.TryGetProperty("NextOptions", out var options)
-                ? options.EnumerateArray().Select(o => Text(o, "TargetEpisodeId")).ToArray() : [];
+            if (!_episodeIds.Add(id)) throw new InvalidDataException($"중복 에피소드 · {id}");
+            _calls.Add(Text(node, "DialogueEntryId"));
+            if (node.GetProperty("NextOptions").ValueKind != JsonValueKind.Array)
+                throw new InvalidDataException($"{file} · 분기 목록을 확인하세요.");
+            var targets = node.GetProperty("NextOptions").EnumerateArray().Select(o => Text(o, "TargetEpisodeId")).ToArray();
             if (!graph.TryAdd(id, targets)) throw new InvalidDataException($"중복 에피소드 · {id}");
         }
         foreach (var target in graph.Values.SelectMany(t => t).Append(start))
@@ -212,7 +197,7 @@ internal sealed class DistributionStory(string root, string story)
     }
 
     // 자막에는 대화창이 없다. 이름이 있는 일반 대사를 우선하고 독백도 허용한다.
-    internal static string? DialogueExample(string root, string story)
+    internal static string? DialogueExample(string root)
     {
         string? fallback = null;
         foreach (var file in Walk(root, KedProject.ScriptFolder))
@@ -233,7 +218,7 @@ internal sealed class DistributionStory(string root, string story)
     }
 
     // Player는 줄 ID만 받으므로 다른 이야기의 같은 ID에도 잘못 이동하지 않게 한다.
-    internal static bool HasUniqueLine(ProjectView project, string story, string id)
+    internal static bool HasUniqueLine(ProjectView project, string id)
     {
         bool found = false;
         foreach (string file in Walk(project.Folder, KedProject.ScriptFolder))

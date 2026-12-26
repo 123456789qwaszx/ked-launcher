@@ -244,7 +244,7 @@ public sealed partial class MainWindow
             AddIndependentActions(bench, current, actions);
         }
 
-        var reason = _session!.PlaybackStatus(bench.Project).StoryStartProblem(current.Name, current.Name);
+        var reason = _session!.PlaybackStatus(bench.Project).Unavailable(PlayerFeature.PreviewStart);
         Button play = StoryAction("미리보기", bench.Play.CanPlay && reason == null, primary: true);
         if (reason != null) hint = reason;
         ToolTip.SetShowOnDisabled(play, true);
@@ -364,7 +364,7 @@ public sealed partial class MainWindow
             PlayRemote();
             return;
         }
-        PlayResult result = _session!.Play(story.Name, bench.Project.Folder);
+        PlayResult result = _session!.Play(bench.Project.Folder);
         SetStatus(result.Message);
     }
 

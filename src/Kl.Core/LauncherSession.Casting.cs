@@ -18,12 +18,12 @@ public sealed partial class LauncherSession
         return _locations?.Read("st");
     }
 
-    public (CastingPlan? Plan, string? Problem) LoadCasting(string project, string story)
+    public (CastingPlan? Plan, string? Problem) LoadCasting(string project)
     {
         try
         {
             EnsureProject(project);
-            var source = CastingSource.Read(project, story);
+            var source = CastingSource.Read(project);
             var fields = source.Fields();
             List<CastingOption> options = [];
             List<string> warnings = [];
@@ -94,7 +94,7 @@ public sealed partial class LauncherSession
             if (problem == null && exported && !HasProgression(source))
                 problem = "재생 데이터가 없습니다. 시나리오 편집에서 다시 저장하세요.";
             if (problem != null) warnings.Add(problem);
-            return (new(project, story, source.Revision, fields, options, restored, warnings, exported, Composer() != null,
+            return (new(project, source.Revision, fields, options, restored, warnings, exported, Composer() != null,
                 source.Saved.Outputs.Count > 0, review, source.Saved.Status(source, restored), problem)
             { Sources = sources, SourceProblem = sourceProblem, Offers = offers, Previous = review ? null : source.Saved.Previous(fields, options, warnings) }, null);
         }
@@ -113,7 +113,7 @@ public sealed partial class LauncherSession
         try
         {
             RequireStableProject(plan.Project);
-            var source = CastingSource.Read(plan.Project, plan.Story);
+            var source = CastingSource.Read(plan.Project);
             if (source.Revision != plan.Revision)
                 throw new InvalidDataException("원고 또는 배정표가 바뀌었습니다. 다시 열어 주세요.");
             if (source.Pages.Problem != null) throw new InvalidDataException(source.Pages.Problem);
@@ -168,7 +168,7 @@ public sealed partial class LauncherSession
             var previous = source.Previous == null || review ? null : changed ? restored : plan.Previous?.ToDictionary();
             File.WriteAllBytes(settings, new CastingFile(CastingFile.Version, bindings, outputs, ids, applied, previous).Write());
             batch.Add(settings, source.Settings, source.Previous == null ? null : CastingFile.Hash(source.Previous));
-            if (CastingSource.Read(plan.Project, plan.Story).Revision != source.Revision)
+            if (CastingSource.Read(plan.Project).Revision != source.Revision)
                 throw new InvalidDataException("작업 중 원고 또는 배정표가 바뀌었습니다.");
             batch.Commit();
             return new(null, packages.Count, scenes);

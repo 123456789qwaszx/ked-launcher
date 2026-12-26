@@ -74,10 +74,9 @@ public sealed partial class MainWindow
             {
                 Tool.Assets => PlayerFeature.Stand,
                 Tool.Tools => PlayerFeature.PreviewLine,
-                _ => PlayerFeature.Story
+                _ => PlayerFeature.PreviewStart
             };
-            string? problem = feature == PlayerFeature.Story && project.Story != null
-                ? status.StoryStartProblem(project.Story, project.Story) : status.Unavailable(feature);
+            string? problem = status.Unavailable(feature);
             if (tool != Tool.Assets && current.Story is not { HasGame: true })
                 problem = "프로젝트의 재생 데이터를 먼저 만드세요.";
             return new(status.Label, version, problem);
@@ -94,9 +93,9 @@ public sealed partial class MainWindow
             PlayResult result = (tool, action) switch
             {
                 (Tool.Director, StartStory) when project.Story != null =>
-                    _session.Play(project.Story, project.Root),
+                    _session.Play(project.Root),
                 (Tool.Tools, PreviewLine line) when project.Story != null =>
-                    _session.PreviewLine(project.Root, project.Story, line.Id),
+                    _session.PreviewLine(project.Root, line.Id),
                 (Tool.Assets, Stand stand) =>
                     _session.ShowStand(project.Root, new(stand.Character, stand.Outfit, stand.Expression,
                         stand.Background, stand.Beside), stand.PreviousRequest),
@@ -105,7 +104,7 @@ public sealed partial class MainWindow
             SetStatus(result.Message);
             return new(result.Ok, result.Message);
         }
-        var source = tool == Tool.Director && project.Story != null ? new StorySync(project.Root, project.Story) : null;
+        var source = tool == Tool.Director && project.Story != null ? new StorySync(project.Root) : null;
         IView<Control>? view = null;
         try
         {

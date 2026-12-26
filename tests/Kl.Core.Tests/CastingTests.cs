@@ -48,7 +48,19 @@ public sealed class CastingTests : IDisposable
         else File.WriteAllText(path, text);
     }
 
-    private CastingPlan Plan() => _session.LoadCasting(_project, "story").Plan!;
+    private CastingPlan Plan() => _session.LoadCasting(_project).Plan!;
+
+    [Fact]
+    public void SameFolderWithNewProjectIdRejectsOldCastingPlan()
+    {
+        var old = Plan();
+        var file = Path.Combine(_project, KedProject.FileName);
+        var current = KedProject.Read(_project).Project!.Manifest;
+        File.WriteAllBytes(file, (current with { ProjectId = Guid.NewGuid().ToString("N") }).Bytes());
+        Assert.NotEqual(old.Revision, Plan().Revision);
+        Assert.NotNull(_session.SaveCasting(old, Pick(old), false).Problem);
+        Assert.False(File.Exists(Path.Combine(_folder, "casting.json")));
+    }
     private static Dictionary<string, CastingOption> Pick(CastingPlan plan) =>
         plan.Fields.ToDictionary(f => f.Key, f => plan.Options.First(o => o.Kind == f.Kind));
 
@@ -184,7 +196,7 @@ public sealed class CastingTests : IDisposable
     public void 손상된_배정표를_초기화하지_않는다()
     {
         Put(_folder, "casting.json", "{broken");
-        Assert.NotNull(_session.LoadCasting(_project, "story").Problem);
+        Assert.NotNull(_session.LoadCasting(_project).Problem);
         Assert.Equal("{broken", File.ReadAllText(Path.Combine(_folder, "casting.json")));
     }
 
@@ -299,7 +311,7 @@ public sealed class CastingTests : IDisposable
         var reopened = Plan();
         Assert.DoesNotContain(reopened.Options, o => o.Package == item);
         Assert.Equal(next.Path, reopened.Saved[field]);
-        var sources = _session.CheckProduction(_project, "story").Report!.Sources;
+        var sources = _session.CheckProduction(_project).Report!.Sources;
         Assert.Contains(sources, s => s.Id == item.Id && s.Target == next.ImportTarget);
         Assert.Contains(item.Id[..8], File.ReadAllText(Path.Combine(_game, Scene)));
         if (path == Face) Assert.Equal(Face, reopened.Saved["speaker/시구레"]);
@@ -342,7 +354,7 @@ public sealed class CastingTests : IDisposable
         var plan = Plan();
         Assert.Null(_session.SaveCasting(plan, Pick(plan), false).Problem);
         var other = new LauncherSession(_paths, new ToolsFile("fake", [Fake.Tool]), new FolderReleaseSource(_temp.Sub("feed")), new FakeStarter(), new(0, 5, 0));
-        ProductionReport Read() => other.CheckProduction(_project, "story").Report!;
+        ProductionReport Read() => other.CheckProduction(_project).Report!;
         var saved = Read();
         Assert.Equal(DraftState.Pending, saved.Plan.State);
         Assert.True(saved.Exported);
@@ -368,7 +380,7 @@ public sealed class CastingTests : IDisposable
     public void 일부_장면만_내보낸_원고는_미완성이다()
     {
         Put(_folder, "project.vnproject.json", Manifest.Replace("학교 앞", "학교 뒤"));
-        var check = _session.CheckProduction(_project, "story").Report!;
+        var check = _session.CheckProduction(_project).Report!;
         Assert.False(check.Exported);
         Assert.Contains("내보낸 장면", check.Next);
         Assert.All(check.Materials, m => Assert.Equal(MaterialState.Unassigned, m.State));
@@ -382,7 +394,7 @@ public sealed class CastingTests : IDisposable
         Assert.NotNull(_session.SaveCasting(plan, Pick(plan), false).Problem);
         Assert.False(File.Exists(Path.Combine(_project, Face)));
         Assert.False(File.Exists(Path.Combine(_folder, "casting.json")));
-        Assert.NotNull(_session.CheckProduction(_project, "story").Report!.SourceProblem);
+        Assert.NotNull(_session.CheckProduction(_project).Report!.SourceProblem);
         Assert.Equal("{}", File.ReadAllText(Path.Combine(_project, "ked-sources.json")));
     }
 

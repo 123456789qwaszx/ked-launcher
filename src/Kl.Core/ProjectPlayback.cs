@@ -1,6 +1,6 @@
 namespace Kl.Core;
 
-public enum PlayerFeature { Story, Stand, PreviewLine, Line, Seek }
+public enum PlayerFeature { PreviewStart, Stand, PreviewLine, Line, Seek }
 public enum FeatureSupport { Unknown, Unsupported, Supported }
 
 // 제품 버전이나 작품 파일에서 외부 실행본의 편집 기능을 추정하지 않는다.
@@ -13,10 +13,10 @@ public sealed record PlayerStatus(PlayerTemplate? Template, string Label, string
         if (Package is { } package)
             return package.Manifest.Features.Contains(feature switch
             {
-                PlayerFeature.Story => "previewStart", PlayerFeature.PreviewLine => "previewLine",
+                PlayerFeature.PreviewStart => "previewStart", PlayerFeature.PreviewLine => "previewLine",
                 PlayerFeature.Stand => "stand", PlayerFeature.Seek => "seek", _ => "line"
             }) ? FeatureSupport.Supported : FeatureSupport.Unsupported;
-        if (feature == PlayerFeature.Story) return FeatureSupport.Supported;
+        if (feature == PlayerFeature.PreviewStart) return FeatureSupport.Supported;
         if (Template is not { Id: PlayerTemplate.BuiltIn } player) return FeatureSupport.Unknown;
         return (player.Version, feature) switch
         {
@@ -27,16 +27,12 @@ public sealed record PlayerStatus(PlayerTemplate? Template, string Label, string
         };
     }
 
-    // 작품 홈은 열 수 있어도 이야기 직행은 지원하지 않을 수 있다.
-    public string? StoryStartProblem(string story, string? selected) =>
-        Unavailable(PlayerFeature.Story) ?? (story != KedProject.StoryFolderName ? "현재 프로젝트를 확인하세요." : null);
-
     public string? Unavailable(PlayerFeature feature)
     {
         if (Problem != null) return Problem;
         var name = feature switch
         {
-            PlayerFeature.Stand => "인물 확인", PlayerFeature.Story => "이야기 직접 시작",
+            PlayerFeature.Stand => "인물 확인", PlayerFeature.PreviewStart => "이야기 직접 시작",
             PlayerFeature.Line => "일반 줄 이동", PlayerFeature.Seek => "시간 미리보기", _ => "저장 없는 줄 미리보기"
         };
         return Support(feature) switch
@@ -89,56 +85,55 @@ public sealed partial class LauncherSession
             ? "게임 창으로 이동했습니다."
             : "게임 창을 열 수 없습니다. 실행 중이면 작업 표시줄이나 Alt+Tab으로 전환하세요.";
 
-    public PlayResult StartGame(string folder, string story)
+    public PlayResult StartGame(string folder)
     {
         if (Project()?.Project is not { } project || project.Folder != folder ||
-            project.Story is not { HasGame: true } || story != KedProject.StoryFolderName)
+            project.Story is not { HasGame: true })
             return new(PlayOutcome.Failed, "작품과 재생할 이야기를 다시 확인하세요.");
         var target = TargetOf(project, true);
         if (target.Status.Problem is { } error) return Blocked(target, error);
         try
         {
-            StorySync.CheckCurrent(folder, story);
+            StorySync.CheckCurrent(folder);
             if (target.Status.Package is { } package)
             {
-                var data = new DistributionStory(folder, story);
+                var data = new DistributionStory(folder);
                 data.InspectIndexed();
                 TemplateContent.Extra(folder, package, data);
             }
         }
         catch (Exception e) when (CastingError(e)) { return new(PlayOutcome.Failed, e.Message); }
-        var result = _player.Title(folder, target.Executable!, Track(project, target, story, null));
+        var result = _player.Title(folder, target.Executable!, Track(project, target, null));
         if (!result.Ok) return result;
         _state.RecordUse(folder, Now);
-        return result with { Message = target.Binding != null ? "게임 홈을 요청했습니다." :
-            "별도 게임 창에서 시작하세요. 스토리 탭으로 바로 이동할 수도 있습니다." };
+        return result with { Message = "게임 홈을 요청했습니다." };
     }
 
-    public PlayResult PreviewLine(string folder, string story, string id, long? atUs = null) =>
-        SendLine(folder, story, id, atUs == null ? PlayerFeature.PreviewLine : PlayerFeature.Seek, atUs);
+    public PlayResult PreviewLine(string folder, string id, long? atUs = null) =>
+        SendLine(folder, id, atUs == null ? PlayerFeature.PreviewLine : PlayerFeature.Seek, atUs);
 
-    public PlayResult GoToLine(string folder, string story, string id) =>
-        SendLine(folder, story, id, PlayerFeature.Line, null);
+    public PlayResult GoToLine(string folder, string id) =>
+        SendLine(folder, id, PlayerFeature.Line, null);
 
-    private PlayResult SendLine(string folder, string story, string id, PlayerFeature feature, long? atUs, string? homeRequest = null)
+    private PlayResult SendLine(string folder, string id, PlayerFeature feature, long? atUs, string? homeRequest = null)
     {
         if (Project()?.Project is not { } project || project.Folder != folder ||
-            project.Story is not { HasGame: true } || story != KedProject.StoryFolderName)
+            project.Story is not { HasGame: true })
             return new(PlayOutcome.Failed, "작품과 이야기의 재생 데이터를 다시 확인하세요.");
         var target = TargetOf(project, true);
-        if (atUs < 0 || target.Binding is { } binding && (binding.Story != story))
+        if (atUs < 0 || target.Binding != project.Manifest.Binding)
             return Blocked(target, "프로젝트와 미리보기 시간을 확인하세요.");
         if (target.Status.Unavailable(feature) is { } reason) return Blocked(target, reason);
         try
         {
-            StorySync.CheckCurrent(folder, story);
+            StorySync.CheckCurrent(folder);
             string raw = id.StartsWith("line:", StringComparison.Ordinal) ? id[5..] : id;
-            if (string.IsNullOrWhiteSpace(raw) || !DistributionStory.HasUniqueLine(project, story, raw))
+            if (string.IsNullOrWhiteSpace(raw) || !DistributionStory.HasUniqueLine(project, raw))
                 return new(PlayOutcome.Failed, "선택한 줄을 재생본에서 한 곳으로 확인할 수 없습니다. 대본 합성 상태를 확인하세요.");
             string line = "line:" + raw;
             if (atUs is { } time)
-                return _player.Seek(folder, line, time, target.Executable!, Track(project, target, story, line, "seek"));
-            var request = Track(project, target, story, line, "previewLine");
+                return _player.Seek(folder, line, time, target.Executable!, Track(project, target, line, "seek"));
+            var request = Track(project, target, line, "previewLine");
             if (homeRequest != null)
             {
                 if (request?.Binding == null) return Blocked(target, "작품의 게임을 다시 확인하세요.");
@@ -156,6 +151,6 @@ public sealed partial class LauncherSession
         var target = TargetOf(project, true);
         if (target.Status.Unavailable(PlayerFeature.Stand) is { } reason) return Blocked(target, reason);
         return _player.ShowStand(project.Folder, figure, target.Executable!, expected,
-            Track(project, target, null, null, "stand"));
+            Track(project, target, null, "stand"));
     }
 }

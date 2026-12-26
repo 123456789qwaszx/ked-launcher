@@ -40,37 +40,26 @@ public sealed partial class ProjectWindowTests
     {
         using Bench bench = new();
         var session = bench.Open();
-        var root = FakeProject.Make(bench.Work, "draft", "테스트 작품");
-        FakeProject.AddStory(root, "day", manuscript: false, game: true);
-        var game = Path.Combine(root, "game", "story", "day");
-        File.WriteAllText(Directory.GetFiles(game).Single(), """{"StartEpisodeId":"one","Nodes":[{"EpisodeId":"one","DialogueEntryId":"Start","NextOptions":[]}]}""");
-        File.WriteAllText(Path.Combine(game, "test.yarn"), "title: Start\n---\n안녕 #line:hello\n===\n");
-        var exe = Path.Combine(bench.Work, "MyPlayer.exe");
-        File.WriteAllText(exe, "external");
-        var item = session.RegisterPlayer("my-player", "1.0.0", "0.6", exe).Item!;
-        Assert.Null(session.ApplyContent(root, item).Problem);
-        var view = session.OpenProject(root).Project!;
-        Assert.Null(session.SelectPlayer(view, session.SelectedPlayer(view), item.Player));
+        using TempFolder temp = new();
+        var source = TemplateFixture.Package(temp, "classic");
+        var path = Path.Combine(source, "ked-template.json");
+        File.WriteAllText(path, File.ReadAllText(path).Replace("0.8.2", "0.2.0"));
+        var package = session.InstallTemplate(source).Package!;
+        var root = session.CreateTemplateProject(package, bench.Work, "테스트 작품").Project!.Folder;
+        session.OpenProject(root);
+        var game = Path.Combine(root, KedProject.ScriptFolder);
         var export = Directory.CreateDirectory(Path.Combine(bench.Paths.Root, "export"));
         File.WriteAllText(Path.Combine(export.FullName, "KedStart.exe"), "start");
         HeadlessUi.Run(() =>
         {
-            var window = new MainWindow(session, null, refreshOnOpen: false);
+            var window = new MainWindow(session, null, refreshOnOpen: false, launcher: true);
             window.Show();
             try
             {
-                window.OpenProjectFolder(root);
-#if K05_MODULES
-                window.Nav.Click("배포");
-                Assert.Equal(Screen.Distribution, window.Screen);
-                Assert.Null(window.Distribution);
-                Dispatcher.UIThread.RunJobs();
-                window.UpdateLayout();
-                Press(window, "작품 내보내기");
-#else
-                window.WorkbenchHead.Click("작품 내보내기");
-#endif
+                window.ProjectDetails.Click("검사 및 배포…");
                 var dialog = Assert.IsType<DistributionDialog>(window.Distribution);
+                HeadlessUi.Pump(dialog.Operation);
+                dialog.ProjectActions.Click("Windows ZIP 배포…");
                 HeadlessUi.Pump(dialog.Operation);
                 Assert.False(dialog.Actions.IsEnabled("ZIP 저장 위치…"));
                 dialog.Confirm.IsChecked = true;
@@ -78,9 +67,9 @@ public sealed partial class ProjectWindowTests
                 RenderShots.Save(dialog, "export-dialog");
                 var title = dialog.GetVisualDescendants().OfType<TextBox>().Single(t => t.Name == "ExportTitle");
                 title.Text = "별빛 시장";
-                var yarn = Path.Combine(game, "test.yarn");
+                var yarn = Path.Combine(game, "open.yarn");
                 var original = File.ReadAllText(yarn);
-                File.WriteAllText(yarn, original.Replace("안녕", "<<at start sfx bell>>\n안녕"));
+                File.WriteAllText(yarn, original.Replace("---", "---\n<<at start sfx bell>>"));
                 dialog.Inspect();
                 HeadlessUi.Pump(dialog.Operation);
                 Assert.False(dialog.Confirm.IsEnabled);
@@ -90,12 +79,10 @@ public sealed partial class ProjectWindowTests
                 dialog.Close();
                 HeadlessUi.Pump(Task.Delay(20));
                 File.WriteAllText(yarn, original);
-#if K05_MODULES
-                Press(window, "작품 내보내기");
-#else
-                window.WorkbenchHead.Click("작품 내보내기");
-#endif
+                window.ProjectDetails.Click("검사 및 배포…");
                 dialog = Assert.IsType<DistributionDialog>(window.Distribution);
+                HeadlessUi.Pump(dialog.Operation);
+                dialog.ProjectActions.Click("Windows ZIP 배포…");
                 HeadlessUi.Pump(dialog.Operation);
                 Assert.Equal("별빛 시장", dialog.Draft.Title);
                 Assert.False(dialog.Confirm.IsChecked);
@@ -162,7 +149,7 @@ public sealed partial class ProjectWindowTests
         var before = session.SelectedPlayer(project);
         string save = Path.Combine(folder, "save.json");
         File.WriteAllText(save, "keep");
-        Assert.True(session.Play("intro").Ok);
+        Assert.True(session.Play().Ok);
         HeadlessUi.Run(() =>
         {
             var window = new MainWindow(session, null, false);
@@ -210,7 +197,7 @@ public sealed partial class ProjectWindowTests
                 older.Click("사용");
                 Dispatcher.UIThread.RunJobs();
                 Assert.Equal("0.1.0", session.SelectedPlayer(session.Project()!.Project!).Template!.Version);
-                Assert.True(session.Play("scene").Ok);
+                Assert.True(session.Play().Ok);
                 Assert.Contains("0.1.0", Assert.Single(bench.Starter.Started).File);
                 bench.Starter.ExitsAtOnce = true;
                 window.WorkbenchHead.Click("Player 템플릿");
@@ -356,7 +343,7 @@ public sealed partial class ProjectWindowTests
                 Assert.Equal(2, undo.Picks["background/festival_eve_교실.yarn"].SelectedIndex);
                 Assert.Contains("변경 1개", undo.StateLabel.Text);
                 undo.Actions.Click("취소");
-                Assert.Contains("hallway", session.LoadCasting(project, "festival_eve").Plan!.Saved["background/festival_eve_교실.yarn"]);
+                Assert.Contains("hallway", session.LoadCasting(project).Plan!.Saved["background/festival_eve_교실.yarn"]);
             }
             finally { window.Close(); }
         });

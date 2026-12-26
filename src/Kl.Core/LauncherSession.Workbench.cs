@@ -40,8 +40,8 @@ public sealed partial class LauncherSession
         {
             try
             {
-                StorySync.CheckCurrent(root, KedProject.StoryFolderName);
-                var data = new DistributionStory(root, KedProject.StoryFolderName);
+                StorySync.CheckCurrent(root);
+                var data = new DistributionStory(root);
                 data.InspectIndexed();
                 TemplateContent.Extra(root, package!, data);
             }

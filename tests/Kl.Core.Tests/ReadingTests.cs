@@ -20,7 +20,7 @@ public sealed partial class ProjectSessionTests
     {
         using Bench bench = new();
         var root = FakeProject.Make(bench.Work);
-        var request = new ReadingRequest(Guid.NewGuid().ToString("N"), "story", null, null,
+        var request = new ReadingRequest(Guid.NewGuid().ToString("N"), null, null,
             KedProject.Read(root).Project!.Manifest.Binding, "studioHome", true);
         using var channel = new ReadingChannel(root, request);
         channel.Attach(bench.Starter.Start("test", root, []).Process!);
@@ -58,7 +58,7 @@ public sealed partial class ProjectSessionTests
     {
         using Bench bench = new();
         var root = FakeProject.Make(bench.Work);
-        var request = new ReadingRequest(Guid.NewGuid().ToString("N"), "story", null, null,
+        var request = new ReadingRequest(Guid.NewGuid().ToString("N"), null, null,
             KedProject.Read(root).Project!.Manifest.Binding, "studioHome", true);
         using var channel = new ReadingChannel(root, request);
         channel.Attach(bench.Starter.Start("test", root, []).Process!);
@@ -98,13 +98,13 @@ public sealed partial class ProjectSessionTests
         try
         {
             Assert.Equal(Tale, session.Workbench()!.Current!.Name);
-            Assert.True((title ? session.StartGame(root, Tale) : session.Play(Tale)).Ok);
+            Assert.True((title ? session.StartGame(root) : session.Play()).Ok);
             if (title)
             {
                 Assert.Equal(["--project", root, "--ked-launch", "studioHome"], Assert.Single(bench.Starter.Arguments));
                 Assert.True(session.GameRunning(root));
                 Assert.Contains("Alt+Tab", session.ShowGame(root));
-                Assert.False(session.StartGame(root, Tale).Ok);
+                Assert.False(session.StartGame(root).Ok);
                 Assert.Single(bench.Starter.Started);
                 Assert.False(File.Exists(Path.Combine(root, PlayerLink.RequestFileName)));
             }
@@ -137,7 +137,7 @@ public sealed partial class ProjectSessionTests
                 Assert.True(session.Verified(current));
                 Assert.False(session.Verified(current with { Revision = current.Revision + 1 }));
                 Assert.False(session.Verified(current with { Line = null }));
-                Assert.False(session.Verified(current with { Story = "other" }));
+                Assert.False(session.Verified(current with { Request = "other" }));
                 await Send(display with { Session = "old", Revision = 19 });
                 await Send(display with { ProjectId = "other", Revision = 20 });
                 Assert.Equal(current, session.CurrentReading());
@@ -160,7 +160,7 @@ public sealed partial class ProjectSessionTests
                 Assert.NotNull(session.TryDisplayText(ack, "이미 사라진 줄"));
                 Assert.Null(session.CurrentReading(true)!.Line);
                 File.WriteAllText(file, original);
-                Assert.True(session.PreviewLine(root, Tale, "open").Ok);
+                Assert.True(session.PreviewLine(root, "open").Ok);
                 var raw = File.ReadAllText(Path.Combine(root, PlayerLink.RequestFileName));
                 Assert.DoesNotContain("한 번만", raw);
                 Assert.DoesNotContain(display.Session, raw);
@@ -174,7 +174,7 @@ public sealed partial class ProjectSessionTests
             Assert.Contains("잠금", session.CurrentReading()!.Message);
             bench.Starter.ExitsAtOnce = true;
             Assert.Contains("종료", session.CurrentReading()!.Message);
-            Assert.True(session.Play(Tale).Ok);
+            Assert.True(session.Play().Ok);
             Assert.NotEqual(ticket, bench.Starter.StudioTicket);
             Assert.Null(session.CurrentReading()!.Line);
             session.OpenProject(FakeProject.Make(bench.Work, "other"));

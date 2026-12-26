@@ -14,7 +14,7 @@ internal static class EditorInstall
     {
         if (tool.Installed) return true;
         bool Current() => owner.IsVisible && stillHere() && session.Workbench() is { } current &&
-            current.Project.Folder == bench.Project.Folder && current.Current?.Name == bench.Current?.Name &&
+            current.Project.Folder == bench.Project.Folder && current.Project.Manifest == bench.Project.Manifest &&
             current.Tools.Any(t => t.Role == tool.Role && t.Path == tool.Path);
         using var stop = new CancellationTokenSource();
         void Closed(object? sender, EventArgs e) => stop.Cancel();

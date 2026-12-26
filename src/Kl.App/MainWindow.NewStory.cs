@@ -52,7 +52,7 @@ public sealed partial class MainWindow
                 SetStatus("설치할 버전을 확인하고 있습니다…");
                 await _refreshTask;
                 if (!IsVisible || _screen != Screen.Workbench || session.Workbench() is not { } current ||
-                    current.Project.Folder != bench.Project.Folder || current.Current?.Name != bench.Current?.Name || OwnedWindows.Count > 0)
+                    current.Project.Folder != bench.Project.Folder || current.Project.Manifest != bench.Project.Manifest || OwnedWindows.Count > 0)
                 {
                     return;
                 }
@@ -121,7 +121,7 @@ public sealed partial class MainWindow
             if (!okInstall) return;
         }
         if (!IsVisible || _screen != Screen.Workbench || session.Workbench() is not { } now ||
-            now.Project.Folder != bench.Project.Folder || now.Current?.Name != bench.Current?.Name) return;
+            now.Project.Folder != bench.Project.Folder || now.Project.Manifest != bench.Project.Manifest) return;
         RunResult result = session.CreateManuscript(bench.Project);
         if (result.Ok) _creating = bench.Project.ProjectId;
         SetStatus(result.Ok ? "Story Director에 원고 생성을 요청했습니다." : result.Reason!);

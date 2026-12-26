@@ -34,9 +34,9 @@ public sealed record ProductionReport(CastingPlan Plan, IReadOnlyList<Production
 
 public sealed partial class LauncherSession
 {
-    public (ProductionReport? Report, string? Problem) CheckProduction(string root, string story)
+    public (ProductionReport? Report, string? Problem) CheckProduction(string root)
     {
-        var (plan, problem) = LoadCasting(root, story);
+        var (plan, problem) = LoadCasting(root);
         if (plan == null) return (null, problem);
         try
         {
@@ -75,7 +75,7 @@ public sealed partial class LauncherSession
             var player = TargetOf(view, true).Status;
             return (new(plan, materials, sources, plan.SourceProblem, game, player.Problem)
             {
-                StoryProblem = player.StoryStartProblem(story, KedProject.StoryFolderName)
+                StoryProblem = player.Unavailable(PlayerFeature.PreviewStart)
             }, null);
         }
         catch (Exception ex) when (CastingError(ex)) { return (null, ex.Message); }

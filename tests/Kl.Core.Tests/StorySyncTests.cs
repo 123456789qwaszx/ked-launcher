@@ -13,12 +13,12 @@ public sealed partial class ProjectSessionTests
         Assert.True(session.ShowStand(root, Figure).Ok);
         using (File.Open(Path.Combine(root, PlayerLink.LockFileName), FileMode.Create, FileAccess.Write, FileShare.None))
         {
-            Assert.False(session.PreviewLine(root, Tale, "open").Ok);
+            Assert.False(session.PreviewLine(root, "open").Ok);
             Assert.False(File.Exists(Path.Combine(root, PlayerLink.RequestFileName)));
         }
-        Assert.False(session.PreviewLine(root, Tale, "open").Ok);
+        Assert.False(session.PreviewLine(root, "open").Ok);
         bench.Starter.ExitsAtOnce = true;
-        Assert.True(session.PreviewLine(root, Tale, "open").Ok);
+        Assert.True(session.PreviewLine(root, "open").Ok);
         Assert.Equal(2, bench.Starter.Started.Count);
     }
 
@@ -27,31 +27,20 @@ public sealed partial class ProjectSessionTests
     {
         using Bench bench = new();
         var session = bench.Open();
-        string root = Game(bench, session).Folder;
+        string root = InstalledGame(bench, session).Folder;
         await bench.InstallAsync(session, Player, "0.5.1");
         Runtime(bench, new(0, 5, 1));
-        string manuscript = Prepare(root);
-        var review = session.ReviewDistribution(root, Tale);
+        string manuscript = session.Project()!.Project!.Story!.Manuscript!;
+        var review = session.ReviewDistribution(root);
         Assert.NotNull(review.Review);
         File.AppendAllText(manuscript, " ");
         Assert.Null(session.ExportDistribution(review.Review, bench.Work, "시험").File);
         File.WriteAllText(Path.Combine(root,"story",".ked-sync.json"),"");
-        StorySync.RenameCopy(root,Tale);
-        Assert.NotNull(session.ReviewDistribution(root, Tale).Review);
+        StorySync.RenameCopy(root);
+        Assert.NotNull(session.ReviewDistribution(root).Review);
         File.AppendAllText(manuscript, " ");
-        Assert.Null(session.ReviewDistribution(root, Tale).Review);
-        Assert.False(session.PreviewLine(root, Tale, "rain_1").Ok);
-    }
-
-    private static string Prepare(string root)
-    {
-        var folder = Path.Combine(root, "story");
-        string export = Directory.CreateDirectory(Path.Combine(folder, "exported")).FullName;
-        foreach (var p in Directory.GetFiles(Path.Combine(root, "game/script"), "*.progression.json"))
-            File.Copy(p, Path.Combine(export, Path.GetFileName(p)));
-        string source = Path.Combine(Directory.CreateDirectory(Path.Combine(folder, "chapters")).FullName, "one.vnstory.json");
-        File.WriteAllText(source, "{}");
-        return source;
+        Assert.Null(session.ReviewDistribution(root).Review);
+        Assert.False(session.PreviewLine(root, "open").Ok);
     }
 
     [Fact]
@@ -76,11 +65,11 @@ public sealed partial class ProjectSessionTests
         string path = Path.Combine(folder, ".composed.json");
         string game = Path.Combine(root, "game/script", "story.yarn");
         File.WriteAllText(path, "{}");
-        Assert.Throws<InvalidDataException>(() => StorySync.CheckCurrent(root, Tale));
+        Assert.Throws<InvalidDataException>(() => StorySync.CheckCurrent(root));
         var files = new Dictionary<string, string> { ["story.yarn"] = CastingBatch.Fingerprint(game)! };
         File.WriteAllText(path, System.Text.Json.JsonSerializer.Serialize(new { files }));
-        StorySync.CheckCurrent(root, Tale);
+        StorySync.CheckCurrent(root);
         File.AppendAllText(game, "// 수정");
-        Assert.Throws<InvalidDataException>(() => StorySync.CheckCurrent(root, Tale));
+        Assert.Throws<InvalidDataException>(() => StorySync.CheckCurrent(root));
     }
 }

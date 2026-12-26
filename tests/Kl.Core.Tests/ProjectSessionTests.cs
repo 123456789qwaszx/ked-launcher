@@ -238,7 +238,7 @@ public sealed partial class ProjectSessionTests
         session.OpenProject(b);
         Assert.False(session.OpenTool(ToolsFile.WriterRole, expected: first).Ok);
         Assert.Equal(Path.Combine(b, "story", "project.vnproject.json"), session.Workbench()!.Current!.Manuscript);
-        Assert.False(session.Play("first", a).Ok);
+        Assert.False(session.Play(a).Ok);
         Assert.Empty(bench.Starter.Started);
         string state = File.ReadAllText(bench.Paths.StateFile);
         Assert.DoesNotContain("selectedStory", state);
@@ -295,9 +295,9 @@ public sealed partial class ProjectSessionTests
         LauncherSession session = bench.Open();
         session.OpenProject(project);
 
-        Assert.False(session.Play("story").Ok);
+        Assert.False(session.Play().Ok);
         await bench.InstallAsync(session, Player);
-        Assert.False(session.Play("story").Ok);
+        Assert.False(session.Play().Ok);
         Assert.Empty(bench.Starter.Started);
     }
 
@@ -314,7 +314,7 @@ public sealed partial class ProjectSessionTests
         Directory.CreateDirectory(Path.GetDirectoryName(built)!);
         File.WriteAllText(built, "x");
         bench.Locations.Write(LauncherSession.PlayerLocationName, built);
-        Assert.False(session.Play("story").Ok);
+        Assert.False(session.Play().Ok);
         Assert.Empty(bench.Starter.Started);
     }
 
@@ -323,7 +323,7 @@ public sealed partial class ProjectSessionTests
     {
         using Bench bench = new();
 
-        PlayResult result = bench.Open().Play("tale");
+        PlayResult result = bench.Open().Play();
 
         Assert.False(result.Ok);
         Assert.Empty(bench.Starter.Started);

@@ -10,10 +10,8 @@ public sealed partial class StorySync
     private string Receipt => $"{Manuscript}/.ked-sync.json";
     private string Ledger => $"{Manuscript}/staging/.composed.json";
     private string _opened;
-    public StorySync(string root, string story)
+    public StorySync(string root)
     {
-        ContentUnit.CheckPath(story);
-        if (story != KedProject.StoryFolderName) throw new InvalidDataException("현재 프로젝트를 확인하세요.");
         _root = root;
         var snapshot = Snapshot(root);
 #if K05_MODULES
@@ -53,28 +51,26 @@ public sealed partial class StorySync
             !(sourceOnly && f.Key.StartsWith(Game + "/", StringComparison.Ordinal) && f.Key.EndsWith(".yarn")))));
 
     // 원본과 일치하는 임시 사본에서 이름만 변경한 직후에 호출한다.
-    internal static void RenameCopy(string root, string story)
+    internal static void RenameCopy(string root)
     {
         string stamp = PathOf(root, "story/.ked-sync.json");
         if (File.Exists(stamp))
-            File.WriteAllBytes(stamp, JsonSerializer.SerializeToUtf8Bytes(new StorySync(root, story)._opened));
+            File.WriteAllBytes(stamp, JsonSerializer.SerializeToUtf8Bytes(new StorySync(root)._opened));
     }
 
-    internal static void CheckCurrent(string root, string story)
+    internal static void CheckCurrent(string root)
     {
-        ContentUnit.CheckPath(story);
-        if (story != KedProject.StoryFolderName) throw new InvalidDataException("현재 프로젝트를 확인하세요.");
         string stamp = PathOf(root, "story/.ked-sync.json");
         string ledger = PathOf(root, "story/staging/.composed.json");
         if (File.Exists(stamp))
         {
-            if (JsonSerializer.Deserialize<string>(File.ReadAllBytes(stamp)) != new StorySync(root, story)._opened)
+            if (JsonSerializer.Deserialize<string>(File.ReadAllBytes(stamp)) != new StorySync(root)._opened)
                 throw new InvalidDataException("원고 또는 게임이 마지막 합성 뒤 바뀌었습니다. 다시 확인하고 저장·합성하세요.");
         }
-        else if (File.Exists(ledger)) CheckLedger(root, story, ledger);
+        else if (File.Exists(ledger)) CheckLedger(root, ledger);
     }
 
-    private static void CheckLedger(string root, string story, string ledger)
+    private static void CheckLedger(string root, string ledger)
     {
         using var data = JsonDocument.Parse(File.ReadAllBytes(ledger));
         if (data.RootElement.ValueKind != JsonValueKind.Object || !data.RootElement.TryGetProperty("files", out var files)
