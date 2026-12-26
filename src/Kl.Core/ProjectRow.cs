@@ -20,6 +20,8 @@ public sealed record ProjectRow(
     ToolVersion? NewerSample)
 {
     public TemplateBinding? Binding { get; init; }
+    public string? ProjectId { get; init; }
+    public ProjectStory? Story { get; init; }
     public bool IsPinned { get; init; }
     public DateTimeOffset? LastUsed { get; init; }
 

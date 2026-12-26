@@ -519,6 +519,8 @@ public sealed partial class LauncherSession
                 selection?.Problem, opened, sample, project is null ? null : NewerSample(project))
             {
                 Binding = selection?.Binding,
+                ProjectId = project?.ProjectId,
+                Story = project?.Story,
                 IsPinned = _state.IsPinned(folder),
                 LastUsed = _state.LastUsed(folder),
             });

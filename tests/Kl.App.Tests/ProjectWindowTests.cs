@@ -224,8 +224,10 @@ public sealed partial class ProjectWindowTests
         });
     }
 
-    [Fact]
-    public void 배정_창에서_창고와_작품의_재료를_섞어_저장하고_다시_연다()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void 배정_창에서_창고와_작품의_재료를_섞어_저장하고_다시_연다(bool direct)
     {
         using Bench bench = new();
         var session = bench.Open();
@@ -249,12 +251,13 @@ public sealed partial class ProjectWindowTests
         session.OpenProject(project);
         HeadlessUi.Run(() =>
         {
-            MainWindow window = new(session, null, refreshOnOpen: false);
+            MainWindow window = new(session, null, refreshOnOpen: false, launcher: direct);
             window.Show();
             try
             {
-                RenderShots.Save(window, "casting-workbench");
-                window.WorkbenchHead.Click("프로젝트 검사");
+                RenderShots.Save(window, direct ? "casting-projects" : "casting-workbench");
+                if (direct) window.ProjectDetails.Click("검사 및 배포…");
+                else window.WorkbenchHead.Click("프로젝트 검사");
                 var check = Assert.IsType<DistributionDialog>(window.Distribution);
                 HeadlessUi.Pump(check.Operation);
                 Assert.Contains(check.ProjectActions.Lines, l => l.Contains("내보내기 필요"));
@@ -264,6 +267,7 @@ public sealed partial class ProjectWindowTests
                 check.ProjectActions.Click("캐릭터·배경 설정");
                 Dispatcher.UIThread.RunJobs();
                 HeadlessUi.Pump(window.LoadingCasting);
+                Assert.Equal(direct ? Screen.Projects : Screen.Workbench, window.Screen);
                 var dialog = Assert.IsType<CastingDialog>(window.Casting);
                 dialog.Actions.Click("캐릭터 키로 채우기");
                 Assert.Equal(7, dialog.Picks.Count);
@@ -281,7 +285,7 @@ public sealed partial class ProjectWindowTests
                 HeadlessUi.Pump(dialog.Saving);
                 Assert.True(File.Exists(Path.Combine(project, "assets/portraits/harin/a/01.png")));
                 Assert.True(File.Exists(Path.Combine(folder, "casting.json")));
-                window.ToolRow.Click("캐릭터·배경 설정");
+                (direct ? window.ProjectDetails : window.ToolRow).Click("캐릭터·배경 설정");
                 HeadlessUi.Pump(window.LoadingCasting);
                 var again = Assert.IsType<CastingDialog>(window.Casting);
                 Assert.Contains("미반영", again.StateLabel.Text);
@@ -293,7 +297,7 @@ public sealed partial class ProjectWindowTests
                 RenderShots.Save(again, "casting-replace");
                 again.Actions.Click("배정만 저장");
                 HeadlessUi.Pump(again.Saving);
-                window.ToolRow.Click("캐릭터·배경 설정");
+                (direct ? window.ProjectDetails : window.ToolRow).Click("캐릭터·배경 설정");
                 HeadlessUi.Pump(window.LoadingCasting);
                 var undo = Assert.IsType<CastingDialog>(window.Casting);
                 undo.Actions.Click("이전 배정 불러오기");
@@ -1172,9 +1176,11 @@ public sealed partial class ProjectWindowTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task 첫_이야기는_설치한_뒤_같은_작품에서_바로_열고_중복은_거부한다(bool upgrade)
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    public async Task 첫_이야기는_설치한_뒤_같은_작품에서_바로_열고_중복은_거부한다(bool upgrade, bool direct)
     {
         using Bench bench = new();
         string project = FakeProject.Make(bench.Work, "작품 하나", "작품");
@@ -1193,11 +1199,11 @@ public sealed partial class ProjectWindowTests
         Assert.False(session.CreateManuscript(session.Project()!.Project!).Ok);
         HeadlessUi.Run(() =>
         {
-            MainWindow window = new(session, null, refreshOnOpen: false);
+            MainWindow window = new(session, null, refreshOnOpen: false, launcher: direct);
             window.Show();
             try
             {
-                window.WorkbenchHead.Click("원고 만들기");
+                (direct ? window.ProjectDetails : window.WorkbenchHead).Click("원고 만들기");
                 Window dialog = Assert.Single(window.OwnedWindows);
                 Assert.Contains(dialog.GetVisualDescendants().OfType<Button>(), b => b.Content as string == (upgrade ? "업데이트 후 열기" : "설치 후 열기"));
                 dialog.Close(true);
@@ -1207,11 +1213,16 @@ public sealed partial class ProjectWindowTests
                     Thread.Sleep(10);
                 }
                 Assert.Equal(new[] { "--create-manuscript", Path.Combine(project, "story", "project.vnproject.json") }, Assert.Single(bench.Starter.Arguments).ToArray());
-                Assert.Equal(Screen.Workbench, window.Screen);
+                Assert.Equal(direct ? Screen.Projects : Screen.Workbench, window.Screen);
                 window.SelectCreatedStory();
                 Assert.Null(session.Workbench()!.Current);
                 FakeProject.AddStory(project, "MainStory");
                 window.SelectCreatedStory();
+                if (direct)
+                {
+                    Assert.DoesNotContain("원고 만들기", window.ProjectDetails.Buttons);
+                    Assert.Contains("캐릭터·배경 설정", window.ProjectDetails.Buttons);
+                }
                 Assert.NotNull(bench.Open().Workbench()!.Current?.Manuscript);
                 Assert.False(session.CreateManuscript(session.Project()!.Project!).Ok);
                 Assert.Single(bench.Starter.Started);

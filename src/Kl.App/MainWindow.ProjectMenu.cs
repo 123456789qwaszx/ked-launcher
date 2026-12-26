@@ -193,6 +193,7 @@ public sealed partial class MainWindow
     {
         if (CopyDialog != null || _session?.Workbench() is not { } bench || !CanChangeProject()) return;
         var project = bench.Project;
+        var origin = _screen;
         const string title = "내 작품으로 저장";
         var body = DialogBody(title, "저장된 원고·연출·리소스를 새 폴더에 복사합니다. 편집 중인 내용은 먼저 저장하세요. 게임이나 편집기가 열려 있으면 사본만 만들고 현재 작품을 유지합니다.");
         var dialog = CopyDialog = ProjectDialog(title, body);
@@ -221,7 +222,8 @@ public sealed partial class MainWindow
         var cancel = Look.Paint(new Button { Content = "취소" }, ButtonKind.Outline);
         cancel.Click += (_, _) => dialog.Close();
         cancel.IsCancel = true;
-        var save = Look.Paint(new Button { Content = _session.WorkspaceInUse(project.Folder) ? "사본 저장" : "저장하고 열기" }, ButtonKind.Primary);
+        bool fromList = _launcher && origin == Screen.Projects;
+        var save = Look.Paint(new Button { Content = fromList || _session.WorkspaceInUse(project.Folder) ? "사본 저장" : "저장하고 열기" }, ButtonKind.Primary);
         buttons.Children.Add(cancel);
         buttons.Children.Add(save);
         body.Children.Add(buttons);
@@ -230,7 +232,7 @@ public sealed partial class MainWindow
         save.Click += async (_, _) =>
         {
             if (saving) return;
-            if (_session.Saving || _session.Project()?.Project?.Folder != project.Folder)
+            if (_session.Saving || !IsManagementTarget(project, origin))
             {
                 status.Text = "원본을 다시 확인하고 사본 저장을 시작하세요.";
                 return;
@@ -250,13 +252,28 @@ public sealed partial class MainWindow
                 return;
             }
             dialog.Close();
-            if (_session.Project()?.Project?.Folder != project.Folder ||
-                _session.WorkspaceInUse(project.Folder))
+            if (!IsManagementTarget(project, origin) || _session.WorkspaceInUse(project.Folder))
             {
-                SetStatus($"사본 저장 완료 · 현재 작품 유지 · 게임과 편집기를 닫은 후 폴더 열기에서 {copy.Folder} 선택");
+                if (fromList && _session.RegisterProject(copy.Folder).Project != null &&
+                    _session.RecentProjects.Contains(copy.Folder))
+                {
+                    if (IsVisible && _screen == Screen.Projects) Rebuild();
+                    SetStatus($"{copy.Name} 사본을 목록에 추가했습니다. 현재 작업은 유지됩니다.");
+                    return;
+                }
+                SetStatus($"사본 저장 완료 · 현재 작품 유지 · 폴더 추가에서 {copy.Folder} 선택");
                 return;
             }
             var read = _session.OpenProject(copy.Folder);
+            if (fromList && read.Project != null)
+            {
+                _selectedFolder = copy.Folder;
+                _search.Text = "";
+                Rebuild();
+                _selectedRow?.Root.BringIntoView();
+                SetStatus($"{copy.Name} 사본을 저장했습니다.");
+                return;
+            }
             ShowProject(read, "사본을 저장하고 열었습니다.");
         };
         dialog.Opened += (_, _) => { name.Focus(); name.SelectAll(); };

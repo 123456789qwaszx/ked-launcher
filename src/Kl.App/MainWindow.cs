@@ -433,7 +433,7 @@ public sealed partial class MainWindow : Window
         {
             var plan = _session.Startup();
             parts.AddRange([plan.Title, plan.Reason, _session.RecentProjects.FirstOrDefault() ?? ""]);
-            parts.AddRange(_session.ProjectRows().Select(row => $"{row.Folder}|{row.Name}|{row.Problem}|{row.TemplateProblem}|{row.NewerSample}|{row.Binding}|{row.IsPinned}|{row.LastUsed}"));
+            parts.AddRange(_session.ProjectRows().Select(row => $"{row.Folder}|{row.ProjectId}|{row.Story}|{row.Name}|{row.Problem}|{row.TemplateProblem}|{row.NewerSample}|{row.Binding}|{row.IsPinned}|{row.LastUsed}"));
         }
         else if (_screen != Screen.Templates && _session.Project() is { } read)
         {

@@ -16,6 +16,7 @@ public sealed partial class MainWindow
         if (project.ProjectId != _creating) { _creating = null; return; }
         if (project.Story?.Manuscript == null) return;
         _creating = null;
+        if (_screen == Screen.Projects && _selectedRow?.Tool != project.Folder) return;
         Rebuild();
         SetStatus("원고가 생성되었습니다.");
     }
@@ -25,13 +26,15 @@ public sealed partial class MainWindow
     private async void InstallAndOpen(WorkbenchView bench, WorkbenchTool tool, string? file)
     {
         if (_preparingEditor) return;
+        var origin = _screen;
         _preparingEditor = true;
         try
         {
             if (_refreshing) await _refreshTask;
-            bool Current() => IsVisible && _screen == Screen.Workbench;
+            bool Current() => IsManagementTarget(bench.Project, origin);
             if (!Current() || !CanInstall) return;
             if (!await EditorInstall.Ensure(this, _session!, bench, tool, SetStatus, Current)) return;
+            if (!Current()) return;
             Rebuild();
             if (_session!.Workbench()?.Tools.FirstOrDefault(t => t.Role == tool.Role) is not { Installed: true } installed) return;
             if (_session.Workbench()?.Project.Manifest == bench.Project.Manifest)
@@ -43,6 +46,8 @@ public sealed partial class MainWindow
     private async void PrepareStory(WorkbenchView bench, WorkbenchTool tool)
     {
         LauncherSession session = _session!;
+        var origin = _screen;
+        bool Current() => IsManagementTarget(bench.Project, origin);
         bool install = !tool.Installed || !session.SupportsStoryCreation(tool.Tool);
         ToolChange? change = null;
         if (install)
@@ -51,14 +56,13 @@ public sealed partial class MainWindow
             {
                 SetStatus("설치할 버전을 확인하고 있습니다…");
                 await _refreshTask;
-                if (!IsVisible || _screen != Screen.Workbench || session.Workbench() is not { } current ||
-                    current.Project.Folder != bench.Project.Folder || current.Project.Manifest != bench.Project.Manifest || OwnedWindows.Count > 0)
+                if (!Current() || OwnedWindows.Count > 0)
                 {
                     return;
                 }
             }
             ToolCard card = await session.EditorReleaseAsync(tool.Tool, CancellationToken.None);
-            if (!IsVisible || _screen != Screen.Workbench || session.Workbench()?.Project.Folder != bench.Project.Folder) return;
+            if (!Current() || OwnedWindows.Count > 0) return;
             if (card.Available is not { } version || !session.SupportsStoryCreation(tool.Tool, available: true))
             {
                 _focusTool = tool.Tool;
@@ -105,7 +109,7 @@ public sealed partial class MainWindow
             error.Text = problem;
             ok.IsEnabled = false;
         }
-        if (!await dialog.ShowDialog<bool>(this))
+        if (!await dialog.ShowDialog<bool>(this) || !Current())
         {
             return;
         }
@@ -120,8 +124,7 @@ public sealed partial class MainWindow
             if (IsVisible) Rebuild();
             if (!okInstall) return;
         }
-        if (!IsVisible || _screen != Screen.Workbench || session.Workbench() is not { } now ||
-            now.Project.Folder != bench.Project.Folder || now.Project.Manifest != bench.Project.Manifest) return;
+        if (!Current()) return;
         RunResult result = session.CreateManuscript(bench.Project);
         if (result.Ok) _creating = bench.Project.ProjectId;
         SetStatus(result.Ok ? "Story Director에 원고 생성을 요청했습니다." : result.Reason!);

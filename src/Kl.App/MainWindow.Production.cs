@@ -17,12 +17,12 @@ public sealed partial class MainWindow
                     OpenTool(current, assets, null);
                 else SetStatus("리소스 도구 설치를 확인하세요.");
                 break;
-            case "캐릭터·배경 설정": Go(Screen.Workbench); OpenCasting(current); break;
+            case "캐릭터·배경 설정": OpenCasting(current); break;
             case "미리보기": PlayStory(current, current.Current!); break;
             case "자료 가져오기": Navigate(Screen.Library); break;
             case "도구 관리": Navigate(Screen.Tools); break;
             case "시나리오 편집" when current.Tools.FirstOrDefault(t => t.Role == ToolsFile.WriterRole) is { } tool:
-                Go(Screen.Workbench); OpenTool(current, tool, null); break;
+                OpenTool(current, tool, null); break;
         }
     }
 }

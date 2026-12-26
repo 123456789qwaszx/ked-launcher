@@ -503,6 +503,15 @@ public sealed partial class MainWindow
         }
     }
 
+    // 행을 선택해도 세션의 프로젝트는 그대로이므로 비동기 작업은 양쪽을 모두 확인한다.
+    private bool IsManagementTarget(ProjectView expected, Screen origin)
+    {
+        if (!IsVisible || _screen != origin || _startingRemote || _switching) return false;
+        if (origin == Screen.Projects && _selectedRow?.Tool != expected.Folder) return false;
+        return _session?.Project()?.Project is { } current &&
+            current.Folder == expected.Folder && current.Manifest == expected.Manifest;
+    }
+
     private Control ProjectInspector(ProjectRow row)
     {
         var head = ProjectDetails = new CardView(row.Folder);
@@ -560,7 +569,8 @@ public sealed partial class MainWindow
                 _managementFolder != null && _session!.WorkspaceInUse(_managementFolder));
             void Manage(Action<WorkbenchView> action)
             {
-                if (_startingRemote || _switching || !CanChangeProject(row.Folder)) return;
+                if (_screen != Screen.Projects || _selectedRow?.Tool != row.Folder ||
+                    _startingRemote || _switching || !CanChangeProject(row.Folder)) return;
                 if (_session!.Project()?.Project?.Folder != row.Folder)
                 {
                     if (Remote != null || _managementFolder != null && _session.WorkspaceInUse(_managementFolder))
@@ -573,7 +583,8 @@ public sealed partial class MainWindow
                     _selectedFolder = row.Folder;
                     Rebuild();
                 }
-                if (_session.Workbench() is { } current && current.Project.Folder == row.Folder)
+                if (_session.Workbench() is { } current && current.Project.Folder == row.Folder &&
+                    current.Project.ProjectId == row.ProjectId)
                     action(current);
                 else SetStatus("프로젝트 폴더를 다시 확인하세요.");
             }
@@ -581,7 +592,6 @@ public sealed partial class MainWindow
             var choice = bench == null ? null : _session!.SelectedPlayer(bench.Project);
             if (choice?.Problem != null) Detail("상태", choice.Problem, Look.TodoText);
             body.Children.Add(new Border { Height = 1, Background = Look.Line });
-            Command("프로젝트 도구", () => Manage(_ => Navigate(Screen.Workbench)), enabled: !blocked);
             if (templateLine != null && (choice != null || !managed && row.Binding != null))
             {
                 var change = head.AddButton(choice?.Problem != null || row.TemplateProblem != null ? "설치 복구…" : "템플릿 변경…",
@@ -591,15 +601,34 @@ public sealed partial class MainWindow
                 DockPanel.SetDock(change, Dock.Right);
                 templateLine.Children.Insert(0, change);
             }
+            Command("내 작품으로 저장", () => Manage(_ => ShowCopyDialog()), enabled: !blocked);
             Command("자료 가져오기…", () => Manage(_ => Navigate(Screen.Library)), enabled: !blocked);
             body.Children.Add(actions);
             actions = new WrapPanel();
+            if (row.Story?.Manuscript != null)
+            {
+                Command("캐릭터·배경 설정", () => Manage(OpenCasting), enabled: !blocked);
+            }
+            else
+            {
+                var source = bench?.Project ?? _session!.ReadEditableProject(row.Folder).Project;
+                var problem = source == null ? "프로젝트를 다시 확인하세요." : KedProject.ManuscriptProblem(source);
+                if (problem != null) Detail("원고", problem, Look.TodoText);
+                else Command("원고 만들기", () => Manage(current =>
+                {
+                    if (current.Tools.FirstOrDefault(t => t.Role == ToolsFile.WriterRole) is { } writer)
+                        PrepareStory(current, writer);
+                    else SetStatus("Story Director가 연결되어 있지 않습니다. 설치 탭을 확인하세요.");
+                }), enabled: !blocked);
+            }
             Command("검사 및 배포…", () => Manage(current =>
             {
                 if (current.Current != null) OpenDistribution(current, inspectProject: true);
                 else SetStatus("먼저 원고를 작성하고 저장하세요.");
-            }), enabled: !blocked && (!managed || bench?.Current != null));
-            if (managed && bench?.Current == null) Detail("배포", "먼저 원고를 작성하고 저장하세요.", Look.TodoText);
+            }), enabled: !blocked && (row.Story?.Manuscript != null || row.Story?.HasGame == true));
+            body.Children.Add(actions);
+            actions = new WrapPanel();
+            Command("프로젝트 도구", () => Manage(_ => Navigate(Screen.Workbench)), ButtonKind.Link, !blocked);
         }
         else if (bench == null)
         {

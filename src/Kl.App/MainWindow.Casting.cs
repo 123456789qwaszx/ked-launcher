@@ -17,15 +17,19 @@ public sealed partial class MainWindow
     private void OpenCasting(WorkbenchView bench)
     {
         if (Casting != null || !LoadingCasting.IsCompleted || bench.Current?.Manuscript == null || _session == null) return;
-        LoadingCasting = ReadCasting(_session, bench.Project.Folder, bench.Project.ProjectId);
+        LoadingCasting = ReadCasting(_session, bench.Project, _screen);
     }
 
-    private async Task ReadCasting(LauncherSession session, string project, string projectId)
+    private async Task ReadCasting(LauncherSession session, ProjectView project, Screen origin)
     {
-        SetStatus("원고와 보관함 에셋을 확인하고 있습니다…");
-        var (plan, problem) = await Task.Run(() => session.LoadCasting(project));
-        if (!IsVisible || _screen != Screen.Workbench || session.Workbench() is not { } current ||
-            current.Project.Folder != project || current.Project.ProjectId != projectId || OwnedWindows.Count > 0) return;
+        const string loading = "원고와 보관함 에셋을 확인하고 있습니다…";
+        SetStatus(loading);
+        var (plan, problem) = await Task.Run(() => session.LoadCasting(project.Folder));
+        if (!IsManagementTarget(project, origin) || OwnedWindows.Count > 0)
+        {
+            if (IsVisible && _status.Text == loading) SetStatus("");
+            return;
+        }
         if (plan == null)
         {
             SetStatus(problem!);

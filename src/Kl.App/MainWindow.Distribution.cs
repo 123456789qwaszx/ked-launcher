@@ -50,6 +50,7 @@ public sealed partial class MainWindow
         if (PendingDialogue) { SetStatus("대사를 저장하거나 입력을 취소한 뒤 배포하세요."); return; }
 #endif
         if (_session.Saving) { SetStatus("저장·합성이 끝난 뒤 다시 검사하세요."); return; }
+        var origin = _screen;
         var key = (bench.Project.Folder, bench.Project.ProjectId);
         var active = Distribution = new DistributionDialog(_session, bench,
             _exportDrafts.GetValueOrDefault(key));
@@ -66,8 +67,7 @@ public sealed partial class MainWindow
         }
         _exportDrafts[key] = active.Draft;
         if (!IsVisible || active.NextAction == null) return;
-        if (_session.Workbench() is not { } current || current.Project.Folder != key.Folder ||
-            current.Project.ProjectId != key.ProjectId)
+        if (!IsManagementTarget(bench.Project, origin) || _session.Workbench() is not { } current)
         { SetStatus("작품이 바뀌었습니다. 다시 검사하세요."); return; }
         HandleInspectionAction(current, active.NextAction);
     }
