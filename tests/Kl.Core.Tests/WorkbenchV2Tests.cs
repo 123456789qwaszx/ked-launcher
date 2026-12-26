@@ -89,9 +89,10 @@ public sealed partial class TemplateIntegrationTests
             var reply = await WB.Wire.Read<WB.Response>(client, stop.Token);
             Assert.Equal(call.Request, reply.Request);
             Assert.True(reply.Ok);
-            Assert.Equal(status, await WB.Control.Send(pipe, call));
-            Assert.Null(await WB.Control.Send(pipe, call with { ProjectId = WB.Start.NewId() }));
-            Assert.Null(await WB.Control.Send(pipe, call with { Session = WB.Start.NewId() }));
+            Assert.Null(await WB.Control.Send(pipe, call)); // 이미 처리된 요청 ID
+            Assert.Equal(status, await WB.Control.Send(pipe, call with { Request = WB.Start.NewId() }));
+            Assert.Null(await WB.Control.Send(pipe, call with { Request = WB.Start.NewId(), ProjectId = WB.Start.NewId() }));
+            Assert.Null(await WB.Control.Send(pipe, call with { Request = WB.Start.NewId(), Session = WB.Start.NewId() }));
         }
         finally
         {

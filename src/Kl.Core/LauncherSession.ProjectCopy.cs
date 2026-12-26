@@ -62,7 +62,12 @@ public sealed partial class LauncherSession
             if (copy.Story is { } story)
             {
                 CheckCopyPaths(stage, story.Folder);
-                if (package != null) StorySync.CheckCurrent(stage, story.Name);
+                if (package != null)
+                {
+                    StorySync.CheckCurrent(stage, story.Name);
+                    SeedTemplateOutputs(stage, Path.GetFileName(source.Folder), package.Manifest);
+                    StorySync.CheckCurrent(stage, story.Name);
+                }
                 StorySync.RenameCopy(stage, story.Name);
             }
             if (package != null)
@@ -109,6 +114,48 @@ public sealed partial class LauncherSession
             foreach (var entry in entries.EnumerateArray())
                 if (entry.GetProperty("folder").GetString() != "../../game/script")
                     throw new InvalidDataException("작품 밖으로 연결될 수 있는 원고 출력 경로를 확인하세요.");
+    }
+
+    // 설치 패키지에서 새로 만든 비공개 사본에만 최초 출력 소유권을 부여한다.
+    private static void SeedTemplateOutputs(string root, string prefix, TemplateManifest manifest)
+    {
+        string exported = Path.Combine(root, "story", "exported");
+        string staging = Path.Combine(root, "story", "staging");
+        string delivered = Path.Combine(exported, ".delivered.json");
+        string composed = Path.Combine(staging, ".composed.json");
+        if (File.Exists(delivered) || File.Exists(composed)) return;
+
+        var script = Path.Combine(root, "game", "script");
+        if (!Directory.Exists(script)) return;
+        bool staged = Directory.Exists(staging) && Directory.EnumerateFiles(staging, "*.yarn")
+            .Any(path => !path.EndsWith(".retired.yarn", StringComparison.OrdinalIgnoreCase));
+        var expected = manifest.Files.ToDictionary(f => f.Path, f => f.Sha256, StringComparer.Ordinal);
+        var director = new List<object>();
+        var tools = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        foreach (string path in Directory.EnumerateFiles(script).Order(StringComparer.Ordinal))
+        {
+            string name = Path.GetFileName(path);
+            string? format = name == "index.json" ? "ScriptIndex" :
+                name.EndsWith(".progression.json", StringComparison.Ordinal) ? "Progression" :
+                name.EndsWith(".yarn", StringComparison.Ordinal) ? "DialogueYarn" : null;
+            if (format == null) continue;
+            string key = $"{prefix}/game/script/{name}";
+            using var stream = File.OpenRead(path);
+            string sha256 = Convert.ToHexStringLower(SHA256.HashData(stream));
+            if (!expected.TryGetValue(key, out var hash) || !sha256.Equals(hash, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException($"템플릿의 재생 파일을 확인하세요 · {key}");
+            if (staged && format == "DialogueYarn") tools.Add(name, sha256);
+            else director.Add(new { format, folder = "../../game/script", name, sha256 });
+        }
+        if (director.Count == 0 && tools.Count == 0) return;
+        Directory.CreateDirectory(exported);
+        using (var file = File.Open(delivered, FileMode.CreateNew, FileAccess.Write))
+            JsonSerializer.Serialize(file, new { files = director });
+        if (tools.Count != 0)
+        {
+            using var file = File.Open(composed, FileMode.CreateNew, FileAccess.Write);
+            JsonSerializer.Serialize(file, new { files = tools });
+        }
     }
 
     private static SortedDictionary<string, string?> CopyInventory(string root)

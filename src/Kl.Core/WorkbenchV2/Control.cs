@@ -13,7 +13,7 @@ public static class Control
             await using var client = new NamedPipeClientStream(".", pipe, PipeDirection.InOut,
                 PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
             await client.ConnectAsync(limit.Token).ConfigureAwait(false);
-            var call = command with { Request = Start.NewId(), Payload = command.Payload with { Deadline = Environment.TickCount64 + timeout } };
+            var call = command with { Payload = command.Payload with { Deadline = Environment.TickCount64 + timeout } };
             await Wire.Write(client, call, limit.Token).ConfigureAwait(false);
             var reply = await Wire.Read<Response>(client, limit.Token).ConfigureAwait(false);
             return reply.Version == 2 && reply.Request == call.Request && reply.Session == call.Session &&
@@ -29,7 +29,7 @@ public static class Control
 
     public static async Task Listen(string pipe, Func<Command,Task<Status>> handle, CancellationToken stop)
     {
-        var seen = new Dictionary<string,long>();
+        var seen = new HashSet<string>();
         while (!stop.IsCancellationRequested)
         {
             var server = new NamedPipeServerStream(pipe, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances,
@@ -55,7 +55,7 @@ public static class Control
                     cmd.Deadline <= now || cmd.Deadline > now + 300000) return;
                 lock (seen)
                 {
-                    if (!seen.TryAdd(cmd.Request!,cmd.Deadline)) return;
+                    if (!seen.Add(cmd.Request)) return;
                 }
                 limit.CancelAfter(TimeSpan.FromMilliseconds(cmd.Deadline - now));
                 var reply = await handle(cmd).WaitAsync(limit.Token).ConfigureAwait(false);
