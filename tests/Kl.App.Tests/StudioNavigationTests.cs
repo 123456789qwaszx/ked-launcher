@@ -86,7 +86,7 @@ public sealed partial class ProjectWindowTests
         FakeProject.AddStory(project, "second");
         var session = bench.Open();
         session.OpenProject(project);
-        string? current = session.Workbench()!.Current?.Name;
+        string? current = session.Workbench()!.Current?.Folder;
         HeadlessUi.Run(() =>
         {
             var w = new MainWindow(session, null, false) { Width = 820, Height = 520 };
@@ -95,11 +95,11 @@ public sealed partial class ProjectWindowTests
             {
                 Dispatcher.UIThread.RunJobs();
                 Assert.DoesNotContain(w.GetVisualDescendants().OfType<RadioButton>(), b => b.Content as string == "이야기 목록");
-                Assert.Equal(current, session.Workbench()!.Current?.Name);
+                Assert.Equal(current, session.Workbench()!.Current?.Folder);
                 w.Width = 1280;
                 Dispatcher.UIThread.RunJobs();
                 Assert.Empty(w.GetVisualDescendants().OfType<RadioButton>());
-                Assert.Equal(current, session.Workbench()!.Current?.Name);
+                Assert.Equal(current, session.Workbench()!.Current?.Folder);
             }
             finally { w.Close(); }
         });

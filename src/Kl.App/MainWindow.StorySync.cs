@@ -37,7 +37,7 @@ public sealed partial class MainWindow
     {
         if (_sync == null || _active?.View != view || _opened != project || project.Story == null ||
             _session!.Workbench() is not { } bench || bench.Project.Folder != project.Root ||
-            bench.Current?.Name != project.Story) return new(false, "현재 작품과 탭을 다시 확인하세요.");
+            ModuleStory(bench) != project.Story) return new(false, "현재 작품과 탭을 다시 확인하세요.");
 
         SyncResult result;
         try

@@ -22,10 +22,9 @@ public sealed record WorkbenchTool(string Role, string Label, string Tool, strin
 /// <summary>
 /// 작업 중인 이야기의 재생 데이터와 안내 문구.
 /// </summary>
-/// <param name="Story">틀 이야기 — 이야기가 없으면 <c>null</c>.</param>
 /// <param name="CanPlay">틀 것이 있다(<c>game/script/</c>).</param>
-/// <param name="Sub">단추 아래의 작은 글 — <c>플레이어 0.5.0 · dune_bazaar</c>, 틀 수 없으면 그 까닭.</param>
-public sealed record WorkbenchPlay(string? Story, bool CanPlay, string Sub);
+/// <param name="Sub">고정된 템플릿 이름 또는 재생할 수 없는 이유.</param>
+public sealed record WorkbenchPlay(bool CanPlay, string Sub);
 
 /// <summary>작업대 하나 — 프로젝트와 툴 줄(시나리오 편집 · 에셋 관리 · 연출 편집)과 「미리보기」.</summary>
 public sealed record WorkbenchView(ProjectView Project, IReadOnlyList<WorkbenchTool> Tools, ProjectStory? Current, WorkbenchPlay Play)

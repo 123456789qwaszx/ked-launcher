@@ -176,7 +176,7 @@ public sealed partial class ProjectSessionTests
         await bench.InstallAsync(session, Player, "0.5.1");
         Assert.False(session.Play().Ok);
         Assert.False(session.Workbench()!.Play.CanPlay);
-        Assert.NotNull(session.SelectPlayer(project, session.SelectedPlayer(project), null));
+        Assert.Null(session.SelectedPlayer(project).Package);
         Assert.Empty(bench.Starter.Started);
         Assert.False(File.Exists(Path.Combine(project.Folder, "ked-player.json")));
     }
@@ -195,16 +195,14 @@ public sealed partial class ProjectSessionTests
     }
 
     [Fact]
-    public void 외부판은_제품_버전이_같아도_편집_기능을_추정하지_않는다()
+    public void 고정_템플릿이_없으면_외부_실행본으로_대체하지_않는다()
     {
         using Bench bench = new();
         var session = bench.Open();
         var project = Game(bench, session);
         var exe = Path.Combine(bench.Work, "external.exe");
         File.WriteAllText(exe, "other");
-        var item = session.RegisterPlayer("custom", "0.6.0", "0.5", exe).Item!;
-        Assert.Null(session.ApplyContent(project.Folder, item).Problem);
-        Assert.NotNull(session.SelectPlayer(project, session.SelectedPlayer(project), item.Player));
+        File.WriteAllText(Path.Combine(project.Folder, "ked-player.json"), System.Text.Json.JsonSerializer.Serialize(new { exe }));
         Assert.Equal(FeatureSupport.Unknown, session.PlaybackStatus(project).Support(PlayerFeature.Stand));
         Assert.False(session.PreviewLine(project.Folder, "rain_1").Ok);
         Assert.False(session.ShowStand(project.Folder, Figure).Ok);

@@ -433,7 +433,7 @@ public sealed partial class MainWindow : Window
         {
             var plan = _session.Startup();
             parts.AddRange([plan.Title, plan.Reason, _session.RecentProjects.FirstOrDefault() ?? ""]);
-            parts.AddRange(_session.ProjectRows().Select(row => $"{row.Folder}|{row.Name}|{row.Problem}|{row.Player?.Line}|{row.NewerSample}|{row.Binding}|{row.IsPinned}|{row.LastUsed}"));
+            parts.AddRange(_session.ProjectRows().Select(row => $"{row.Folder}|{row.Name}|{row.Problem}|{row.TemplateProblem}|{row.NewerSample}|{row.Binding}|{row.IsPinned}|{row.LastUsed}"));
         }
         else if (_screen != Screen.Templates && _session.Project() is { } read)
         {
@@ -442,7 +442,7 @@ public sealed partial class MainWindow : Window
             if (read.Project is { } project)
             {
                 var choice = _session.SelectedPlayer(project);
-                parts.AddRange([project.Folder, project.Name, project.Player ?? string.Empty, _session.HasExternalPlayer.ToString(),
+                parts.AddRange([project.Folder, project.Name,
                     choice.Revision ?? string.Empty, choice.Problem ?? string.Empty]);
                 parts.Add($"{project.ProjectId}|{project.Template}|{project.Story}");
                 parts.AddRange(project.MotionFiles);

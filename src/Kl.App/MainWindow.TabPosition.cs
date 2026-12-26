@@ -66,7 +66,7 @@ public sealed partial class MainWindow
     {
         if (source == null || source != _active || source.Screen != Screen.ModuleAssets ||
             _opened == null || _session!.Workbench() is not { } bench || _opened.Root != bench.Project.Folder ||
-            _opened.Story != bench.Current?.Name) return "현재 작품과 리소스 탭을 확인하세요.";
+            _opened.Story != ModuleStory(bench)) return "현재 작품과 리소스 탭을 확인하세요.";
         if (story != _opened.Story) return "현재 프로젝트의 대사를 확인하세요.";
         if (string.IsNullOrWhiteSpace(line)) return "사용처에 줄 ID가 없습니다.";
         Navigate(Screen.ModuleTools);

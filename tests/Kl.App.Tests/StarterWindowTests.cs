@@ -41,8 +41,8 @@ public sealed partial class ProjectWindowTests
                 for (int i = 0; i < 100 && window.StarterDialog != null; i++) HeadlessUi.Pump(Task.Delay(30));
                 Assert.Null(window.StarterDialog);
                 Assert.Equal("우리의 첫 작품", window.ProjectTitle);
-                Assert.Equal("first", session.Workbench()!.Current!.Name);
-                if (play) Assert.Equal(new[] { "--project", Path.Combine(bench.Work, "우리의 첫 작품"), "--story", "first" },
+                Assert.Equal(Path.Combine(bench.Work, "우리의 첫 작품", "story"), session.Workbench()!.Current!.Folder);
+                if (play) Assert.Equal(new[] { "--project", Path.Combine(bench.Work, "우리의 첫 작품"), "--ked-launch", "previewStart" },
                     Assert.Single(bench.Starter.Arguments).ToArray());
                 else Assert.Empty(bench.Starter.Arguments);
             }

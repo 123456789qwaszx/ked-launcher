@@ -7,12 +7,12 @@ public sealed partial class TemplateIntegrationTests
 {
     private static void InventoryV2(string root)
     {
-        var m = JsonSerializer.Deserialize<TemplateManifest>(File.ReadAllBytes(Manifest(root)), PlayerTemplate.Json)!;
+        var m = JsonSerializer.Deserialize<TemplateManifest>(File.ReadAllBytes(Manifest(root)), ContractJson.Options)!;
         var files = Directory.GetFiles(root, "*", SearchOption.AllDirectories)
             .Where(file => file != Manifest(root)).Order(StringComparer.Ordinal)
             .Select(file => new TemplateFile(Path.GetRelativePath(root, file).Replace(Path.DirectorySeparatorChar, '/'),
                 CastingFile.Hash(File.ReadAllBytes(file)))).ToArray();
-        File.WriteAllBytes(Manifest(root), JsonSerializer.SerializeToUtf8Bytes(m with { Files = files }, PlayerTemplate.Json));
+        File.WriteAllBytes(Manifest(root), JsonSerializer.SerializeToUtf8Bytes(m with { Files = files }, ContractJson.Options));
     }
 
     [Theory]

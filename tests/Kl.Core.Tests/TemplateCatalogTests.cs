@@ -13,7 +13,7 @@ public sealed partial class TemplateIntegrationTests
         var feed = Directory.CreateDirectory(Path.Combine(root, "v1.0.0")).FullName;
         var json = JsonNode.Parse(File.ReadAllText(Manifest(classic)))!;
         json["templateId"] = id;
-        json["catalog"] = JsonSerializer.SerializeToNode(ExampleCatalog, PlayerTemplate.Json);
+        json["catalog"] = JsonSerializer.SerializeToNode(ExampleCatalog, ContractJson.Options);
         File.WriteAllText(Manifest(classic), json.ToJsonString());
         File.WriteAllText(Path.Combine(root, "catalog.json"), json["catalog"]!.ToJsonString());
         string zip = Path.Combine(feed, $"{id}-v1.0.0.zip");
@@ -99,7 +99,7 @@ public sealed partial class TemplateIntegrationTests
         json["templateId"] = "ked-template-radio";
         File.WriteAllText(file, json.ToJsonString());
         Assert.Null(session.InstallTemplate(classic).Package);
-        json["catalog"] = JsonSerializer.SerializeToNode(ExampleCatalog, PlayerTemplate.Json);
+        json["catalog"] = JsonSerializer.SerializeToNode(ExampleCatalog, ContractJson.Options);
         File.WriteAllText(file, json.ToJsonString());
         var game = Install(classic);
         var row = CatalogTemplate.From(session.TemplateList()).Single(t => t.Id == "ked-template-radio");
@@ -116,7 +116,7 @@ public sealed partial class TemplateIntegrationTests
     {
         var shot = new CatalogScreenshot("타이틀", "Editor/screenshots/title.png");
         var json = JsonNode.Parse(File.ReadAllText(Manifest(classic)))!;
-        json["catalog"] = JsonSerializer.SerializeToNode(ExampleCatalog with { Screenshots = [shot] }, PlayerTemplate.Json);
+        json["catalog"] = JsonSerializer.SerializeToNode(ExampleCatalog with { Screenshots = [shot] }, ContractJson.Options);
         File.WriteAllText(Manifest(classic), json.ToJsonString());
         Assert.Null(session.InstallTemplate(classic).Package);
 
@@ -124,7 +124,7 @@ public sealed partial class TemplateIntegrationTests
         Directory.CreateDirectory(Path.Combine(classic, "Editor/screenshots"));
         File.WriteAllBytes(Path.Combine(classic, shot.Path), bytes);
         var hash = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytes));
-        json["files"]!.AsArray().Add(JsonSerializer.SerializeToNode(new TemplateFile(shot.Path, hash), PlayerTemplate.Json));
+        json["files"]!.AsArray().Add(JsonSerializer.SerializeToNode(new TemplateFile(shot.Path, hash), ContractJson.Options));
         File.WriteAllText(Manifest(classic), json.ToJsonString());
         var game = Install(classic);
         using var input = session.OpenScreenshot(game, shot);
@@ -154,7 +154,7 @@ public sealed partial class TemplateIntegrationTests
     {
         string file = Manifest(classic);
         var json = JsonNode.Parse(File.ReadAllText(file))!;
-        json["catalog"] = JsonSerializer.SerializeToNode(ExampleCatalog, PlayerTemplate.Json);
+        json["catalog"] = JsonSerializer.SerializeToNode(ExampleCatalog, ContractJson.Options);
         json["catalog"]!["tags"] = JsonNode.Parse(tags);
         File.WriteAllText(file, json.ToJsonString());
         Assert.Null(session.InstallTemplate(classic).Package);

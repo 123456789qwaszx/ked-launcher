@@ -124,7 +124,7 @@ public sealed partial class LauncherSession
             if (result.State != "rejected") return;
             Directory.CreateDirectory(Path.GetDirectoryName(file)!);
             string tmp = file + "." + Guid.NewGuid().ToString("N");
-            File.WriteAllBytes(tmp, JsonSerializer.SerializeToUtf8Bytes(result, PlayerTemplate.Json));
+            File.WriteAllBytes(tmp, JsonSerializer.SerializeToUtf8Bytes(result, ContractJson.Options));
             File.Move(tmp, file, true);
         }
         catch (Exception e) when (ContentError(e)) { /* 읽기 전용 설치에서는 현재 세션의 확인만 보존한다. */ }
@@ -136,7 +136,7 @@ public sealed partial class LauncherSession
         var file = FeedbackFile(binding, digest);
         if (!File.Exists(file)) return null;
         if (new FileInfo(file).Length > 4096) throw new InvalidDataException("게임 구성 확인 기록이 손상되었습니다.");
-        var saved = JsonSerializer.Deserialize<DialogueResult>(File.ReadAllBytes(file), PlayerTemplate.Json);
+        var saved = JsonSerializer.Deserialize<DialogueResult>(File.ReadAllBytes(file), ContractJson.Options);
         if (saved is not { State: "rejected" } || !saved.Valid() || saved.Digest != digest)
             throw new InvalidDataException("게임 구성 확인 기록이 손상되었습니다.");
         return _results.GetOrAdd((binding, digest), new DialogueReceipt(null, saved)).Report;

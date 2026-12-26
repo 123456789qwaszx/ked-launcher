@@ -267,7 +267,6 @@ public sealed partial class LauncherSession
             return new InstallResult(InstallOutcome.Failed, "버전이 바뀌었습니다. 다시 확인하세요.");
         }
 
-        if (PlayerChangeProblem(tool) is { } busy) return new(InstallOutcome.Failed, busy);
         // 기본 묶음의 보조 프로그램과 견본을 잃는 업데이트는 전환 전에 중단한다.
         List<string> required = [];
         if (IsStudioBundle && current != null)
@@ -294,7 +293,6 @@ public sealed partial class LauncherSession
     public string? Pick(string tool, ToolVersion version)
     {
         if (!_tools.Tools.Contains(tool)) return "관리 대상이 아닌 도구입니다.";
-        if (PlayerChangeProblem(tool) is { } busy) return busy;
         if (_installed.List(tool).Any(i => i.Version == version))
         {
             _state.Pick(tool, version);
@@ -307,7 +305,6 @@ public sealed partial class LauncherSession
     public RemoveResult Remove(string tool, ToolVersion version)
     {
         if (!_tools.Tools.Contains(tool)) return new(false, "관리 대상이 아닌 도구입니다.");
-        if (PlayerChangeProblem(tool, version) is { } busy) return new(false, busy);
         if (Remote != null) return new(false,"작업 공간에서 사용 중인 도구를 먼저 닫으세요.");
         RemoveResult result = _installer.Remove(tool, version);
 
@@ -519,7 +516,7 @@ public sealed partial class LauncherSession
             ProjectView? project = read.Project;
             var selection = project == null ? null : SelectedPlayer(project);
             rows.Add(new ProjectRow(folder, project?.Name ?? fallback, read.Problem,
-                selection is null ? null : MatchPlayer(project!, selection), opened, sample, project is null ? null : NewerSample(project))
+                selection?.Problem, opened, sample, project is null ? null : NewerSample(project))
             {
                 Binding = selection?.Binding,
                 IsPinned = _state.IsPinned(folder),
@@ -569,9 +566,6 @@ public sealed partial class LauncherSession
 
         return result;
     }
-
-    public string? PlayerTool => _tools.ToolOf(ToolsFile.PlayerRole);
-    public bool HasExternalPlayer => InstalledPlayer is null && _locations?.Read(PlayerLocationName) is not null;
 
     public bool SupportsStoryCreation(string tool, bool available = false)
     {
@@ -647,10 +641,10 @@ public sealed partial class LauncherSession
 
         return focus switch
         {
-            null => new WorkbenchPlay(null, false, "아직 원고가 없습니다"),
-            { HasGame: false } => new WorkbenchPlay(focus.Name, false, "재생 데이터가 없습니다."),
-            _ when choice.Problem != null => new WorkbenchPlay(focus.Name, false, choice.Problem),
-            _ => new WorkbenchPlay(focus.Name, true, choice.Label),
+            null => new WorkbenchPlay(false, "아직 원고가 없습니다"),
+            { HasGame: false } => new WorkbenchPlay(false, "재생 데이터가 없습니다."),
+            _ when choice.Problem != null => new WorkbenchPlay(false, choice.Problem),
+            _ => new WorkbenchPlay(true, choice.Label),
         };
     }
 
@@ -737,19 +731,6 @@ public sealed partial class LauncherSession
     /// <summary>깐 플레이어(고른 판)의 판 — 깔리지 않았으면 <c>null</c>.</summary>
     public ToolVersion? InstalledPlayer
         => _tools.ToolOf(ToolsFile.PlayerRole) is { } tool ? ToolCard.Pick(_installed.List(tool), _state.Picked(tool))?.Version : null;
-
-    /// <summary>
-    /// 프로젝트가 맞춘 플레이어의 판(<c>player</c> 칸)과 깐 플레이어를 견준 한 줄 — "맞음"이거나 "새 판이 필요함". 칸이 없으면 <c>null</c>.
-    /// </summary>
-    public PlayerMatch? MatchPlayer(ProjectView project) => MatchPlayer(project, SelectedPlayer(project));
-
-    private PlayerMatch? MatchPlayer(ProjectView project, PlayerSelection choice)
-    {
-        if (choice.Problem != null) return new(false, choice.Problem, "Player 확인 필요") { Label = "Player 확인 필요" };
-        if (choice.Package is { } package) return new(true, package.Label, package.Label);
-        if (choice.Template is { } template) return new(true, template.Label, template.Label);
-        return project.Player is { } wanted ? PlayerMatch.Of(wanted, InstalledPlayer) : null;
-    }
 
     // 폴더 열기, 최근 작품과 이전 상태 복원도 설치 원본을 편집기로 넘기지 않는다.
     public ProjectRead ReadEditableProject(string folder)

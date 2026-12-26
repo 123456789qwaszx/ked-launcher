@@ -97,7 +97,7 @@ public sealed partial class ProjectSessionTests
         session.ObservePlayer(true);
         try
         {
-            Assert.Equal(Tale, session.Workbench()!.Current!.Name);
+            Assert.Equal(Path.Combine(root, "story"), session.Workbench()!.Current!.Folder);
             Assert.True((title ? session.StartGame(root) : session.Play()).Ok);
             if (title)
             {
@@ -141,7 +141,7 @@ public sealed partial class ProjectSessionTests
                 await Send(display with { Session = "old", Revision = 19 });
                 await Send(display with { ProjectId = "other", Revision = 20 });
                 Assert.Equal(current, session.CurrentReading());
-                Assert.Equal(Tale, session.Workbench()!.Current!.Name);
+                Assert.Equal(Path.Combine(root, "story"), session.Workbench()!.Current!.Folder);
                 Assert.NotNull(session.TryDisplayText(current, "#line:x"));
                 Assert.Null(session.TryDisplayText(current, "한 번만"));
                 Assert.False(session.CurrentReading()!.CanReplace);

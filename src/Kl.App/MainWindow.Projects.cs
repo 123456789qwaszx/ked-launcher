@@ -388,27 +388,16 @@ public sealed partial class MainWindow
         }
         else if (row.Binding is { } binding)
         {
-            var warning = row.Player?.Ok == false;
+            var warning = row.TemplateProblem != null;
             var family = Trim(view.AddLine(TemplateLabel.Family(binding.TemplateId), Look.Detail, Look.Soft),
                 TemplateLabel.Missing(binding));
             var version = Trim(view.AddLine(warning ? "설치 확인 필요" : binding.Version,
-                Look.Caption, warning ? Look.TodoText : Look.Dim), warning ? row.Player?.Line : TemplateLabel.Missing(binding));
+                Look.Caption, warning ? Look.TodoText : Look.Dim), warning ? row.TemplateProblem : TemplateLabel.Missing(binding));
             player = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Center, Children = { family, version } };
-        }
-        else if (row.Player is { } match)
-        {
-            DockPanel line = new();
-            Control dot = Look.Dot(match.Ok ? Look.Ok : Look.Todo, 6);
-            dot.Margin = new Thickness(0, 0, 8, 0);
-            DockPanel.SetDock(dot, Dock.Left);
-            line.Children.Add(dot);
-            line.Children.Add(Trim(view.AddLine(_narrow ? match.Compact : match.Brief, Look.Detail, match.Ok ? Look.Soft : Look.TodoText), match.Line));
-            ToolTip.SetTip(line, match.Line);
-            player = line;
         }
         else
         {
-            player = view.AddLine("—", 13, Look.Faint);
+            player = view.AddLine(row.TemplateProblem ?? "—", 13, Look.Faint);
         }
 
         TextBlock when = view.AddLine(ProjectRow.When(row.LastUsed, _session!.Now), Look.Detail, row.CanOpen ? Look.Soft : Look.Faint);
@@ -543,7 +532,7 @@ public sealed partial class MainWindow
         if (_launcher) body.Children.Add(new Border { Height = 1, Background = Look.Line });
         if (row.CanOpen)
         {
-            templateLine = Detail("템플릿", row.Binding is { } b ? TemplateLabel.Missing(b) : row.Player?.Brief ?? "—");
+            templateLine = Detail("템플릿", row.Binding is { } b ? TemplateLabel.Missing(b) : row.TemplateProblem ?? "—");
             if (LauncherSession.SelectedLayout(row.Folder) is { } applied) Detail("사용자 템플릿", applied.Label);
         }
         Detail("폴더", ProjectRow.ShortPath(row.Folder, _narrow ? 24 : 32), Look.Soft);
@@ -595,7 +584,7 @@ public sealed partial class MainWindow
             Command("프로젝트 도구", () => Manage(_ => Navigate(Screen.Workbench)), enabled: !blocked);
             if (templateLine != null && (choice != null || !managed && row.Binding != null))
             {
-                var change = head.AddButton(choice?.Problem != null || row.Player?.Ok == false ? "설치 복구…" : "템플릿 변경…",
+                var change = head.AddButton(choice?.Problem != null || row.TemplateProblem != null ? "설치 복구…" : "템플릿 변경…",
                     () => Manage(_ => ManageTemplates(true)), ButtonKind.Link);
                 change.Padding = new Thickness(4, 0);
                 change.IsEnabled = !blocked;

@@ -26,12 +26,12 @@ public sealed partial class LauncherSession
     {
         var path = ContentUnit.Resolve(root, file);
         if (new FileInfo(path).Length > 8192) throw new InvalidDataException("템플릿 정보가 너무 큽니다.");
-        return JsonSerializer.Deserialize<T>(File.ReadAllBytes(path), PlayerTemplate.Json)
+        return JsonSerializer.Deserialize<T>(File.ReadAllBytes(path), ContractJson.Options)
             ?? throw new InvalidDataException("템플릿 정보를 확인하세요.");
     }
 
     private static void WriteLayout(string path, object value) =>
-        File.WriteAllBytes(path, JsonSerializer.SerializeToUtf8Bytes(value, PlayerTemplate.Json));
+        File.WriteAllBytes(path, JsonSerializer.SerializeToUtf8Bytes(value, ContractJson.Options));
 
     private static bool ValidName(string? name) => !string.IsNullOrWhiteSpace(name) &&
         name.Length <= 48 && !name.Any(char.IsControl);

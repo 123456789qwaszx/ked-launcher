@@ -131,7 +131,7 @@ internal sealed class BundledTemplateSource(string root) : ITemplateSource
                 TemplateInfo? info = null;
                 if (File.Exists(file))
                 {
-                    info = JsonSerializer.Deserialize<TemplateInfo>(File.ReadAllText(file), PlayerTemplate.Json);
+                    info = JsonSerializer.Deserialize<TemplateInfo>(File.ReadAllText(file), ContractJson.Options);
                     info?.Check();
                 }
                 result.Add(id, info);

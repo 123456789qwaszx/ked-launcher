@@ -57,7 +57,7 @@ internal sealed class DistributionStory(string root)
     {
         const string index = "game/script/index.json";
         using var stream = File.OpenRead(ContentUnit.Resolve(root, index));
-        var list = JsonSerializer.Deserialize<ScriptIndex>(stream, PlayerTemplate.Json);
+        var list = JsonSerializer.Deserialize<ScriptIndex>(stream, ContractJson.Options);
         if (list is not { Format: "ked-script/1", Chapters.Length: > 0 } ||
             list.Chapters.Any(name => string.IsNullOrWhiteSpace(name) ||
                 !name.EndsWith(KedProject.ProgressionSuffix, StringComparison.Ordinal)) ||

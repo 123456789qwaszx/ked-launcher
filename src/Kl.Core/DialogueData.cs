@@ -11,7 +11,7 @@ internal sealed record DialogueData(JsonObject Root, DialogueValues Values, stri
     internal const string PlateFile = "Editor/speaker_nameplate.png";
     internal const string FileName = "game/ui/overrides.json";
     // Player가 원문 바이트로 응답 지문을 계산한다. 공통 시험 자료와 같은 LF로 저장한다.
-    private static readonly JsonSerializerOptions OutputJson = new(PlayerTemplate.Json) { NewLine = "\n" };
+    private static readonly JsonSerializerOptions OutputJson = new(ContractJson.Options) { NewLine = "\n" };
     internal static string ImagePath(string hash) => $"game/ui/images/{hash}.png";
     internal string Revision => Hash ?? CastingFile.Hash([]);
     private string? DamagedHash { get; init; }
@@ -42,7 +42,7 @@ internal sealed record DialogueData(JsonObject Root, DialogueValues Values, stri
             => r.Min >= min && r.Max <= max && r.Allows(r.Default);
         try
         {
-            var spec = JsonSerializer.Deserialize<DialogueSpec>(bytes, PlayerTemplate.Json);
+            var spec = JsonSerializer.Deserialize<DialogueSpec>(bytes, ContractJson.Options);
             if (spec is not { Format: "ked-dialogue/1" } || !Within(spec.Bottom, 0, 600) || !Within(spec.Size, 8, 100))
                 throw new InvalidDataException("기준 크기와 범위를 확인하세요.");
             void Asset(string? path, string dir)

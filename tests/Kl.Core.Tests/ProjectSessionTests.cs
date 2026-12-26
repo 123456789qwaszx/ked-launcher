@@ -409,7 +409,7 @@ public sealed partial class ProjectSessionTests
         string copy = session.OpenSample().Project!.Folder;
         string draft = Path.Combine(copy, "draft.txt");
         File.WriteAllText(draft, "edit");
-        Assert.Equal("story", session.Workbench()!.Current!.Name);
+        Assert.Equal(Path.Combine(bench.Paths.SampleProject, "story"), session.Workbench()!.Current!.Folder);
         Assert.Equal(copy, session.OpenSample().Project!.Folder);
         Assert.Equal("edit", File.ReadAllText(draft));
         Assert.Empty(bench.Starter.Started);
@@ -466,10 +466,10 @@ public sealed partial class ProjectSessionTests
         session = bench.Open();
         Assert.NotNull(session.OpenSample().Project);
         Assert.Contains("0.1.0", session.SampleSourcePath);
-        Assert.Equal("story", session.Workbench()!.Current!.Name);
+        Assert.Equal(Path.Combine(bench.Paths.SampleProject, "story"), session.Workbench()!.Current!.Folder);
         Assert.NotNull(session.RenewSample().Kept);
         Assert.Contains("0.2.0", session.SampleSourcePath);
-        Assert.Equal("story", bench.Open().Workbench()!.Current!.Name);
+        Assert.Equal(Path.Combine(bench.Paths.SampleProject, "story"), bench.Open().Workbench()!.Current!.Folder);
     }
 
     [Fact]
@@ -605,27 +605,6 @@ public sealed partial class ProjectSessionTests
         await bench.InstallAsync(session, Player, version: "0.3.2");
         Assert.Null(session.NewProject(Path.Combine(bench.Work, "둘째-작품")).Project);
         Assert.Empty(session.RecentProjects);
-    }
-
-    [Theory]
-    [InlineData("0.1", "0.1.0", true, "맞음")]
-    [InlineData("0.1", "0.1.7", true, "맞음")]
-    [InlineData("0.1", "0.2.0", true, "맞음")]
-    [InlineData("0.1", "1.0.0", true, "맞음")]
-    [InlineData("0.2", "0.1.9", false, "새 판이 필요함")]
-    [InlineData("1.0", "0.9.0", false, "새 판이 필요함")]
-    [InlineData("0.2.1", "0.2.0", true, "맞음")]
-    [InlineData("0.1", null, false, "설치되지 않았습니다")]
-    [InlineData("새것", "0.1.0", false, "읽지 못했다")]
-    public void 프로젝트가_맞춘_플레이어와_깐_플레이어를_주_부_번호로_견준다(string wanted, string? installed, bool ok, string expected)
-    {
-        ToolVersion? version = ToolVersion.TryParse(installed, out ToolVersion parsed) ? parsed : null;
-
-        PlayerMatch match = PlayerMatch.Of(wanted, version);
-
-        Assert.Equal(ok, match.Ok);
-        Assert.Contains(expected, match.Line);
-        Assert.Equal("0.3", PlayerMatch.Short(new ToolVersion(0, 3, 9)));
     }
 
     private sealed class Bench : IDisposable

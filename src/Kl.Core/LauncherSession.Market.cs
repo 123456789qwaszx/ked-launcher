@@ -197,7 +197,7 @@ public sealed partial class LauncherSession
                 throw new InvalidDataException("시작할 원고 한 편을 선택하세요.");
             if (parts.DistinctBy(p => p.Item.Unit.Target, StringComparer.OrdinalIgnoreCase).Count() != parts.Length)
                 throw new InvalidDataException("같은 이름의 에셋은 한 버전만 선택하세요.");
-            if (selected == null || parts.Any(p => p.Item.Unit.IsPlayer))
+            if (selected == null)
                 throw new InvalidDataException("설치된 템플릿을 선택하세요.");
             var owned = StudioContents().Items.ToHashSet();
             if (!parts.All(owned.Contains)) throw new InvalidDataException("보관함이나 이용 조건이 바뀌었습니다. 다시 선택하세요.");

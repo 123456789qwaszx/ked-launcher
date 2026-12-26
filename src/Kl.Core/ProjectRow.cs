@@ -6,7 +6,7 @@ namespace Kl.Core;
 /// <param name="Folder">기억하는 프로젝트 폴더.</param>
 /// <param name="Name">프로젝트 파일의 <c>name</c> — 못 읽었으면 폴더 이름.</param>
 /// <param name="Problem">못 읽은 까닭(폴더가 없다 · 프로젝트가 아니다 · 깨졌다) — 읽었으면 <c>null</c>.</param>
-/// <param name="Player">프로젝트가 맞춘 플레이어의 판과 깐 판을 견준 것 — <c>player</c> 칸이 없거나 못 읽었으면 <c>null</c>.</param>
+/// <param name="TemplateProblem">프로젝트에 고정한 템플릿을 사용할 수 없는 이유.</param>
 /// <param name="Opened">마지막으로 연 때 — 모르면(옛 런처가 기억한 것) <c>null</c>.</param>
 /// <param name="IsSample">런처의 견본(<c>samples\sample-project</c>)이다.</param>
 /// <param name="NewerSample">견본이고, 깐 플레이어에 더 새 견본이 있으면 그 판 — 「견본 새로 받기」가 선다.</param>
@@ -14,7 +14,7 @@ public sealed record ProjectRow(
     string Folder,
     string Name,
     string? Problem,
-    PlayerMatch? Player,
+    string? TemplateProblem,
     DateTimeOffset? Opened,
     bool IsSample,
     ToolVersion? NewerSample)

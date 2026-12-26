@@ -16,7 +16,7 @@ public sealed partial class TemplateIntegrationTests
         foreach (string name in new[] { "inherit", "all", "reset-size" })
         {
             var data = DialogueData.Read(Example(name), spec);
-            var reply = JsonSerializer.Deserialize<DialogueResult>(File.ReadAllBytes(Path.Combine(Example(name), "design.json")), PlayerTemplate.Json)!;
+            var reply = JsonSerializer.Deserialize<DialogueResult>(File.ReadAllBytes(Path.Combine(Example(name), "design.json")), ContractJson.Options)!;
             Assert.True(reply.Valid());
             Assert.Equal(reply.Digest, data.Revision);
             Assert.Equal(name == "inherit" ? null : 76, data.Values.Bottom);

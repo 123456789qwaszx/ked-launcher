@@ -4,10 +4,8 @@ public enum PlayerFeature { PreviewStart, Stand, PreviewLine, Line, Seek }
 public enum FeatureSupport { Unknown, Unsupported, Supported }
 
 // 제품 버전이나 작품 파일에서 외부 실행본의 편집 기능을 추정하지 않는다.
-public sealed record PlayerStatus(PlayerTemplate? Template, string Label, string? Problem)
+public sealed record PlayerStatus(InstalledTemplate? Package, string Label, string? Problem)
 {
-    public InstalledTemplate? Package { get; init; }
-
     public FeatureSupport Support(PlayerFeature feature)
     {
         if (Package is { } package)
@@ -16,15 +14,7 @@ public sealed record PlayerStatus(PlayerTemplate? Template, string Label, string
                 PlayerFeature.PreviewStart => "previewStart", PlayerFeature.PreviewLine => "previewLine",
                 PlayerFeature.Stand => "stand", PlayerFeature.Seek => "seek", _ => "line"
             }) ? FeatureSupport.Supported : FeatureSupport.Unsupported;
-        if (feature == PlayerFeature.PreviewStart) return FeatureSupport.Supported;
-        if (Template is not { Id: PlayerTemplate.BuiltIn } player) return FeatureSupport.Unknown;
-        return (player.Version, feature) switch
-        {
-            ("0.6.0" or "0.7.0", PlayerFeature.Stand or PlayerFeature.PreviewLine) => FeatureSupport.Supported,
-            ("0.5.0" or "0.5.1", PlayerFeature.Stand) => FeatureSupport.Supported,
-            ("0.1.0" or "0.2.0" or "0.3.0" or "0.5.0" or "0.5.1", _) => FeatureSupport.Unsupported,
-            _ => FeatureSupport.Unknown
-        };
+        return FeatureSupport.Unknown;
     }
 
     public string? Unavailable(PlayerFeature feature)
@@ -38,8 +28,7 @@ public sealed record PlayerStatus(PlayerTemplate? Template, string Label, string
         return Support(feature) switch
         {
             FeatureSupport.Supported => null,
-            FeatureSupport.Unsupported when Package != null => $"{Label} · {name} 미지원. 게임 홈에서 확인하세요.",
-            FeatureSupport.Unsupported => $"{Label}은 {name}를 지원하지 않습니다. Player 템플릿을 변경하세요.",
+            FeatureSupport.Unsupported => $"{Label} · {name} 미지원. 게임 홈에서 확인하세요.",
             _ => $"{Label}의 {name} 지원을 확인하지 못했습니다. 일반 재생은 작업대에서 직접 선택하세요."
         };
     }
@@ -55,21 +44,8 @@ public sealed partial class LauncherSession
     {
         var choice = SelectionOf(project, verify, out string? executable);
         if (choice.Package is { } package)
-            return new(new(null, package.Label, null) { Package = package }, executable, Revision: choice.Revision, Binding: choice.Binding);
+            return new(new(package, package.Label, null), executable, Revision: choice.Revision, Binding: choice.Binding);
         return new(new(null, "템플릿 확인 필요", choice.Problem ?? "이 프로젝트의 템플릿을 복구하세요."), null, Missing: true, Revision: choice.Revision);
-    }
-
-    // 작업대에서 공용 판을 바꾸거나 사용 중인 설치본을 지울 때도 현재 작품의 잠금을 존중한다.
-    private string? PlayerChangeProblem(string tool, ToolVersion? removing = null)
-    {
-        if (tool != PlayerTool || Project()?.Project is not { } project || !_player.Busy(project.Folder)) return null;
-        var selected = SelectedPlayer(project);
-        if (selected.Binding != null) return null;
-        if (removing == null && selected.Template != null) return null;
-        if (removing != null && (selected.Template != null
-            ? selected.Template != PlayerTemplate.Standard(removing.Value)
-            : InstalledPlayer != removing)) return null;
-        return "실행 중인 Player를 닫고 다시 변경하세요.";
     }
 
     public PlayerStatus PlaybackStatus(ProjectView project) => TargetOf(project, false).Status;

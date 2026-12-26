@@ -95,8 +95,8 @@ public sealed partial class LauncherSession
             if (Directory.Exists(_paths.SamplesDirectory) && Directory.EnumerateFileSystemEntries(_paths.SamplesDirectory).Any())
                 return null;
             using var input = File.OpenRead(path);
-            if (input.Length <= PlayerTemplate.Limit &&
-                JsonSerializer.Deserialize<FirstTemplate>(input, PlayerTemplate.Json) is { Format: "ked-first-template/1" } first &&
+            if (input.Length <= 4096 &&
+                JsonSerializer.Deserialize<FirstTemplate>(input, ContractJson.Options) is { Format: "ked-first-template/1" } first &&
                 TemplateBinding.ValidId(first.TemplateId) && ToolVersion.TryParse(first.Version, out _) &&
                 TemplateBinding.Digest(first.Fingerprint)) return first;
         }

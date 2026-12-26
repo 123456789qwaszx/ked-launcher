@@ -159,7 +159,7 @@ public sealed partial class TemplateIntegrationTests : IDisposable
         var pin = session.SelectedPlayer(project);
         Assert.Null(pin.Problem);
         Assert.NotNull(session.ChangeTemplateVersion(project, pin, b));
-        Assert.NotNull(session.SelectPlayer(project, pin, null));
+        Assert.Equal(pin.Binding, session.SelectedPlayer(project).Binding);
         Assert.Null(session.OpenProject(Path.Combine(paths.Root, "templates", a.Manifest.TemplateId, "1.0.0", "Starter")).Project);
         File.AppendAllText(Manifest(classic), " ");
         Assert.NotNull(session.InstallTemplate(classic).Problem);
@@ -193,7 +193,7 @@ public sealed partial class TemplateIntegrationTests : IDisposable
         var broken = session.SelectedPlayer(work);
         Assert.Null(broken.Package);
         Assert.NotNull(broken.Problem);
-        Assert.NotNull(session.SelectPlayer(work, broken, null));
+        Assert.Null(broken.Binding);
         Assert.Null(session.SaveProjectCopy(work, temp.Root, "잘못된 사본").Project);
         Assert.False(Directory.Exists(Path.Combine(temp.Root, "잘못된 사본")));
         Assert.False(session.StartGame(work.Folder).Ok);
@@ -444,7 +444,7 @@ public sealed partial class TemplateIntegrationTests : IDisposable
         var current = session.CurrentReading(true)!;
         Assert.Equal("open", current.Line);
         var scene = JsonSerializer.Deserialize<SceneFrame>(
-            File.ReadAllBytes(Path.Combine(TemplateFixture.Dialogue, "scene.json")), PlayerTemplate.Json)!;
+            File.ReadAllBytes(Path.Combine(TemplateFixture.Dialogue, "scene.json")), ContractJson.Options)!;
         await Send(preview with { Scene = scene });
         var live = session.InspectScene()!.Live!;
         Assert.Equal(3, live.Stats["호감"]);

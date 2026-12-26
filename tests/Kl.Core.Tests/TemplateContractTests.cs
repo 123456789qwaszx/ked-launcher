@@ -21,7 +21,7 @@ public sealed class TemplateContractTests
         Assert.Equal("ked-template-" + id, m.TemplateId);
         Assert.Throws<InvalidDataException>(() => TemplateManifest.Parse(bytes, new(0, 8, 1)));
         Assert.Throws<InvalidDataException>(() => TemplateManifest.Parse(JsonSerializer.SerializeToUtf8Bytes(
-            m with { SaveVersion = 2 }, PlayerTemplate.Json), new(0, 8, 2)));
+            m with { SaveVersion = 2 }, ContractJson.Options), new(0, 8, 2)));
     }
 
     [Theory]
@@ -37,10 +37,7 @@ public sealed class TemplateContractTests
     public void RefuseUntrustedPathsCommandsAndLegacyExtensions()
     {
         Assert.Throws<InvalidDataException>(() => TemplateManifest.Parse(File.ReadAllBytes(Path.Combine(Fixtures, "invalid-path.json")), default));
-        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<ProjectManifest>(File.ReadAllBytes(Path.Combine(Fixtures, "invalid-selection.json")), PlayerTemplate.Json));
-        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<PlayerTemplate>(
-            """{"format":"ked-player/1","id":"x","version":"1.0.0","projectVersion":"0.6","exeSha256":null,"launch":"unknown"}""",
-            PlayerTemplate.Json));
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<ProjectManifest>(File.ReadAllBytes(Path.Combine(Fixtures, "invalid-selection.json")), ContractJson.Options));
         Assert.Equal(2, KedProject.KnownFormat);
     }
 }

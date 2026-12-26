@@ -8,7 +8,7 @@ public sealed partial class TemplateIntegrationTests
         var root = Path.Combine(edit.Folder, "draft");
         var data = DialogueData.Read(root, edit.Source.Draft.Design.Spec).Write(root, next);
         var result = new EditResult(edit.Request.SessionId, 1, data.Revision);
-        File.WriteAllBytes(Path.Combine(edit.Folder, "result.json"), JsonSerializer.SerializeToUtf8Bytes(result, PlayerTemplate.Json));
+        File.WriteAllBytes(Path.Combine(edit.Folder, "result.json"), JsonSerializer.SerializeToUtf8Bytes(result, ContractJson.Options));
     }
 
     [Fact]

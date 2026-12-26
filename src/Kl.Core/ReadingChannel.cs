@@ -32,7 +32,7 @@ internal sealed class ReadingChannel : IDisposable
     private long _received;
     private string? _queued;
     private bool _pending, _ended;
-    private static readonly JsonSerializerOptions Json = new(PlayerTemplate.Json) { WriteIndented = false };
+    private static readonly JsonSerializerOptions Json = new(ContractJson.Options) { WriteIndented = false };
 
     internal string Folder { get; }
     internal string Ticket { get; }

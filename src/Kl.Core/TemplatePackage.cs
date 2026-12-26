@@ -15,7 +15,7 @@ public sealed record TemplateManifest(string Format, string TemplateId, string N
     internal static bool Label(string value) => value.Length is > 0 and <= 80 && value.Trim() == value && !value.Any(char.IsControl);
     internal static TemplateManifest Parse(byte[] bytes, ToolVersion launcher)
     {
-        var m = JsonSerializer.Deserialize<TemplateManifest>(bytes, PlayerTemplate.Json);
+        var m = JsonSerializer.Deserialize<TemplateManifest>(bytes, ContractJson.Options);
         if (m is { EditVersion: not (0 or 1) })
             throw new InvalidDataException("이 버전에서는 대화 화면을 편집할 수 없습니다. 편집 세대를 확인하세요.");
         if (m is not { Format: "ked-template/2", Platform: "win-x64", Launch: "ked-launch/2",

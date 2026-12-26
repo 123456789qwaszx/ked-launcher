@@ -110,52 +110,6 @@ public sealed partial class LauncherSession
         return new(review, view.Manifest, run, [.. files]);
     }
 
-    private static string[] RuntimeFiles(string folder, string run, PlayerTemplate player, SortedSet<string> warnings, bool requiredOnly = false)
-    {
-        ContentUnit.CheckPath(run);
-        ContentUnit.RejectLink(folder);
-        if (!run.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("Windows 실행 파일이 필요합니다.");
-        string data = Path.GetFileNameWithoutExtension(run) + "_Data";
-        var files = new SortedSet<string>(StringComparer.Ordinal) { run };
-        bool standard = player.Id == PlayerTemplate.BuiltIn;
-        if (standard || Directory.Exists(ContentUnit.Resolve(folder, data)))
-        {
-            files.Add("UnityPlayer.dll");
-            files.Add(data + "/globalgamemanagers");
-            foreach (string name in new[] { "UnityCrashHandler64.exe", "GameAssembly.dll", "baselib.dll", "WinPixEventRuntime.dll" })
-                if (File.Exists(ContentUnit.Resolve(folder, name))) files.Add(name);
-            if (!requiredOnly)
-            {
-                foreach (string directory in new[] { data, "MonoBleedingEdge", "D3D12" })
-                    foreach (var path in DistributionStory.Walk(folder, directory))
-                        if (!path.EndsWith(".pdb", StringComparison.OrdinalIgnoreCase) &&
-                            !path.EndsWith(".log", StringComparison.OrdinalIgnoreCase)) files.Add(path);
-            }
-            if (!files.Contains("GameAssembly.dll"))
-            {
-                files.Add("MonoBleedingEdge/EmbedRuntime/mono-2.0-bdwgc.dll");
-                files.Add(data + "/Managed/Assembly-CSharp.dll");
-            }
-        }
-        if (!standard)
-        {
-            string manifest = ContentUnit.Resolve(folder, "ked-runtime-files.json");
-            if (File.Exists(manifest))
-            {
-                using var input = File.OpenRead(manifest);
-                if (input.Length > 1024 * 1024 || JsonSerializer.Deserialize<string[]>(input) is not { } extra)
-                    throw new InvalidDataException("ked-runtime-files.json 파일 목록을 확인하세요.");
-                foreach (string file in extra)
-                {
-                    ContentUnit.CheckPath(file);
-                    files.Add(file);
-                }
-            }
-            warnings.Add("외부 Player의 부속 파일과 저장 방식을 확인하세요. Unity 이외의 추가 파일은 ked-runtime-files.json에 지정합니다.");
-        }
-        return [.. files];
-    }
-
     private static string DistributionCredits(ProjectView project, string label,
         DistributionStory data, ProjectSource[] sources)
     {
@@ -243,7 +197,7 @@ public sealed partial class LauncherSession
                     Name = title,
                     plan.Manifest.Template,
                     Distribution = true
-                }, PlayerTemplate.Json));
+                }, ContractJson.Options));
                 string credits = title + plan.Review.Credits[plan.Review.Title.Length..];
                 Add("Credits.txt", Encoding.UTF8.GetBytes(credits));
                 string readme = $"{title}\r\n\r\n압축을 새 폴더에 모두 풀고 {gameName} 파일을 실행하세요.\r\n" +

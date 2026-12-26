@@ -28,10 +28,9 @@ public sealed partial class MainWindow
             "원고" => Look.SampleIcon,
             "소리" => Look.AudioIcon,
             "모션" => Look.RigIcon,
-            "Player 템플릿" => Look.PlayIcon,
             _ => Look.AssetsIcon,
         };
-        var initial = Look.Icon(icon, Look.Soft, 26, fill: item.Unit.IsPlayer);
+        var initial = Look.Icon(icon, Look.Soft, 26);
         initial.HorizontalAlignment = HorizontalAlignment.Center;
         initial.VerticalAlignment = VerticalAlignment.Center;
         var cover = new Border
@@ -138,7 +137,7 @@ public sealed partial class MainWindow
             ("02    그림 · 소리 · 모션", false),
         })
         {
-            var rows = library.Items.Where(p => p.Item.Unit.IsStory == story && !p.Item.Unit.IsPlayer).ToArray();
+            var rows = library.Items.Where(p => p.Item.Unit.IsStory == story).ToArray();
             var group = new StackPanel { Spacing = 0 };
             var label = head.AddLine(category, Look.BodySize, Look.Soft, FontWeight.SemiBold);
             label.Margin = Look.HeaderPadding;

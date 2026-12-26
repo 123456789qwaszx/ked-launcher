@@ -34,7 +34,7 @@ public sealed partial class LauncherSession
         if (project.Story is not { HasGame: true }) return Error("재생 데이터를 먼저 만드세요.");
         var status = PlaybackStatus(project);
         if (status.Problem != null) return Error(status.Problem);
-        if (status.Template == null && status.Package == null) return Error("게임 구성에서 검증된 Player를 작품에 연결하세요.");
+        if (status.Package == null) return Error("게임 구성에서 검증된 Player를 작품에 연결하세요.");
         var result = StartGame(root);
         return result.Ok ? new(GameState.Starting, "실행 요청 중") : Error(result.Message);
     }

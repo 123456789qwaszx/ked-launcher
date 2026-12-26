@@ -7,7 +7,6 @@ namespace Kl.Core;
 
 public sealed record LibraryItem(ContentUnit Unit, string Id, int Count, long Bytes)
 {
-    public PlayerTemplate? Player { get; init; }
     public string FileName => $"{string.Concat(Unit.Name.EnumerateRunes().Take(40))}-{Id}.kedpack";
 }
 
@@ -42,24 +41,8 @@ internal static class ContentPackage
         return Convert.ToHexStringLower(hash.GetHashAndReset());
     }
 
-    internal static void PackPlayer(PlayerTemplate template, Stream output)
-    {
-        var bytes = JsonSerializer.SerializeToUtf8Bytes(template, PlayerTemplate.Json);
-        string target = template.Unit.Target;
-        using var zip = new ZipArchive(output, ZipArchiveMode.Create, leaveOpen: true);
-        using (var entry = zip.CreateEntry(target).Open()) entry.Write(bytes);
-        var part = new Part(target, bytes.Length, Convert.ToHexStringLower(SHA256.HashData(bytes)));
-        using var header = zip.CreateEntry(Header).Open();
-        JsonSerializer.Serialize(header, new Manifest(Format, target, [part]), Json);
-    }
-
     internal static void Pack(string root, ContentUnit unit, Stream output)
     {
-        if (unit.IsPlayer)
-        {
-            PackPlayer(PlayerTemplate.Read(root, unit), output);
-            return;
-        }
         PackFiles(unit, unit.SourceFiles(root), path => File.OpenRead(ContentUnit.Resolve(root, path)), output);
     }
 
@@ -114,14 +97,6 @@ internal static class ContentPackage
         if (total > MaxBytes) throw new InvalidDataException("패키지 크기가 1 GiB를 넘습니다.");
         string id = Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(manifest, Json)));
         var item = new LibraryItem(unit, id, files.Length, total);
-        if (unit.IsPlayer)
-        {
-            var entry = zip.GetEntry(unit.Target) ?? throw new InvalidDataException("Player 명세가 없습니다.");
-            using var spec = ReadSmall(entry, PlayerTemplate.Limit);
-            if (Convert.ToHexStringLower(SHA256.HashData(spec.ToArray())) != files[0].Sha256)
-                throw new InvalidDataException("Player 명세 지문이 다릅니다.");
-            item = item with { Player = PlayerTemplate.Read(spec, unit) };
-        }
         if (expected != null && item != expected)
             throw new InvalidDataException("선택한 패키지가 바뀌었습니다. 목록을 다시 읽어 주세요.");
 

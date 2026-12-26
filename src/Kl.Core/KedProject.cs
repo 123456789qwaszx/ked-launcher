@@ -27,7 +27,7 @@ public sealed record ProjectManifest(string Format, string ProjectId, string Nam
     internal byte[] Bytes()
     {
         Validate();
-        return JsonSerializer.SerializeToUtf8Bytes(this, PlayerTemplate.Json);
+        return JsonSerializer.SerializeToUtf8Bytes(this, ContractJson.Options);
     }
 
     internal TemplateBinding Binding => new(ProjectId, Template.Id,
@@ -37,7 +37,6 @@ public sealed record ProjectManifest(string Format, string ProjectId, string Nam
 public sealed record ProjectStory(string Folder, string? Manuscript, bool HasStaging, bool HasGame, bool HasDialogue)
 {
     public bool CanStage => HasStaging || HasDialogue;
-    public string Name => KedProject.StoryFolderName;
 }
 
 public sealed record ProjectView(string Folder, ProjectManifest Manifest, ProjectStory? Story, IReadOnlyList<string> MotionFiles)
@@ -45,7 +44,6 @@ public sealed record ProjectView(string Folder, ProjectManifest Manifest, Projec
     public string Name => Manifest.Name;
     public string ProjectId => Manifest.ProjectId;
     public ProjectTemplate Template => Manifest.Template;
-    public string? Player => null;
 }
 
 /// <summary>읽은 결과 — 읽었으면 <paramref name="Project"/>, 못 읽었으면 <paramref name="Problem"/>에 까닭.</summary>
@@ -130,7 +128,7 @@ public static class KedProject
 
     internal static ProjectManifest Parse(byte[] bytes)
     {
-        var data = JsonSerializer.Deserialize<ProjectManifest>(bytes, PlayerTemplate.Json)
+        var data = JsonSerializer.Deserialize<ProjectManifest>(bytes, ContractJson.Options)
             ?? throw new InvalidDataException("프로젝트 명세가 비어 있습니다.");
         data.Validate();
         return data;

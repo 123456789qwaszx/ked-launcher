@@ -10,6 +10,10 @@ namespace Kl.App;
 
 public sealed partial class MainWindow
 {
+    // 실험용 모듈 계약에서만 프로젝트의 고정 원고 폴더 이름을 전달한다.
+    private static string? ModuleStory(WorkbenchView bench) =>
+        bench.Current == null ? null : KedProject.StoryFolderName;
+
     private readonly Dictionary<Tool, Tab> _tabs = new();
     private Tab? _active;
     private Project? _opened;
@@ -68,8 +72,6 @@ public sealed partial class MainWindow
             if ((!opening && !Current()) || _session!.Project()?.Project is not { } current || current.Folder != project.Root)
                 return new("Player", null, "현재 작품이 바뀌었습니다.");
             var status = _session.PlaybackStatus(current);
-            Version? version = status.Template is { Id: PlayerTemplate.BuiltIn } builtin
-                ? Version.Parse(builtin.Version) : null;
             var feature = tool switch
             {
                 Tool.Assets => PlayerFeature.Stand,
@@ -79,13 +81,13 @@ public sealed partial class MainWindow
             string? problem = status.Unavailable(feature);
             if (tool != Tool.Assets && current.Story is not { HasGame: true })
                 problem = "프로젝트의 재생 데이터를 먼저 만드세요.";
-            return new(status.Label, version, problem);
+            return new(status.Label, null, problem);
         }
         PlaybackReply Send(Playback action)
         {
             if (!Current() || _active != owner ||
                 _session!.Workbench() is not { } bench || bench.Project.Folder != project.Root ||
-                bench.Current?.Name != project.Story)
+                ModuleStory(bench) != project.Story)
                 return new(false, "현재 작품과 탭을 다시 확인하세요.");
 
             if (PendingDialogue && tool != Tool.Assets)
@@ -164,7 +166,7 @@ public sealed partial class MainWindow
         }
         var bench = _session!.Workbench();
         foreach (var name in new[] { "리소스", "스토리", "연출" }) _navButtons[name].IsEnabled = bench != null;
-        var project = bench == null ? null : new Project(bench.Project.Folder, bench.Current?.Name);
+        var project = bench == null ? null : new Project(bench.Project.Folder, ModuleStory(bench));
         if (_opened != null && _opened != project && !CloseModules()) return true;
 
         Tool? selected = _screen switch
