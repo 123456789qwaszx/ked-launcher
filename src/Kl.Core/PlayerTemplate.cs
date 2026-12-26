@@ -66,7 +66,6 @@ public sealed record PlayerChoice(PlayerTemplate Template, string? Problem);
 public sealed record PlayerSelection(PlayerTemplate? Template, string? Problem, string? Revision)
 {
     // 선택 파일을 잃어도 템플릿 작품을 구형 Player 설정으로 보내지 않는다.
-    public bool RequiresTemplate { get; init; }
     public TemplateBinding? Binding { get; init; }
     public InstalledTemplate? Package { get; init; }
 }
@@ -224,12 +223,12 @@ public sealed partial class LauncherSession
             var package = _templates.Read(binding.TemplateId, binding.Version, binding.Fingerprint, verify, refreshEditor);
             package.Check(project, binding);
             executable = ContentUnit.Resolve(_templates.Folder(binding.TemplateId, binding.Version), package.Manifest.Executable);
-            return new(null, null, revision) { RequiresTemplate = true, Binding = binding, Package = package };
+            return new(null, null, revision) { Binding = binding, Package = package };
         }
         catch (Exception e) when (CastingError(e))
         {
             return new(null, $"템플릿을 확인하세요 · {e.Message}", revision)
-                { RequiresTemplate = true, Binding = binding };
+                { Binding = binding };
         }
     }
 

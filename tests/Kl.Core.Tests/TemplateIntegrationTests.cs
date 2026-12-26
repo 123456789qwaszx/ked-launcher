@@ -191,7 +191,7 @@ public sealed partial class TemplateIntegrationTests : IDisposable
         var pin = session.SelectedPlayer(work).Binding;
         File.WriteAllText(file, "ked-player-selection/1");
         var broken = session.SelectedPlayer(work);
-        Assert.True(broken.RequiresTemplate);
+        Assert.Null(broken.Package);
         Assert.NotNull(broken.Problem);
         Assert.NotNull(session.SelectPlayer(work, broken, null));
         Assert.Null(session.SaveProjectCopy(work, temp.Root, "잘못된 사본").Project);

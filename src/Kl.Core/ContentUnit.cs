@@ -6,7 +6,7 @@ namespace Kl.Core;
 public sealed record ContentUnit(string Target)
 {
     public bool IsPlayer => Target.StartsWith("players/", StringComparison.Ordinal);
-    internal bool IsStory => Target == KedProject.StoryFolderName;
+    public bool IsStory => Target == KedProject.StoryFolderName;
     internal bool IsPortrait => Target.StartsWith("assets/portraits/", StringComparison.Ordinal);
     internal bool IsFolder => IsStory || IsPortrait;
 

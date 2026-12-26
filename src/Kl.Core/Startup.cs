@@ -27,7 +27,7 @@ public sealed record StartPlan(StartAction Action, string Title, string Reason,
     };
 
     public static StartPlan ForProject(ProjectView project, PlayerSelection selection) =>
-        selection is { RequiresTemplate: true, Problem: { } error }
+        selection is { Problem: { } error }
             ? new(StartAction.RepairProject, project.Name + " · 설치 복구 필요", error, project)
             : new(StartAction.OpenProject, project.Name, "게임 열기로 시작하세요.", project, selection.Package);
 

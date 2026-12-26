@@ -97,115 +97,65 @@ public sealed partial class ProjectWindowTests
     }
 
     [Fact]
-    public void 조합에서_Player를_바꾸면_마지막_선택만_저장된다()
+    public void 조합은_설치한_템플릿만_제시하고_일정이_필요한_템플릿은_제외한다()
     {
         using Bench bench = new();
-        var session = bench.Open();
+        using TempFolder temp = new();
+        var session = bench.Open(new(0, 9, 1));
+        var classic = session.InstallTemplate(TemplateFixture.Package(temp, "classic")).Package!;
+        Assert.Null(session.InstallTemplate(TemplateFixture.Package(temp, "cycle")).Problem);
         var draft = FakeProject.Make(bench.Work, "draft");
         var story = FakeProject.AddStory(draft, "moon");
-        File.WriteAllText(Path.Combine(story, "moon.vnproject.json"), """{"files":[]}""");
-        Assert.Null(session.StoreContent(draft, new("stories/moon")).Problem);
-        var exe = Path.Combine(bench.Work, "player.exe");
-        File.WriteAllText(exe, "sample");
-        Assert.Null(session.RegisterPlayer("first", "1.0.0", "0.6", exe).Problem);
-        Assert.Null(session.RegisterPlayer("second", "2.0.0", "0.7", exe).Problem);
-        HeadlessUi.Run(() =>
-        {
-            var window = new MainWindow(session, null, refreshOnOpen: false);
-            window.Show();
-            try
-            {
-                OpenMaterials(window);
-                window.LibraryHead.Click("보관함에서 조합…");
-                window.AssemblyRows.Single(r => r.Tool == "stories/moon").Click("선택");
-                window.AssemblyRows.Single(r => r.Tool.Contains("first@")).Click("선택");
-                window.AssemblyRows.Single(r => r.Tool.Contains("second@")).Click("선택");
-                Assert.Contains("선택", window.AssemblyRows.Single(r => r.Tool.Contains("first@")).Buttons);
-                window.StudioName.Text = "선택 시험";
-                Dispatcher.UIThread.RunJobs();
-                window.StartStudio(bench.Work);
-                HeadlessUi.Pump(window.AssemblyTask);
-                var view = session.Project()!.Project!;
-                Assert.Equal("second", session.SelectedPlayer(view).Template!.Id);
-                Assert.Equal("0.7", view.Player);
-                Assert.Single(session.ProjectPlayers(view).Items);
-            }
-            finally { window.Close(); }
-        });
-    }
-
-    [Fact]
-    public async Task 게임을_실행하는_동안_다른_판을_고르다_닫아도_선택과_세이브를_지킨다()
-    {
-        using Bench bench = new();
-        var session = bench.Open();
-        string folder = FakeProject.Make(bench.Work, player: "0.1");
-        FakeProject.AddStory(folder, "intro", game: true);
-        await bench.InstallAsync(session, Player, "Player", "0.1.0");
-        await bench.InstallAsync(session, Player, "Player", "0.2.0");
-        var project = session.OpenProject(folder).Project!;
-        var template = session.ProjectPlayers(project).Items.Single(c => c.Template.Version == "0.2.0").Template;
-        Assert.Null(session.SelectPlayer(project, session.SelectedPlayer(project), template));
-        var before = session.SelectedPlayer(project);
-        string save = Path.Combine(folder, "save.json");
-        File.WriteAllText(save, "keep");
-        Assert.True(session.Play().Ok);
+        File.WriteAllText(Path.Combine(story, KedProject.ManuscriptFile), """{"files":[]}""");
+        Assert.Null(session.StoreContent(draft, new("story")).Problem);
         HeadlessUi.Run(() =>
         {
             var window = new MainWindow(session, null, false);
             window.Show();
             try
             {
-                window.WorkbenchHead.Click("Player 템플릿");
-                var dialog = window.Players!;
-                dialog.Rows.Single(r => r.Tool.Contains("@0.1.0")).Click("사용");
-                Assert.True(dialog.IsVisible);
-                dialog.Actions.Click("닫기");
+                OpenMaterials(window);
+                window.LibraryHead.Click("보관함에서 조합…");
                 Dispatcher.UIThread.RunJobs();
-                Assert.Equal(before, session.SelectedPlayer(project));
-                Assert.Equal(folder, session.Project()!.Project!.Folder);
-                Assert.Equal("keep", File.ReadAllText(save));
-                Assert.Single(bench.Starter.Started);
+                var picker = window.GetVisualDescendants().OfType<ComboBox>().Single(c => c.PlaceholderText == "설치된 템플릿 선택");
+                Assert.Equal(classic.Label, Assert.Single(picker.Items.Cast<string>()));
+                Assert.Equal("story", Assert.Single(window.AssemblyRows).Tool);
+                Assert.False(window.AssemblyHead.IsEnabled("저장 위치 선택…"));
             }
             finally { window.Close(); }
         });
     }
 
-    [Fact]
-    public async Task 작품별로_Player를_고정하고_기본값으로_돌린다()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void 템플릿_변경을_취소하면_작품의_고정_버전과_저장이_유지된다(bool playing)
     {
         using Bench bench = new();
-        var session = bench.Open();
-        var root = FakeProject.Make(bench.Work, "sample", player: "0.1");
-        FakeProject.AddStory(root, "scene", game: true);
-        await bench.InstallAsync(session, Player, "Player", "0.1.0");
-        await bench.InstallAsync(session, Player, "Player", "0.2.0");
+        using TempFolder temp = new();
+        var session = bench.Open(new(0, 9, 1));
+        var game = session.InstallTemplate(TemplateFixture.Package(temp, "classic")).Package!;
+        var folder = session.CreateTemplateProject(game, bench.Work, "별빛").Project!.Folder;
+        var project = session.OpenProject(folder).Project!;
+        var save = Path.Combine(folder, "save.json");
+        File.WriteAllText(save, "keep");
+        if (playing) Assert.True(session.StartGame(folder).Ok);
         HeadlessUi.Run(() =>
         {
-            var window = new MainWindow(session, null, refreshOnOpen: false);
+            var window = new MainWindow(session, null, false, launcher: true);
             window.Show();
             try
             {
-                window.OpenProjectFolder(root);
-                window.WorkbenchHead.Click("Player 템플릿");
-                var dialog = Assert.IsType<PlayerDialog>(window.Players);
-                RenderShots.Save(dialog, "player-selection");
-                Assert.Equal(2, dialog.Rows.Count);
-                var older = dialog.Rows.Single(r => r.Tool.Contains("@0.1.0"));
-                older.Click("보관함에 담기");
-                Assert.Equal("0.1.0", Assert.Single(session.LibraryContents().Items).Player!.Version);
-                older.Click("사용");
+                window.ProjectDetails.Click("템플릿 변경…");
+                Assert.IsType<TemplateWindow>(window.Templates).Close();
                 Dispatcher.UIThread.RunJobs();
-                Assert.Equal("0.1.0", session.SelectedPlayer(session.Project()!.Project!).Template!.Version);
-                Assert.True(session.Play().Ok);
-                Assert.Contains("0.1.0", Assert.Single(bench.Starter.Started).File);
-                bench.Starter.ExitsAtOnce = true;
-                window.WorkbenchHead.Click("Player 템플릿");
-                window.Players!.Actions.Click("런처 기본값 사용");
-                Dispatcher.UIThread.RunJobs();
-                Assert.Null(session.SelectedPlayer(session.Project()!.Project!).Template);
+                var current = session.Project()!.Project!;
+                Assert.Equal(project.ProjectId, current.ProjectId);
+                Assert.Equal(game.Fingerprint, current.Template.Fingerprint);
+                Assert.Equal("keep", File.ReadAllText(save));
+                Assert.Equal(playing ? 1 : 0, bench.Starter.Started.Count);
             }
-            finally { window.Close(); }
+            finally { window.Templates?.Close(); window.Close(); }
         });
     }
 
@@ -725,8 +675,8 @@ public sealed partial class ProjectWindowTests
 
                 Assert.Equal(new[] { moon, sand, lost }, window.ProjectRows.Select(row => row.Tool).ToArray());
                 Assert.Contains(window.ProjectRows[0].Lines, line => line.StartsWith("오늘 "));
-                Assert.Contains("0.1 — 플레이어가 없다", window.ProjectRows[0].Lines);
-                Assert.Contains("—", window.ProjectRows[1].Lines);   // player 칸이 없다
+                Assert.Contains("설치 확인 필요", window.ProjectRows[0].Lines);
+                Assert.Contains("Classic", window.ProjectRows[1].Lines);
 
                 CardView gone = window.ProjectRows[2];
                 Assert.Contains("폴더가 없다", gone.Lines);
@@ -834,7 +784,7 @@ public sealed partial class ProjectWindowTests
     }
 
     [Fact]
-    public async Task 툴이_깔려_있지_않으면_단추가_까닭을_말한다_플레이어의_판이_낮으면_머리가_알린다()
+    public async Task 고정_템플릿이_없으면_도구와_Player를_설치해도_복구를_안내한다()
     {
         using Bench bench = new();
         string project = FakeProject.Make(bench.Work, player: "0.2");
@@ -849,17 +799,10 @@ public sealed partial class ProjectWindowTests
             try
             {
                 window.OpenProjectFolder(project);
-#if K05_MODULES
-                Assert.Contains("확인 필요", window.WorkbenchHead.Lines);
-#else
-                Assert.Contains("플레이어 설치 · 0.2 필요", window.WorkbenchHead.Lines);
-#endif
-
-                Assert.DoesNotContain("비교 재생", window.ToolRow.Buttons);
+                Assert.Contains("설치 복구", window.WorkbenchHead.Buttons);
+                Assert.Contains(window.WorkbenchHead.Lines, line => line.Contains("설치 확인 필요"));
                 CardView story = window.ToolRow;
-                story.Click("미리보기");
-                Assert.Contains("플레이어가 설치되지 않았습니다", window.StatusText);
-
+                Assert.False(story.IsEnabled("미리보기"));
                 Assert.False(story.IsEnabled("연출 편집"));
 
                 // 설치본을 찾을 수 없어도 현재 작품을 유지한다.
@@ -886,14 +829,9 @@ public sealed partial class ProjectWindowTests
                 // 다시 켜면 마지막 작업대다.
                 Assert.Equal(Screen.Workbench, window.Screen);
                 Assert.Equal("지어낸 작품", window.WorkbenchHead.Lines[0]);
-#if K05_MODULES
-                Assert.Contains("확인 필요", window.WorkbenchHead.Lines);
-#else
-                Assert.Contains("플레이어 0.1.0 · 0.2 필요", window.WorkbenchHead.Lines);
-#endif
-                RenderShots.Save(window, "workbench-player-old");
-                window.WorkbenchHead.Click("도구 관리에서 확인");
-                Assert.Equal(Screen.Tools, window.Screen);
+                Assert.Contains("설치 복구", window.WorkbenchHead.Buttons);
+                Assert.False(window.ToolRow.IsEnabled("미리보기"));
+                Assert.Empty(bench.Starter.Started);
             }
             finally
             {
@@ -903,88 +841,61 @@ public sealed partial class ProjectWindowTests
     }
 
     [Fact]
-    public async Task 첫_견본에서_원본과_사본을_구분하고_지정한_이야기를_사본에서_재생한다()
+    public void 견본_사본만_재생하고_설치한_원본을_보존한다()
     {
         using Bench bench = new();
-        await bench.InstallAsync(bench.Open(), Player, "Player");
-        Bundle(bench, "0.1.0", "another", "dune_bazaar");
-        string player = bench.Paths.VersionDirectory(Player, new(0, 1, 0));
-        File.WriteAllText(Path.Combine(player, "sample-start.txt"), "dune_bazaar\n");
-        File.Delete(bench.Paths.StateFile);
-        Directory.CreateDirectory(Path.Combine(bench.Paths.Root, "studio"));
-        File.WriteAllText(Path.Combine(bench.Paths.Root, "studio", "first-sample"), "1");
-        var session = bench.Open();
-#if !K05_MODULES
-        Assert.NotNull(session.OpenSample().Project);
-#endif
+        using TempFolder temp = new();
+        var session = bench.Open(new(0, 9, 1));
+        var game = session.InstallTemplate(TemplateFixture.Package(temp, "classic")).Package!;
+        string original = Path.Combine(bench.Paths.Root, "templates", game.Manifest.TemplateId,
+            game.Manifest.Version, "sample-project", "story", KedProject.ManuscriptFile);
+        var before = File.ReadAllBytes(original);
+        var copy = session.CreateTemplateProject(game, bench.Work, "견본 사본", fromSample: true).Project!;
         HeadlessUi.Run(() =>
         {
-            var window = new MainWindow(session, null, refreshOnOpen: false) { Width = 1280, Height = 720 };
+            var window = new MainWindow(session, null, false);
             window.Show();
             try
             {
-                Assert.Empty(bench.Starter.Started);
-                Assert.Equal("원고 및 연출", window.ToolRow.Lines[0]);
-                Assert.DoesNotContain("비교 재생", window.ToolRow.Buttons);
-                Assert.Contains($"편집 중인 사본   {Path.Combine("samples", "sample-project")}", window.WorkbenchHead.Lines);
-                Assert.Contains($"설치 원본 (보존)   {Path.Combine("tools", Player, "0.1.0", "sample-project")}", window.WorkbenchHead.Lines);
-                RenderShots.Save(window, "sample-start");
-                window.Width = 820;
-                window.Height = 520;
-                window.UpdateLayout();
-                RenderShots.Save(window, "sample-start-small");
+                window.OpenProjectFolder(copy.Folder);
                 window.ToolRow.Click("미리보기");
-                Assert.Equal(new[] { "--project", bench.Paths.SampleProject, "--story", "dune_bazaar" },
+                Assert.Equal(new[] { "--project", copy.Folder, "--ked-launch", "previewStart" },
                     Assert.Single(bench.Starter.Arguments).ToArray());
+                File.AppendAllText(copy.Story!.Manuscript!, " ");
+                Assert.Equal(before, File.ReadAllBytes(original));
             }
             finally { window.Close(); }
         });
     }
 
     [Fact]
-    public async Task 견본을_열고_새_프로젝트를_만들고_목록에서_오간다()
+    public void 견본을_열고_새_프로젝트를_만들고_목록에서_오간다()
     {
         using Bench bench = new();
-        LauncherSession session = bench.Open();
-        await bench.InstallAsync(session, Player, "Player");
-        Bundle(bench, "0.1.0", "dune_bazaar");
-        string fresh = Path.Combine(bench.Work, "첫-작품");
-
+        using TempFolder temp = new();
+        var session = bench.Open(new(0, 9, 1));
+        var game = session.InstallTemplate(TemplateFixture.Package(temp, "classic")).Package!;
+        var copy = session.CreateTemplateProject(game, bench.Work, "견본 작품", fromSample: true).Project!.Folder;
         HeadlessUi.Run(() =>
         {
-            MainWindow window = new(session, null, refreshOnOpen: false);
+            var window = new MainWindow(session, null, false);
             window.Show();
-
             try
             {
-                string copy = session.OpenSample().Project!.Folder;
                 window.OpenProjectFolder(copy);
                 Assert.Equal(Screen.Workbench, window.Screen);
-                Assert.StartsWith("견본 작품 — 열기 완료", window.StatusText);
-                Assert.Equal(new[] { "견본 작품", "견본" }, window.WorkbenchHead.Lines.Take(2).ToArray());
+                Assert.Equal("견본 작품", window.WorkbenchHead.Lines[0]);
                 Assert.Equal("원고 및 연출", window.ToolRow.Lines[0]);
-                Assert.DoesNotContain("비교 재생", window.ToolRow.Buttons);
                 RenderShots.Save(window, "workbench-single");
-
-                window.NewProject(fresh);
-                Assert.Equal("첫-작품 — 새 프로젝트를 만들었습니다", window.StatusText);
-                Assert.DoesNotContain("비교 재생", window.ToolRow.Buttons);
-                Assert.Contains(window.WorkbenchHead.Lines, line => line.StartsWith("아직 이야기가 없습니다"));
+                var fresh = session.CreateTemplateProject(game, bench.Work, "첫-작품").Project!.Folder;
+                window.OpenProjectFolder(fresh);
                 Assert.DoesNotContain("견본", window.WorkbenchHead.Lines);
-#if K05_MODULES
-                Assert.Contains("사용 가능", window.WorkbenchHead.Lines);
-#else
-                Assert.Contains("플레이어 0.1.0 · 호환", window.WorkbenchHead.Lines);
-#endif
-
-                // 목록 — 마지막에 연 것이 맨 앞. 견본 줄에는 딱지가 붙고, 견본이 목록에 있으면 「견본 열기」는 서지 않는다.
+                Assert.True(window.ToolRow.IsEnabled("미리보기"));
                 window.Go(Screen.Projects);
                 Assert.Equal(new[] { fresh, copy }, window.ProjectRows.Select(row => row.Tool).ToArray());
-                Assert.Equal(new[] { "첫-작품" }, window.ProjectRows[0].Lines.Take(1).ToArray());
-                Assert.Equal(new[] { "견본 작품", "견본" }, window.ProjectRows[1].Lines.Take(2).ToArray());
-                Assert.DoesNotContain("견본 열기", window.ProjectsHead.Buttons);
-                Assert.Contains("0.1 — 맞음", window.ProjectRows[0].Lines);
-
+                Assert.Equal("첫-작품", window.ProjectRows[0].Lines[0]);
+                Assert.Equal("견본 작품", window.ProjectRows[1].Lines[0]);
+                Assert.Contains("Classic", window.ProjectRows[0].Lines);
                 RenderShots.Save(window, "projects-two");
 
                 // 줄을 열면 그 작업대로.

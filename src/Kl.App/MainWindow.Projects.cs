@@ -593,7 +593,7 @@ public sealed partial class MainWindow
             if (choice?.Problem != null) Detail("상태", choice.Problem, Look.TodoText);
             body.Children.Add(new Border { Height = 1, Background = Look.Line });
             Command("프로젝트 도구", () => Manage(_ => Navigate(Screen.Workbench)), enabled: !blocked);
-            if (templateLine != null && (choice?.RequiresTemplate == true || !managed && row.Binding != null))
+            if (templateLine != null && (choice != null || !managed && row.Binding != null))
             {
                 var change = head.AddButton(choice?.Problem != null || row.Player?.Ok == false ? "설치 복구…" : "템플릿 변경…",
                     () => Manage(_ => ManageTemplates(true)), ButtonKind.Link);
@@ -623,8 +623,7 @@ public sealed partial class MainWindow
         {
             var choice = _session!.SelectedPlayer(bench.Project);
             if (choice.Problem != null) Detail("상태", choice.Problem, Look.TodoText);
-            if (choice.RequiresTemplate)
-                Command(choice.Problem == null ? "템플릿 변경…" : "설치 복구…", () => ManageTemplates(true));
+            Command(choice.Problem == null ? "템플릿 변경…" : "설치 복구…", () => ManageTemplates(true));
             Command("자료 가져오기…", () => Navigate(Screen.Library));
             body.Children.Add(actions);
             body.Children.Add(new Border { Height = 1, Background = Look.Line });

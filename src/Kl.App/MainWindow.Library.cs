@@ -52,7 +52,7 @@ public sealed partial class MainWindow
         var package = head.AddButton("패키지 열기…", PickPackage);
         ToolTip.SetTip(package, "출처가 포함된 .kedpack 파일을 확인한 뒤 프로젝트에 복사하거나 보관할 수 있습니다.");
         actions.Children.Add(package);
-        if (library.Items.Any(p => p.Item.Unit.Kind == "원고"))
+        if (library.Items.Any(p => p.Item.Unit.IsStory))
             actions.Children.Add(head.AddButton("보관함에서 조합…", () => Navigate(Screen.Studio), ButtonKind.Text));
         actions.Children.Add(head.AddButton("돌아가기", () => Navigate(_importReturn)));
         header.Children.Add(ActionBar(head.AddLine("자료 가져오기", 18, Look.Text, FontWeight.SemiBold), actions));

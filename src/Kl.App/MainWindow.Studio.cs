@@ -96,7 +96,8 @@ public sealed partial class MainWindow
             Height = Look.CommandHeight,
             VerticalContentAlignment = VerticalAlignment.Center
         });
-        var templates = _session.ProjectTemplates();
+        var installed = _session.ProjectTemplates();
+        var templates = installed.Where(t => !t.Manifest.Features.Contains("schedule")).ToArray();
         var picker = Look.PaintCombo(new ComboBox { ItemsSource = templates.Select(t => t.Label).ToArray(),
             SelectedIndex = Array.FindIndex(templates, t => t.Fingerprint == _studioTemplate?.Fingerprint),
             PlaceholderText = "설치된 템플릿 선택" });
@@ -107,8 +108,9 @@ public sealed partial class MainWindow
         var reset = head.AddButton("선택 해제", () => { _chosen.Clear(); Rebuild(); }, ButtonKind.Text);
         void Update()
         {
-            int stories = _chosen.Count(p => p.Item.Unit.Kind == "원고");
-            string? issue = _studioTemplate == null ? "설치된 템플릿을 선택하세요." : null;
+            int stories = _chosen.Count(p => p.Item.Unit.IsStory);
+            string? issue = templates.Length == 0 ? "조합할 수 있는 템플릿이 없습니다." :
+                _studioTemplate == null ? "설치된 템플릿을 선택하세요." : null;
             bool conflict = _chosen.DistinctBy(p => p.Item.Unit.Target, StringComparer.OrdinalIgnoreCase).Count() != _chosen.Count;
             summary.Text = _assembling ? "선택한 항목을 확인 중입니다…" : conflict ? "이름이 겹치는 항목은 한 버전만 선택하세요." :
                 issue ?? $"원고 {stories} / 1    ·    에셋 {_chosen.Count - stories}개";
@@ -123,24 +125,27 @@ public sealed partial class MainWindow
             _studioTemplate = picker.SelectedIndex < 0 ? null : templates[picker.SelectedIndex];
             Update();
         };
+        picker.IsEnabled = templates.Length > 0 && !_assembling;
         page.Children.Add(picker);
+        if (installed.Length > templates.Length)
+            page.Children.Add(head.AddLine("일정이 필요한 템플릿은 새 프로젝트에서 시작하세요.", Look.Detail, Look.Soft));
         page.Children.Add(ActionBar(summary, reset));
         if (changed || library.Problems.Count > 0)
             page.Children.Add(head.AddLine(library.Problems.FirstOrDefault() ?? "변경된 패키지를 선택에서 제외했습니다.", Look.Detail, Look.TodoText));
-        foreach (var (category, story, player) in new[]
+        foreach (var (category, story) in new[]
         {
-            ("01    시나리오", true, false),
-            ("02    그림 · 소리 · 모션", false, false),
+            ("01    시나리오", true),
+            ("02    그림 · 소리 · 모션", false),
         })
         {
-            var rows = library.Items.Where(p => (p.Item.Unit.Kind == "원고") == story && p.Item.Unit.IsPlayer == player).ToArray();
+            var rows = library.Items.Where(p => p.Item.Unit.IsStory == story && !p.Item.Unit.IsPlayer).ToArray();
             var group = new StackPanel { Spacing = 0 };
             var label = head.AddLine(category, Look.BodySize, Look.Soft, FontWeight.SemiBold);
             label.Margin = Look.HeaderPadding;
             group.Children.Add(new Border { Background = Look.PanelHead, Child = label });
             if (rows.Length == 0)
             {
-                var empty = head.AddLine(player ? "프로젝트 편집 화면에서도 Player를 선택할 수 있습니다." : story ? "보관함에서 원고 파일을 가져오세요." : "에셋은 작품을 만든 뒤에도 추가할 수 있습니다.", Look.Detail, Look.Dim);
+                var empty = head.AddLine(story ? "보관함에서 원고 파일을 가져오세요." : "에셋은 작품을 만든 뒤에도 추가할 수 있습니다.", Look.Detail, Look.Dim);
                 empty.Margin = Look.RowPadding;
                 group.Children.Add(empty);
             }
@@ -153,29 +158,18 @@ public sealed partial class MainWindow
                 desc.Children.Add(Trim(row.AddLine($"{item.Unit.Kind}    {part.Source?.Title ?? item.Unit.Name}", Look.BodySize, Look.Text, FontWeight.SemiBold)));
                 desc.Children.Add(Trim(row.AddLine($"{part.Source?.Creator ?? "직접 등록"}  ·  {item.Unit.Target}  ·  {item.Id[..8]}", Look.Caption, Look.Dim)));
                 if (part.Source != null) desc.Children.Add(row.AddLine(part.Source.Terms, Look.Caption, Look.Soft));
-                string? problem = item.Player == null ? null : _session.PlayerProblem(item.Player);
-                if (problem != null) desc.Children.Add(row.AddLine(problem, Look.Detail, Look.TodoText));
                 bool chosen = _chosen.Contains(part);
                 var toggle = row.AddButton(chosen ? "선택 취소" : "선택", () =>
                 {
                     if (_assembling) return;
                     if (!_chosen.Remove(part))
                     {
-                        if (story) _chosen.RemoveWhere(p => p.Item.Unit.Kind == "원고");
-                        if (player) _chosen.RemoveWhere(p => p.Item.Unit.IsPlayer);
+                        if (story) _chosen.RemoveWhere(p => p.Item.Unit.IsStory);
                         _chosen.Add(part);
                     }
                     Rebuild();
                 }, chosen ? ButtonKind.Outline : ButtonKind.Text);
-                toggle.IsEnabled = !_assembling && (chosen || problem == null);
-                Control actions = toggle;
-                if (item.Player is { Id: not PlayerTemplate.BuiltIn } template)
-                {
-                    var pair = Across(6);
-                    pair.Children.Add(row.AddButton("파일 연결", () => ConnectTemplate(template), ButtonKind.Text));
-                    pair.Children.Add(toggle);
-                    actions = pair;
-                }
+                toggle.IsEnabled = !_assembling;
                 toggle.MinWidth = 98;
                 row.Root = new Border
                 {
@@ -183,7 +177,7 @@ public sealed partial class MainWindow
                     Background = chosen ? Look.Selected : Look.Panel,
                     BorderThickness = new Thickness(0, 1, 0, 0),
                     BorderBrush = Look.Line,
-                    Child = ActionBar(WithCover(desc, item), actions)
+                    Child = ActionBar(WithCover(desc, item), toggle)
                 };
                 group.Children.Add(row.Root);
             }

@@ -113,14 +113,6 @@ public sealed partial class MainWindow
         return card;
     }
 
-    private Control TemplateOffer()
-    {
-        var open = Look.Paint(new Button { Content = "템플릿 보기" }, ButtonKind.Outline);
-        open.Click += (_, _) => Navigate(Screen.Templates);
-        var label = Look.Label("템플릿을 둘러보고 사용할 템플릿을 추가할 수 있습니다.", Look.Detail, Look.Soft);
-        label.TextWrapping = TextWrapping.Wrap;
-        return ActionBar(label, open);
-    }
 }
 
 // 설치 목록에서는 현재 작품을 바꾸지 않는다. 새 사본 만들기, 버전 전환, 제거는 별도 단계다.
@@ -263,7 +255,7 @@ internal sealed partial class TemplateWindow : Window
             e.Id == pin.TemplateId && (!repairing || e.Version == pin.Version))).ToList();
         Page(repairing ? "설치 복구" : current != null ? "템플릿 변경" : "설치 관리", false);
         _repair = null;
-        if (current != null && selection?.RequiresTemplate == true)
+        if (current != null && selection != null)
         {
             _body.Children.Add(Line($"현재 작품 · {current.Name}", Look.Soft, 15));
             if (selection.Problem != null)

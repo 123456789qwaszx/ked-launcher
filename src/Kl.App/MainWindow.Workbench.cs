@@ -34,15 +34,14 @@ public sealed partial class MainWindow
         var header = new StackPanel
         {
             Spacing = _narrow ? 12 : Look.SectionGap, Margin = new Thickness(40, _narrow ? 8 : 18, 40, 0),
-            Children = { BuildWorkbenchHead(bench, choice) },
+            Children = { BuildWorkbenchHead(bench) },
         };
         var toolbar = BuildStoryToolbar(bench);
         var page = new StackPanel { Spacing = Look.SectionGap };
-        page.Children.Add(choice.RequiresTemplate ? BoundGame(bench, choice) : TemplateOffer());
+        page.Children.Add(BoundGame(bench, choice));
 #if K05_MODULES
         if (bench.Current != null)
         {
-            if (!choice.RequiresTemplate) page.Children.Add(GameTemplates(bench));
             page.Children.Add(toolbar);
         }
         else
@@ -84,7 +83,7 @@ public sealed partial class MainWindow
         Orientation = Orientation.Horizontal, Spacing = spacing, VerticalAlignment = VerticalAlignment.Center,
     };
 
-    private Control BuildWorkbenchHead(WorkbenchView bench, PlayerSelection choice)
+    private Control BuildWorkbenchHead(WorkbenchView bench)
     {
         ProjectView project = bench.Project;
         CardView view = _workbenchHead;
@@ -109,7 +108,6 @@ public sealed partial class MainWindow
         }
         heading.Children.Add(title);
         StackPanel right = Across(8);
-        if (!choice.RequiresTemplate) AddPlayerSelection(bench, choice, right);
         right.Children.Add(view.AddButton("자료 가져오기…", () => Navigate(Screen.Library)));
         Button folder = view.AddButton("탐색기에서 보기", () => ShowFolder(project.Folder));
         StackPanel folderLabel = Across(7);
@@ -144,62 +142,6 @@ public sealed partial class MainWindow
         }
         view.Root = head;
         return head;
-    }
-
-    private void AddPlayerSelection(WorkbenchView bench, PlayerSelection choice, StackPanel right)
-    {
-        var project = bench.Project;
-        var view = _workbenchHead;
-        PlayerMatch? match = _session!.MatchPlayer(project);
-        bool automatic = choice.Template == null && choice.Problem == null;
-        bool external = automatic && _session.HasExternalPlayer;
-        string player = external
-            ? "외부 플레이어" + (project.Player is null ? "" : $" · 요구 {project.Player}")
-            : match?.Label ?? (_session.InstalledPlayer is { } v ? $"플레이어 {v}" : "플레이어 설치");
-#if K05_MODULES
-        bool warn = _session.PlaybackStatus(project).Problem != null;
-        player = warn ? "확인 필요" : "사용 가능";
-#else
-        bool warn = !external && (match?.Ok == false || automatic && _session.InstalledPlayer is null);
-#endif
-        StackPanel status = Across(8);
-        status.Children.Add(Look.Dot(warn ? Look.Todo : Look.Ok, 7));
-        string detail = external ? player : match?.Line ?? player;
-        TextBlock info = Trim(view.AddLine(player, 12, warn ? Look.TodoText : Look.Soft), detail);
-        info.MaxWidth = _narrow ? 158 : 220;
-        status.Children.Add(info);
-        // 묶음에서는 선택 카드에 상세 설정이 있다. 연결 문제와 외부 경로에는 별도 진입점을 남긴다.
-#if K05_MODULES
-        if (_session.IsStudioBundle && bench.Current != null && !warn && !external)
-            right.Children.Add(status);
-        else
-#endif
-        {
-            Button template = view.AddButton("Player 템플릿", () => OpenPlayers(project));
-            if (warn && automatic && _session.PlayerTool is { } tool)
-            {
-                Button versions = view.Track("도구 관리에서 확인", Look.Paint(new Button { Content = status, Padding = new Thickness(7) }, ButtonKind.Text),
-                    () => { _focusTool = tool; Go(Screen.Tools); });
-                AutomationProperties.SetName(versions, $"{player} · 도구 관리에서 확인");
-                ToolTip.SetTip(versions, $"{detail} · 도구 관리에서 확인");
-                right.Children.Add(versions);
-            }
-            else
-            {
-                var label = Across(8);
-#if K05_MODULES
-                label.Children.Add(Look.Label("상세 설정", Look.Detail, Look.Text));
-#else
-                label.Children.Add(Look.Label("Player 템플릿", Look.Detail, Look.Text));
-#endif
-                if (!_narrow) label.Children.Add(status);
-                else label.Children.Add(Look.Dot(warn ? Look.Todo : Look.Ok, 7));
-                template.Content = label;
-                ToolTip.SetTip(template, detail);
-                AutomationProperties.SetName(template, $"Player 템플릿 · {player}");
-            }
-            right.Children.Add(template);
-        }
     }
 
     private Control BuildStoryToolbar(WorkbenchView bench)
