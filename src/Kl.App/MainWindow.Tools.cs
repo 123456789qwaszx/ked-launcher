@@ -93,8 +93,7 @@ public sealed partial class MainWindow
         header.Children.Add(right);
         StackPanel title = new() { Spacing = 4 };
         var path = Across(6);
-        if (!_launcher) path.Children.Add(_toolsHead.AddButton("설정", () => Navigate(Screen.Settings), ButtonKind.Link));
-        path.Children.Add(_toolsHead.AddLine(_launcher ? "설치 및 업데이트" : " /  도구 관리", 17, Look.Text, FontWeight.SemiBold));
+        path.Children.Add(_toolsHead.AddLine("설치 및 업데이트", 17, Look.Text, FontWeight.SemiBold));
         title.Children.Add(path);
         string counts = $"제작 도구 {cards.Count(card => card.Picked is not null)}/{cards.Count}개 설치  ·  ";
         counts += _session.Offline ? "오프라인" : $"업데이트 {updates.Count}개";
@@ -155,7 +154,7 @@ public sealed partial class MainWindow
             page.Children.Add(BuildPinNotice(summary, cards));
         }
 
-        if (_launcher) page.Children.Add(BuildComponents());
+        page.Children.Add(BuildComponents());
 
         if (focused is not null)
         {

@@ -23,7 +23,7 @@ public sealed partial class MainWindow
 
 
     private bool _preparingEditor;
-    private async void InstallAndOpen(WorkbenchView bench, WorkbenchTool tool, string? file)
+    private async void InstallAndOpen(WorkbenchView bench, WorkbenchTool tool)
     {
         if (_preparingEditor) return;
         var origin = _screen;
@@ -38,7 +38,7 @@ public sealed partial class MainWindow
             Rebuild();
             if (_session!.Workbench()?.Tools.FirstOrDefault(t => t.Role == tool.Role) is not { Installed: true } installed) return;
             if (_session.Workbench()?.Project.Manifest == bench.Project.Manifest)
-                OpenTool(bench, installed, null, file);
+                OpenTool(bench, installed);
         }
         finally { _preparingEditor = false; }
     }

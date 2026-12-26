@@ -23,31 +23,52 @@ public sealed partial class MainWindow
     private Process? _remoteProcess;
     private WB.Status? Remote => _session?.Remote;
     private string Pipe => WB.Wire.Pipe(WorkbenchSettings);
+    internal Func<string, WB.Command, int, Task<WB.Status?>> SendWorkbench { get; init; } = WB.Control.Send;
+
     private Task<WB.Status?> SendRemote(string action,string? value = null,int timeout = 2500) =>
-        WB.Control.Send(Pipe,new(2,Remote?.Session ?? _pendingWorkbench?.Id, Remote?.ProjectId ?? _pendingWorkbench?.ProjectId, WB.Start.NewId(), action, new(value)),timeout);
+        SendWorkbench(Pipe,new(2,Remote?.Session ?? _pendingWorkbench?.Id, Remote?.ProjectId ?? _pendingWorkbench?.ProjectId, WB.Start.NewId(), action, new(value)),timeout);
 
-    private async void GameRemote(string? returnTo)
-    {
-        var reply = await SendRemote("Game",returnTo,10000);
-        SetStatus(reply?.Result ?? "게임 연결을 확인하세요.");
-    }
+    private bool _requestingWorkspace;
 
-    private async void PlayRemote()
+    private async Task RequestRemote(ProjectView project, WB.Status state, string? editor)
     {
-        var result = await SendRemote("PreviewStart",timeout:10000);
-        SetStatus(result?.Result ?? "게임 연결을 확인하세요.");
-    }
-
-    private async void OpenRemoteEditor(string role)
-    {
-        if (Remote?.Visible == false) await SendRemote("Activate");
-        var answer = await SendRemote("Editor", role);
-        if (answer?.Result != "ok") SetStatus("편집할 이야기를 다시 확인하세요.");
+        if (_requestingWorkspace) return;
+        bool Current() => IsVisible && Remote?.Session == state.Session && Remote.Root == project.Folder &&
+            _session?.Project()?.Project?.Manifest == project.Manifest &&
+            _screen == Screen.Projects && _selectedRow?.Tool == project.Folder;
+        _requestingWorkspace = true;
+        try
+        {
+            if (!state.Visible)
+            {
+                var active = await SendRemote("Activate");
+                if (!Current()) return;
+                if (active is not { Result: "ok", Visible: true } || active.Session != state.Session ||
+                    active.Root != project.Folder || !MatchesProject(active))
+                {
+                    SetStatus("작업 공간을 다시 열 수 없습니다.");
+                    return;
+                }
+                UpdateRemote(active);
+            }
+            if (!Current() || Remote is not { Saving: false, Modal: false }) return;
+            var result = editor == null ? await SendRemote("PreviewStart", timeout: 10000)
+                                        : await SendRemote("Editor", editor);
+            if (!Current()) return;
+            SetStatus(result?.Result switch
+            {
+                "ok" => "",
+                "blocked" => "작업 공간에서 진행 중인 작업을 확인하세요.",
+                null => "작업 공간이 응답하지 않습니다.",
+                var message => message
+            });
+        }
+        finally { _requestingWorkspace = false; }
     }
 
     private void TrackWorkbench()
     {
-        if (!_launcher || _session == null || !File.Exists(WorkbenchExe)) return;
+        if (_session == null || !File.Exists(WorkbenchExe)) return;
         var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(550) };
         _ = WB.Control.Listen(WB.Wire.Pipe(WorkbenchSettings,true), async cmd =>
             await Dispatcher.UIThread.InvokeAsync(() => FromWorkbench(cmd)),_remoteStop.Token);
@@ -174,7 +195,7 @@ public sealed partial class MainWindow
         finally { _polling = false; }
     }
 
-    private async void StartExternal(ProjectView project,string? editor = null)
+    private async void StartExternal(ProjectView project, string? editor = null, bool preview = false)
     {
         if (_startingRemote || _session == null) return;
         _startingRemote = true;
@@ -185,7 +206,7 @@ public sealed partial class MainWindow
             Go(Screen.Projects);
             _beforeWorkspace = WindowState;
             var spec = _session.DescribeWorkbench(project.Folder,WorkbenchSettings);
-            if (editor != null) spec = spec with { OpenHome = false };
+            if (preview || editor != null) spec = spec with { OpenHome = false };
             _pendingWorkbench = spec;
             var data = JsonSerializer.SerializeToUtf8Bytes(spec,WB.Wire.Json);
             path = Path.Combine(Path.GetTempPath(),"ked-workbench-"+spec.Id+".json");
@@ -207,7 +228,12 @@ public sealed partial class MainWindow
                     UpdateRemote(ready);
                     foreach (var report in _startupReports.Where(r => r.Deadline > Environment.TickCount64))
                         await FromWorkbench(report);
-                    if (editor != null) { SetStatus(""); OpenRemoteEditor(editor); return; }
+                    if (preview || editor != null)
+                    {
+                        SetStatus("");
+                        await RequestRemote(project, ready, editor);
+                        return;
+                    }
                     if (ready.Game is "Starting" or "Running") WindowState = WindowState.Minimized;
                     SetStatus(ready.Game is "Starting" or "Running" ? "" : "작업 공간을 열었습니다. 게임 실행 상태는 도구 모음에서 확인하세요.");
                     return;

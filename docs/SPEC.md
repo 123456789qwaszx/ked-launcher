@@ -544,36 +544,9 @@ L5는 사람이 한다 — 진짜 characterRig v0.1.0을 받아 실행하고, �
 - 파일명에서 저장 이름을 제안한다. 1~80자의 문자, 숫자, 밑줄, 붙임표, 마침표만 허용하고 Windows 예약 이름과 잘못된 경로를 거부한다.
 - 파일을 선택하거나 보관함에 끌어 놓으면 로컬 가져오기 확인 창을 표시한다.
 
-## K05-1
+## K05~K07 실험 기록
 
-실험용 입력은 같은 Avalonia 12.1.1과 .NET 10으로 신뢰하는 소스에서 직접 빌드한 Story Assets의 `KedStoryAssets.dll`과 `Sa.Core.dll`이다. 두 파일만 이 저장소의 `artifacts/k05/`에 둔다. 설치 경로나 프로젝트에서 DLL을 찾지 않는다. 테스트와 실행은 루트에서 다음과 같이 한다.
-
-```sh
-dotnet build KedLauncher.sln -c Release -p:K05Assets=true
-dotnet test KedLauncher.sln -c Release -p:K05Assets=true --no-build
-dotnet run --project src/Kl.App -c Release -p:K05Assets=true --no-build
-```
-
-작품을 연 뒤 리소스를 누른다. 호스트가 작품 전환을 담당한다. 본문은 탭에서 떼어도 유지하고 프로젝트가 바뀌거나 사라지거나 창이 닫히면 해제한다. 다시 그리기는 같은 본문을 쓴다. 본문 생성 실패 시 리소스를 다시 누르거나 작업대에서 독립 실행한다. 해제할 때 창을 닫고 `dotnet build KedLauncher.sln -c Release -p:K05Assets=false`로 다시 빌드한다. 일반 빌드는 두 DLL을 요구하지 않는다. 독립 업데이트를 지원하는 릴리스 규약은 아직 정하지 않았다.
-
-## K05-2
-
-기본값은 꺼짐이다. K05Assets와 K05Modules는 동시에 쓰지 않는다. Kl.Core는 도구와 화면 계약을 참조하지 않는다. 실험 빌드의 Kl.App만 Ked.Studio.Contract를 참조한다. 하나의 Avalonia 12.1.1 앱에서 기존 컨트롤을 붙이고 도구의 독립 실행 진입점은 부르지 않는다.
-
-1. `dotnet build src/Ked.Studio.Contract -c Release`로 빌드한 DLL과 Module.targets를 한 쌍으로 각 도구의 `artifacts/k05/`에 공급한다. 도구 쪽에는 Launcher 소스가 필요 없다.
-2. 각 도구는 독립판을 기존대로 만든다. 별개의 빌드 폴더에서 화면을 `-p:K05Module=true -p:Version=1.0.0`으로 한 번 더 빌드한다. 발행 단계만 개인 키에 접근한다. 로컬 실험용 RSA 공개 키 PEM만 이 저장소의 `artifacts/k05/publisher.pem`에 둔다.
-3. `python3 experiments/K05/pack.py Assets 1.0.0 "$OUTPUT" "$KEY" Assets.zip`에서 OUTPUT은 모듈 빌드의 DLL 폴더다. Director와 Tools도 같은 방식이다. 도구별 이름과 파일 집합은 고정한다. 서명한 JSON은 도구·버전·계약 3·Avalonia 버전·각 DLL의 SHA-256을 담는다.
-4. `dotnet publish src/Kl.App -c Release -p:K05Modules=true --self-contained false -o artifacts/k05/host`로 별도 호스트를 만든다. `dotnet test tests/Kl.App.Tests -c Release -p:K05Modules=true`로 검증한다. ZIP은 호스트 실행 파일 옆의 `studio/`에 푼 적 없는 상태로 둔다.
-
-동일 작품·이야기로 복귀하면 뷰를 재사용한다. 명시적 이동은 사용자가 선택한 자료가 있을 때만 적용한다. 최초 부착과 배치가 성공하면 해당 ZIP의 검증된 바이트를 임시 파일에서 good.zip으로 옮긴다. 교체할 때 이전 good.zip은 previous.zip에 남긴다. 실패 시 같은 도구의 보관판을 순서대로 확인한다. 첫 설치에서 모두 실패하면 해당 탭 안에서 재시도하거나 독립 실행한다. 저장 실패 시 창 닫기를 중지하고 편집자가 버리기를 선택할 때까지 화면을 유지한다.
-
-실행 중 바꾼 후보는 이미 열린 탭을 교체하지 않는다. 종료 후 새 ZIP을 같은 이름으로 두고 다시 연다. 복구는 이전 정상 ZIP을 후보에 복사한 뒤 다시 시작한다. 실험을 끄려면 일반판을 실행한다. 보관 폴더에는 쓰기 권한이 필요하다. 서명은 신뢰한 코드의 출처를 확인한다. 프로세스 중단이나 나중에 발생한 이벤트 처리 오류까지 격리하지는 못한다. 자동 배포와 제품 서명 키 운영은 별도 검토한다.
-
-## K06-1
-
-Studio 화면 계약 2는 Open에서 PlayerPort를 받는다. 도구는 현재 탭이 요청할 수 있는 동작의 지원 여부를 확인하고, 구조화된 요청만 넘긴다. 호스트가 작품·이야기·현재 뷰와 도구 역할을 다시 검사한다. 실행은 PlayerLink 한 곳에서 처리한다. 탭에서 공용 실행 경로나 명령줄을 지정하지 않는다.
-
-K05-2의 계약 1로 만든 ZIP은 이전 호스트와 함께 보관한다. 계약을 바꿀 때는 SDK와 세 화면 및 호스트를 별도 폴더에서 함께 다시 빌드한다. K05Modules 구성에서만 이 계약을 사용한다. K05Assets는 이전 직접 참조 실험에 한정한다. 일반판은 SDK 없이 빌드한다. 화면 계약 번호는 ked-player/1 명세와 별개다.
+내장 탭과 모듈 패키징 실험은 L09-6E-5에서 종료했다. 아래 K06~K07은 과거 실험 기록이다. 현재 편집·재생은 외부 Workbench가 담당하며 실행 계약은 [L08 규격](L08/B-CONTRACTS.ko.md)을 따른다.
 
 ## K06-2 · Studio 표시 응답 1
 
@@ -627,33 +600,6 @@ K05-2의 계약 1로 만든 ZIP은 이전 호스트와 함께 보관한다. 계�
 - 시작할 때 마지막 작품을 읽을 수 있으면 작업대, 아니면 목록을 연다. 화면 번호나 이름을 복원하지 않는다. 구형 설정의 모르는 화면 필드는 무시한다. 기존 설치를 찾기 위해 사용자 설정을 새 경로로 옮기지 않는다.
 - 설정의 이전 제작 도구와 rigger 역할, 실행 경로와 안내를 활성 목록에서 제외한다. 설치, 업데이트, 버전 정리, 연동 파일 기록, 실행에 이 목록을 사용한다. 옛 버전 선택 정보, 설치 및 로컬 자료는 유지한다.
 - 이전 보관함의 출처와 이용 조건을 함께 가져온다. 프로젝트의 기존 원고, 배정, 모션, 이모지와 크레디트는 탭 전환이나 도구 관리에서 수정하지 않는다.
-
-<a id="k07-5"></a>
-## K07-5 오프라인 기본 묶음
-
-- [시험 포장기](../experiments/K05/bundle.py)는 로컬에서 검증된 Studio ZIP과 공개 릴리스 네 개를 입력으로 받는다. 일반 런처 배포, 릴리스 태그와 각 도구의 저장소는 그대로 둔다. 독립 실행 파일은 기존 버전별 설치 폴더를 쓰며 Studio 탭은 서명 모듈을 쓴다. 모듈과 독립 실행 파일의 버전 체계는 별개다.
-- 모듈판의 `studio/first-sample` 표지만으로 게임을 열지 않는다. [첫 견본 지정](templates/CONTRACT.md#첫-견본-지정)을 따르며 상태 파일이 손상됐거나 최근 작품이 이동한 경우 복구를 안내한다. 관리창에서 게임을 설치해도 자동으로 실행하지 않는다.
-- 업데이트 조회 중에도 설치 버전을 실행할 수 있다. 설치 실패 사유는 그 세션의 해당 도구와 후보 버전에만 표시한다. 재시도할 때는 단일 도구의 변경 범위를 다시 검토한다. 이미 있는 불완전한 버전 폴더를 덮어쓰거나 성공 처리하지 않는다. 기본 묶음에서 기존 보조 실행 파일 또는 견본 프로젝트 파일이 빠진 새 판은 전환 전에 거부한다.
-
-### 로컬 시험본 제작
-
-Python 3.11 이상을 사용한다. 표준 배포와 분리한 빈 작업 위치를 쓴다. `base.zip`에는 같은 공개 키로 검증한 서명 모듈 세 개와 그 키를 포함해 K05Modules로 게시한 런처, 설정, 내보내기 시작 프로그램, 이용 안내와 고지 파일만 넣는다. 파일명은 포장기의 `BASE` 목록과 일치시킨다. 기본 ZIP의 출처와 모듈 서명은 제작자가 먼저 검증한다. 호스트도 모듈을 열 때 서명을 확인한다.
-
-`releases/` 아래 각 폴더에 해당 GitHub 릴리스의 원본 `release.json`과 Windows x64 ZIP을 놓는다. 줄바꿈을 바꾸면 지문 검사가 실패한다.
-
-| 폴더 | 저장소 | 태그 |
-|---|---|---|
-| director | ked-story-director | v0.13.1 |
-| assets | ked-story-assets | v0.6.0 |
-| tools | ked-story-tools | v0.3.0 |
-| player | ked-presentation-runtime | v0.6.0 |
-
-```sh
-python -B -m unittest discover -s experiments/K05 -p test_bundle.py
-python experiments/K05/bundle.py base.zip releases studio-offline.zip
-```
-
-포장기는 고정한 릴리스 정보의 SHA-256, 각 ZIP의 SHA-256, 설정과 필수 파일, 최종 ZIP의 CRC를 확인한다. 디버그 기호는 제외한다. 출력은 하드 링크를 지원하는 파일 시스템에 새 이름으로 만든다. 기존 출력은 교체하지 않는다. 서명 키, 사용자 상태와 원고는 작업 폴더에 넣지 않는다.
 
 <a id="k08-1"></a>
 ## K08-1 견본의 출처와 시작 이야기

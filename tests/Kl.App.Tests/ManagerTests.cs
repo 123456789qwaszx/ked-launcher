@@ -25,7 +25,7 @@ public sealed partial class ProjectWindowTests
         session.OpenProject(root);
         HeadlessUi.Run(() =>
         {
-            var window = new MainWindow(session, null, false, launcher: true);
+            var window = new MainWindow(session, null, false);
             window.Show();
             try
             {
@@ -89,7 +89,7 @@ public sealed partial class ProjectWindowTests
                 Assert.Equal(dest, window.ProjectDetails.Tool);
                 Assert.True(window.OnKey(Key.Down, KeyModifiers.None));
                 Assert.Equal(src, window.ProjectDetails.Tool);
-                Assert.Contains("이 프로젝트 열기", window.ProjectDetails.Buttons);
+                Assert.Contains("작업 공간 열기", window.ProjectDetails.Buttons);
                 Assert.Equal(dest, session.Project()!.Project!.Folder);
                 window.OnKey(Key.Up, KeyModifiers.None);
                 window.ProjectDetails.Click("자료 가져오기…");
@@ -127,7 +127,7 @@ public sealed partial class ProjectWindowTests
             try
             {
                 Assert.False(session.AutoInstallEditors);
-                window.ToolRow.Click("에셋 관리");
+                window.HandleInspectionAction(session.Workbench()!, "리소스 열기");
                 WaitFor(() => window.OwnedWindows.Any(w => w.Title == "편집기 설치"));
                 var dialog = Assert.Single(window.OwnedWindows);
                 Assert.NotNull(FindButton(dialog, "설치 후 열기"));
@@ -142,15 +142,15 @@ public sealed partial class ProjectWindowTests
                 var option = window.GetVisualDescendants().OfType<CheckBox>().Single(c => Equals(c.Content, "처음 사용하는 편집기 자동 설치"));
                 option.IsChecked = true;
                 Assert.True(bench.Open().AutoInstallEditors);
-                window.Navigate(Screen.Workbench);
-                window.ToolRow.Click("에셋 관리");
-                WaitFor(() => bench.Starter.Started.Count == 1);
-                Assert.Equal(Screen.Workbench, window.Screen);
-                Assert.Equal(root, Assert.Single(bench.Starter.Arguments[0]));
+                window.Navigate(Screen.Projects);
+                window.HandleInspectionAction(session.Workbench()!, "리소스 열기");
+                WaitFor(() => session.HasInstalledTools);
+                Assert.Equal(Screen.Projects, window.Screen);
+                Assert.Empty(bench.Starter.Started);
                 Fake.Release(bench.Source, Assets, "2.0.0", name: "Story Assets");
                 HeadlessUi.Pump(session.RefreshAsync(default));
-                window.ToolRow.Click("에셋 관리");
-                Assert.Equal(2, bench.Starter.Started.Count);
+                window.HandleInspectionAction(session.Workbench()!, "리소스 열기");
+                Assert.Empty(bench.Starter.Started);
                 Assert.Equal("1.0.0", session.Cards().Single(c => c.Tool == Assets).Picked.ToString());
                 Assert.Single(session.Cards().Single(c => c.Tool == Assets).InstalledVersions);
             }
@@ -164,7 +164,7 @@ public sealed partial class ProjectWindowTests
         using Bench bench = new();
         HeadlessUi.Run(() =>
         {
-            var window = new MainWindow(bench.Open(),null,false,launcher:true);
+            var window = new MainWindow(bench.Open(),null,false);
             bool requested = false;
             window.ShowWorkspaceSettings = () => requested = true;
             window.Show();
@@ -230,7 +230,7 @@ public sealed partial class ProjectWindowTests
         HeadlessUi.Run(() =>
         {
             session.EnterGame();
-            var manager = new MainWindow(session,null,false,launcher:true) { WorkbenchExe = Path.Combine(bench.Work,"missing.exe") };
+            var manager = new MainWindow(session,null,false) { WorkbenchExe = Path.Combine(bench.Work,"missing.exe") };
             manager.Show();
             try
             {

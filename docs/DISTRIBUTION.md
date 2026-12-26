@@ -17,7 +17,7 @@
 
 ## 감상하는 사람
 
-압축을 새 폴더에 모두 풀고 최상단의 작품 이름과 같은 실행 파일을 연다. Player 폴더, Content 폴더, start.json을 함께 유지한다. 창작자와 이용 조건은 Credits.txt와 Player/Notices.txt에서 확인한다.
+압축을 쓰기 가능한 짧은 경로(예: `C:\Games\작품`)에 모두 풀고 최상단의 작품 이름과 같은 실행 파일을 연다. Player 폴더, Content 폴더, start.json을 함께 유지한다. 창작자와 이용 조건은 Credits.txt와 Player/Notices.txt에서 확인한다.
 
 ## 무엇을 묶는가
 

@@ -201,7 +201,7 @@ public sealed partial class LauncherSession
                 string credits = title + plan.Review.Credits[plan.Review.Title.Length..];
                 Add("Credits.txt", Encoding.UTF8.GetBytes(credits));
                 string readme = $"{title}\r\n\r\n압축을 새 폴더에 모두 풀고 {gameName} 파일을 실행하세요.\r\n" +
-                    "Player 폴더 안의 파일은 직접 실행하지 마세요. 쓰기 가능한 경로에 풀어 주세요.\r\n" +
+                    "Player 폴더 안의 파일은 직접 실행하지 마세요. 쓰기 가능한 짧은 경로에 풀어 주세요. 게임이 시작되지 않으면 드라이브 바로 아래의 폴더에서 다시 시도하세요.\r\n" +
                     "저장 기록은 게임 폴더와 별도로 사용자 계정에 보관됩니다.\r\n" +
                     "창작자와 이용 조건은 Credits.txt에서 확인하세요.\r\n";
                 Add("README.txt", Encoding.UTF8.GetBytes(readme));

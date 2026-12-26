@@ -12,43 +12,10 @@ public sealed partial class MainWindow
     private readonly Dictionary<(string Folder, string ProjectId), ExportDraft> _exportDrafts = [];
     internal DistributionDialog? Distribution { get; private set; }
 
-#if K05_MODULES
-    // 기존 내보내기 창에서 검사와 확인을 진행한다. 탭을 여는 것만으로 파일을 준비하거나 쓰지 않는다.
-    private Control BuildDistribution()
-    {
-        var bench = _session!.Workbench();
-        var card = new CardView("export");
-        var page = new StackPanel { Spacing = 18 };
-        page.Children.Add(card.AddLine("배포", Look.PageTitle, Look.Text, FontWeight.Bold));
-        var content = new StackPanel { Spacing = 14, Margin = new Thickness(24) };
-        page.Children.Add(Look.Frame(content, Look.Panel));
-        if (bench?.Current == null)
-        {
-            content.Children.Add(card.AddLine(bench == null ? "내보낼 프로젝트를 먼저 여세요." : "프로젝트의 재생 데이터를 먼저 준비하세요.",
-                Look.SectionTitle, Look.Text, FontWeight.SemiBold));
-        }
-        else
-        {
-            content.Children.Add(card.AddLine(bench.Project.Name, Look.SectionTitle, Look.Text, FontWeight.SemiBold));
-            content.Children.Add(card.AddLine("프로젝트와 Player를 Windows용 ZIP으로 묶습니다. 포함할 파일과 이용 조건을 먼저 확인하세요.",
-                Look.BodySize, Look.Soft));
-            var export = card.AddButton("작품 내보내기", () => OpenDistribution(bench), ButtonKind.Primary);
-            export.HorizontalAlignment = HorizontalAlignment.Left;
-            content.Children.Add(export);
-        }
-        var back = card.AddButton(bench == null ? "프로젝트 목록" : "게임으로", () => Navigate(Screen.Workbench), ButtonKind.Text);
-        back.HorizontalAlignment = HorizontalAlignment.Left;
-        content.Children.Add(back);
-        return Page(page, top: 24);
-    }
-#endif
 
     private async void OpenDistribution(WorkbenchView bench, bool inspectProject = false)
     {
         if (_session == null || Distribution != null || bench.Current == null) return;
-#if K05_MODULES
-        if (PendingDialogue) { SetStatus("대사를 저장하거나 입력을 취소한 뒤 배포하세요."); return; }
-#endif
         if (_session.Saving) { SetStatus("저장·합성이 끝난 뒤 다시 검사하세요."); return; }
         var origin = _screen;
         var key = (bench.Project.Folder, bench.Project.ProjectId);

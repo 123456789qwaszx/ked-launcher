@@ -5,7 +5,6 @@ namespace Kl.App;
 
 public sealed partial class MainWindow
 {
-    private readonly bool _launcher;
     private WindowState _beforeWorkspace;
 
     internal void BringLauncherForward()

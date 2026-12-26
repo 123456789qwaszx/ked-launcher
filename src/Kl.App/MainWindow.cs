@@ -13,20 +13,10 @@ internal enum Screen
 {
     /// <summary>프로젝트 목록 — 고르고 · 만들고 · 더하는 곳.</summary>
     Projects,
-
-    /// <summary>작업대 — 프로젝트 하나. 툴은 여기서 그 프로젝트로 연다.</summary>
-    Workbench,
-
     Templates,
     Settings,
     Library,
     Studio,
-#if K05_MODULES
-    ModuleAssets, ModuleDirector, ModuleTools, Distribution,
-#endif
-#if K05_ASSETS
-    Assets,
-#endif
 
     /// <summary>툴 — 깔고 · 판을 고르고 · 지우는 곳.</summary>
     Tools,
@@ -35,7 +25,7 @@ internal enum Screen
 /// <summary>
 /// 런처의 창 하나(docs/SPEC.md §8) — 프로젝트와 템플릿 탭 · 설정 · 본문 · 알림 줄.
 /// 화면은 <see cref="LauncherSession"/>이 말하는 것을 그리고, 누른 것을 그대로 건넨다. 일이 있을 때마다 지금 화면을 통째로 다시 짓는다.
-/// 화면마다 <c>MainWindow.Projects.cs</c> · <c>MainWindow.Workbench.cs</c> · <c>MainWindow.Tools.cs</c>, 누른 뒤의 일은 <c>MainWindow.Actions.cs</c>.
+/// 화면마다 <c>MainWindow.Projects.cs</c> · <c>MainWindow.Tools.cs</c>, 누른 뒤의 일은 <c>MainWindow.Actions.cs</c>.
 /// </summary>
 public sealed partial class MainWindow : Window
 {
@@ -64,14 +54,13 @@ public sealed partial class MainWindow : Window
 
     /// <summary>실제 창 — exe 곁의 <c>tools.json</c>으로 연다. 읽지 못하면 그 까닭만 보인다.</summary>
     public MainWindow()
-        : this(OpenSession(out string? problem), problem, refreshOnOpen: true, launcher: true)
+        : this(OpenSession(out string? problem), problem, refreshOnOpen: true)
     {
     }
 
-    internal MainWindow(LauncherSession? session, string? startProblem, bool refreshOnOpen, bool launcher = false)
+    internal MainWindow(LauncherSession? session, string? startProblem, bool refreshOnOpen)
     {
         _session = session;
-        _launcher = launcher;
         session?.BeginStartup(manage: true);
         _refreshOnOpen = refreshOnOpen && startProblem == null;
 
@@ -85,8 +74,7 @@ public sealed partial class MainWindow : Window
         RestorePlacement();
         _narrow = Width < NarrowWidth;
 
-        _screen = session?.Project()?.Project is not null ? Screen.Workbench : Screen.Projects;
-        if (_launcher) _screen = Screen.Projects;
+        _screen = Screen.Projects;
         Content = BuildShell();
         Closing += (_, e) =>
         {
@@ -111,9 +99,6 @@ public sealed partial class MainWindow : Window
         WireKeys();
         Opened += OnOpened;
         Opened += (_,_) => TrackWorkbench();
-#if K05_MODULES
-        Closing += (_, e) => { if (!e.Cancel && !CloseModules()) e.Cancel = true; };
-#endif
         Closing += (_, e) =>
         {
             if (e.Cancel) return;
@@ -128,9 +113,6 @@ public sealed partial class MainWindow : Window
             SavePlacement();
         };
         Closed += (_, _) => CancelDownloads();
-#if K05_ASSETS
-        Closed += (_, _) => CloseAssets();
-#endif
         SizeChanged += (_, _) => OnResized();
         PositionChanged += (_, _) => TrackNormalBounds();
 
@@ -166,16 +148,16 @@ public sealed partial class MainWindow : Window
     /// <summary>런처 자신의 새 판을 알리는 단추의 글 — 없으면 <c>null</c>.</summary>
     internal string? SelfNoticeText => _selfNotice.IsVisible ? _selfNotice.Content as string : null;
 
-    /// <summary>좁은 창이다 — 툴 줄의 작은 글을 숨겼다.</summary>
+    /// <summary>프로젝트 정보를 좁은 창에 맞춰 표시한다.</summary>
     internal bool IsNarrow => _narrow;
 
-    /// <summary>그 화면으로 간다 — 일의 끝에 가는 것(연 프로젝트의 작업대 · 받으러 갈 툴의 줄). 알림 줄은 그 일이 쓴다.</summary>
+    /// <summary>그 화면으로 간다 — 일의 끝에 가는 것(프로젝트 상세 · 받으러 갈 툴의 줄). 알림 줄은 그 일이 쓴다.</summary>
     internal void Go(Screen screen)
     {
         if (screen is Screen.Settings or Screen.Tools && _screen is not (Screen.Settings or Screen.Tools))
             _settingsReturn = _screen;
         if (screen == Screen.Library && _screen is not (Screen.Studio or Screen.Library))
-            _importReturn = _screen == Screen.Workbench ? Screen.Workbench : Screen.Projects;
+            _importReturn = Screen.Projects;
         if (screen != Screen.Tools)
         {
             _pending = null;
@@ -219,13 +201,11 @@ public sealed partial class MainWindow : Window
         DockPanel statusRow = new();
         DockPanel.SetDock(_selfNotice, Dock.Right);
         statusRow.Children.Add(_selfNotice);
-#if !K05_MODULES
         var help = Across(8);
         AddGuide(help);
         help.Children.Add(Look.Label(_session?.LauncherVersion.ToString() ?? "", Look.Caption, Look.Dim));
         DockPanel.SetDock(help, Dock.Right);
         statusRow.Children.Add(help);
-#endif
         statusRow.Children.Add(new Grid { Children = { _context, _status } });
 
         _statusBar.Child = statusRow;
@@ -234,22 +214,13 @@ public sealed partial class MainWindow : Window
 
         DockPanel shell = new();
         DockPanel.SetDock(_statusBar, Dock.Bottom);
-#if K05_MODULES
-        DockPanel.SetDock(nav, Dock.Left);
-#else
         DockPanel.SetDock(nav, Dock.Top);
-#endif
         shell.Children.Add(_statusBar);
         shell.Children.Add(nav);
-#if K05_MODULES
-        if (_session != null) shell.Children.Add(ProjectBar());
-        if (!_launcher) BuildReadingBar(shell);
-#endif
         shell.Children.Add(_body);
         return shell;
     }
 
-#if !K05_MODULES
     private Control BuildNav()
     {
         var tabs = Across(2);
@@ -266,7 +237,6 @@ public sealed partial class MainWindow : Window
         }
         tabs.Children.Add(Tab("프로젝트", Screen.Projects));
         tabs.Children.Add(Tab("템플릿", Screen.Templates));
-        if (_launcher)
         {
             var installs = Tab("설치", Screen.Tools);
             var label = Across(7);
@@ -276,14 +246,10 @@ public sealed partial class MainWindow : Window
             Avalonia.Automation.AutomationProperties.SetName(installs, "설치");
             tabs.Children.Add(installs);
         }
-#if K05_ASSETS
-        tabs.Children.Add(Tab("리소스", Screen.Assets));
-#endif
         var settings = Tab("설정", Screen.Settings);
         var face = Across(7);
         face.Children.Add(Look.Icon(Look.ToolsIcon, Look.Soft, 16));
         face.Children.Add(new TextBlock { Text = "설정", VerticalAlignment = VerticalAlignment.Center });
-        if (!_launcher) face.Children.Add(_toolsDot);
         settings.Content = face;
         Avalonia.Automation.AutomationProperties.SetName(settings, "설정");
         DockPanel.SetDock(settings, Dock.Right);
@@ -293,7 +259,6 @@ public sealed partial class MainWindow : Window
             BorderThickness = new Thickness(0, 0, 0, 1), Child = new DockPanel { Children = { settings, tabs } },
         };
     }
-#endif
 
     private void AddGuide(Panel panel)
     {
@@ -313,29 +278,16 @@ public sealed partial class MainWindow : Window
         {
             bool current = label switch
             {
-#if K05_ASSETS
-                "리소스" => _screen == Screen.Assets,
-#endif
-#if K05_MODULES
-                "리소스" => _screen == Screen.ModuleAssets,
-                "스토리" => _screen == Screen.ModuleDirector,
-                "연출" => _screen == Screen.ModuleTools,
-                "배포" => _screen == Screen.Distribution,
-#endif
                 "템플릿" => _screen == Screen.Templates,
                 "설치" => _screen == Screen.Tools,
                 "설정" => _screen == Screen.Settings || _screen == Screen.Tools && !_navButtons.ContainsKey("설치"),
-                _ => _screen is Screen.Projects or Screen.Workbench or Screen.Library or Screen.Studio,
+                _ => _screen is Screen.Projects or Screen.Library or Screen.Studio,
             };
-#if K05_MODULES
-            PaintStudioButton(label, button, current);
-#else
             button.BorderBrush = current ? Look.Accent : Look.Transparent;
             button.FontWeight = current ? FontWeight.SemiBold : FontWeight.Normal;
             Avalonia.Automation.AutomationProperties.SetItemStatus(button, current ? "현재 화면" : "");
             button.Resources["ButtonBackground"] = current ? Look.Selected : Look.Transparent;
             button.Resources["ButtonForeground"] = current ? Look.Text : Look.Soft;
-#endif
         }
 
         PaintToolsDot();
@@ -353,26 +305,9 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        if (_screen == Screen.Workbench && _session.Project()?.Project is null)
-        {
-            _screen = Screen.Projects;
-        }
 
-#if K05_ASSETS
-        SyncAssetsProject();
-#endif
-#if K05_MODULES
-        if (!ShowModule())
-#endif
         _body.Child = _screen switch
         {
-            Screen.Workbench => BuildWorkbench(),
-#if K05_MODULES
-            Screen.Distribution => BuildDistribution(),
-#endif
-#if K05_ASSETS
-            Screen.Assets => AssetsBody(),
-#endif
             Screen.Templates => BuildTemplates(),
             Screen.Settings => BuildSettings(),
             Screen.Tools => BuildTools(),
@@ -381,10 +316,6 @@ public sealed partial class MainWindow : Window
             _ => BuildProjects(),
         };
 
-#if K05_MODULES
-        RefreshProjectBar();
-        if (!_launcher) RefreshReading();
-#endif
         _signature = Signature();
         PaintNav();
         ShowUpdateNotice();
@@ -406,13 +337,12 @@ public sealed partial class MainWindow : Window
 
     internal void RefreshEditors()
     {
-        if (IsVisible && _screen is Screen.Workbench or Screen.Tools or Screen.Settings) Rebuild();
+        if (IsVisible && _screen is Screen.Projects or Screen.Tools or Screen.Settings) Rebuild();
     }
 
     private void ClearHandles()
     {
         ClearProjectHandles();
-        ClearWorkbenchHandles();
         ClearToolHandles();
         _libraryRows.Clear();
     }
@@ -464,7 +394,7 @@ public sealed partial class MainWindow : Window
     {
         if (_refreshOnOpen)
         {
-            await RefreshAsync(quiet: _launcher);
+            await RefreshAsync(quiet: true);
         }
     }
 
@@ -477,15 +407,11 @@ public sealed partial class MainWindow : Window
 
     private void ShowStatus()
     {
-#if K05_MODULES
-        _statusBar.IsVisible = _selfNotice.IsVisible || !string.IsNullOrEmpty(_status.Text);
-#else
         _statusBar.IsVisible = true;
         _context.IsVisible = string.IsNullOrEmpty(StatusText);
         if (_context.IsVisible)
             _context.Text = _session?.WorkspaceFolder != null && _session.Project()?.Project is { } p ? $"실행 중　{p.Name}" : "";
         _context.TextTrimming = TextTrimming.CharacterEllipsis;
-#endif
     }
 
     // ── 창의 자리와 크기 ────────────────────────────────────────────────────
@@ -543,9 +469,6 @@ public sealed partial class MainWindow : Window
     private void OnResized()
     {
         TrackNormalBounds();
-#if K05_MODULES
-        ArrangeNav(Bounds.Size);
-#endif
         bool narrow = Bounds.Width < NarrowWidth;
 
         if (narrow != _narrow)

@@ -14,11 +14,6 @@ public sealed partial class StorySync
     {
         _root = root;
         var snapshot = Snapshot(root);
-#if K05_MODULES
-        _version = Digest(snapshot, sourceOnly: true);
-        _writerVersion = WriterVersion(snapshot);
-        _lastLedger = snapshot.GetValueOrDefault(Ledger);
-#endif
         _opened = Digest(snapshot);
     }
 

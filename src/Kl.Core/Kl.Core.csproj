@@ -8,11 +8,6 @@
   <ItemGroup>
     <EmbeddedResource Include="Examples/*/*" WithCulture="false" />
     <InternalsVisibleTo Include="Kl.Core.Tests" />
-  </ItemGroup>
-  <PropertyGroup Condition="'$(K05Modules)' == 'true'">
-    <DefineConstants>$(DefineConstants);K05_MODULES</DefineConstants>
-  </PropertyGroup>
-  <ItemGroup Condition="'$(K05Modules)' == 'true'">
-    <Compile Include="../../experiments/K05/StorySync.Save.cs" />
+    <InternalsVisibleTo Include="L09.Integration" />
   </ItemGroup>
 </Project>

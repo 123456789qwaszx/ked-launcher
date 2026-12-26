@@ -83,12 +83,9 @@ public sealed partial class ProjectWindowTests
             window.Show();
             try
             {
-                Assert.Equal(available ? Screen.Workbench : Screen.Projects, window.Screen);
-                Assert.DoesNotContain("모션 편집", window.ToolRow.Buttons);
+                Assert.Equal(Screen.Projects, window.Screen);
+                Assert.DoesNotContain("모션 편집", window.ProjectDetails.Buttons);
                 Assert.DoesNotContain("마켓", window.Nav.Buttons);
-#if K05_MODULES
-                Assert.Equal(new[] { "게임", "스토리", "리소스", "연출", "배포", "템플릿", "설정", "사용 가이드" }, window.Nav.Buttons);
-#endif
                 Assert.False(window.OnKey(Key.M, KeyModifiers.Control));
                 Assert.False(window.OnKey(Key.R, KeyModifiers.Control));
                 window.Nav.Click("설정");

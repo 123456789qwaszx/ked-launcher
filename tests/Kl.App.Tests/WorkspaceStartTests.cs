@@ -5,11 +5,63 @@ using Avalonia.VisualTree;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Kl.Core.Tests;
+using WB = Ked.Workbench;
 
 namespace Kl.App.Tests;
 
 public sealed partial class ProjectWindowTests
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task EditorWaitsForActivationAndRejectsChangedSession(bool replaceSession)
+    {
+        using Bench bench = new();
+        var session = bench.Open();
+        var folder = FakeProject.Make(bench.Work, "session", "첫 번째 작품");
+        FakeProject.AddStory(folder, "first", staging: true, game: true);
+        await bench.InstallAsync(session, Writer, "Story Director");
+        var project = session.OpenProject(folder).Project!;
+        var state = new WB.Status("first", project.ProjectId,
+            WB.Binary.Capture(Path.Combine(folder, Kl.Core.KedProject.FileName)).Hash,
+            folder, false, "Running", false, false, false);
+        HeadlessUi.Run(() =>
+        {
+            var sent = new List<WB.Command>();
+            var activation = new TaskCompletionSource<WB.Status?>();
+            var window = new MainWindow(session, null, false)
+            {
+                SendWorkbench = (_, command, _) =>
+                {
+                    sent.Add(command);
+                    return command.Action == "Activate" ? activation.Task : Task.FromResult(session.Remote);
+                }
+            };
+            window.Show();
+            try
+            {
+                session.ReportWorkbench(state);
+                var current = session.Workbench()!;
+                window.HandleInspectionAction(current, "시나리오 편집");
+                window.HandleInspectionAction(current, "시나리오 편집");
+                Assert.Equal("Activate", Assert.Single(sent).Action);
+                if (replaceSession) session.ReportWorkbench(state with { Session = "other" });
+                activation.SetResult(state with { Visible = true });
+                Dispatcher.UIThread.RunJobs();
+                if (replaceSession) Assert.Single(sent);
+                else
+                {
+                    Assert.Equal(2, sent.Count);
+                    Assert.Equal("Editor", sent[1].Action);
+                    Assert.Equal("writer", sent[1].Value);
+                    Assert.Equal(state.Session, sent[1].Session);
+                }
+                Assert.Empty(bench.Starter.Started);
+            }
+            finally { session.ReportWorkbench(null); window.Close(); }
+        });
+    }
+
     [Fact]
     public void RegisterSortAndManageWithoutStartingWorkbench()
     {
@@ -21,7 +73,7 @@ public sealed partial class ProjectWindowTests
         session.OpenProject(first);
         HeadlessUi.Run(() =>
         {
-            var w = new MainWindow(session, null, false, launcher: true);
+            var w = new MainWindow(session, null, false);
             w.Show();
             try
             {
@@ -47,9 +99,9 @@ public sealed partial class ProjectWindowTests
                 RenderShots.Save(w, "l03-projects");
                 w.Width = 820;
                 RenderShots.Save(w, "l03-narrow");
-                w.ProjectDetails.Click("프로젝트 도구");
-                Assert.Equal(third, session.RecentProjects[0]);
-                Assert.Equal(Screen.Workbench, w.Screen);
+                Assert.DoesNotContain("프로젝트 도구", w.ProjectDetails.Buttons);
+                Assert.Equal(first, session.RecentProjects[0]);
+                Assert.Equal(Screen.Projects, w.Screen);
                 Assert.Null(session.WorkspaceFolder);
                 Assert.Empty(bench.Starter.Started);
             }
@@ -103,7 +155,7 @@ public sealed partial class ProjectWindowTests
         bench.Starter.CloseRequested = () => { bench.Starter.ExitsAtOnce = true; return true; };
         HeadlessUi.Run(() =>
         {
-            var w = new MainWindow(session, null, false, launcher: true);
+            var w = new MainWindow(session, null, false);
             w.Show();
             try
             {
@@ -163,13 +215,13 @@ public sealed partial class ProjectWindowTests
     }
 
     [Fact]
-    public void StartupHonorsExplicitClassicMode()
+    public void StartupReportsSettingsErrorWithoutOpeningAWorkspace()
     {
         using Bench bench = new();
         HeadlessUi.Run(() =>
         {
-            var window = WorkspaceStart.CreateWindow(["--classic"], bench.Open(), null);
-            try { Assert.IsType<MainWindow>(window); }
+            var window = WorkspaceStart.CreateWindow([], null, "설정 오류");
+            try { window.Show(); Assert.Equal(Screen.Projects, Assert.IsType<MainWindow>(window).Screen); }
             finally { window.Close(); }
         });
     }

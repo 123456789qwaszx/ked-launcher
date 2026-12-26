@@ -1,5 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <Import Project="../../K05Assets.props" />
   <ItemGroup>
     <EmbeddedResource Include="../../workbench.lock.json" LogicalName="WorkbenchLock" />
     <EmbeddedResource Include="Catalog/**/*.png" LogicalName="Catalog.%(Filename).png" />
@@ -50,10 +49,6 @@
     </ItemGroup>
     <Delete Files="@(PublishedSymbol)" />
   </Target>
-  <ItemGroup Condition="'$(K05Modules)' == 'true'">
-    <ProjectReference Include="../Ked.Studio.Contract/Ked.Studio.Contract.csproj" />
-    <EmbeddedResource Include="../../artifacts/k05/publisher.pem" LogicalName="K05.Publisher" />
-  </ItemGroup>
   <PropertyGroup>
     <WorkbenchSource Condition="'$(WorkbenchSource)' == ''">$(MSBuildThisFileDirectory)..\..\..\ked-workbench</WorkbenchSource>
   </PropertyGroup>

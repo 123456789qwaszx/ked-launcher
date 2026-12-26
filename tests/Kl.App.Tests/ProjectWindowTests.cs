@@ -18,14 +18,9 @@ public sealed partial class ProjectWindowTests
 {
     private static void OpenMaterials(MainWindow window)
     {
-        if (window.Screen == Screen.Workbench)
-            window.WorkbenchHead.Click("자료 가져오기…");
-        else
-        {
             window.Navigate(Screen.Projects);
             var source = window.ProjectsHead.Buttons.Contains("자료 가져오기…") ? window.ProjectsHead : window.ProjectDetails;
             source.Click("자료 가져오기…");
-        }
         Assert.Equal(Screen.Library, window.Screen);
     }
 
@@ -52,7 +47,7 @@ public sealed partial class ProjectWindowTests
         File.WriteAllText(Path.Combine(export.FullName, "KedStart.exe"), "start");
         HeadlessUi.Run(() =>
         {
-            var window = new MainWindow(session, null, refreshOnOpen: false, launcher: true);
+            var window = new MainWindow(session, null, refreshOnOpen: false);
             window.Show();
             try
             {
@@ -142,7 +137,7 @@ public sealed partial class ProjectWindowTests
         if (playing) Assert.True(session.StartGame(folder).Ok);
         HeadlessUi.Run(() =>
         {
-            var window = new MainWindow(session, null, false, launcher: true);
+            var window = new MainWindow(session, null, false);
             window.Show();
             try
             {
@@ -213,7 +208,7 @@ public sealed partial class ProjectWindowTests
                 RenderShots.Save(window, "platform-narrow");
                 window.StartStudio(bench.Work);
                 HeadlessUi.Pump(window.AssemblyTask);
-                Assert.Equal(Screen.Workbench, window.Screen);
+                Assert.Equal(Screen.Projects, window.Screen);
                 var project = session.Project()!.Project!;
                 Assert.Equal("첫 번째 이야기", project.Name);
                 Assert.Equal(game.Fingerprint, project.Template.Fingerprint);
@@ -224,10 +219,8 @@ public sealed partial class ProjectWindowTests
         });
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void 배정_창에서_창고와_작품의_재료를_섞어_저장하고_다시_연다(bool direct)
+    [Fact]
+    public void 배정_창에서_창고와_작품의_재료를_섞어_저장하고_다시_연다()
     {
         using Bench bench = new();
         var session = bench.Open();
@@ -251,13 +244,12 @@ public sealed partial class ProjectWindowTests
         session.OpenProject(project);
         HeadlessUi.Run(() =>
         {
-            MainWindow window = new(session, null, refreshOnOpen: false, launcher: direct);
+            MainWindow window = new(session, null, refreshOnOpen: false);
             window.Show();
             try
             {
-                RenderShots.Save(window, direct ? "casting-projects" : "casting-workbench");
-                if (direct) window.ProjectDetails.Click("검사 및 배포…");
-                else window.WorkbenchHead.Click("프로젝트 검사");
+                RenderShots.Save(window, "casting-projects");
+                window.ProjectDetails.Click("검사 및 배포…");
                 var check = Assert.IsType<DistributionDialog>(window.Distribution);
                 HeadlessUi.Pump(check.Operation);
                 Assert.Contains(check.ProjectActions.Lines, l => l.Contains("내보내기 필요"));
@@ -267,7 +259,7 @@ public sealed partial class ProjectWindowTests
                 check.ProjectActions.Click("캐릭터·배경 설정");
                 Dispatcher.UIThread.RunJobs();
                 HeadlessUi.Pump(window.LoadingCasting);
-                Assert.Equal(direct ? Screen.Projects : Screen.Workbench, window.Screen);
+                Assert.Equal(Screen.Projects, window.Screen);
                 var dialog = Assert.IsType<CastingDialog>(window.Casting);
                 dialog.Actions.Click("캐릭터 키로 채우기");
                 Assert.Equal(7, dialog.Picks.Count);
@@ -285,7 +277,7 @@ public sealed partial class ProjectWindowTests
                 HeadlessUi.Pump(dialog.Saving);
                 Assert.True(File.Exists(Path.Combine(project, "assets/portraits/harin/a/01.png")));
                 Assert.True(File.Exists(Path.Combine(folder, "casting.json")));
-                (direct ? window.ProjectDetails : window.ToolRow).Click("캐릭터·배경 설정");
+                window.ProjectDetails.Click("캐릭터·배경 설정");
                 HeadlessUi.Pump(window.LoadingCasting);
                 var again = Assert.IsType<CastingDialog>(window.Casting);
                 Assert.Contains("미반영", again.StateLabel.Text);
@@ -297,7 +289,7 @@ public sealed partial class ProjectWindowTests
                 RenderShots.Save(again, "casting-replace");
                 again.Actions.Click("배정만 저장");
                 HeadlessUi.Pump(again.Saving);
-                (direct ? window.ProjectDetails : window.ToolRow).Click("캐릭터·배경 설정");
+                window.ProjectDetails.Click("캐릭터·배경 설정");
                 HeadlessUi.Pump(window.LoadingCasting);
                 var undo = Assert.IsType<CastingDialog>(window.Casting);
                 undo.Actions.Click("이전 배정 불러오기");
@@ -520,7 +512,7 @@ public sealed partial class ProjectWindowTests
                 Assert.True(File.Exists(Path.Combine(target, "assets/portraits/서리/a/01.png")));
                 Assert.False(window.LibraryRows.Single(r => r.Tool.EndsWith("/서리")).IsEnabled("같은 이름 있음"));
                 window.LibraryHead.Click("돌아가기");
-                Assert.Equal(Screen.Workbench, window.Screen);
+                Assert.Equal(Screen.Projects, window.Screen);
                 Assert.Equal(target, session.Project()!.Project!.Folder);
             }
             finally { window.Close(); }
@@ -546,13 +538,13 @@ public sealed partial class ProjectWindowTests
             {
                 Assert.False(window.DropProjectFolders([]));
                 Assert.True(window.DropProjectFolders([one]));
-                Assert.Equal(Screen.Workbench, window.Screen);
+                Assert.Equal(Screen.Projects, window.Screen);
                 window.Go(Screen.Projects);
                 Assert.True(window.DropProjectFolders([three, two, bench.Work]));
                 Assert.Equal(3, window.ProjectRows.Count);
-                window.ProjectRows[1].Open();
+                window.ProjectRows.Single(row => row.Tool == two).Open();
                 window.Go(Screen.Projects);
-                window.ProjectRows[2].Click("상단에 고정");
+                window.ProjectRows.Single(row => row.Tool == one).Click("상단에 고정");
                 Assert.Equal(one, window.ProjectRows[0].Tool);
                 Assert.Equal(two, session.Project()!.Project!.Folder);
                 Assert.NotNull(window.ProjectRows[0].Root.ContextFlyout);
@@ -600,11 +592,11 @@ public sealed partial class ProjectWindowTests
                 CardView head = window.ProjectsHead;
                 Assert.Contains("새 프로젝트", head.Buttons);
                 Assert.Contains("폴더 추가", head.Buttons);
-                Assert.Contains("최근 프로젝트", head.Lines);
+                Assert.Contains("프로젝트", head.Lines);
                 Assert.Contains("등록된 프로젝트가 없습니다.", head.Lines);
                 Assert.Empty(window.ProjectDetails.Lines);
                 Assert.Contains(window.ProjectSearch, window.GetVisualDescendants());
-                Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "최근 작업");
+                Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(), t => t.Text?.StartsWith("최근 작업") == true);
                 Assert.Empty(window.ProjectRows);
 
                 if (RenderShots.Enabled) HeadlessUi.Pump(Task.Delay(100));
@@ -674,7 +666,7 @@ public sealed partial class ProjectWindowTests
 
             try
             {
-                Assert.Equal(Screen.Workbench, window.Screen);   // 켜면 마지막 작업대
+                Assert.Equal(Screen.Projects, window.Screen);
                 window.Go(Screen.Projects);
 
                 Assert.Equal(new[] { moon, sand, lost }, window.ProjectRows.Select(row => row.Tool).ToArray());
@@ -708,7 +700,7 @@ public sealed partial class ProjectWindowTests
 
                 // 「다시 찾기…」로 옮긴 자리를 고르면 그 작업대로 가고, 옛 자리는 목록에서 빠진다.
                 window.RelocateProject(lost, moved);
-                Assert.Equal(Screen.Workbench, window.Screen);
+                Assert.Equal(Screen.Projects, window.Screen);
                 Assert.Equal("잃은 작품 — 옮긴 자리를 찾았다", window.StatusText);
                 window.Go(Screen.Projects);
                 Assert.Equal(new[] { moved, moon, sand }, window.ProjectRows.Select(row => row.Tool).ToArray());
@@ -721,7 +713,7 @@ public sealed partial class ProjectWindowTests
     }
 
     [Fact]
-    public async Task 프로젝트를_열면_고정된_원고와_연출을_각_도구로_연다()
+    public async Task 프로젝트를_열어도_런처에서_편집기를_직접_실행하지_않는다()
     {
         using Bench bench = new();
         string project = FakeProject.Make(bench.Work, "모래-시장", "견본 작품", player: "0.1");
@@ -741,18 +733,13 @@ public sealed partial class ProjectWindowTests
             {
                 window.OpenProjectFolder(project);
 
-                Assert.Equal(Screen.Workbench, window.Screen);
-                Assert.Equal("견본 작품 — 열기 완료", window.StatusText);
-                Assert.Equal("견본 작품", window.WorkbenchHead.Lines[0]);
-                Assert.DoesNotContain("새 이야기", window.WorkbenchHead.Buttons);
-                Assert.DoesNotContain("비교 재생", window.ToolRow.Buttons);
-                Assert.False(window.ToolRow.IsEnabled("미리보기"));
-                window.ToolRow.Click("시나리오 편집");
-                Assert.Equal(Path.Combine(staged, KedProject.ManuscriptFile), Assert.Single(bench.Starter.Arguments[0]));
-                window.ToolRow.Click("연출 편집");
-                Assert.Equal(Path.Combine(staged, "staging"), Assert.Single(bench.Starter.Arguments[1]));
-                window.ToolRow.Click("에셋 관리");
-                Assert.Equal(project, Assert.Single(bench.Starter.Arguments[2]));
+                Assert.Equal(Screen.Projects, window.Screen);
+                Assert.Empty(bench.Starter.Started);
+                Assert.Equal("견본 작품", window.ProjectDetails.Lines[0]);
+                Assert.DoesNotContain("새 이야기", window.ProjectDetails.Buttons);
+                Assert.DoesNotContain("비교 재생", window.ProjectDetails.Buttons);
+                Assert.DoesNotContain("프로젝트 도구", window.ProjectDetails.Buttons);
+                Assert.Equal(Path.Combine(staged, KedProject.ManuscriptFile), session.Workbench()!.Current!.Manuscript);
                 window.Go(Screen.Projects);
                 Assert.Equal(project, Assert.Single(window.ProjectRows).Tool);
             }
@@ -778,8 +765,8 @@ public sealed partial class ProjectWindowTests
             try
             {
                 Assert.Null(session.Workbench()!.Current);
-                Assert.DoesNotContain("새 이야기", window.WorkbenchHead.Buttons);
-                Assert.DoesNotContain("비교 재생", window.ToolRow.Buttons);
+                Assert.DoesNotContain("새 이야기", window.ProjectDetails.Buttons);
+                Assert.DoesNotContain("비교 재생", window.ProjectDetails.Buttons);
                 Assert.NotNull(KedProject.ManuscriptProblem(session.Workbench()!.Project));
                 Assert.Empty(bench.Starter.Started);
             }
@@ -803,16 +790,8 @@ public sealed partial class ProjectWindowTests
             try
             {
                 window.OpenProjectFolder(project);
-                Assert.Contains("설치 복구", window.WorkbenchHead.Buttons);
-                Assert.Contains(window.WorkbenchHead.Lines, line => line.Contains("설치 확인 필요"));
-                CardView story = window.ToolRow;
-                Assert.False(story.IsEnabled("미리보기"));
-                Assert.False(story.IsEnabled("연출 편집"));
-
-                // 설치본을 찾을 수 없어도 현재 작품을 유지한다.
-                window.ToolRow.Click("에셋 관리");
-                Assert.Equal(Screen.Workbench, window.Screen);
-                Assert.Contains("설정 → 도구 관리", window.StatusText);
+                Assert.NotNull(session.SelectedPlayer(session.Project()!.Project!).Problem);
+                Assert.DoesNotContain("프로젝트 도구", window.ProjectDetails.Buttons);
                 Assert.Empty(bench.Starter.Started);
             }
             finally
@@ -830,11 +809,9 @@ public sealed partial class ProjectWindowTests
 
             try
             {
-                // 다시 켜면 마지막 작업대다.
-                Assert.Equal(Screen.Workbench, window.Screen);
-                Assert.Equal("지어낸 작품", window.WorkbenchHead.Lines[0]);
-                Assert.Contains("설치 복구", window.WorkbenchHead.Buttons);
-                Assert.False(window.ToolRow.IsEnabled("미리보기"));
+                Assert.Equal(Screen.Projects, window.Screen);
+                Assert.Equal("지어낸 작품", window.ProjectDetails.Lines[0]);
+                Assert.NotNull(session.SelectedPlayer(session.Project()!.Project!).Problem);
                 Assert.Empty(bench.Starter.Started);
             }
             finally
@@ -857,14 +834,37 @@ public sealed partial class ProjectWindowTests
         var copy = session.CreateTemplateProject(game, bench.Work, "견본 사본", fromSample: true).Project!;
         HeadlessUi.Run(() =>
         {
-            var window = new MainWindow(session, null, false);
+            var sent = new List<Ked.Workbench.Command>();
+            var window = new MainWindow(session, null, false)
+            {
+                SendWorkbench = (_, cmd, _) =>
+                {
+                    sent.Add(cmd);
+                    return Task.FromResult(session.Remote);
+                }
+            };
             window.Show();
             try
             {
                 window.OpenProjectFolder(copy.Folder);
-                window.ToolRow.Click("미리보기");
-                Assert.Equal(new[] { "--project", copy.Folder, "--ked-launch", "previewStart" },
-                    Assert.Single(bench.Starter.Arguments).ToArray());
+                var state = new Ked.Workbench.Status("session", copy.ProjectId,
+                    Ked.Workbench.Binary.Capture(Path.Combine(copy.Folder, KedProject.FileName)).Hash,
+                    copy.Folder, true, "Closed", false, false, false);
+                session.ReportWorkbench(state);
+                window.HandleInspectionAction(session.Workbench()!, "미리보기");
+                var request = Assert.Single(sent);
+                Assert.Equal("PreviewStart", request.Action);
+                Assert.Equal(copy.ProjectId, request.ProjectId);
+                Assert.Equal(state.Session, request.Session);
+                session.ReportWorkbench(state with { Saving = true });
+                window.HandleInspectionAction(session.Workbench()!, "미리보기");
+                session.ReportWorkbench(state with { Modal = true });
+                window.HandleInspectionAction(session.Workbench()!, "미리보기");
+                session.ReportWorkbench(state with { ProjectId = Guid.NewGuid().ToString("N") });
+                window.HandleInspectionAction(session.Workbench()!, "미리보기");
+                Assert.Single(sent);
+                session.ReportWorkbench(null);
+                Assert.Empty(bench.Starter.Arguments);
                 File.AppendAllText(copy.Story!.Manuscript!, " ");
                 Assert.Equal(before, File.ReadAllBytes(original));
             }
@@ -887,14 +887,14 @@ public sealed partial class ProjectWindowTests
             try
             {
                 window.OpenProjectFolder(copy);
-                Assert.Equal(Screen.Workbench, window.Screen);
-                Assert.Equal("견본 작품", window.WorkbenchHead.Lines[0]);
-                Assert.Equal("원고 및 연출", window.ToolRow.Lines[0]);
+                Assert.Equal(Screen.Projects, window.Screen);
+                Assert.Equal("견본 작품", window.ProjectDetails.Lines[0]);
+                Assert.True(window.ProjectDetails.IsEnabled("작업 공간 열기"));
                 RenderShots.Save(window, "workbench-single");
                 var fresh = session.CreateTemplateProject(game, bench.Work, "첫-작품").Project!.Folder;
                 window.OpenProjectFolder(fresh);
-                Assert.DoesNotContain("견본", window.WorkbenchHead.Lines);
-                Assert.True(window.ToolRow.IsEnabled("미리보기"));
+                Assert.DoesNotContain("견본", window.ProjectDetails.Lines);
+                Assert.Empty(bench.Starter.Started);
                 window.Go(Screen.Projects);
                 Assert.Equal(new[] { fresh, copy }, window.ProjectRows.Select(row => row.Tool).ToArray());
                 Assert.Equal("첫-작품", window.ProjectRows[0].Lines[0]);
@@ -902,10 +902,10 @@ public sealed partial class ProjectWindowTests
                 Assert.Contains("Classic", window.ProjectRows[0].Lines);
                 RenderShots.Save(window, "projects-two");
 
-                // 줄을 열면 그 작업대로.
+                // 작업 공간이 없어도 선택한 작품은 목록에 유지한다.
                 window.ProjectRows[1].Open();
-                Assert.Equal(Screen.Workbench, window.Screen);
-                Assert.Equal("견본 작품", window.WorkbenchHead.Lines[0]);
+                Assert.Equal(Screen.Projects, window.Screen);
+                Assert.Equal("견본 작품", window.ProjectDetails.Lines[0]);
 
                 // 목록에서 빼도 폴더는 그대로다.
                 window.Go(Screen.Projects);
@@ -948,9 +948,9 @@ public sealed partial class ProjectWindowTests
 
                 sample.Click("견본 새로 받기");
 
-                Assert.Equal(Screen.Workbench, window.Screen);
+                Assert.Equal(Screen.Projects, window.Screen);
                 Assert.StartsWith("견본 작품 — 새 견본을 받았다 — 옛 견본은 samples\\sample-project (옛것 ", window.StatusText);
-                Assert.DoesNotContain("비교 재생", window.ToolRow.Buttons);
+                Assert.DoesNotContain("비교 재생", window.ProjectDetails.Buttons);
                 Assert.Contains(
                     Directory.GetDirectories(bench.Paths.SamplesDirectory),
                     folder => File.Exists(Path.Combine(folder, "고친-것.txt")));
@@ -995,18 +995,15 @@ public sealed partial class ProjectWindowTests
                 Assert.True(window.OnKey(Key.Down, KeyModifiers.None));
                 Assert.True(window.OnKey(Key.Down, KeyModifiers.None));
                 Assert.True(window.OnKey(Key.Enter, KeyModifiers.None));
-                Assert.Equal(Screen.Workbench, window.Screen);
-                Assert.Equal("모래 시장", window.WorkbenchHead.Lines[0]);
+                Assert.Equal(Screen.Projects, window.Screen);
+                Assert.Equal("모래 시장", window.ProjectDetails.Lines[0]);
 
                 foreach (Key key in new[] { Key.D1, Key.D2, Key.D3, Key.D4, Key.D5, Key.NumPad1, Key.NumPad2, Key.NumPad3, Key.NumPad4, Key.NumPad5, Key.R })
                 {
                     Assert.False(window.OnKey(key, KeyModifiers.Control));
                 }
                 Assert.Empty(bench.Starter.Started);
-                window.ToolRow.Click("연출 편집");
-                Assert.Equal(new[] { Path.Combine(sand, "story", "staging") }, Assert.Single(bench.Starter.Arguments).ToArray());
-                window.ToolRow.Click("미리보기");
-                Assert.Equal(new[] { "--project", sand, "--ked-launch", "previewStart" }, bench.Starter.Arguments[^1].ToArray());
+                Assert.DoesNotContain("연출 편집", window.ProjectDetails.Buttons);
 
                 // 찾기 — Ctrl+F로 칸에, 글을 치고 Enter면 맞는 첫 줄. Esc는 칸을 비운다.
                 window.OnKey(Key.Left, KeyModifiers.Alt);
@@ -1022,7 +1019,7 @@ public sealed partial class ProjectWindowTests
                 Dispatcher.UIThread.RunJobs();
                 window.ProjectSearch.Focus();
                 Assert.True(window.OnKey(Key.Enter, KeyModifiers.None));
-                Assert.Equal("달 시장", window.WorkbenchHead.Lines[0]);
+                Assert.Equal("달 시장", window.ProjectDetails.Lines[0]);
 
                 Assert.False(window.OnKey(Key.Q, KeyModifiers.Control));
             }
@@ -1049,64 +1046,15 @@ public sealed partial class ProjectWindowTests
             w.Show();
             try
             {
-                w.ToolRow.Click("시나리오 편집");
-                Assert.Equal(Path.Combine(folder, KedProject.ManuscriptFile), Assert.Single(Assert.Single(bench.Starter.Arguments)));
+                Assert.Equal(Path.Combine(folder, KedProject.ManuscriptFile), session.Workbench()!.Current!.Manuscript);
+                Assert.Empty(bench.Starter.Started);
             }
             finally { w.Close(); }
         });
     }
 
     [Fact]
-    public void 이야기_이름이_길어도_실행_버튼_네_개가_한_줄에_들어간다()
-    {
-        using Bench bench = new();
-        string project = FakeProject.Make(bench.Work);
-        FakeProject.AddStory(project, new string('별', 48), staging: true, game: true);
-        FakeProject.AddStory(project, "둘째");
-        LauncherSession session = bench.Open();
-        session.OpenProject(project);
-
-        HeadlessUi.Run(() =>
-        {
-            MainWindow window = new(session, null, refreshOnOpen: false);
-            window.Show();
-            try
-            {
-                foreach (int width in new[] { 1280, 820, 1040 })
-                {
-                    window.Width = width;
-                    Dispatcher.UIThread.RunJobs();
-                    Control toolbar = window.ToolRow.Root;
-                    Button[] actions = toolbar.GetVisualDescendants().OfType<Button>().ToArray();
-                    var picker = Assert.Single(toolbar.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == window.ToolRow.Lines[0]);
-                    Assert.Equal(4, actions.Length);
-                    Assert.All(actions, button => Assert.True(string.IsNullOrEmpty(AutomationProperties.GetAcceleratorKey(button))));
-                    Assert.DoesNotContain(toolbar.GetVisualDescendants().OfType<TextBlock>(), t => t.Text?.Contains("Ctrl+") == true);
-                    double right = picker.TranslatePoint(new Point(picker.Bounds.Width, 0), toolbar)!.Value.X;
-                    double top = actions[0].TranslatePoint(default, toolbar)!.Value.Y;
-                    foreach (Button button in actions)
-                    {
-                        Point position = button.TranslatePoint(default, toolbar)!.Value;
-                        Assert.Equal(top, position.Y);
-                        Assert.True(button.Bounds.Width > 0 && right <= position.X);
-                        right = position.X + button.Bounds.Width;
-                    }
-                    Assert.True(right <= toolbar.Bounds.Width, $"창 너비 {width}, 버튼 끝 {right}, 도구 모음 너비 {toolbar.Bounds.Width}");
-                    if (width == 1040)
-                    {
-                        RenderShots.Save(window, "workbench-1040");
-                    }
-                }
-            }
-            finally
-            {
-                window.Close();
-            }
-        });
-    }
-
-    [Fact]
-    public async Task 좁은_창은_툴_줄의_작은_글을_숨기고_창의_자리와_크기를_기억한다()
+    public async Task 좁은_창에서도_프로젝트_관리가_가능하고_창의_자리와_크기를_기억한다()
     {
         using Bench bench = new();
         string project = FakeProject.Make(bench.Work, "sand", "모래 시장");
@@ -1123,19 +1071,17 @@ public sealed partial class ProjectWindowTests
             try
             {
                 Assert.False(window.IsNarrow);
-                Assert.True(window.ToolSubsVisible);
 
                 window.Width = 860;
                 Dispatcher.UIThread.RunJobs();
                 Assert.True(window.IsNarrow);
-                Assert.False(window.ToolSubsVisible);
-                Assert.Equal(new[] { "시나리오 편집", "캐릭터·배경 설정", "연출 편집", "미리보기", "에셋 관리" }, window.ToolRow.Buttons.ToArray());
+                Assert.DoesNotContain("프로젝트 도구", window.ProjectDetails.Buttons);
                 RenderShots.Save(window, "workbench-narrow");
 
                 window.Width = 1200;
                 window.Height = 700;
                 Dispatcher.UIThread.RunJobs();
-                Assert.True(window.ToolSubsVisible);
+                Assert.False(window.IsNarrow);
             }
             finally
             {
@@ -1176,11 +1122,9 @@ public sealed partial class ProjectWindowTests
     }
 
     [Theory]
-    [InlineData(false, true)]
-    [InlineData(true, true)]
-    [InlineData(false, false)]
-    [InlineData(true, false)]
-    public async Task 첫_이야기는_설치한_뒤_같은_작품에서_바로_열고_중복은_거부한다(bool upgrade, bool direct)
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task 첫_이야기는_설치한_뒤_같은_작품에서_바로_열고_중복은_거부한다(bool upgrade)
     {
         using Bench bench = new();
         string project = FakeProject.Make(bench.Work, "작품 하나", "작품");
@@ -1199,11 +1143,11 @@ public sealed partial class ProjectWindowTests
         Assert.False(session.CreateManuscript(session.Project()!.Project!).Ok);
         HeadlessUi.Run(() =>
         {
-            MainWindow window = new(session, null, refreshOnOpen: false, launcher: direct);
+            MainWindow window = new(session, null, refreshOnOpen: false);
             window.Show();
             try
             {
-                (direct ? window.ProjectDetails : window.WorkbenchHead).Click("원고 만들기");
+                window.ProjectDetails.Click("원고 만들기");
                 Window dialog = Assert.Single(window.OwnedWindows);
                 Assert.Contains(dialog.GetVisualDescendants().OfType<Button>(), b => b.Content as string == (upgrade ? "업데이트 후 열기" : "설치 후 열기"));
                 dialog.Close(true);
@@ -1213,16 +1157,13 @@ public sealed partial class ProjectWindowTests
                     Thread.Sleep(10);
                 }
                 Assert.Equal(new[] { "--create-manuscript", Path.Combine(project, "story", "project.vnproject.json") }, Assert.Single(bench.Starter.Arguments).ToArray());
-                Assert.Equal(direct ? Screen.Projects : Screen.Workbench, window.Screen);
+                Assert.Equal(Screen.Projects, window.Screen);
                 window.SelectCreatedStory();
                 Assert.Null(session.Workbench()!.Current);
                 FakeProject.AddStory(project, "MainStory");
                 window.SelectCreatedStory();
-                if (direct)
-                {
-                    Assert.DoesNotContain("원고 만들기", window.ProjectDetails.Buttons);
-                    Assert.Contains("캐릭터·배경 설정", window.ProjectDetails.Buttons);
-                }
+                Assert.DoesNotContain("원고 만들기", window.ProjectDetails.Buttons);
+                Assert.Contains("캐릭터·배경 설정", window.ProjectDetails.Buttons);
                 Assert.NotNull(bench.Open().Workbench()!.Current?.Manuscript);
                 Assert.False(session.CreateManuscript(session.Project()!.Project!).Ok);
                 Assert.Single(bench.Starter.Started);

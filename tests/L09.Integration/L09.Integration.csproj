@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="Vn.Authoring"><HintPath>../../../ked-story-director/src/Vn.Authoring/bin/Release/net10.0/Vn.Authoring.dll</HintPath></Reference>
+    <ProjectReference Include="../../src/Kl.Core/Kl.Core.csproj" />
+  </ItemGroup>
+</Project>
+

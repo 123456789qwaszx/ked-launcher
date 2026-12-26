@@ -13,10 +13,6 @@ public sealed partial class MainWindow
     /// <summary>단축키의 표 — 화면이 하는 일과 안내서의 표가 이것을 따른다.</summary>
     internal static readonly IReadOnlyList<Shortcut> Shortcuts =
     [
-#if K05_MODULES
-        new("↑ · ↓ · Home · End", "작업 단계 사이에서 초점 이동", "Studio 길잡이"),
-        new("Ctrl+Shift+B", "왼쪽 길잡이 접기·펼치기", "Studio에서 폭이 충분할 때"),
-#endif
         new("Ctrl+N", "새 프로젝트", "어디서나"),
         new("Ctrl+O", "폴더 추가(이미 있는 프로젝트)", "어디서나"),
         new("Alt+←", "프로젝트 목록으로", "어디서나"),
@@ -43,13 +39,6 @@ public sealed partial class MainWindow
 
         switch (key)
         {
-#if K05_MODULES
-            case Key.Up or Key.Down or Key.Home or Key.End when none && MoveNavFocus(key):
-                return true;
-            case Key.B when modifiers == (KeyModifiers.Control | KeyModifiers.Shift) && _fold.IsEnabled:
-                ToggleNav();
-                return true;
-#endif
             case Key.N when ctrl:
                 PickNewProject();
                 return true;

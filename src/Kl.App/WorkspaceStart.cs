@@ -17,12 +17,12 @@ internal static class WorkspaceStart
     // 기본 실행과 --manage는 프로젝트 목록에서 기다린다. --workspace만 직접 실행한다.
     internal static Window CreateWindow(string[] args, LauncherSession? session, string? problem)
     {
-        if (session == null || args.Contains("--classic"))
+        if (session == null)
             return new MainWindow(session, problem, refreshOnOpen: true);
 
         var plan = args.Contains("--workspace") && !args.Contains("--manage")
             ? session.BeginStartup(manage: false) : null;
-        var launcher = new MainWindow(session,problem,refreshOnOpen:true,launcher:true);
+        var launcher = new MainWindow(session,problem,refreshOnOpen:true);
         if (plan is { Action: StartAction.OpenProject, Project: { } project })
             launcher.Opened += (_,_) => launcher.OpenProjectFolder(project.Folder);
         if (plan is { Action: StartAction.PlaySample, Game: { } sample })

@@ -83,7 +83,7 @@ public sealed partial class ProjectWindowTests
         var session = bench.Open();
         HeadlessUi.Run(() =>
         {
-            var manager = new MainWindow(session,null,false,launcher:true);
+            var manager = new MainWindow(session,null,false);
             manager.Show();
             try
             {
@@ -169,7 +169,7 @@ public sealed partial class ProjectWindowTests
         var release = session.PublishTemplate(item);
         HeadlessUi.Run(() =>
         {
-            var w = new MainWindow(session, null, false, launcher:true);
+            var w = new MainWindow(session, null, false);
             w.Show();
             try
             {
@@ -298,7 +298,7 @@ public sealed partial class ProjectWindowTests
                 Assert.Equal(Path.Combine(bench.Work, "새 방송"), session.Project()!.Project!.Folder);
                 Assert.Equal(Path.Combine(bench.Work, "새 방송", "story"), session.Workbench()!.Current!.Folder);
                 Assert.Empty(bench.Starter.Started);
-                Assert.Equal(Screen.Workbench, w.Screen);
+                Assert.Equal(Screen.Projects, w.Screen);
             }
             finally { w.Templates?.Close(); w.Close(); }
         });

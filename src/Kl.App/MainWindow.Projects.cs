@@ -85,32 +85,7 @@ public sealed partial class MainWindow
             return false;
         }
 
-        if (_launcher) return RegisterFolders(folders);
-        if (folders.Count == 1)
-        {
-            OpenProjectFolder(folders[0]);
-            return _screen == Screen.Workbench || _session.WorkspaceFolder is { } opened && opened == KedProject.Find(folders[0]);
-        }
-
-        if (!CanChangeProject()) return false;
-        int count = 0;
-        string? problem = null;
-        foreach (string folder in folders.Reverse())
-        {
-            ProjectRead read = _session.OpenProject(folder);
-            if (read.Project is not null)
-            {
-                count++;
-            }
-            else
-            {
-                problem ??= read.Problem;
-            }
-        }
-        _search.Text = string.Empty;
-        Rebuild();
-        SetStatus($"폴더 {folders.Count}개 중 {count}개 확인" + (problem is null ? "" : $" · {problem}"));
-        return count > 0;
+        return RegisterFolders(folders);
     }
 
     private bool RegisterFolders(IReadOnlyList<string> folders)
@@ -173,7 +148,7 @@ public sealed partial class MainWindow
         DockPanel.SetDock(actions, Dock.Right);
         header.Children.Add(actions);
         var heading = Across(10);
-        heading.Children.Add(head.AddLine(_launcher ? "프로젝트" : "최근 프로젝트", 18, Look.Text, FontWeight.SemiBold));
+        heading.Children.Add(head.AddLine("프로젝트", 18, Look.Text, FontWeight.SemiBold));
         _projectCount = Look.Label("", Look.Detail, Look.Dim);
         heading.Children.Add(_projectCount);
         header.Children.Add(heading);
@@ -294,7 +269,7 @@ public sealed partial class MainWindow
     private Control TableHead()
     {
         Grid grid = RowGrid();
-        string[] labels = [_launcher ? "이름" : "프로젝트", "템플릿", "최근 작업"];
+        string[] labels = ["이름", "템플릿", "최근 작업"];
         var headers = new List<(TextBlock Text, ProjectSort Sort)>();
         void RefreshArrows()
         {
@@ -311,7 +286,6 @@ public sealed partial class MainWindow
             {
                 label.Margin = new Thickness(40, 0, 0, 0);
             }
-            if (!_launcher) { grid.Children.Add(Cell(label, i)); continue; }
             var sort = (ProjectSort)i;
             headers.Add((label, sort));
             var button = Look.Paint(new Button { Content = label, Padding = new Thickness(0),
@@ -428,7 +402,7 @@ public sealed partial class MainWindow
         // ⋯ — (폴더가 없으면) 다시 찾기… · 탐색기에서 보기 · 목록에서 빼기.
         (Button more, MenuFlyout menu) = CardView.MoreButton("이 프로젝트의 일");
 
-        if (_launcher && row.CanOpen) view.AddMenuItem(menu, WorkspaceCommand(row), () => OpenRecent(row));
+        if (row.CanOpen) view.AddMenuItem(menu, WorkspaceCommand(row), () => OpenRecent(row));
         view.AddMenuItem(menu, pinLabel, TogglePin);
         view.AddMenuItem(menu, "경로 복사", () => _ = CopyProjectPathAsync(row.Folder));
         if (row.IsMissing)
@@ -473,7 +447,7 @@ public sealed partial class MainWindow
             };
             root.PointerEntered += (_, _) => { if (_selectedRow != view) root.Background = Look.Panel; };
             root.PointerExited += (_, _) => { if (_selectedRow != view) root.Background = Look.Transparent; };
-            ToolTip.SetTip(root, _launcher ? "두 번 클릭해 " + WorkspaceCommand(row) : "두 번 클릭해 프로젝트 열기");
+            ToolTip.SetTip(root, "두 번 클릭해 " + WorkspaceCommand(row));
         }
 
         view.Root = root;
@@ -517,11 +491,9 @@ public sealed partial class MainWindow
         var head = ProjectDetails = new CardView(row.Folder);
         bool managed = row.Folder == _managementFolder;
         var body = new StackPanel { Spacing = 14, Margin = new Thickness(16) };
-        Control headingAction = _launcher && row.CanOpen
+        Control headingAction = row.CanOpen
             ? head.AddButton(WorkspaceCommand(row), () => OpenRecent(row), ButtonKind.Primary)
-            : managed
-                ? head.AddButton("작업 공간 열기", () => Navigate(Screen.Workbench), ButtonKind.Link)
-                : head.AddLine("선택한 프로젝트", Look.Caption, Look.Dim);
+            : head.AddLine("선택한 프로젝트", Look.Caption, Look.Dim);
         body.Children.Add(ActionBar(Trim(head.AddLine(row.Name, 16, Look.Text, FontWeight.SemiBold), row.Name), headingAction));
         DockPanel Detail(string key, string text, IBrush? color = null)
         {
@@ -538,14 +510,14 @@ public sealed partial class MainWindow
         }
         var bench = managed ? _session!.Workbench() : null;
         DockPanel? templateLine = null;
-        if (_launcher) body.Children.Add(new Border { Height = 1, Background = Look.Line });
+        body.Children.Add(new Border { Height = 1, Background = Look.Line });
         if (row.CanOpen)
         {
             templateLine = Detail("템플릿", row.Binding is { } b ? TemplateLabel.Missing(b) : row.TemplateProblem ?? "—");
             if (LauncherSession.SelectedLayout(row.Folder) is { } applied) Detail("사용자 템플릿", applied.Label);
         }
         Detail("폴더", ProjectRow.ShortPath(row.Folder, _narrow ? 24 : 32), Look.Soft);
-        if (_launcher && row.LastUsed is { } used)
+        if (row.LastUsed is { } used)
             Detail("최근 작업", used.ToLocalTime().ToString("yyyy-MM-dd HH:mm"), Look.Soft);
         var actions = new WrapPanel();
         void Command(string label, Action action, ButtonKind kind = ButtonKind.Outline, bool enabled = true)
@@ -562,7 +534,7 @@ public sealed partial class MainWindow
             if (row.IsMissing) Command("다시 찾기…", () => PickAndRun("프로젝트 폴더 선택", folder => RelocateProject(row.Folder, folder)));
             Command("목록에서 빼기", () => ForgetProject(row.Folder));
         }
-        else if (_launcher)
+        else
         {
             // 행 선택은 읽기 전용이다. 관리 명령을 실행할 때만 해당 작품으로 전환한다.
             bool blocked = !managed && (Remote != null ||
@@ -570,7 +542,7 @@ public sealed partial class MainWindow
             void Manage(Action<WorkbenchView> action)
             {
                 if (_screen != Screen.Projects || _selectedRow?.Tool != row.Folder ||
-                    _startingRemote || _switching || !CanChangeProject(row.Folder)) return;
+                    _startingRemote || _switching || !CanChangeProject()) return;
                 if (_session!.Project()?.Project?.Folder != row.Folder)
                 {
                     if (Remote != null || _managementFolder != null && _session.WorkspaceInUse(_managementFolder))
@@ -626,28 +598,6 @@ public sealed partial class MainWindow
                 if (current.Current != null) OpenDistribution(current, inspectProject: true);
                 else SetStatus("먼저 원고를 작성하고 저장하세요.");
             }), enabled: !blocked && (row.Story?.Manuscript != null || row.Story?.HasGame == true));
-            body.Children.Add(actions);
-            actions = new WrapPanel();
-            Command("프로젝트 도구", () => Manage(_ => Navigate(Screen.Workbench)), ButtonKind.Link, !blocked);
-        }
-        else if (bench == null)
-        {
-            Command("이 프로젝트 열기", () => OpenRecent(row), ButtonKind.Primary);
-            if (_managementFolder != null && _session!.WorkspaceInUse(_managementFolder))
-                Detail("전환", _session.ActiveEditors || _session.Saving ? "저장 후 편집기를 먼저 닫으세요." :
-                    "전환하기 전에 현재 게임을 종료해야 합니다.", Look.TodoText);
-        }
-        else
-        {
-            var choice = _session!.SelectedPlayer(bench.Project);
-            if (choice.Problem != null) Detail("상태", choice.Problem, Look.TodoText);
-            Command(choice.Problem == null ? "템플릿 변경…" : "설치 복구…", () => ManageTemplates(true));
-            Command("자료 가져오기…", () => Navigate(Screen.Library));
-            body.Children.Add(actions);
-            body.Children.Add(new Border { Height = 1, Background = Look.Line });
-            actions = new WrapPanel();
-            Command("프로젝트 검사", () => OpenDistribution(bench, inspectProject: true), enabled: bench.Current?.Manuscript != null);
-            Command("내보내기…", () => OpenDistribution(bench), enabled: bench.Current != null);
         }
         body.Children.Add(actions);
         return new ScrollViewer { Content = body };
@@ -701,8 +651,7 @@ public sealed partial class MainWindow
 
     private void AddFolder() => PickAndRun("프로젝트 폴더 선택", folder =>
     {
-        if (_launcher) RegisterFolders([folder]);
-        else OpenProjectFolder(folder);
+        RegisterFolders([folder]);
     });
 
     private void PickNewProject() => ManageTemplates(newProject: true);
@@ -739,15 +688,11 @@ public sealed partial class MainWindow
     private bool _switching;
     private async void OpenRecent(ProjectRow row)
     {
-        if (_session == null || _switching || _startingRemote) return;
-        if (_launcher)
-        {
-            _selectedFolder = row.Folder;
-            if (_projectRows.FirstOrDefault(r => r.Tool == row.Folder) is { } view) SelectRow(view, focus: false);
-            if (Remote is { } remote) { await SwitchRemote(row,remote); return; }
-
-        }
-        if (!_launcher || _managementFolder is not { } current || current == row.Folder ||
+        if (_session == null || _switching || _startingRemote || _requestingWorkspace) return;
+        _selectedFolder = row.Folder;
+        if (_projectRows.FirstOrDefault(r => r.Tool == row.Folder) is { } view) SelectRow(view, focus: false);
+        if (Remote is { } remote) { await SwitchRemote(row,remote); return; }
+        if (_managementFolder is not { } current || current == row.Folder ||
             _session.OwnedGame(current) is not { } game)
         {
             OpenProjectFolder(row.Folder);
@@ -787,7 +732,7 @@ public sealed partial class MainWindow
     /// <summary>프로젝트를 연다 — 「폴더 추가」로 고른 것 · 목록에서 연 줄. 열면 그 작업대로 간다.</summary>
     internal void OpenProjectFolder(string folder)
     {
-        if (_startingRemote || !CanChangeProject(folder)) return;
+        if (_startingRemote || !CanChangeProject()) return;
         if (Remote is { } active)
         {
             if (KedProject.Find(folder) == active.Root) _ = SendRemote("Activate");
@@ -795,7 +740,7 @@ public sealed partial class MainWindow
             return;
         }
 
-        ShowProject(_session?.OpenProject(folder), "열기 완료");
+        ShowProject(_session?.OpenProject(folder), "열기 완료", openWorkspace: true);
     }
 
 
@@ -808,22 +753,12 @@ public sealed partial class MainWindow
             return;
         }
 
-#if K05_MODULES
-        // 새 견본이 이전과 같은 폴더 이름을 사용해도 옛 편집기와 연결은 남기지 않는다.
-        if (read.Project != null && !CloseModules()) return;
-#endif
         string kept = read.Kept is { } folder ? $" — 옛 견본은 samples\\{Path.GetFileName(folder)}에 남겼다" : string.Empty;
         ShowProject(read, "새 견본을 받았다" + kept);
     }
 
-    /// <summary>빈 프로젝트의 틀을 그 폴더에 세우고 연다.</summary>
-    internal void NewProject(string folder)
-    {
-        if (CanChangeProject()) ShowProject(_session?.NewProject(folder), "새 프로젝트를 만들었습니다");
-    }
-
-    /// <summary>연 결과를 보인다 — 열었으면 그 작업대로, 못 열었으면 지금 화면에 까닭.</summary>
-    private void ShowProject(ProjectRead? read, string done)
+    /// <summary>연 결과를 보인다 — 명시적으로 열 때만 작업 공간으로, 못 열었으면 지금 화면에 까닭.</summary>
+    private void ShowProject(ProjectRead? read, string done, bool openWorkspace = false)
     {
         if (read is null)
         {
@@ -833,9 +768,13 @@ public sealed partial class MainWindow
         if (read.Project is { } project)
         {
             _selectedFolder = project.Folder;
-            if (_launcher) { StartWorkspace(project); return; }
-            Go(Screen.Workbench);
-            SetStatus($"{project.Name} — {done}");
+            if (openWorkspace) StartWorkspace(project);
+            else
+            {
+                _search.Text = "";
+                Navigate(Screen.Projects);
+                SetStatus($"{project.Name} — {done}");
+            }
         }
         else
         {

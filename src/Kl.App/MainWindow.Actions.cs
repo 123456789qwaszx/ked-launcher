@@ -76,7 +76,7 @@ public sealed partial class MainWindow
             _refreshing = false;
             _confirmRemove = null;
             // 시작할 때의 자동 조회가 프로젝트 선택이나 자료 검색을 끊지 않게 한다.
-            if (quiet && _screen is not (Screen.Tools or Screen.Workbench))
+            if (quiet && _screen != Screen.Tools)
             {
                 PaintToolsDot();
                 ShowUpdateNotice();

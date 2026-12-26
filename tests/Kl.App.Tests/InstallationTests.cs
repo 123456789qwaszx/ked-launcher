@@ -16,7 +16,7 @@ public sealed partial class ProjectWindowTests
             Fake.Release(bench.Source, tool, "0.2.0", Fake.Manifest(tool, "0.2.0", name, commit: null));
         HeadlessUi.Run(() =>
         {
-            var w = new MainWindow(session, null, false, launcher: true);
+            var w = new MainWindow(session, null, false);
             w.Show();
             try
             {
@@ -47,7 +47,7 @@ public sealed partial class ProjectWindowTests
         Assert.True(session.Offline);
         HeadlessUi.Run(() =>
         {
-            var w = new MainWindow(session, null, false, launcher: true)
+            var w = new MainWindow(session, null, false)
                 { WorkbenchExe = Path.Combine(bench.Work, "missing.exe") };
             w.Show();
             try

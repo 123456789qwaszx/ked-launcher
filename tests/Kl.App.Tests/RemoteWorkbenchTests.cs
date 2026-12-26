@@ -43,7 +43,7 @@ public sealed class RemoteWorkbenchTests
         string settings = temp.Sub("settings");
         HeadlessUi.Run(() =>
         {
-            var window = new MainWindow(session,null,false,launcher:true)
+            var window = new MainWindow(session,null,false)
             {
                 WorkbenchExe = Environment.GetEnvironmentVariable("KWB_TEST_EXE")!,
                 WorkbenchSettings = settings
@@ -66,8 +66,7 @@ public sealed class RemoteWorkbenchTests
             {
                 if (editorFirst)
                 {
-                    window.ProjectDetails.Click("프로젝트 도구");
-                    window.ToolRow.Click("시나리오 편집");
+                    window.HandleInspectionAction(session.Workbench()!, "시나리오 편집");
                     Until(() => session.Remote is { Editors:true, Modal:false });
                     Assert.Equal("Closed",session.Remote!.Game);
                     Assert.False(PlayerLink.IsRunning(root));
@@ -112,7 +111,7 @@ public sealed class RemoteWorkbenchTests
                 window.Close();
                 Assert.False(window.IsVisible);
                 session = new LauncherSession(paths,ToolsFile.Read(paths.ToolsFile),new FolderReleaseSource(temp.Sub("restart")), new SystemProcessStarter(),LauncherSession.DevelopmentVersion);
-                window = new MainWindow(session,null,false,launcher:true)
+                window = new MainWindow(session,null,false)
                 {
                     WorkbenchExe = Environment.GetEnvironmentVariable("KWB_TEST_EXE")!,
                     WorkbenchSettings = settings

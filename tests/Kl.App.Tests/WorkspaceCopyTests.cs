@@ -22,7 +22,7 @@ public sealed partial class ProjectWindowTests
         session.OpenProject(first);
         HeadlessUi.Run(() =>
         {
-            var manager = new MainWindow(session, null, false, launcher: true);
+            var manager = new MainWindow(session, null, false);
             manager.Show();
             try
             {
@@ -43,10 +43,9 @@ public sealed partial class ProjectWindowTests
     }
 
     [Theory]
-    [InlineData(true, true)]
-    [InlineData(true, false)]
-    [InlineData(false, false)]
-    public void WorkspaceCanSaveACopyWithoutOpeningAnEmbeddedTab(bool direct, bool running)
+    [InlineData(true)]
+    [InlineData(false)]
+    public void WorkspaceCanSaveACopyWithoutOpeningAnEmbeddedTab(bool running)
     {
         using Bench bench = new();
         var session = bench.Open();
@@ -56,18 +55,17 @@ public sealed partial class ProjectWindowTests
         if (running) session.ReportWorkbench(new("session", original.ProjectId, "hash", root, true, "Running", false, false, false));
         HeadlessUi.Run(() =>
         {
-            var manager = new MainWindow(session, null, false, launcher: true);
+            var manager = new MainWindow(session, null, false);
             manager.Show();
             try
             {
-                if (!direct) manager.ProjectDetails.Click("프로젝트 도구");
-                (direct ? manager.ProjectDetails : manager.WorkbenchHead).Click("내 작품으로 저장");
+                manager.ProjectDetails.Click("내 작품으로 저장");
                 var copy = Assert.IsType<Window>(manager.CopyDialog);
                 var fields = copy.GetVisualDescendants().OfType<TextBox>().ToArray();
                 fields.Single(b => b.Name == "CopyName").Text = "별빛 시장";
                 fields.Single(b => b.Name == "CopyParent").Text = bench.Work;
                 copy.UpdateLayout();
-                copy.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Content, direct ? "사본 저장" : "저장하고 열기"))
+                copy.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Content, "사본 저장"))
                     .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 for (int i = 0; i < 100 && manager.CopyDialog != null; i++)
                     HeadlessUi.Pump(Task.Delay(20));
@@ -75,14 +73,11 @@ public sealed partial class ProjectWindowTests
                 var saved = Path.Combine(bench.Work, "별빛 시장");
                 Assert.Equal(running ? root : saved, session.Project()!.Project!.Folder);
                 Assert.NotEqual(original.ProjectId, session.ReadEditableProject(saved).Project!.ProjectId);
-                if (direct)
-                {
-                    Assert.Equal(Screen.Projects, manager.Screen);
-                    Assert.Contains(manager.ProjectRows, row => row.Tool == saved);
-                    Assert.Equal(running ? root : saved, manager.ProjectDetails.Tool);
-                    Assert.Equal(running ? root : null, session.WorkspaceFolder);
-                    Assert.Empty(bench.Starter.Started);
-                }
+                Assert.Equal(Screen.Projects, manager.Screen);
+                Assert.Contains(manager.ProjectRows, row => row.Tool == saved);
+                Assert.Equal(running ? root : saved, manager.ProjectDetails.Tool);
+                Assert.Equal(running ? root : null, session.WorkspaceFolder);
+                Assert.Empty(bench.Starter.Started);
                 Assert.True(Directory.Exists(root));
             }
             finally { manager.Close(); }

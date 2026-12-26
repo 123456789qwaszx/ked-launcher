@@ -42,7 +42,7 @@ public sealed partial class MainWindow
             return;
         }
         var read = _session.OpenProject(created);
-        if (_launcher && read.Project is { } project)
+        if (read.Project is { } project)
         {
             _search.Text = "";
             _selectedFolder = project.Folder;
@@ -52,65 +52,6 @@ public sealed partial class MainWindow
             return;
         }
         ShowProject(read, "새 프로젝트를 만들었습니다.");
-    }
-
-    private Control BoundGame(WorkbenchView bench, PlayerSelection choice)
-    {
-        var session = _session!;
-        var folder = bench.Project.Folder;
-        var head = _workbenchHead;
-        var actions = Across(8);
-        var detail = new StackPanel { Spacing = 4 };
-        string name = choice.Package?.Label ?? (choice.Binding is { } pin ? pin.Version + " · 설치 확인 필요" : "선택 정보 확인 필요");
-        if (LauncherSession.SelectedLayout(folder) is { } applied) name += " · " + applied.Label;
-        var title = new DockPanel();
-        if (choice.Binding is { } binding)
-        {
-            var badge = Look.Badge(TemplateLabel.Family(binding.TemplateId));
-            DockPanel.SetDock(badge, Dock.Left);
-            badge.Margin = new Thickness(0, 0, 10, 0);
-            title.Children.Add(badge);
-        }
-        title.Children.Add(head.AddLine(name, 17, Look.Text, FontWeight.SemiBold));
-        detail.Children.Add(title);
-        var plan = StartPlan.ForProject(bench.Project, choice);
-        bool repair = plan.Action == StartAction.RepairProject;
-        var note = head.AddLine(choice.Problem ?? "", Look.Detail, repair ? Look.TodoText : Look.Soft);
-        detail.Children.Add(note);
-        actions.Children.Add(head.AddButton(repair ? plan.Command : "템플릿 변경", () => ManageTemplates(true)));
-        var panel = ActionBar(detail, actions);
-        panel.Margin = new Thickness(16, 12);
-        var card = Look.Frame(panel, repair ? Look.TodoPanel : Look.Panel);
-        if (choice.Package is not { } game) return card;
-
-        var open = Look.Paint(new Button { Content = "게임 열기", MinWidth = 100 }, ButtonKind.Primary);
-        bool ready = bench.Current is { HasGame: true };
-        bool returning = false;
-        head.Track("게임 열기", open, () =>
-        {
-            if (session.Project()?.Project?.Folder != folder) return;
-            if (Remote?.Root == folder) { GameRemote(returning ? folder : null); return; }
-            var result = session.EnterGame(returnTo: returning ? folder : null);
-            SetStatus(result.State == GameState.Starting ? "" : result.Note);
-            Refresh();
-        });
-        actions.Children.Add(open);
-        void Refresh()
-        {
-            var state = Remote?.Root == folder && Enum.TryParse<GameState>(Remote.Game,out var remoteState)
-                ? remoteState : session.InspectGame(folder);
-            returning = state != GameState.Closed;
-            open.Content = returning ? "게임으로" : "게임 열기";
-            open.IsEnabled = state == GameState.Running || state == GameState.Closed && ready;
-            note.Text = state != GameState.Closed ? session.PositionLabel(state).Label :
-                ready ? TemplateLabel.Description(game) : "재생 데이터를 확인하세요.";
-        }
-        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
-        timer.Tick += (_, _) => Refresh();
-        card.Loaded += (_, _) => timer.Start();
-        card.Unloaded += (_, _) => timer.Stop();
-        Refresh();
-        return card;
     }
 
 }
