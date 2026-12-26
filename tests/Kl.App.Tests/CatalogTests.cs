@@ -296,7 +296,7 @@ public sealed partial class ProjectWindowTests
                 ClickTemplate(form, "만들기");
                 for (int i = 0; i < 100 && w.Templates != null; i++) HeadlessUi.Pump(Task.Delay(30));
                 Assert.Equal(Path.Combine(bench.Work, "새 방송"), session.Project()!.Project!.Folder);
-                Assert.Equal("classic", session.Workbench()!.Current!.Name);
+                Assert.Equal(Path.Combine(bench.Work, "새 방송", "story"), session.Workbench()!.Current!.Folder);
                 Assert.Empty(bench.Starter.Started);
                 Assert.Equal(Screen.Workbench, w.Screen);
             }

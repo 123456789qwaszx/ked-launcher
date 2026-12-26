@@ -60,6 +60,9 @@ public sealed partial class StorySync
 
     internal static void CheckCurrent(string root)
     {
+        string script = ContentUnit.Resolve(root, Game);
+        if (Directory.Exists(script) && Directory.EnumerateFiles(script).Any(KedProject.IsRetiredYarn))
+            throw new InvalidDataException("game/script에 보관용 연출 파일(.retired.yarn)이 있습니다. 재생 폴더 밖으로 옮기세요.");
         string stamp = PathOf(root, "story/.ked-sync.json");
         string ledger = PathOf(root, "story/staging/.composed.json");
         if (File.Exists(stamp))

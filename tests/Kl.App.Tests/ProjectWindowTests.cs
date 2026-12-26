@@ -213,10 +213,12 @@ public sealed partial class ProjectWindowTests
     public void 이전에_받은_원고와_재료를_보관함에서_골라_새_작품을_연다()
     {
         using Bench bench = new();
-        var session = bench.Open();
+        using TempFolder temp = new();
+        var session = bench.Open(new(0, 9, 1));
+        var game = session.InstallTemplate(TemplateFixture.Package(temp, "classic")).Package!;
         string draft = FakeProject.Make(bench.Work, "draft");
         var story = FakeProject.AddStory(draft, "festival");
-        File.WriteAllText(Path.Combine(story, "festival.vnproject.json"), """{"files":[]}""");
+        File.WriteAllText(Path.Combine(story, KedProject.ManuscriptFile), """{"files":[]}""");
         foreach (string asset in new[] { "audio/theme.wav", "portraits/maru/a/02.png", "backgrounds/street.png" })
         {
             string path = Path.Combine(draft, "assets", asset);
@@ -251,6 +253,9 @@ public sealed partial class ProjectWindowTests
                 for (int i = 0; i < 4; i++) window.AssemblyRows[i].Click("선택");
                 window.StudioName.Text = "첫 번째 이야기";
                 Dispatcher.UIThread.RunJobs();
+                Assert.False(window.AssemblyHead.IsEnabled("저장 위치 선택…"));
+                window.GetVisualDescendants().OfType<ComboBox>().Single(c => c.PlaceholderText == "설치된 템플릿 선택").SelectedIndex = 0;
+                Dispatcher.UIThread.RunJobs();
                 Assert.True(window.AssemblyHead.IsEnabled("저장 위치 선택…"));
                 RenderShots.Save(window, "platform-studio");
                 window.Width = 820;
@@ -261,6 +266,8 @@ public sealed partial class ProjectWindowTests
                 Assert.Equal(Screen.Workbench, window.Screen);
                 var project = session.Project()!.Project!;
                 Assert.Equal("첫 번째 이야기", project.Name);
+                Assert.Equal(game.Fingerprint, project.Template.Fingerprint);
+                Assert.Equal(Path.Combine(project.Folder, "story", "project.vnproject.json"), project.Story!.Manuscript);
                 Assert.Equal(4, session.ProjectContents(project.Folder).Items.Count);
             }
             finally { window.Close(); }
@@ -275,7 +282,7 @@ public sealed partial class ProjectWindowTests
         string project = FakeProject.Make(bench.Work, "sample", "축제 전날");
         string other = FakeProject.Make(bench.Work, "other");
         var folder = FakeProject.AddStory(project, "festival_eve");
-        File.WriteAllText(Path.Combine(folder, "festival_eve.vnproject.json"), """
+        File.WriteAllText(Path.Combine(folder, KedProject.ManuscriptFile), """
             {"speakers":[{"name":"하린","characterId":"harin"},{"name":"시구레","characterId":"sigure"},{"name":"카스미","characterId":"kasmi"}],
             "chapters":[{"chapterId":"festival_eve","episodes":[{"sceneId":"교실"},{"sceneId":"교무실 앞"}]}]}
             """);
@@ -507,7 +514,7 @@ public sealed partial class ProjectWindowTests
         string source = FakeProject.Make(bench.Work, "summer", "여름의 기록");
         string target = FakeProject.Make(bench.Work, "night", "별이 내리는 밤");
         string story = FakeProject.AddStory(source, "chapter_01");
-        File.WriteAllText(Path.Combine(story, "chapter_01.vnproject.json"), """{"files":[]}""");
+        File.WriteAllText(Path.Combine(story, KedProject.ManuscriptFile), """{"files":[]}""");
         foreach (string file in new[] { "assets/backgrounds/school_sunset.png", "assets/audio/piano.wav",
             "assets/portraits/서리/a/01.png", "assets/portraits/서리/b/02.png", "motions/nod.motion-authoring.json" })
         {
@@ -1048,12 +1055,13 @@ public sealed partial class ProjectWindowTests
     {
         using Bench bench = new();
         string moon = FakeProject.Make(bench.Work, "moon", "달 시장");
-        string sand = FakeProject.Make(bench.Work, "sand", "모래 시장");
-        string tale = FakeProject.AddStory(sand, "tale", staging: true, game: true);
-        LauncherSession session = bench.Open();
+        using TempFolder temp = new();
+        LauncherSession session = bench.Open(new(0, 9, 1));
+        var game = session.InstallTemplate(TemplateFixture.Package(temp, "classic")).Package!;
+        string sand = session.CreateTemplateProject(game, bench.Work, "모래 시장").Project!.Folder;
+        FakeProject.AddStory(sand, "ch_open", manuscript: false, staging: true);
         await bench.InstallAsync(session, Writer, "Story Director");
         await bench.InstallAsync(session, Stager, "Story Tools");
-        await bench.InstallAsync(session, Player, "Player");
         session.OpenProject(sand);
         session.OpenProject(moon);
 
@@ -1081,9 +1089,9 @@ public sealed partial class ProjectWindowTests
                 }
                 Assert.Empty(bench.Starter.Started);
                 window.ToolRow.Click("연출 편집");
-                Assert.Equal(new[] { tale }, bench.Starter.Arguments[^1].ToArray());
+                Assert.Equal(new[] { Path.Combine(sand, "story", "staging") }, Assert.Single(bench.Starter.Arguments).ToArray());
                 window.ToolRow.Click("미리보기");
-                Assert.Equal(new[] { "--project", sand, "--story", "tale" }, bench.Starter.Arguments[^1].ToArray());
+                Assert.Equal(new[] { "--project", sand, "--ked-launch", "previewStart" }, bench.Starter.Arguments[^1].ToArray());
 
                 // 찾기 — Ctrl+F로 칸에, 글을 치고 Enter면 맞는 첫 줄. Esc는 칸을 비운다.
                 window.OnKey(Key.Left, KeyModifiers.Alt);

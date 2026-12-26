@@ -132,8 +132,7 @@ public sealed partial class LauncherSession
 
         var script = Path.Combine(root, "game", "script");
         if (!Directory.Exists(script)) return;
-        bool staged = Directory.Exists(staging) && Directory.EnumerateFiles(staging, "*.yarn")
-            .Any(path => !path.EndsWith(".retired.yarn", StringComparison.OrdinalIgnoreCase));
+        bool staged = KedProject.HasActiveYarn(staging);
         var expected = manifest.Files.ToDictionary(f => f.Path, f => f.Sha256, StringComparer.Ordinal);
         var director = new List<object>();
         var tools = new SortedDictionary<string, string>(StringComparer.Ordinal);

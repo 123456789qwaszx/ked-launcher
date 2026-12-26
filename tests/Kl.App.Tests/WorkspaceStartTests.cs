@@ -60,16 +60,17 @@ public sealed partial class ProjectWindowTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task LauncherWaitsForExplicitOpenAndReportsMissingPackage(bool manage)
+    public void LauncherWaitsForExplicitOpenAndReportsMissingPackage(bool manage)
     {
         using Bench bench = new();
-        var session = bench.Open();
-        await bench.InstallAsync(session, Player, "Player");
-        Bundle(bench, "0.1.0", "day");
-        Assert.Null(session.OpenSample().Problem);
+        using TempFolder temp = new();
+        var session = bench.Open(new(0, 9, 1));
+        var game = session.InstallTemplate(TemplateFixture.Package(temp, "classic")).Package!;
+        var project = session.CreateTemplateProject(game, bench.Work, "작업 공간").Project!;
+        session.OpenProject(project.Folder);
         HeadlessUi.Run(() =>
         {
-            var current = bench.Open();
+            var current = bench.Open(new(0, 9, 1));
             var window = Assert.IsType<MainWindow>(WorkspaceStart.CreateWindow(manage ? ["--manage"] : [], current, null));
             window.WorkbenchExe = Path.Combine(bench.Work,"missing.exe");
             window.Show();

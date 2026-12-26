@@ -206,7 +206,7 @@ public sealed partial class ProjectWindowTests
                 Press(dialog, "이 작품에 복사");
                 HeadlessUi.Pump(window.LibraryTask);
                 Assert.Empty(window.OwnedWindows);
-                Assert.True(File.Exists(Path.Combine(project, "stories", "rain", "rain.vnproject.json")));
+                Assert.Equal(File.ReadAllText(file), File.ReadAllText(Path.Combine(project, "story", "project.vnproject.json")));
                 Assert.Empty(session.LibraryContents().Items);
                 Assert.True(File.Exists(file));
             }

@@ -136,6 +136,12 @@ public static class KedProject
         return data;
     }
 
+    internal static bool IsRetiredYarn(string path) =>
+        path.EndsWith(".retired.yarn", StringComparison.OrdinalIgnoreCase);
+
+    internal static bool HasActiveYarn(string folder) =>
+        Directory.Exists(folder) && Directory.EnumerateFiles(folder, "*.yarn").Any(path => !IsRetiredYarn(path));
+
     internal static ProjectView View(string root, ProjectManifest manifest)
     {
         string folder = ContentUnit.Resolve(root, StoryFolderName);
@@ -146,10 +152,11 @@ public static class KedProject
             return Directory.Exists(path) && Directory.EnumerateFiles(path, pattern).Any();
         }
         bool game = File.Exists(ContentUnit.Resolve(root, ScriptFolder + "/index.json")) &&
-            HasFiles(ScriptFolder, "*" + ProgressionSuffix) && HasFiles(ScriptFolder, "*.yarn");
+            HasFiles(ScriptFolder, "*" + ProgressionSuffix) && HasActiveYarn(ContentUnit.Resolve(root, ScriptFolder));
         ProjectStory? story = !Directory.Exists(folder) && !Directory.Exists(Path.Combine(root, ScriptFolder))
             ? null : new(folder, File.Exists(manuscript) ? manuscript : null,
-                HasFiles("story/staging", "*.yarn"), game, HasFiles("story/exported/yarn", "*.yarn"));
+                HasActiveYarn(ContentUnit.Resolve(root, "story/staging")), game,
+                HasActiveYarn(ContentUnit.Resolve(root, "story/exported/yarn")));
         return new(root, manifest, story, ReadMotionFiles(root));
     }
 

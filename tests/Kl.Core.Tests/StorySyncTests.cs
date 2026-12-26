@@ -3,6 +3,39 @@ namespace Kl.Core.Tests;
 public sealed partial class ProjectSessionTests
 {
     [Fact]
+    public void 보관한_연출만_있으면_활성_연출이_아니다()
+    {
+        using Bench bench = new();
+        var root = FakeProject.Make(bench.Work);
+        var story = FakeProject.AddStory(root, "chapter");
+        var staging = Directory.CreateDirectory(Path.Combine(story, "staging")).FullName;
+        File.WriteAllText(Path.Combine(staging, "scene.RETIRED.yarn"), "보관");
+        Assert.False(KedProject.Read(root).Project!.Story!.CanStage);
+        File.WriteAllText(Path.Combine(staging, "scene.yarn"), "활성");
+        Assert.True(KedProject.Read(root).Project!.Story!.HasStaging);
+    }
+
+    [Fact]
+    public void 재생_폴더의_보관_파일은_실행과_배포를_막고_보존한다()
+    {
+        using Bench bench = new();
+        var session = bench.Open();
+        var root = InstalledGame(bench, session).Folder;
+        StorySync.CheckCurrent(root);
+        var file = Path.Combine(root, "game", "script", "old.retired.yarn");
+        File.WriteAllText(file, "보관");
+        Assert.Contains(".retired.yarn", Assert.Throws<InvalidDataException>(() => StorySync.CheckCurrent(root)).Message);
+        var play = session.StartGame(root);
+        Assert.False(play.Ok);
+        Assert.Contains(".retired.yarn", play.Message);
+        var review = session.ReviewDistribution(root);
+        Assert.Null(review.Review);
+        Assert.Contains(".retired.yarn", review.Problem);
+        Assert.Empty(bench.Starter.Started);
+        Assert.Equal("보관", File.ReadAllText(file));
+    }
+
+    [Fact]
     public async Task 인물과_줄_미리보기는_기존_Player가_끝난_뒤에만_전환한다()
     {
         using Bench bench = new();
