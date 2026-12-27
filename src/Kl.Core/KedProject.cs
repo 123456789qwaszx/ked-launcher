@@ -49,6 +49,8 @@ public sealed record ProjectView(string Folder, ProjectManifest Manifest, Projec
 /// <summary>읽은 결과 — 읽었으면 <paramref name="Project"/>, 못 읽었으면 <paramref name="Problem"/>에 까닭.</summary>
 public sealed record ProjectRead(ProjectView? Project, string? Problem)
 {
+    public string[] SourceWarnings { get; init; } = [];
+    public string? SourceProblem { get; init; }
     /// <summary>「견본 새로 받기」가 옛 견본을 옮겨 남긴 자리 — 그 밖에는 <c>null</c>.</summary>
     public string? Kept { get; init; }
 }

@@ -8,7 +8,18 @@ namespace Kl.Core;
 public sealed record DistributionCheck(DistributionReview? Review, string? Problem, string[] Missing);
 
 public sealed record DistributionReview(string Project, bool AllAssets, string Title, string Player,
-    int Episodes, int Lines, long Bytes, string[] Content, string[] Runtime, string Credits, string[] Warnings, string Revision);
+    int Episodes, int Lines, long Bytes, string[] Content, string[] Runtime, string Credits, string[] Warnings, string Revision)
+{
+    public IReadOnlyList<string> RequiredConfirmations { get; init; } = [];
+    private sealed class Approval(string revision)
+    {
+        private int used;
+        public bool Consume(string current) => current == revision && Interlocked.Exchange(ref used,1) == 0;
+    }
+    private Approval? Confirmation { get; init; }
+    public DistributionReview ConfirmTerms() => this with { Confirmation = new(Revision) };
+    internal bool ConsumeApproval(string revision) => Confirmation?.Consume(revision) == true;
+}
 
 public sealed partial class LauncherSession
 {
@@ -48,7 +59,7 @@ public sealed partial class LauncherSession
         string source = SourceVersion(project);
         var data = new DistributionStory(project) { ForDistribution = true };
         data.InspectIndexed(allAssets);
-        var sources = ReadSources(project, out _);
+        var sources = ReadSources(project, out var ledger);
         if (view.Story.Manuscript != null)
         {
             var (plan, issue) = LoadCasting(project);
@@ -72,7 +83,7 @@ public sealed partial class LauncherSession
         string run = Path.GetFileName(executable);
         string[] runtime = [.. package.Manifest.Files.Where(f => f.Path.StartsWith("Player/", StringComparison.Ordinal)).Select(f => f.Path[7..])];
         string label = package.Label;
-        string credits = DistributionCredits(view, label, data, sources);
+        List<string> confirmations = [];
         var files = new List<ExportFile>();
         void Include(string root, string relative, string name)
         {
@@ -95,46 +106,82 @@ public sealed partial class LauncherSession
             throw new InvalidDataException("Windows에서 이름이 겹치는 파일이 있습니다.");
         if (files.Any(f => ChangesPlayerRegistration(f.Name, f.Hash)))
             data.Warnings.Add("Player 0.6.0 · 수신자 PC의 공용 Player 경로가 바뀔 수 있습니다. 배포 전 등록 생략을 지원하는 빌드로 교체하세요.");
+        string credits = DistributionCredits(view,label,data,sources,confirmations,files.ToDictionary(f => f.Name));
+        if (LedgerStamp(project) != ledger || SourceVersion(project) != source) throw new InvalidDataException("출처 기록이 바뀌었습니다. 다시 검사하세요.");
         string revision = CastingFile.Hash(JsonSerializer.SerializeToUtf8Bytes(new
         {
             view.Manifest,
             target.Revision,
             source,
-            allAssets,
+            allAssets, ledger, confirmations,
             files,
             credits,
             data.Warnings
         }));
         var review = new DistributionReview(project, allAssets, view.Name, label,
-            data.Episodes, data.Lines, files.Sum(f => f.Size), [.. data.Files], runtime, credits, [.. data.Warnings], revision);
+            data.Episodes, data.Lines, files.Sum(f => f.Size), [.. data.Files], runtime, credits, [.. data.Warnings], revision)
+            { RequiredConfirmations = confirmations.AsReadOnly() };
         return new(review, view.Manifest, run, [.. files]);
     }
 
-    private static string DistributionCredits(ProjectView project, string label,
-        DistributionStory data, ProjectSource[] sources)
+    private static string DistributionCredits(ProjectView project, string label, DistributionStory data,
+        ProjectSource[] sources, List<string> confirmations, IReadOnlyDictionary<string,ExportFile> snapshot)
     {
-        var targets = new SortedSet<string>(StringComparer.Ordinal) { KedProject.StoryFolderName };
-        foreach (string file in data.Files)
+        var groups = new SortedDictionary<string,List<string>>(StringComparer.Ordinal) { ["story"] = [] };
+        foreach (var file in data.Files)
         {
-            if (file.StartsWith("assets/portraits/", StringComparison.Ordinal)) targets.Add(string.Join('/', file.Split('/').Take(3)));
-            else if (file.StartsWith("game/ui/", StringComparison.Ordinal) || file.StartsWith("game/theme/", StringComparison.Ordinal))
-                targets.Add(file);
-            else if (file.StartsWith("assets/", StringComparison.Ordinal) || file.EndsWith("motions.json", StringComparison.Ordinal)
-                || file == "game/emojis.json") targets.Add(file);
+            if (!file.StartsWith("assets/",StringComparison.Ordinal) &&
+                !file.StartsWith("game/ui/",StringComparison.Ordinal) && !file.StartsWith("game/theme/",StringComparison.Ordinal)
+                && !file.EndsWith("motions.json",StringComparison.Ordinal) && file != "game/emojis.json") continue;
+            var target = file.StartsWith("assets/portraits/",StringComparison.Ordinal)
+                ? string.Join('/',file.Split('/').Take(3)) : file;
+            if (!groups.TryGetValue(target,out var paths)) groups[target] = paths = [];
+            paths.Add(file);
         }
         StringBuilder text = new();
         text.AppendLine(project.Name).AppendLine($"Player · {label}");
         text.AppendLine("게임 이용 조건 · Player/Notices.txt");
-        foreach (var target in targets)
+        void Confirm(string path, string reason)
         {
-            var credit = sources.FirstOrDefault(c => c.Target == target);
+            var warning = $"이용 조건 직접 확인 · {path} · {reason}";
+            data.Warnings.Add(warning);
+            confirmations.Add(warning);
+        }
+
+        foreach (var (target, included) in groups)
+        {
             text.AppendLine().AppendLine(target);
+            var credit = sources.FirstOrDefault(c => c.Target == target);
             if (credit?.Source is { } listing)
-                text.AppendLine($"{listing.Title} · {listing.Creator}").AppendLine(listing.Terms);
-            else
+                text.AppendLine($"원본 기여 · {listing.Title} · {listing.Creator}").AppendLine($"원본 이용 조건 · {listing.Terms}");
+            else text.AppendLine("창작자와 이용 조건 미기록");
+            if (credit == null)
             {
-                text.AppendLine("창작자와 이용 조건 미기록");
-                data.Warnings.Add($"이용 조건 직접 확인 · {target}");
+                Confirm(target,"미기록");
+                continue;
+            }
+
+            var comparison = CompareFiles(project.Folder,new(target),credit,snapshot);
+            if (comparison.Problem != null) throw new InvalidDataException($"{target} · {comparison.Problem}");
+            var rows = comparison.Files.ToDictionary(f => f.Path);
+            var paths = target == "story" ? rows.Keys.Order(StringComparer.Ordinal) : included.Order(StringComparer.Ordinal);
+            foreach (var path in paths)
+            {
+                if (!rows.TryGetValue(path,out var row) || row.Problem != null)
+                    throw new InvalidDataException($"출처 파일을 확인할 수 없습니다 · {path} · {row?.Problem}");
+                string status = row.State switch
+                {
+                    SourceState.Same => "원본 일치",
+                    SourceState.Changed => "변경",
+                    SourceState.Added => "추가",
+                    SourceState.Missing => "원고에서 제외",
+                    _ => "원본 비교 불가"
+                };
+                if (row.State == SourceState.Missing && (target != "story" || row.Declared))
+                    throw new InvalidDataException($"필요한 출처 파일이 없습니다 · {path}");
+                bool check = credit.Source == null || row.State != SourceState.Same;
+                text.AppendLine($"{path} · {status}" + (check ? " · 현재 이용 조건 미확정" : ""));
+                if (check) Confirm(path,credit.Source == null ? "미기록 · " + status : status);
             }
         }
         return text.ToString();
@@ -157,6 +204,8 @@ public sealed partial class LauncherSession
             if (Path.Exists(destination)) throw new InvalidDataException("같은 이름의 ZIP이 이미 있습니다. 이름이나 저장 위치를 바꾸세요.");
             var plan = PrepareDistribution(reviewed.Project, reviewed.AllAssets, cancellation);
             if (plan.Review.Revision != reviewed.Revision) throw new InvalidDataException("검토 후 파일이 바뀌었습니다. 다시 검사하세요.");
+            if (plan.Review.RequiredConfirmations.Count != 0 && !reviewed.ConsumeApproval(plan.Review.Revision))
+                throw new InvalidDataException("이번 배포에 포함되는 자료의 이용 조건을 직접 확인하세요.");
             string edition = Guid.NewGuid().ToString("N");
             string content = $"Content/{edition}/";
             string gameName = title + ".exe";

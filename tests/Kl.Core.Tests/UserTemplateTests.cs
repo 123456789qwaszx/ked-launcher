@@ -47,7 +47,7 @@ public sealed partial class TemplateIntegrationTests
         Assert.Equal(second, restarted.Releases(item).First());
         var review = restarted.ReviewDistribution(other.Folder);
         Assert.Null(review.Problem);
-        var zip = restarted.ExportDistribution(review.Review!, temp.Root, "독립 배포");
+        var zip = restarted.ExportDistribution(review.Review!.ConfirmTerms(), temp.Root, "독립 배포");
         Assert.Null(zip.Problem);
         var unpack = temp.Sub("unpack");
         System.IO.Compression.ZipFile.ExtractToDirectory(zip.File!, unpack);

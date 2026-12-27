@@ -7,6 +7,7 @@ public sealed record ProductionMaterial(CastingField Field, MaterialState State,
 public sealed record ProductionReport(CastingPlan Plan, IReadOnlyList<ProductionMaterial> Materials,
     IReadOnlyList<ProjectSource> Sources, string? SourceProblem, bool HasGameFiles, string? PlayerProblem)
 {
+    public IReadOnlyList<SourceComparison> Comparisons { get; init; } = [];
     public string? StoryProblem { get; init; }
     public bool Exported => Plan.HasDialogue && Plan.DraftProblem == null;
     public bool HasBrokenBindings => Materials.Any(m => m.State is MaterialState.Missing or MaterialState.Invalid);
@@ -75,6 +76,7 @@ public sealed partial class LauncherSession
             var player = TargetOf(view, true).Status;
             return (new(plan, materials, sources, plan.SourceProblem, game, player.Problem)
             {
+                Comparisons = sources.Select(s => CompareFiles(root,new(s.Target),s)).ToArray(),
                 StoryProblem = player.Unavailable(PlayerFeature.PreviewStart)
             }, null);
         }

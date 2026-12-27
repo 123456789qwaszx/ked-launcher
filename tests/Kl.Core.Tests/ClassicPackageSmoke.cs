@@ -33,7 +33,7 @@ public sealed partial class TemplateIntegrationTests
         {
             var review = live.ReviewDistribution(p.Folder);
             Assert.Null(review.Problem);
-            var zip = live.ExportDistribution(review.Review!, temp.Root, p.Name);
+            var zip = live.ExportDistribution(review.Review!.ConfirmTerms(), temp.Root, p.Name);
             Assert.Null(zip.Problem);
             var root = Path.Combine(output, p.Name);
             ZipFile.ExtractToDirectory(zip.File!, root);

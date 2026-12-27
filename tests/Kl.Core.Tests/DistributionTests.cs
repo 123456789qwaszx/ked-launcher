@@ -44,7 +44,7 @@ public sealed class DistributionTests : IDisposable
 
     private string Export(string title)
     {
-        var (file, error) = session.ExportDistribution(Inspect(), temp.Root, title);
+        var (file, error) = session.ExportDistribution(Inspect().ConfirmTerms(), temp.Root, title);
         Assert.Null(error);
         string folder = temp.Sub(title);
         ZipFile.ExtractToDirectory(file!, folder);
@@ -163,9 +163,9 @@ public sealed class DistributionTests : IDisposable
             using var shipped = System.Text.Json.JsonDocument.Parse(File.ReadAllBytes(Path.Combine(edition, KedProject.FileName)));
             Assert.Equal(KedProject.Read(root).Project!.ProjectId, shipped.RootElement.GetProperty("projectId").GetString());
         }
-        Assert.NotNull(session.ExportDistribution(Inspect(), temp.Root, "하나").Problem);
-        Assert.NotNull(session.ExportDistribution(Inspect(), temp.Root, "../escape").Problem);
-        Assert.NotNull(session.ExportDistribution(Inspect(), root, "원본").Problem);
+        Assert.NotNull(session.ExportDistribution(Inspect().ConfirmTerms(), temp.Root, "하나").Problem);
+        Assert.NotNull(session.ExportDistribution(Inspect().ConfirmTerms(), temp.Root, "../escape").Problem);
+        Assert.NotNull(session.ExportDistribution(Inspect().ConfirmTerms(), root, "원본").Problem);
         Assert.Empty(Directory.GetFiles(temp.Root, "*.part"));
     }
 
@@ -201,7 +201,7 @@ public sealed class DistributionTests : IDisposable
         var review = Inspect();
         Assert.Contains("UnityPlayer.dll", review.Runtime);
         File.WriteAllText(player, "other");
-        Assert.NotNull(session.ExportDistribution(review, temp.Root, "changed").Problem);
+        Assert.NotNull(session.ExportDistribution(review.ConfirmTerms(), temp.Root, "changed").Problem);
         Assert.False(File.Exists(Path.Combine(temp.Root, "changed.zip")));
         Assert.NotNull(session.ReviewDistribution(root).Problem);
     }
@@ -234,14 +234,14 @@ public sealed class DistributionTests : IDisposable
     {
         var review = Inspect();
         using var cancel = new CancellationTokenSource();
-        var result = session.ExportDistribution(review, temp.Root, "보관", cancel.Token, new StopAfterEntry(cancel));
+        var result = session.ExportDistribution(review.ConfirmTerms(), temp.Root, "보관", cancel.Token, new StopAfterEntry(cancel));
         Assert.Null(result.File);
         Assert.Contains("취소", result.Problem);
         Assert.Empty(Directory.GetFiles(temp.Root, "*.part"));
         Assert.False(File.Exists(Path.Combine(temp.Root, "보관.zip")));
-        var zip = session.ExportDistribution(Inspect(), temp.Root, "보관").File!;
+        var zip = session.ExportDistribution(Inspect().ConfirmTerms(), temp.Root, "보관").File!;
         byte[] before = File.ReadAllBytes(zip);
-        Assert.Null(session.ExportDistribution(Inspect(), temp.Root, "보관").File);
+        Assert.Null(session.ExportDistribution(Inspect().ConfirmTerms(), temp.Root, "보관").File);
         Assert.Equal(before, File.ReadAllBytes(zip));
     }
 
@@ -256,9 +256,9 @@ public sealed class DistributionTests : IDisposable
         File.WriteAllBytes(Path.Combine(dir.FullName, "bell.wav"), [.. "RIFF0000WAVE"u8, .. new byte[32]]);
         var review = Inspect();
         using (File.Open(code, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
-            Assert.Null(session.ExportDistribution(review, temp.Root, "잠금").File);
+            Assert.Null(session.ExportDistribution(review.ConfirmTerms(), temp.Root, "잠금").File);
         Assert.Empty(Directory.GetFiles(temp.Root, "*.part"));
-        Assert.NotNull(session.ExportDistribution(Inspect(), temp.Root, "잠금").File);
+        Assert.NotNull(session.ExportDistribution(Inspect().ConfirmTerms(), temp.Root, "잠금").File);
     }
 
     private sealed class StorageFailure : IProgress<int>
@@ -269,7 +269,7 @@ public sealed class DistributionTests : IDisposable
     [Fact]
     public void OutputIoFailureAfterWritingAnEntryDoesNotExposePartialArchives()
     {
-        var result = session.ExportDistribution(Inspect(), temp.Root, "실패", progress: new StorageFailure());
+        var result = session.ExportDistribution(Inspect().ConfirmTerms(), temp.Root, "실패", progress: new StorageFailure());
         Assert.Null(result.File);
         Assert.Contains("공간 부족", result.Problem);
         Assert.Empty(Directory.GetFiles(temp.Root, "*.part"));

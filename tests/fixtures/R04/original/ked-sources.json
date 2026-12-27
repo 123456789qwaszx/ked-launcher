@@ -1,0 +1,57 @@
+{
+  "format": "ked-sources/2",
+  "credits": [
+    {
+      "target": "assets/backgrounds/night.png",
+      "id": "168e677434993e6bee32e35d90b0a0cc28c599dfcb63af71cadc7185282893f0",
+      "originId": "168e677434993e6bee32e35d90b0a0cc28c599dfcb63af71cadc7185282893f0",
+      "source": {
+        "title": "달빛 아래",
+        "creator": "나래",
+        "terms": "개인 시험만 허용"
+      },
+      "baseline": {
+        "format": "ked-content/1",
+        "target": "assets/backgrounds/night.png",
+        "files": [
+          {
+            "path": "assets/backgrounds/night.png",
+            "size": 72,
+            "sha256": "9ba3d63896d81dc3a55b80c1165fefa4523888b67fcbd4a95cabd3d0ab7e66e2"
+          }
+        ]
+      }
+    },
+    {
+      "target": "assets/portraits/mina",
+      "id": "f7294f8dc394074e3bb1aa051cc0179e6978d01d512dc5023a737e6c548c9cb8",
+      "originId": "f7294f8dc394074e3bb1aa051cc0179e6978d01d512dc5023a737e6c548c9cb8",
+      "source": {
+        "title": "달빛 아래",
+        "creator": "나래",
+        "terms": "개인 시험만 허용"
+      },
+      "baseline": {
+        "format": "ked-content/1",
+        "target": "assets/portraits/mina",
+        "files": [
+          {
+            "path": "assets/portraits/mina/a/01.png",
+            "size": 72,
+            "sha256": "9ba3d63896d81dc3a55b80c1165fefa4523888b67fcbd4a95cabd3d0ab7e66e2"
+          },
+          {
+            "path": "assets/portraits/mina/a/02.png",
+            "size": 72,
+            "sha256": "1e89bf03df0a4797bff8374ce536bbb6215f230ac8464a8b1caed6a497d41f86"
+          },
+          {
+            "path": "assets/portraits/mina/character.json",
+            "size": 2,
+            "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          }
+        ]
+      }
+    }
+  ]
+}

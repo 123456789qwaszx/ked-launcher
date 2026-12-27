@@ -70,8 +70,8 @@ public sealed class ContentImportTests : IDisposable
         var item = session.ImportContent(source).Item!;
         Assert.NotNull(item);
         Assert.Empty(session.MarketContents().Items);
-        Assert.Null(session.ImportContent(source, listing).Problem);
-        Assert.NotNull(session.ImportContent(source, listing).Problem);
+        Assert.Null(session.ImportContent(source, listing, confirmed: true).Problem);
+        Assert.NotNull(session.ImportContent(source, listing, confirmed: true).Problem);
         Assert.Single(session.LibraryContents().Items);
         Assert.Equal(listing, Assert.Single(session.MarketContents().Items).Info);
         var project = FakeProject.Make(temp.Root, "new");
@@ -86,14 +86,14 @@ public sealed class ContentImportTests : IDisposable
         var source = new ContentImport(path, "원고", ContentImport.SuggestName(path));
         Assert.Equal("draft", source.Name);
         File.WriteAllText(path, """{"files":[{"path":"../bad.vnstory.json"}]}""");
-        Assert.NotNull(session.ImportContent(source, listing).Problem);
+        Assert.NotNull(session.ImportContent(source, listing, confirmed: true).Problem);
         File.WriteAllText(path, """{"files":[{"path":"chapters/a.vnstory.json"}]}""");
-        Assert.NotNull(session.ImportContent(source, listing).Problem);
+        Assert.NotNull(session.ImportContent(source, listing, confirmed: true).Problem);
         Assert.Empty(session.MarketContents().Items);
         string folder = temp.Sub("chapters");
         File.WriteAllText(Path.Combine(folder, "a.vnstory.json"), """{"nodes":[]}""");
         File.WriteAllText(Path.Combine(folder, "unrelated.vnstory.json"), "{}");
-        Assert.Null(session.ImportContent(source, listing).Problem);
+        Assert.Null(session.ImportContent(source, listing, confirmed: true).Problem);
         Assert.Equal(2, Assert.Single(session.LibraryContents().Items).Count);
         Assert.NotNull(session.Assemble(temp.Root, "새 작품", session.StudioContents().Items, session.InstallTemplate(TemplateFixture.Package(temp, "classic")).Package).Project);
     }
@@ -106,9 +106,9 @@ public sealed class ContentImportTests : IDisposable
         foreach (var name in new[] { "CON", " ", "../up", "한 칸", "a//b", "a.png", "a.", ".abc" })
             Assert.NotNull(session.ImportContent(source with { Name = name }).Problem);
         Assert.NotNull(session.ImportContent(source with { Kind = "소리" }).Problem);
-        Assert.NotNull(session.ImportContent(source, listing with { Terms = " " }).Problem);
+        Assert.NotNull(session.ImportContent(source, listing with { Terms = " " }, confirmed: true).Problem);
         File.WriteAllText(image, "not png");
-        Assert.NotNull(session.ImportContent(source, listing).Problem);
+        Assert.NotNull(session.ImportContent(source, listing, confirmed: true).Problem);
         Assert.Empty(session.LibraryContents().Items);
         Assert.Empty(session.MarketContents().Items);
         Assert.Empty(Directory.GetFiles(paths.LibraryDirectory));
@@ -125,12 +125,12 @@ public sealed class ContentImportTests : IDisposable
         "RIFF"u8.CopyTo(bytes);
         "WAVE"u8.CopyTo(bytes.AsSpan(8));
         File.WriteAllBytes(wav, bytes);
-        Assert.Null(session.ImportContent(source, listing).Problem);
+        Assert.Null(session.ImportContent(source, listing, confirmed: true).Problem);
         var offer = Assert.Single(session.MarketContents().Items);
         File.Delete(Path.Combine(paths.LibraryDirectory, offer.Item.FileName));
         Assert.Null(session.Collect(offer).Problem);
         Directory.Delete(Path.Combine(paths.Root, "market"), true);
-        Assert.NotNull(session.ImportContent(source, listing).Problem);
+        Assert.NotNull(session.ImportContent(source, listing, confirmed: true).Problem);
         Assert.Empty(session.MarketContents().Items);
         Assert.Equal(bytes, File.ReadAllBytes(wav));
     }

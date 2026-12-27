@@ -22,8 +22,8 @@ public sealed class MarketTests : IDisposable
 
     private MarketOffer Prepare()
     {
-        Assert.Null(session.ListLocally(manuscript, info).Problem);
-        Assert.NotNull(session.ListLocally(manuscript, info).Problem);
+        Assert.Null(session.ListLocally(manuscript, info, confirmed: true).Problem);
+        Assert.NotNull(session.ListLocally(manuscript, info, confirmed: true).Problem);
         File.Delete(Path.Combine(paths.LibraryDirectory, manuscript.FileName));
         return Assert.Single(session.MarketContents().Items);
     }
@@ -85,7 +85,7 @@ public sealed class MarketTests : IDisposable
         Assert.Null(session.Collect(offer).Problem);
         Assert.NotNull(session.Collect(offer).Problem);
         Directory.Delete(Path.Combine(paths.Root, "market"), true);
-        Assert.NotNull(session.ListLocally(offer.Item, info).Problem);
+        Assert.NotNull(session.ListLocally(offer.Item, info, confirmed: true).Problem);
         var parts = session.StudioContents().Items;
         Assert.Equal(info, Assert.Single(parts).Source);
         var package = session.InstallTemplate(TemplateFixture.Package(temp, "classic")).Package;
@@ -148,7 +148,7 @@ public sealed class MarketTests : IDisposable
         var png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=");
         File.WriteAllBytes(Path.Combine(folder, "moon.png"), png);
         var item = session.StoreContent(original, new("assets/backgrounds/moon.png")).Item!;
-        Assert.Null(session.ListLocally(item, info).Problem);
+        Assert.Null(session.ListLocally(item, info, confirmed: true).Problem);
         Assert.Equal(png, session.PreviewPicture(item, true));
         Assert.Equal(png, session.PreviewPicture(item, false));
         File.WriteAllText(Path.Combine(paths.LibraryDirectory, item.FileName), "changed");
@@ -163,7 +163,7 @@ public sealed class MarketTests : IDisposable
         Assert.NotNull(session.Assemble(temp.Root, "twice", [story, story]).Problem);
         Assert.NotNull(session.Assemble(original, "nested", [story]).Problem);
         Assert.NotNull(session.Assemble(temp.Root, "../escape", [story]).Problem);
-        Assert.NotNull(session.ListLocally(story.Item, info with { Creator = " " }).Problem);
+        Assert.NotNull(session.ListLocally(story.Item, info with { Creator = " " }, confirmed: true).Problem);
     }
 
     [Fact]

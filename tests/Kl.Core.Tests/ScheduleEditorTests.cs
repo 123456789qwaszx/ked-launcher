@@ -36,7 +36,7 @@ public sealed partial class TemplateIntegrationTests
         Assert.NotEqual(choice.Binding!.ProjectId, session.SelectedPlayer(copy).Binding!.ProjectId);
         var (review, problem) = session.ReviewDistribution(project.Folder);
         Assert.Null(problem);
-        var zip = session.ExportDistribution(review!, temp.Root, "배포본");
+        var zip = session.ExportDistribution(review!.ConfirmTerms(), temp.Root, "배포본");
         Assert.Null(zip.Problem);
         using var archive = ZipFile.OpenRead(zip.File!);
         var config = Assert.Single(archive.Entries, e => e.FullName.EndsWith(DialogueData.FileName));

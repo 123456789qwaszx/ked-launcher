@@ -156,7 +156,7 @@ public sealed partial class MainWindow
                 var desc = new StackPanel { Spacing = 4 };
                 desc.Children.Add(Trim(row.AddLine($"{item.Unit.Kind}    {(story ? _session!.StoryTitle(part) : part.Source?.Title ?? item.Unit.Name)}", Look.BodySize, Look.Text, FontWeight.SemiBold)));
                 desc.Children.Add(Trim(row.AddLine($"{part.Source?.Creator ?? "직접 등록"}  ·  {item.Unit.Target}  ·  {item.Id[..8]}", Look.Caption, Look.Dim)));
-                if (part.Source != null) desc.Children.Add(row.AddLine(part.Source.Terms, Look.Caption, Look.Soft));
+                if (part.Source != null) desc.Children.Add(row.AddLine("원본 기록 · " + part.Source.Terms, Look.Caption, Look.Soft));
                 bool chosen = _chosen.Contains(part);
                 var toggle = row.AddButton(chosen ? "선택 취소" : "선택", () =>
                 {
@@ -216,12 +216,13 @@ public sealed partial class MainWindow
         }
         _chosen.Clear();
         _projectTitle = "";
+        var notice = result.SourceWarnings.Length > 0 ? $" 출처 확인 {result.SourceWarnings.Length}건이 있습니다." : "";
         if (_screen == Screen.Studio && CanChangeProject())
-            ShowProject(_session!.OpenProject(project.Folder), "작품을 만들었습니다. 「검사 및 배포…」에서 원고와 배정 상태를 확인하세요.");
+            ShowProject(_session!.OpenProject(project.Folder), "작품을 만들었습니다. 「검사 및 배포…」에서 원고와 배정 상태를 확인하세요." + notice);
         else
         {
             Rebuild();
-            SetStatus($"작품을 만들었습니다 · {project.Folder}");
+            SetStatus($"작품을 만들었습니다 · {project.Folder}" + notice);
         }
     }
 }

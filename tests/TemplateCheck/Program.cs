@@ -43,7 +43,7 @@ try
             string label = name + (all ? " 추가" : " 기본");
             var result = session.CheckDistribution(copy.Project.Folder, all);
             if (result.Review is not { } review) throw new InvalidDataException(result.Problem);
-            var zip = session.ExportDistribution(review, temp, label);
+            var zip = session.ExportDistribution(review.ConfirmTerms(), temp, label);
             if (zip.File == null) throw new InvalidDataException(zip.Problem);
             int checkedFiles = VerifyContent(zip.File, game.Manifest, sample, summer);
             Console.WriteLine($"{label} · {review.Episodes} 에피소드 · {review.Lines}줄 · 재생 자료 {review.Content.Length}개 · 원본 SHA-256 일치 {checkedFiles}개 · 게임 파일 {review.Runtime.Length}개");

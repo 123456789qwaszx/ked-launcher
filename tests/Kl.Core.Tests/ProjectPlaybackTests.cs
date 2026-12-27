@@ -102,7 +102,7 @@ public sealed partial class ProjectSessionTests
         var (review, error) = session.ReviewDistribution(root);
         Assert.Null(error);
         Assert.Equal(selected.Label, review!.Player);
-        var (zip, problem) = session.ExportDistribution(review, bench.Work, "출력");
+        var (zip, problem) = session.ExportDistribution(review.ConfirmTerms(), bench.Work, "출력");
         Assert.Null(problem);
         using var archive = ZipFile.OpenRead(zip!);
         using var exe = new StreamReader(archive.GetEntry("Player/KedPlayer.exe")!.Open());

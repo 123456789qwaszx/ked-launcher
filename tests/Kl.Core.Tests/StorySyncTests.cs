@@ -67,7 +67,7 @@ public sealed partial class ProjectSessionTests
         var review = session.ReviewDistribution(root);
         Assert.NotNull(review.Review);
         File.AppendAllText(manuscript, " ");
-        Assert.Null(session.ExportDistribution(review.Review, bench.Work, "시험").File);
+        Assert.Null(session.ExportDistribution(review.Review.ConfirmTerms(), bench.Work, "시험").File);
         File.WriteAllText(Path.Combine(root,"story",".ked-sync.json"),"");
         StorySync.RenameCopy(root);
         Assert.NotNull(session.ReviewDistribution(root).Review);

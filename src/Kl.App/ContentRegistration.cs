@@ -222,6 +222,7 @@ internal sealed class ContentRegistration : Window
             Copied = copy;
             Notice = copy ? $"{(source.Kind == "원고" ? source.Name.Trim() : result.Item!.Unit.Name)} · ‘{_target!.Name}’에 복사했습니다."
                 : $"{(source.Kind == "원고" ? source.Name.Trim() : result.Item!.Unit.Name)} · 보관함에 담았습니다.";
+            Notice += result.WarningText;
         }
         finally
         {

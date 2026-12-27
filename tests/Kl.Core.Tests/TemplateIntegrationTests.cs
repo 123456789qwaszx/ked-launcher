@@ -102,7 +102,7 @@ public sealed partial class TemplateIntegrationTests : IDisposable
         File.WriteAllBytes(Path.Combine(root, "assets/backgrounds/unused.png"), png);
         var (review, issue) = session.ReviewDistribution(root, allAssets);
         Assert.Null(issue);
-        var (fileName, problem) = session.ExportDistribution(review!, temp.Root, "배포");
+        var (fileName, problem) = session.ExportDistribution(review!.ConfirmTerms(), temp.Root, "배포");
         Assert.Null(problem);
         using var zip = ZipFile.OpenRead(fileName!);
         using var startStream = zip.GetEntry("start.json")!.Open();
@@ -123,7 +123,7 @@ public sealed partial class TemplateIntegrationTests : IDisposable
         foreach (string path in new[] { "assets/backgrounds/cover.png", "assets/audio/reply.wav" })
         {
             File.AppendAllText(Path.Combine(root, path), "changed");
-            Assert.Contains("다시 검사", session.ExportDistribution(review!, temp.Root, "변경됨").Problem);
+            Assert.Contains("다시 검사", session.ExportDistribution(review!.ConfirmTerms(), temp.Root, "변경됨").Problem);
             File.WriteAllBytes(Path.Combine(root, path), required[path]);
         }
     }
@@ -535,7 +535,7 @@ public sealed partial class TemplateIntegrationTests : IDisposable
         Assert.Equal("open", session.CurrentReading(true)!.Line);
         Assert.Single(starter.Started);
         var review = session.CheckDistribution(root, false).Review!;
-        var exported = session.ExportDistribution(review, temp.Root, "원고 변경본");
+        var exported = session.ExportDistribution(review.ConfirmTerms(), temp.Root, "원고 변경본");
         Assert.Null(exported.Problem);
         using var zip = ZipFile.OpenRead(exported.File!);
         using var reader = new StreamReader(zip.Entries.Single(e => e.FullName.EndsWith(yarn)).Open());
@@ -570,7 +570,7 @@ public sealed partial class TemplateIntegrationTests : IDisposable
         var editions = new HashSet<string>();
         foreach (var title in new[] { "첫 배포", "두 번째" })
         {
-            var zip = session.ExportDistribution(review!, temp.Root, title);
+            var zip = session.ExportDistribution(review!.ConfirmTerms(), temp.Root, title);
             Assert.Null(zip.Problem);
             string moved = temp.Sub("옮긴 " + title);
             ZipFile.ExtractToDirectory(zip.File!, moved);
@@ -605,9 +605,9 @@ public sealed partial class TemplateIntegrationTests : IDisposable
         }
         byte[] previous = File.ReadAllBytes(Path.Combine(temp.Root, "첫 배포.zip"));
         File.AppendAllText(Path.Combine(root, "game/script", "open.yarn"), "\n");
-        Assert.NotNull(session.ExportDistribution(review!, temp.Root, "변경됨").Problem);
+        Assert.NotNull(session.ExportDistribution(review!.ConfirmTerms(), temp.Root, "변경됨").Problem);
         Assert.False(File.Exists(Path.Combine(temp.Root, "변경됨.zip")));
-        Assert.NotNull(session.ExportDistribution(review!, temp.Root, "첫 배포").Problem);
+        Assert.NotNull(session.ExportDistribution(review!.ConfirmTerms(), temp.Root, "첫 배포").Problem);
         Assert.Equal(previous, File.ReadAllBytes(Path.Combine(temp.Root, "첫 배포.zip")));
         if (game == "cycle")
         {

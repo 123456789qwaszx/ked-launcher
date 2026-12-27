@@ -89,9 +89,14 @@ public sealed partial class LauncherSession
             }
             if (KedProject.Read(stage).Project?.Manifest != manifest) throw new InvalidDataException("사본의 명세가 변경되었습니다.");
             RequireStableProject(source.Folder);
+            if (!before.SequenceEqual(CopyInventory(source.Folder)))
+                throw new IOException("복사 중 원본이 바뀌었습니다. 변경 내용을 확인하고 다시 저장하세요.");
             Directory.Move(stage, destination);
             stage = null;
-            return KedProject.Read(destination);
+            var result = KedProject.Read(destination);
+            try { ReadSources(destination, out _); }
+            catch (Exception e) when (ContentError(e)) { return result with { SourceProblem = e.Message }; }
+            return result;
         }
         catch (Exception e) when (ContentError(e) || e is InvalidOperationException)
         {

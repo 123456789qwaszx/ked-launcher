@@ -57,6 +57,10 @@ public sealed partial class ProjectWindowTests
                 dialog.ProjectActions.Click("Windows ZIP 배포…");
                 HeadlessUi.Pump(dialog.Operation);
                 Assert.False(dialog.Actions.IsEnabled("ZIP 저장 위치…"));
+                Assert.True(dialog.Confirm.IsVisible);
+                Assert.Contains("이용 조건",dialog.Confirm.Content?.ToString());
+                dialog.StartExport(bench.Work);
+                Assert.Empty(Directory.GetFiles(bench.Work, "*.zip"));
                 dialog.Confirm.IsChecked = true;
                 Assert.True(dialog.Actions.IsEnabled("ZIP 저장 위치…"));
                 RenderShots.Save(dialog, "export-dialog");
@@ -82,6 +86,14 @@ public sealed partial class ProjectWindowTests
                 Assert.Equal("별빛 시장", dialog.Draft.Title);
                 Assert.False(dialog.Confirm.IsChecked);
                 Assert.False(dialog.Actions.IsEnabled("ZIP 저장 위치…"));
+                dialog.Confirm.IsChecked = true;
+                File.WriteAllText(Path.Combine(root,"ked-sources.json"), """{"format":"ked-sources/2","credits":[]}""");
+                dialog.StartExport(bench.Work);
+                HeadlessUi.Pump(dialog.Operation);
+                Assert.False(dialog.Confirm.IsChecked);
+                Assert.Empty(Directory.GetFiles(bench.Work, "*.zip"));
+                dialog.Inspect();
+                HeadlessUi.Pump(dialog.Operation);
                 dialog.Confirm.IsChecked = true;
                 dialog.StartExport(bench.Work);
                 HeadlessUi.Pump(dialog.Operation);
@@ -174,7 +186,7 @@ public sealed partial class ProjectWindowTests
         {
             var item = session.StoreContent(draft, unit).Item!;
             var title = unit.Kind switch { "인물" => "마루", "소리" => "장터의 오후", "원고" => "축제 전날", _ => "장터 거리" };
-            Assert.Null(session.ListLocally(item, new(title, "KED 시연", "개인 제작 연습용")).Problem);
+            Assert.Null(session.ListLocally(item, new(title, "KED 시연", "개인 제작 연습용"), confirmed: true).Problem);
             File.Delete(Path.Combine(bench.Paths.LibraryDirectory, item.FileName));
         }
         foreach (var offer in session.MarketContents().Items)

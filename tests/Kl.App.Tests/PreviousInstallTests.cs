@@ -49,7 +49,7 @@ public sealed partial class ProjectWindowTests
         var item = Assert.Single(initial.ProjectContents(source).Items);
         var pack = initial.StoreContent(source, item).Item!;
         var credit = new Listing("손 흔들기", "테스트 작가", "이름 표시");
-        Assert.Null(initial.ListLocally(pack, credit).Problem);
+        Assert.Null(initial.ListLocally(pack, credit, confirmed: true).Problem);
         File.Delete(Path.Combine(paths.LibraryDirectory, pack.FileName));
         Assert.Null(initial.Collect(Assert.Single(initial.MarketContents().Items)).Problem);
         string project = FakeProject.Make(bench.Work, "current", "봄의 기록");

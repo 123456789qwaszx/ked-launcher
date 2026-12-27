@@ -72,7 +72,7 @@ public sealed partial class TemplateIntegrationTests
         Assert.Equal(File.ReadAllBytes(config), File.ReadAllBytes(Path.Combine(copy.Folder, DialogueData.FileName)));
         var (review, problem) = session.ReviewDistribution(root);
         Assert.Null(problem);
-        var zip = session.ExportDistribution(review!, temp.Root, "배포본");
+        var zip = session.ExportDistribution(review!.ConfirmTerms(), temp.Root, "배포본");
         Assert.Null(zip.Problem);
         using var files = ZipFile.OpenRead(zip.File!);
         Assert.Single(files.Entries, x => x.FullName.EndsWith(DialogueData.FileName));

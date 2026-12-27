@@ -88,6 +88,6 @@ public sealed record ContentImport(string FilePath, string Kind, string Name)
 
 public sealed partial class LauncherSession
 {
-    public LibraryResult ImportContent(ContentImport content, Listing? listing = null)
-        => SaveStoryTitle(Register(content.Pack, listing: listing), content.Name);
+    public LibraryResult ImportContent(ContentImport content, Listing? listing = null, bool confirmed = false)
+        => SaveStoryTitle(Register(content.Pack, listing: listing, loose: content, confirmed: confirmed), content.Name);
 }

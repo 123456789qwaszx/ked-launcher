@@ -20,7 +20,9 @@ public sealed partial class LauncherSession
             ProjectSource[] sources = [];
             Dictionary<string, Listing> offers = [];
             string? sourceProblem = null;
-            try { sources = ReadSources(project, out _); }
+            string? ledgerHash = null;
+            Dictionary<string,string?> receipts = [];
+            try { sources = ReadSources(project, out ledgerHash); }
             catch (Exception ex) when (ContentError(ex)) { sourceProblem = "출처를 확인하지 못했습니다 · " + ex.Message; }
             var local = ProjectContents(project);
             warnings.AddRange(local.Problems);
@@ -49,8 +51,9 @@ public sealed partial class LauncherSession
                 try
                 {
                     var files = contents[item.Id];
-                    var receipt = Receipt(item.Id);
-                    if (File.Exists(receipt)) offers[item.Id] = ReadCredit(receipt, item.Id);
+                    var evidence = LibraryEvidence(item);
+                    receipts[item.Id] = evidence.Stamp;
+                    if (evidence.Part(item).Source is { } info) offers[item.Id] = info;
                     Destination(project, item.Unit, out bool exists, index);
                     if (exists && CastingLibrary.Matches(project, files, hashes)) continue;
                     var unit = exists ? CastingLibrary.Alternate(item) : item.Unit;
@@ -89,7 +92,7 @@ public sealed partial class LauncherSession
             if (problem != null) warnings.Add(problem);
             return (new(project, source.Revision, fields, options, restored, warnings, exported, true,
                 source.Saved.Outputs.Count > 0, review, source.Saved.Status(source, restored), problem)
-            { Sources = sources, SourceProblem = sourceProblem, Offers = offers, Previous = review ? null : source.Saved.Previous(fields, options, warnings) }, null);
+            { LedgerHash = ledgerHash, ReceiptHashes = receipts, Sources = sources, SourceProblem = sourceProblem, Offers = offers, Previous = review ? null : source.Saved.Previous(fields, options, warnings) }, null);
         }
         catch (Exception e) when (CastingError(e)) { return (null, e.Message); }
 
@@ -133,24 +136,22 @@ public sealed partial class LauncherSession
             }
 
             using var batch = new CastingBatch(plan.Project);
+            List<Incoming> incoming = [];
             foreach (var (relative, package) in packages)
             {
-                var receipt = Receipt(package.Id);
-                if ((File.Exists(receipt) ? ReadCredit(receipt, package.Id) : null) != plan.Offers.GetValueOrDefault(package.Id))
+                if (LibraryEvidence(package).Stamp != plan.ReceiptHashes[package.Id])
                     throw new InvalidDataException("에셋의 이용 조건이 바뀌었습니다. 배정 창을 다시 열어 주세요.");
                 string target = Destination(plan.Project, new ContentUnit(relative), out bool exists);
                 if (exists) throw new InvalidDataException(ExistingContent);
-                ContentUnit.RejectLink(_paths.LibraryDirectory);
-                using var input = File.OpenRead(ContentUnit.Resolve(_paths.LibraryDirectory, package.FileName));
                 string staged = Path.Combine(batch.Root, relative);
-                ContentPackage.Read(input, verify: true, staged, package);
+                incoming.Add(FromLibrary(package,relative,staged));
                 batch.Add(staged, target);
             }
             foreach (var option in selections.Values.Distinct())
                 CastingMedia.Check(option.Package == null ? plan.Project : batch.Root, option);
 
             ProjectAssets.Index(ProjectAssets.Scan(plan.Project).Concat(ProjectAssets.Scan(batch.Root)));
-            TrackImports(plan.Project, batch, packages);
+            TrackImports(plan.Project, batch, incoming.Select(i => i.Credit).ToArray());
             var outputs = new Dictionary<string, string>(source.Saved.Outputs);
             int scenes = compose == null ? 0 : PrepareDraft(source, batch, bindings, outputs, compose);
             string settings = Path.Combine(batch.Root, "casting.json");
@@ -163,8 +164,12 @@ public sealed partial class LauncherSession
             batch.Add(settings, source.Settings, source.Previous == null ? null : CastingFile.Hash(source.Previous));
             if (CastingSource.Read(plan.Project).Revision != source.Revision)
                 throw new InvalidDataException("작업 중 원고 또는 배정표가 바뀌었습니다.");
+            foreach (var part in incoming) part.Check();
+            if (incoming.Count > 0 && (plan.SourceProblem != null || LedgerStamp(plan.Project) != plan.LedgerHash ||
+                incoming.Any(i => LibraryEvidence(i.Package.Item).Stamp != plan.ReceiptHashes[i.Package.Item.Id])))
+                throw new InvalidDataException("작업 중 출처 기록이 바뀌었습니다.");
             batch.Commit();
-            return new(null, packages.Count, scenes);
+            return new(null, packages.Count, scenes) { Warnings = incoming.SelectMany(i => i.Warnings).ToArray() };
         }
         catch (Exception e) when (CastingError(e)) { return new(e.Message); }
     }

@@ -23,16 +23,21 @@ public sealed record CastingPlan(string Project, string Revision, IReadOnlyList<
     public IReadOnlyList<ProjectSource> Sources { get; init; } = [];
     public string? SourceProblem { get; init; }
     public IReadOnlyDictionary<string, Listing> Offers { get; init; } = new Dictionary<string, Listing>();
+    internal Dictionary<string,string?> ReceiptHashes { get; init; } = [];
+    internal string? LedgerHash { get; init; }
     public string Describe(CastingOption option)
     {
         var credit = option.Package is { } item ? new ProjectSource(item.Id, item.Unit.Target, Offers.GetValueOrDefault(item.Id)) :
             Sources.FirstOrDefault(c => c.Includes(option.Path));
         return credit == null ? option.Label : option.Label + " · " + credit.Id[..8] +
-            (credit.Source == null ? "" : $" · {credit.Source.Creator} ({credit.Source.Terms})");
+            (credit.Source == null ? "" : $" · 원본 기록 {credit.Source.Creator} ({credit.Source.Terms})");
     }
 }
 
-public sealed record CastingResult(string? Problem, int Copied = 0, int Scenes = 0);
+public sealed record CastingResult(string? Problem, int Copied = 0, int Scenes = 0)
+{
+    public string[] Warnings { get; init; } = [];
+}
 internal sealed record CastingFile(string Format, Dictionary<string, string> Bindings, Dictionary<string, string> Outputs,
     Dictionary<string, string>? SpeakerIds = null, Dictionary<string, string>? AppliedBindings = null, Dictionary<string, string>? PreviousBindings = null)
 {

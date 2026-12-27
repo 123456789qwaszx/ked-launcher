@@ -126,8 +126,10 @@ internal sealed partial class DistributionDialog : Window
         _cancel.IsVisible = _export != null;
         _cancel.IsEnabled = _export is { IsCancellationRequested: false };
         _back.IsEnabled = _refresh.IsEnabled = _all.IsEnabled = _title.IsEnabled = !_busy;
-        Confirm.IsEnabled = !_busy && _review != null;
-        _save.IsEnabled = Confirm.IsEnabled && Confirm.IsChecked == true && !string.IsNullOrWhiteSpace(_title.Text);
+        Confirm.IsVisible = _review?.RequiredConfirmations.Count > 0;
+        Confirm.IsEnabled = !_busy && Confirm.IsVisible;
+        _save.IsEnabled = !_busy && _review != null && (!Confirm.IsVisible || Confirm.IsChecked == true)
+            && !string.IsNullOrWhiteSpace(_title.Text);
     }
 
     internal void Inspect()
@@ -168,6 +170,7 @@ internal sealed partial class DistributionDialog : Window
             }
             _status.Text = "표시된 이용 조건은 가져올 때의 기록입니다. 배포 권한은 직접 확인하세요.";
             _review = review;
+            Confirm.Content = $"이번 배포에 포함할 자료 {review.RequiredConfirmations.Count}건의 이용 조건과 권한을 확인했습니다.";
             void Section(string text)
             {
                 var heading = Look.Label(text, Look.BodySize, Look.Text, FontWeight.SemiBold);
@@ -187,8 +190,14 @@ internal sealed partial class DistributionDialog : Window
                     });
             }
             Line($"{review.Player}   ·   에피소드 {review.Episodes}개   ·   대사 ID {review.Lines}개   ·   압축 전 {review.Bytes / 1048576d:0.#} MiB", Look.LinkText);
-            Section(review.Warnings.Length == 0 ? "배포 검사 통과" : $"확인 필요 · 경고 {review.Warnings.Length}건");
-            if (review.Warnings.Length > 0) Line(string.Join("\n", review.Warnings), Look.TodoText);
+            if (review.RequiredConfirmations.Count > 0)
+            {
+                Section($"이번 배포에 직접 확인할 자료 · {review.RequiredConfirmations.Count}건");
+                Line(string.Join("\n",review.RequiredConfirmations), Look.TodoText);
+            }
+            var warnings = review.Warnings.Except(review.RequiredConfirmations).ToArray();
+            if (warnings.Length > 0) Line(string.Join("\n",warnings),Look.TodoText);
+            if (review.Warnings.Length == 0) Section("배포 검사 통과");
             Section("크레디트와 이용 조건");
             Line(review.Credits, Look.Soft);
             Section($"포함 콘텐츠 {review.Content.Length}개");
@@ -215,7 +224,14 @@ internal sealed partial class DistributionDialog : Window
 
     internal void StartExport(string parent)
     {
-        if (_save.IsEnabled && _review != null) Operation = Export(_review, parent, _title.Text!.Trim());
+        if (!_save.IsEnabled || _review == null) return;
+        var review = _review;
+        if (review.RequiredConfirmations.Count > 0)
+        {
+            if (Confirm.IsChecked != true) return;
+            review = review.ConfirmTerms();
+        }
+        Operation = Export(review, parent, _title.Text!.Trim());
     }
 
     private async Task Export(DistributionReview review, string parent, string title)

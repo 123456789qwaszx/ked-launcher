@@ -140,7 +140,7 @@ internal sealed partial class DistributionDialog
                 CastingKind.Background => $"{f.Detail} / {f.Label} · 배경",
                 _ => $"{f.Detail} / {f.Label} · 음악"
             };
-            string source = m.Credit?.Source is { } info ? "   (" + info.Creator + " · " + m.Credit.Id[..8] + ")" : "";
+            string source = m.Credit?.Source is { } info ? "   (원본 기록 · " + info.Creator + " · " + m.Credit.Id[..8] + ")" : "";
             Line($"{title}    {m.Detail}{source}", m.State is MaterialState.Invalid or MaterialState.Missing);
         }
         foreach (string note in plan.Warnings.Distinct().Where(w => w != report.Next)) Line(note, true);
@@ -151,7 +151,12 @@ internal sealed partial class DistributionDialog
         {
             string bound = part.Target == KedProject.StoryFolderName ? "현재 원고" : report.Materials.Any(m => m.Credit == part) ? "배정됨" : "그 외";
             Line($"{bound} · {part.Target} · {part.Id[..8]}" + (part.Source is { } source ?
-                $"\n{source.Title} · {source.Creator} · {source.Terms}" : " · 출처 기록 없음"));
+                $"\n원본 기록 · {source.Title} · {source.Creator} · {source.Terms}" : " · 조건 미기록"));
+            var comparison = report.Comparisons.First(c => c.Target == part.Target);
+            Line(comparison.Summary);
+            if (comparison.Problem != null) Line(comparison.Problem, true);
+            foreach (var file in comparison.Files)
+                Line($"{file.Path} · {file.Description}", file.State != SourceState.Same);
         }
     }
 }

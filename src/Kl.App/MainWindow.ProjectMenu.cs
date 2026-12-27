@@ -100,16 +100,17 @@ public sealed partial class MainWindow
                 return;
             }
             dialog.Close();
+            var notice = result.SourceProblem == null ? "" : " · 출처 기록 확인 필요 · " + result.SourceProblem;
             if (!IsManagementTarget(project, origin) || _session.WorkspaceInUse(project.Folder))
             {
                 if (_session.RegisterProject(copy.Folder).Project != null &&
                     _session.RecentProjects.Contains(copy.Folder))
                 {
                     if (IsVisible && _screen == Screen.Projects) Rebuild();
-                    SetStatus($"{copy.Name} 사본을 목록에 추가했습니다. 현재 작업은 유지됩니다.");
+                    SetStatus($"{copy.Name} 사본을 목록에 추가했습니다. 현재 작업은 유지됩니다." + notice);
                     return;
                 }
-                SetStatus($"사본 저장 완료 · 현재 작품 유지 · 폴더 추가에서 {copy.Folder} 선택");
+                SetStatus($"사본 저장 완료 · 현재 작품 유지 · 폴더 추가에서 {copy.Folder} 선택" + notice);
                 return;
             }
             var read = _session.OpenProject(copy.Folder);
@@ -119,7 +120,7 @@ public sealed partial class MainWindow
                 _search.Text = "";
                 Rebuild();
                 _selectedRow?.Root.BringIntoView();
-                SetStatus($"{copy.Name} 사본을 저장했습니다.");
+                SetStatus($"{copy.Name} 사본을 저장했습니다." + notice);
                 return;
             }
             ShowProject(read, "사본을 저장했습니다.");

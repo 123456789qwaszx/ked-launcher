@@ -40,7 +40,7 @@ public sealed partial class LauncherSession
                     package.Position = 0;
                     var item = ContentPackage.Read(package, true);
                     var listing = new Listing(title, "KED 견본", "로컬 체험용 예시 · 배포 시 원본 이용 조건 확인");
-                    if (SaveListing(package, item, listing)) added.Add(new(item, listing));
+                    if (SaveListing(package, item, listing, stamp: null)) added.Add(new(item, listing));
                 }
                 catch (Exception e) when (ContentError(e)) { problems.Add($"{title} · {e.Message}"); }
             }

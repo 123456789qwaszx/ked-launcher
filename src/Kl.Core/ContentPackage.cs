@@ -19,9 +19,14 @@ internal static class ContentPackage
     private const int MaxHeader = 2 * 1024 * 1024;
     private const long MaxBytes = 1024L * 1024 * 1024;
     internal const long MaxArchive = MaxBytes + 16 * 1024 * 1024;
-    private static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
-    private sealed record Part(string Path, long Size, string Sha256);
-    private sealed record Manifest(string Format, string Target, Part[] Files);
+    private static readonly JsonSerializerOptions Json = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase, AllowDuplicateProperties = false,
+        RespectNullableAnnotations = true, RespectRequiredConstructorParameters = true,
+        UnmappedMemberHandling = System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow
+    };
+    internal sealed record Part(string Path, long Size, string Sha256);
+    internal sealed record Manifest(string Format, string Target, Part[] Files);
 
     // 한 번에 한 파일만 읽는다. ZIP에 적힌 길이와 실제로 풀리는 길이를 모두 제한한다.
     internal static string Copy(Stream input, Stream output, long size, CancellationToken cancellation = default)
@@ -85,16 +90,10 @@ internal static class ContentPackage
         return memory;
     }
 
-    // 목록에서는 목차만 확인한다. 등록과 설치는 모든 파일을 다시 읽어 지문을 맞춘다.
-    internal static LibraryItem Read(Stream input, bool verify, string? stage = null, LibraryItem? expected = null, Dictionary<string, string>? paths = null)
+    internal static LibraryItem Validate(Manifest manifest)
     {
-        if (input.Length > MaxArchive) throw new InvalidDataException("패키지가 너무 큽니다.");
-        using var zip = new ZipArchive(input, ZipArchiveMode.Read, leaveOpen: true);
-        if (zip.Entries.Count > MaxFiles + 1 || zip.GetEntry(Header) is not { } header)
-            throw new InvalidDataException("패키지 목차가 없거나 파일 수가 너무 많습니다.");
-        using var data = ReadSmall(header, MaxHeader);
-        if (JsonSerializer.Deserialize<Manifest>(data, Json) is not { Format: Format, Files: { Length: > 0 } files } manifest ||
-            files.Length + 1 != zip.Entries.Count || files.Any(f => f is null || f.Size < 0 || f.Size > MaxBytes ||
+        if (manifest is not { Format: Format, Files: { Length: > 0 and <= MaxFiles } files } ||
+            files.Any(f => f is null || f.Size < 0 || f.Size > MaxBytes ||
                 f.Sha256 is not { Length: 64 } || !f.Sha256.All(char.IsAsciiHexDigit)))
             throw new InvalidDataException("지원하지 않는 형식이거나 잘못된 패키지 목차입니다.");
         var unit = new ContentUnit(manifest.Target);
@@ -102,8 +101,36 @@ internal static class ContentPackage
         unit.CheckFiles(files.Select(f => f.Path));
         long total = files.Sum(f => f.Size);
         if (total > MaxBytes) throw new InvalidDataException("패키지 크기가 1 GiB를 넘습니다.");
-        string id = Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(manifest, Json)));
-        var item = new LibraryItem(unit, id, files.Length, total);
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(manifest, Json);
+        if (bytes.Length > MaxHeader) throw new InvalidDataException("패키지 목차가 2 MiB를 넘습니다.");
+        return new(unit, Convert.ToHexStringLower(SHA256.HashData(bytes)), files.Length, total);
+    }
+
+    internal sealed record Verified(LibraryItem Item, Manifest Manifest);
+
+    internal static Verified Verify(Stream input, string? stage = null, LibraryItem? expected = null)
+    {
+        var item = ReadCore(input, true, stage, expected, null, out var manifest);
+        return new(item, manifest!);
+    }
+
+    // 목록에서는 목차만 확인한다. 등록과 설치는 모든 파일을 다시 읽어 지문을 맞춘다.
+    internal static LibraryItem Read(Stream input, bool verify, string? stage = null, LibraryItem? expected = null, Dictionary<string, string>? paths = null)
+        => ReadCore(input, verify, stage, expected, paths, out _);
+
+    private static LibraryItem ReadCore(Stream input, bool verify, string? stage, LibraryItem? expected,
+        Dictionary<string, string>? paths, out Manifest? verified)
+    {
+        if (input.Length > MaxArchive) throw new InvalidDataException("패키지가 너무 큽니다.");
+        using var zip = new ZipArchive(input, ZipArchiveMode.Read, leaveOpen: true);
+        if (zip.Entries.Count > MaxFiles + 1 || zip.GetEntry(Header) is not { } header)
+            throw new InvalidDataException("패키지 목차가 없거나 파일 수가 너무 많습니다.");
+        using var data = ReadSmall(header, MaxHeader);
+        if (JsonSerializer.Deserialize<Manifest>(data, Json) is not { Files: { } files } manifest ||
+            files.Length + 1 != zip.Entries.Count)
+            throw new InvalidDataException("잘못된 패키지 목차입니다.");
+        var item = Validate(manifest);
+        var unit = item.Unit;
         if (expected != null && item != expected)
             throw new InvalidDataException("선택한 패키지가 바뀌었습니다. 목록을 다시 읽어 주세요.");
 
@@ -134,6 +161,7 @@ internal static class ContentPackage
                 throw new InvalidDataException($"파일 지문이 다릅니다. {file.Path}");
         }
 
+        verified = verify ? manifest : null;
         return item;
     }
 

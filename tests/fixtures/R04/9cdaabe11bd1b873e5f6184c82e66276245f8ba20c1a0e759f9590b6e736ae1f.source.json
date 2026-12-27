@@ -1,0 +1,21 @@
+{
+  "format": "ked-receipt/2",
+  "id": "9cdaabe11bd1b873e5f6184c82e66276245f8ba20c1a0e759f9590b6e736ae1f",
+  "originId": "168e677434993e6bee32e35d90b0a0cc28c599dfcb63af71cadc7185282893f0",
+  "source": {
+    "title": "달빛 아래",
+    "creator": "나래",
+    "terms": "개인 시험만 허용"
+  },
+  "baseline": {
+    "format": "ked-content/1",
+    "target": "assets/backgrounds/night.png",
+    "files": [
+      {
+        "path": "assets/backgrounds/night.png",
+        "size": 72,
+        "sha256": "9ba3d63896d81dc3a55b80c1165fefa4523888b67fcbd4a95cabd3d0ab7e66e2"
+      }
+    ]
+  }
+}

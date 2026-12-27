@@ -153,7 +153,7 @@ foreach (var kind in new[] { "classic", "cycle" })
             var check = session.CheckDistribution(p.Folder, false);
             if (check.Review == null) { Console.WriteLine($"{kind} sample={sample} BLOCKED {check.Problem}"); failures++; continue; }
             if (!check.Review.Content.Contains("game/script/index.json") || check.Review.Content.Any(f => f.StartsWith("story/"))) throw new Exception("bad coverage");
-            var zip = session.ExportDistribution(check.Review, tmp, p.Name);
+            var zip = session.ExportDistribution(check.Review.ConfirmTerms(), tmp, p.Name);
             if (zip.Problem != null) throw new Exception(zip.Problem);
             var unpack = Path.Combine(tmp, "배포 확인 " + p.ProjectId);
             System.IO.Compression.ZipFile.ExtractToDirectory(zip.File!, unpack);

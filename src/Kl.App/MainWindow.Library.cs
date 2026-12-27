@@ -277,7 +277,7 @@ public sealed partial class MainWindow
         Line(name, Look.Text, Look.SectionTitle);
         if (item != null) Line($"{item.Count}개 파일 · {item.Bytes:N0} B · {item.Id[..8]}", Look.Dim);
         if (source != null && unit.IsStory) Line($"원본 · {source.Title} · {source.Creator}", Look.Soft);
-        if (source != null) Line(source.Terms, Look.Soft);
+        if (source != null) Line("원본 기록 · " + source.Terms, Look.Soft);
         if (item != null && unit.IsStory && _sourcePackage == null && _sourceFolder == null)
         {
             var title = new TextBox { Text = name, MaxLength = 80, PlaceholderText = "원고 표시 이름" };
@@ -382,6 +382,7 @@ public sealed partial class MainWindow
             var result = await Task.Run(operation);
             _libraryFailed = result.Problem != null;
             _libraryNotice = result.Problem ?? (result.Item!.Unit.IsStory ? $"원고 · {success}." : $"{result.Item.Unit.Name} · {success}.");
+            _libraryNotice += result.WarningText;
             SetStatus(_libraryNotice);
             if (_libraryProject != project) _libraryNotice = null;
         }

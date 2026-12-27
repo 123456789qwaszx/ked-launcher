@@ -71,7 +71,7 @@ public sealed class R04Audit(ITestOutputHelper output)
             Log($"{tag} direct {direct.Problem} {Ledger(dest)}");
             var saved = local.StoreContent(root, new(target));
             if (saved.Item is not { } item) { Log(tag + " store " + saved.Problem); return; }
-            Log($"{tag} store {item.Id} {local.StudioContents().Items.Single().Source} list={local.ListLocally(item, Sea).Problem ?? "OK"}");
+            Log($"{tag} store {item.Id} {local.StudioContents().Items.Single().Source} list={local.ListLocally(item, Sea, confirmed: true).Problem ?? "OK"}");
             var other = Start(Paths());
             var imported = other.ImportPackage(Path.Combine(paths.LibraryDirectory, item.FileName));
             var next = Empty();
@@ -94,7 +94,7 @@ public sealed class R04Audit(ITestOutputHelper output)
         LibraryItem Offer(string target, Listing info)
         {
             var item = s.StoreContent(source, new(target)).Item!;
-            Assert.Null(s.ListLocally(item, info).Problem);
+            Assert.Null(s.ListLocally(item, info, confirmed: true).Problem);
             File.Delete(Path.Combine(paths.LibraryDirectory, item.FileName));
             Log($"offer {target} {item.Id} {info}");
             return item;
@@ -118,7 +118,7 @@ public sealed class R04Audit(ITestOutputHelper output)
         Put(a, Story, modified);
         Transfer("C02", a, "story");
         var loose = Start(Paths());
-        var looseResult = loose.ImportContent(new(Path.Combine(a, Story), "원고", "수정본"), Sea);
+        var looseResult = loose.ImportContent(new(Path.Combine(a, Story), "원고", "수정본"), Sea, confirmed: true);
         Log($"C02 loose {looseResult.Item?.Id} {looseResult.Problem} listing={loose.MarketContents().Items.SingleOrDefault()?.Info}");
         var time = File.GetLastWriteTimeUtc(Path.Combine(a, Bg));
         Put(a, Bg, Blue);
@@ -155,7 +155,7 @@ public sealed class R04Audit(ITestOutputHelper output)
             var local = Start(receiver);
             var result = local.ImportPackage(file);
             Log($"C11 {mode} {result.Problem} {local.StudioContents().Items.SingleOrDefault()} files={string.Join(",",Directory.GetFiles(receiver.LibraryDirectory).Select(Path.GetFileName))}");
-            if (result.Item != null) Log("list=" + (local.ListLocally(result.Item,Sea).Problem ?? "OK"));
+            if (result.Item != null) Log("list=" + (local.ListLocally(result.Item,Sea, confirmed: true).Problem ?? "OK"));
         }
 
         var packageFile = Package(bg);
@@ -239,7 +239,7 @@ public sealed class R04Audit(ITestOutputHelper output)
             var (review, problem) = s.ReviewDistribution(game, all);
             if (review == null) { Log($"C12 {all} blocked={problem}"); continue; }
             Log($"C12 {all} warnings={string.Join("|", review!.Warnings)}");
-            var (file, error) = s.ExportDistribution(review, temp.Root, all ? "All" : "Used");
+            var (file, error) = s.ExportDistribution(review.ConfirmTerms(), temp.Root, all ? "All" : "Used");
             Assert.Null(error);
             using var archive = ZipFile.OpenRead(file!);
             foreach (var entry in archive.Entries.Where(e => e.FullName.Contains("assets/") || e.Name == "Credits.txt"))

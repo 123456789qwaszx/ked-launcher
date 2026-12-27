@@ -47,7 +47,8 @@ public sealed partial class MainWindow
         if (result == null) return;
         Rebuild();
         SetStatus($"배정 저장 · 보관함에서 {result.Copied}개 복사" +
-            (result.Scenes == 0 ? " · 기존 연출 유지" : $" · {result.Scenes}개 장면에 초안을 적용했습니다. 연출 또는 재생에서 확인하세요."));
+            (result.Scenes == 0 ? " · 기존 연출 유지" : $" · {result.Scenes}개 장면에 초안을 적용했습니다. 연출 또는 재생에서 확인하세요.") +
+            (result.Warnings.Length == 0 ? "" : $" · 출처 확인 {result.Warnings.Length}건"));
     }
 }
 

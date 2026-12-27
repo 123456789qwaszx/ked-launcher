@@ -5,7 +5,12 @@ namespace Kl.Core;
 
 public sealed record Listing(string Title, string Creator, string Terms);
 public sealed record MarketOffer(LibraryItem Item, Listing Info);
-public sealed record StudioPart(LibraryItem Item, Listing? Source);
+public sealed record StudioPart(LibraryItem Item, Listing? Source)
+{
+    public string OriginId { get; init; } = Item.Id;
+    public bool HasBaseline { get; init; }
+    internal string? EvidenceHash { get; init; }
+}
 
 public sealed partial class LauncherSession
 {
@@ -33,9 +38,13 @@ public sealed partial class LauncherSession
     private static Listing ReadCredit(string file, string id)
     {
         ContentUnit.RejectLink(file);
-        using var input = File.OpenRead(file);
-        if (input.Length > 8192 || JsonSerializer.Deserialize<Credit>(input, MarketJson) is not
-            { Format: "ked-listing/1" } credit || credit.Id != id)
+        return ParseCredit(ReadRecord(file), id);
+    }
+
+    private static Listing ParseCredit(byte[] bytes, string id)
+    {
+        if (bytes.Length > 8192 || JsonSerializer.Deserialize<Credit>(bytes, MarketJson) is not
+            { Format: "ked-listing/1" } credit || ValidId(credit.Id) != id)
             throw new InvalidDataException("등록 정보와 패키지 번호가 다릅니다.");
         ValidateListing(credit.Info);
         return credit.Info;
@@ -55,8 +64,7 @@ public sealed partial class LauncherSession
         {
             try
             {
-                var path = Receipt(item.Id);
-                parts.Add(new(item, File.Exists(path) ? ReadCredit(path, item.Id) : null));
+                parts.Add(LibraryEvidence(item).Part(item));
             }
             catch (Exception e) when (ContentError(e)) { problems.Add($"{item.Unit.Name} · {e.Message}"); }
         }
@@ -116,25 +124,27 @@ public sealed partial class LauncherSession
     }
 
     // 이 PC의 마켓 폴더에 등록한다. 외부 전송이나 사용자 인증은 없다.
-    public LibraryResult ListLocally(LibraryItem item, Listing info)
+    public LibraryResult ListLocally(LibraryItem item, Listing info, bool confirmed = false)
     {
         try
         {
             ValidateListing(info);
+            if (!confirmed) throw new InvalidDataException("등록 권한과 이용 조건을 직접 확인하세요.");
             ContentUnit.RejectLink(_paths.LibraryDirectory);
             ContentUnit.RejectLink(Market);
             Directory.CreateDirectory(Market);
-            if (File.Exists(Receipt(item.Id))) return new(null, "마켓에서 받은 자료는 다시 등록할 수 없습니다.");
+            var evidence = LibraryEvidence(item);
+            if (evidence.Part(item).Source != null) return new(null, "마켓에서 받은 자료는 다시 등록할 수 없습니다.");
             using var input = File.OpenRead(ContentUnit.Resolve(_paths.LibraryDirectory, item.FileName));
             ContentPackage.Read(input, true, expected: item);
-            if (!SaveListing(input, item, info)) return new(null, "이미 등록한 패키지입니다.");
+            if (!SaveListing(input, item, info, evidence.Stamp)) return new(null, "이미 등록한 패키지입니다.");
             return new(item, null);
         }
         catch (Exception e) when (ContentError(e)) { return new(null, e.Message); }
     }
 
     // 완성한 폴더만 노출하고 먼저 등록한 항목의 이용 조건을 보존한다.
-    private bool SaveListing(Stream input, LibraryItem item, Listing info)
+    private bool SaveListing(Stream input, LibraryItem item, Listing info, string? stamp)
     {
         var target = ContentUnit.Resolve(Market, item.Id);
         if (Path.Exists(target)) return false;
@@ -146,6 +156,7 @@ public sealed partial class LauncherSession
             using (var output = File.Open(Path.Combine(tmp, "content.kedpack"), FileMode.CreateNew, FileAccess.Write))
                 input.CopyTo(output);
             File.WriteAllBytes(Path.Combine(tmp, "listing.json"), CreditBytes(new(item, info)));
+            if (LibraryEvidence(item).Stamp != stamp) throw new InvalidDataException("보관함 출처가 바뀌었습니다.");
             Directory.Move(tmp, target);
             return true;
         }
@@ -163,14 +174,14 @@ public sealed partial class LauncherSession
         file.CopyTo(output);
     }, offer);
 
-    private void SaveCollected(string temp, string target, MarketOffer offer)
+    private void SaveCollected(string temp, string target, ProjectSource credit)
     {
-        string meta = Receipt(offer.Item.Id);
+        string meta = Receipt(credit.Id);
         if (Path.Exists(meta)) throw new InvalidDataException("기존 출처 정보를 확인하세요.");
         string pending = temp + ".json";
         try
         {
-            File.WriteAllBytes(pending, CreditBytes(offer));
+            File.WriteAllBytes(pending, ReceiptBytes(credit));
             File.Move(pending, meta);
             try { File.Move(temp, target); }
             catch { File.Delete(meta); throw; }
@@ -203,6 +214,7 @@ public sealed partial class LauncherSession
             if (!parts.All(owned.Contains)) throw new InvalidDataException("보관함이나 이용 조건이 바뀌었습니다. 다시 선택하세요.");
             string scratch = Path.Combine(parent, ".ked-" + Guid.NewGuid().ToString("N"));
             string stage = Path.Combine(scratch, name);
+            string[] warnings;
             var package = _templates.Read(selected.Manifest.TemplateId, selected.Manifest.Version, selected.Fingerprint, true);
             if (package.Manifest.Features.Contains("schedule"))
                 throw new InvalidDataException("일정이 필요한 템플릿은 새 프로젝트에서 시작하세요.");
@@ -217,18 +229,21 @@ public sealed partial class LauncherSession
                 }));
                 using (var batch = new CastingBatch(stage))
                 {
-                    foreach (var part in parts) StageContent(stage, part.Item, batch);
+                    var incoming = parts.Select(p => StageContent(stage,p.Item,batch)).ToArray();
+                    warnings = incoming.SelectMany(part => part.Warnings).ToArray();
+                    TrackImports(stage,batch,incoming.Select(p => p.Credit).ToArray());
+                    foreach (var part in incoming) part.Check();
+                    if (parts.Any(p => LibraryEvidence(p.Item).Part(p.Item) != p))
+                        throw new InvalidDataException("보관함 출처가 바뀌었습니다.");
                     batch.Commit();
                 }
                 ProjectAssets.Index(ProjectAssets.Scan(stage));
-                var credits = parts.Select(p => new ProjectSource(p.Item.Id, p.Item.Unit.Target, p.Source));
-                File.WriteAllBytes(Path.Combine(stage, "ked-sources.json"), SourceBytes(credits));
                 if (KedProject.Read(stage).Project?.Story?.Manuscript == null)
                     throw new InvalidDataException("원고를 열 수 없습니다.");
                 Directory.Move(stage, dest);
             }
             finally { if (Directory.Exists(scratch)) Directory.Delete(scratch, true); }
-            return KedProject.Read(dest);
+            return KedProject.Read(dest) with { SourceWarnings = warnings };
         }
         catch (Exception e) when (ContentError(e)) { return new(null, e.Message); }
     }
