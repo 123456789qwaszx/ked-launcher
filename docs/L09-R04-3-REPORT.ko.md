@@ -39,8 +39,12 @@ Used는 2건, All은 3건을 확인했다. 두 ZIP의 포함 파일 바이트 �
 |direct 및 reapplied의 ked-sources.json|F67C2E995F6965BEA4438ED512FC76B61C9EDFC91602328A08807A8B95818A63|
 |Used.zip|53E736E36DC5A3697EE966850EF20A9F7567826992C4A95FEFE06AEDE3E6EDBC|
 |All.zip|68F43296151C6470CB559AEADEB8467E70AF8AA083581C3A9C4B40FCB0415B19|
+|재검증 Used.zip|77C040DEA252A056812B4305F89E1817C9FB7FC695B080F7BA4B8EC0993D4CEB|
+|재검증 All.zip|FBBEDF3CBF0580D03A1CF6E49B252F4309A5F0692B2425E408E68CFAD94EA992|
 
-로컬 검증 자료는 `artifacts/R04/roundtrip-3d9405a2550f4eaba6b10a802d71411f` 및 같은 이름의 .log, 전체 회귀 결과는 `artifacts/R04-verified.log`에 있다. 독립 재현본은 `artifacts/R04/verified`에 있다. ZIP은 매번 새 edition을 부여한다. 시험용 PowerShell 진입점은 `artifacts/R04/READY.txt`와 [테스트 폴더](../tests/R04)에 남겼다.
+두 READY.txt의 빌드 지문을 확인하고 새 폴더 `artifacts/R04/roundtrip-7ee5b7d65bf543e5849004342464b0f3`에서 왕복 3건과 Assets 재판독 1건을 다시 통과했다. 네 작품의 장부 지문은 첫 실행과 같았다. 같은 이름의 .log에 실행 결과를 남겼다. Release 회귀 재검사도 535건 통과, 3건 제외, 실패 0건이었다(`artifacts/R04-recheck.log`).
+
+첫 실행의 로컬 검증 자료는 `artifacts/R04/roundtrip-3d9405a2550f4eaba6b10a802d71411f` 및 같은 이름의 .log, 전체 회귀 결과는 `artifacts/R04-verified.log`에 있다. 독립 재현본은 `artifacts/R04/verified`에 있다. ZIP은 매번 새 edition을 부여한다. 시험용 PowerShell 진입점은 `artifacts/R04/READY.txt`와 [테스트 폴더](../tests/R04)에 남겼다.
 
 ```powershell
 dotnet build KedLauncher.sln -c Release -m:1 -p:UseSharedCompilation=false
