@@ -195,7 +195,7 @@ public sealed partial class MainWindow
         finally { _polling = false; }
     }
 
-    private async void StartExternal(ProjectView project, string? editor = null, bool preview = false)
+    private async void StartExternal(ProjectView project, string? editor = null, bool preview = false, bool justCreated = false)
     {
         if (_startingRemote || _session == null) return;
         _startingRemote = true;
@@ -254,7 +254,7 @@ public sealed partial class MainWindow
                 _remoteProcess = null;
             }
             Rebuild();
-            SetStatus(e.Message);
+            WorkspaceFailure(e.Message, justCreated);
         }
         finally
         {

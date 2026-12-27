@@ -32,11 +32,11 @@ internal sealed partial class TemplateWindow
         return choices;
     }
 
-    private void Creation(InstalledTemplate? requested, UserRelease? release)
+    private void Creation(InstalledTemplate? requested, UserRelease? release, bool preferSample)
     {
         Page("새 프로젝트", false);
         _close.Content = "취소";
-        _body.Spacing = 12;
+        _body.Spacing = 10;
         var choices = ProjectChoices();
         bool Matches(Edition e) => requested != null && e.Game.Fingerprint == requested.Fingerprint &&
             e.Game.Manifest.TemplateId == requested.Manifest.TemplateId &&
@@ -56,15 +56,15 @@ internal sealed partial class TemplateWindow
 
         _body.Children.Add(_form);
         var destination = Line("", Look.Dim);
-        destination.TextWrapping = TextWrapping.NoWrap;
-        destination.TextTrimming = TextTrimming.PathSegmentEllipsis;
+        destination.TextTrimming = TextTrimming.None;
         void Preview()
         {
+            if (!_busy) Report("");
             var parent = _parent.Text?.Trim() ?? "";
             var name = _name.Text?.Trim() ?? "";
             string path = name.Length == 0 || parent.Length == 0 ? "" : Path.Join(parent, name);
             destination.Text = path == "" ? "선택한 위치에 작품 이름으로 새 폴더를 만듭니다."
-                : path;
+                : $"만들 폴더 · {path}";
             ToolTip.SetTip(destination, path == "" ? null : path);
         }
         _parent.TextChanged += (_, _) => Preview();
@@ -90,13 +90,23 @@ internal sealed partial class TemplateWindow
         _body.Children.Add(grid);
         var purpose = Line("", Look.Soft);
         _body.Children.Add(purpose);
+        var starter = new RadioButton { GroupName = "ProjectSource", Content = "시작 자료로 시작", IsChecked = true };
+        var sample = new RadioButton { GroupName = "ProjectSource", Content = "견본으로 시작", Name = "UseSample" };
+        var sampleNote = Line("", Look.Soft);
         Edition? selected = null;
         void UpdateSelection()
         {
             selected = template.SelectedIndex < 0 ? null :
                 choices[template.SelectedIndex].Editions.ElementAtOrDefault(version.SelectedIndex);
             purpose.Text = selected == null ? "" : CatalogTemplate.Describe(selected.Game).Purpose;
-            _submit.IsEnabled = selected != null;
+            _only.IsEnabled = _submit.IsEnabled = selected != null;
+            if (selected == null) return;
+            sample.IsEnabled = selected.Game.HasSample;
+            sampleNote.Text = sample.IsEnabled
+                ? "견본의 대본과 자료를 편집용으로 복사합니다. 원본은 그대로 남습니다."
+                : "이 버전은 견본을 제공하지 않습니다.";
+            if (sample.IsEnabled && preferSample && Matches(selected)) sample.IsChecked = true;
+            else starter.IsChecked = true;
         }
         void SetVersions(int position)
         {
@@ -109,21 +119,21 @@ internal sealed partial class TemplateWindow
         version.SelectionChanged += (_, _) => UpdateSelection();
         SetVersions(requested == null ? 0 : Array.FindIndex(choices[index].Editions, Matches));
 
-        var starter = new RadioButton { Content = "시작 자료", IsChecked = true };
-        var sample = new RadioButton { Content = "견본 복사", Name = "UseSample" };
-        var hint = Line("시작 자료에는 예시 대본이 포함될 수 있습니다.", Look.Soft);
-        var original = hint.Text;
-        sample.IsCheckedChanged += (_, _) => hint.Text = sample.IsChecked == true
-            ? "견본 게임의 대본과 자료를 복사합니다. 원본은 그대로 유지됩니다." : original;
         _body.Children.Add(new Border { Height = 1, Background = Look.Line });
-        _body.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 22, Children = { starter, sample } });
-        _body.Children.Add(hint);
-        _submit.IsVisible = true;
-        _submit.IsDefault = true;
-        _submit.Click += async (_, _) =>
+        void Option(RadioButton button, TextBlock note)
         {
-            if (selected is { } edition) await Create(edition.Game, sample.IsChecked == true, edition.Release);
-        };
+            note.Margin = new Thickness(32, 0, 0, 0);
+            _body.Children.Add(new StackPanel { Children = { button, note } });
+        }
+        Option(starter, Line("템플릿의 기본 자료를 복사합니다. 예시 대본이 들어 있을 수 있습니다.", Look.Soft));
+        Option(sample, sampleNote);
+        _only.IsVisible = _submit.IsVisible = true;
+        _submit.IsDefault = true;
+        Task Submit(bool open) => selected is { } edition
+            ? Create(edition.Game, sample.IsChecked == true, edition.Release, open)
+            : Task.CompletedTask;
+        _submit.Click += async (_, _) => await Submit(true);
+        _only.Click += async (_, _) => await Submit(false);
         FocusOn(_name);
     }
 }

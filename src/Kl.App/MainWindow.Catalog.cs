@@ -15,6 +15,7 @@ public sealed partial class MainWindow
     private bool _myTemplates;
     private string? _returnToRow;
     private bool _startingSample;
+    private string? _playedSample;
     private string? _confirmTemplateRemoval;
     private readonly Dictionary<string, CancellationTokenSource> _templateAdds = [];
     private readonly Dictionary<string, string> _templateErrors = [];
@@ -241,7 +242,7 @@ public sealed partial class MainWindow
         if (game != null)
         {
             if (game.Manifest.EditVersion == 1) Add("복사본 만들기…", () => CreateCopy(game));
-            Add("견본 실행", () => PlayCatalogSample(game));
+            if (game.HasSample) Add("견본 실행", () => PlayCatalogSample(game));
             Add("이 템플릿으로 만들기…", () => ManageTemplates(create: game), ButtonKind.Primary);
         }
         Control hint = item.Id is CatalogTemplate.Classic or CatalogTemplate.Cycle
@@ -276,9 +277,12 @@ public sealed partial class MainWindow
         _templateAdds.Remove(id);
         if (result.Problem != null && !cancel.IsCancellationRequested) _templateErrors[id] = result.Problem;
         if (!IsVisible) return;
-        if (_screen == Screen.Templates) Rebuild();
-        if (_screen == Screen.Templates && _catalogSelection?.Id == id)
-            SetStatus(result.Problem ?? $"{name} 추가 완료");
+        if (_screen != Screen.Templates) return;
+        if (_catalogSelection?.Id == id && result.Package is { } installed)
+            _catalogSelection = new(id, installed.Fingerprint);
+        Rebuild();
+        if (_catalogSelection?.Id == id)
+            SetStatus(result.Problem ?? $"{name} 추가 완료 · 이 템플릿으로 만들기를 선택하세요.");
     }
 
     private async void PlayCatalogSample(InstalledTemplate game)
@@ -290,6 +294,7 @@ public sealed partial class MainWindow
         try
         {
             var play = await Task.Run(() => _session.PlayTemplateSample(game));
+            if (play.Ok) _playedSample = game.Fingerprint;
             if (IsVisible && _screen == Screen.Templates && head == TemplateHead)
                 SetStatus(play.Ok ? "견본 실행 중 · 최근 프로젝트는 유지됩니다." : play.Message);
         }

@@ -20,8 +20,9 @@ public sealed partial class MainWindow
     internal async void ManageTemplates(bool forCurrent = false, InstalledTemplate? create = null,
         bool install = false, string? family = null, UserRelease? release = null, bool newProject = false)
     {
-        if (_session == null || Templates != null || !CanChangeProject()) return;
-        var dialog = Templates = new TemplateWindow(_session, forCurrent, create, install, family, release, newProject);
+        if (_session == null || Templates != null || _switching || !CanChangeProject()) return;
+        var dialog = Templates = new TemplateWindow(_session, forCurrent, create, install, family, release, newProject,
+            preferSample: create != null && _playedSample == create.Fingerprint);
         await dialog.ShowDialog(this);
         Templates = null;
         if (!IsVisible) return;
@@ -48,10 +49,12 @@ public sealed partial class MainWindow
             _selectedFolder = project.Folder;
             Navigate(Screen.Projects);
             _selectedRow?.Root.BringIntoView();
-            SetStatus($"{project.Name} 프로젝트를 만들었습니다.");
+            if (dialog.OpenAfterCreation) StartWorkspace(project, justCreated: true);
+            else SetStatus($"{project.Name} 프로젝트를 만들었습니다.");
             return;
         }
-        ShowProject(read, "새 프로젝트를 만들었습니다.");
+        Navigate(Screen.Projects);
+        SetStatus($"작품을 만들었지만 열 수 없습니다 · {created} · {read.Problem}");
     }
 
 }
@@ -74,7 +77,9 @@ internal sealed partial class TemplateWindow : Window
     private bool _busy, _detail;
     private readonly string? _family;
     internal bool BrowseCatalog { get; private set; }
-    private readonly Button _submit = Command("만들기", ButtonKind.Primary);
+    internal bool OpenAfterCreation { get; private set; }
+    private readonly Button _submit = Command("만들고 열기", ButtonKind.Primary);
+    private readonly Button _only = Command("만들기만");
     private UserRelease? _applied;
     private readonly bool _installOnly;
     internal InstalledTemplate? Installed { get; private set; }
@@ -104,7 +109,8 @@ internal sealed partial class TemplateWindow : Window
     }
 
     internal TemplateWindow(LauncherSession session, bool forCurrent = false, InstalledTemplate? create = null,
-        bool install = false, string? family = null, UserRelease? release = null, bool newProject = false)
+        bool install = false, string? family = null, UserRelease? release = null, bool newProject = false,
+        bool preferSample = false)
     {
         _session = session;
         _family = family;
@@ -113,7 +119,7 @@ internal sealed partial class TemplateWindow : Window
         _project = forCurrent ? session.Project()?.Project : null;
         Title = newProject ? "새 프로젝트" : install ? "템플릿 가져오기" : "템플릿 관리";
         Width = install ? 510 : newProject ? 590 : 760;
-        Height = install ? 280 : newProject ? 540 : 656;
+        Height = install ? 280 : newProject ? 632 : 656;
         MinWidth = 400; MinHeight = install ? 245 : 420;
         Background = Look.Body;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -139,9 +145,11 @@ internal sealed partial class TemplateWindow : Window
             if (_busy) _install?.Cancel();
             else Back();
         };
-        _submit.IsVisible = false;
-        var buttons = Row(_cancel, _submit, _close);
-        DockPanel.SetDock(buttons, Dock.Right);
+        _only.IsVisible = _submit.IsVisible = false;
+        var buttons = Row(_cancel, _submit, _only, _close);
+        DockPanel.SetDock(buttons, newProject ? Dock.Bottom : Dock.Right);
+        if (newProject) buttons.HorizontalAlignment = HorizontalAlignment.Right;
+        if (newProject) _status.Margin = new Thickness(0, 0, 0, 6);
         _status.VerticalAlignment = VerticalAlignment.Center;
         _status.MaxLines = 3;
         _status.TextTrimming = TextTrimming.CharacterEllipsis;
@@ -149,7 +157,7 @@ internal sealed partial class TemplateWindow : Window
         DockPanel.SetDock(footer, Dock.Bottom);
         _scroll = new ScrollViewer { Content = _body };
         Content = new DockPanel { Margin = new Thickness(22), Children = { footer, _scroll } };
-        if (newProject) Creation(create, release);
+        if (newProject) Creation(create, release, preferSample);
         else if (install) InstallPage();
         else Library();
     }
@@ -347,7 +355,7 @@ internal sealed partial class TemplateWindow : Window
     private void Busy(bool busy)
     {
         _busy = busy;
-        _body.IsEnabled = _submit.IsEnabled = _close.IsEnabled = !busy;
+        _body.IsEnabled = _only.IsEnabled = _submit.IsEnabled = _close.IsEnabled = !busy;
         _cancel.IsVisible = busy && _install != null;
     }
 
@@ -403,9 +411,9 @@ internal sealed partial class TemplateWindow : Window
         }
     }
 
-    private async Task Create(InstalledTemplate game, bool fromSample, UserRelease? release)
+    private async Task Create(InstalledTemplate game, bool fromSample, UserRelease? release, bool open)
     {
-        if (_busy) return;
+        if (_busy || Created != null) return;
         string parent = _parent.Text?.Trim() ?? "", name = _name.Text?.Trim() ?? "";
         if (name.Length == 0 || parent.Length == 0)
         {
@@ -423,8 +431,9 @@ internal sealed partial class TemplateWindow : Window
         ProjectRead read;
         try { read = await Task.Run(() => _session.CreateTemplateProject(game, parent, name, fromSample, release)); }
         finally { Busy(false); }
-        if (read.Project == null) { Report(read.Problem!, true); FocusOn(_name); return; }
+        if (read.Project == null) { Report($"작품을 만들 수 없습니다 · {read.Problem}", true); FocusOn(_name); return; }
         Created = read.Project.Folder;
+        OpenAfterCreation = open;
         Close();
     }
 }

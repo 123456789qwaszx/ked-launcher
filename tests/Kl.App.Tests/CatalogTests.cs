@@ -51,6 +51,12 @@ public sealed partial class ProjectWindowTests
                     RenderShots.Save(w, "catalog-bundled");
                 }
                 Add();
+                w.TemplateHead.Click("이 템플릿으로 만들기…");
+                var form = Assert.IsType<TemplateWindow>(w.Templates);
+                Assert.Equal("Classic", ProjectPicker(form).SelectedItem);
+                Assert.Equal("1.0.0", ProjectPicker(form, "ProjectVersion").SelectedItem);
+                EscapeTemplate(form);
+                Assert.Empty(session.RecentProjects);
                 var package = Assert.Single(session.TemplateList()).Package!;
                 var project = session.CreateTemplateProject(package, bench.Work, "원본 유지").Project!;
                 w.TemplateHead.Click("제거");
@@ -293,7 +299,7 @@ public sealed partial class ProjectWindowTests
                 var fields = form.GetVisualDescendants().OfType<TextBox>();
                 fields.Single(t => t.Name == "WorkName").Text = "새 방송";
                 fields.Single(t => t.Name == "ParentFolder").Text = bench.Work;
-                ClickTemplate(form, "만들기");
+                ClickTemplate(form, "만들기만");
                 for (int i = 0; i < 100 && w.Templates != null; i++) HeadlessUi.Pump(Task.Delay(30));
                 Assert.Equal(Path.Combine(bench.Work, "새 방송"), session.Project()!.Project!.Folder);
                 Assert.Equal(Path.Combine(bench.Work, "새 방송", "story"), session.Workbench()!.Current!.Folder);

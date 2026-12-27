@@ -108,6 +108,7 @@ public sealed record TemplateManifest(string Format, string TemplateId, string N
 public sealed record InstalledTemplate(TemplateManifest Manifest, string Fingerprint)
 {
     internal DialogueSpec? Dialogue { get; init; }
+    public bool HasSample => Manifest.Files.Any(f => f.Path == "sample-project/story/project.vnproject.json");
     public string Label => $"{Manifest.Name} {Manifest.Version}";
 
     internal void Check(ProjectView project, TemplateBinding b)
