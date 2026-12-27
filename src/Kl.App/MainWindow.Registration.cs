@@ -15,26 +15,27 @@ public sealed partial class MainWindow
     {
         ContentRegistration.EnableDrop(page, files =>
         {
-            if (files.Count != 1) { SetStatus("그림, 소리 또는 원고 파일을 한 개씩 끌어 놓으세요."); return; }
-            if (Path.GetExtension(files[0]).Equals(".kedpack", StringComparison.OrdinalIgnoreCase)) OpenPackage(files[0]);
-            else OpenRegistration(files[0]);
+            if (files.Count == 1 && files[0].EndsWith(".kedpack", StringComparison.OrdinalIgnoreCase)) OpenPackage(files[0]);
+            else if (files.Count > 0) OpenFiles(files);
         });
         return page;
     }
 
-    internal async void OpenRegistration(string? path = null)
+    internal void OpenRegistration(string? path = null) => OpenFiles(path == null ? [] : [path]);
+
+    internal async void OpenFiles(IReadOnlyList<string> files)
     {
-        if (_libraryBusy || _assembling) return;
+        if (_libraryBusy || _assembling || OwnedWindows.OfType<ContentRegistration>().Any()) return;
         var dialog = new ContentRegistration(_session!)
         {
             Started = task => LibraryTask = task,
         };
-        if (path != null) dialog.SelectFile(path);
-        bool done = await dialog.ShowDialog<bool>(this);
+        if (files.Count > 0) dialog.SelectFiles(files);
+        await dialog.ShowDialog(this);
         if (dialog.Notice is not { } notice) return;
         SetStatus(notice);
         if (!dialog.Copied) SelectSource();
-        _libraryFailed = !done;
+        _libraryFailed = dialog.Incomplete;
         _libraryNotice = notice;
         Go(Screen.Library);
     }

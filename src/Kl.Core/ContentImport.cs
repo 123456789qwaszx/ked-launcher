@@ -44,7 +44,9 @@ public sealed record ContentImport(string FilePath, string Kind, string Name)
         return null;
     }
 
-    internal ContentUnit Unit() => new(Kind switch
+    internal string? ReviewedHash { get; init; }
+    internal string? ReviewedOrigin { get; init; }
+    public ContentUnit Unit() => new(Kind switch
     {
         "원고" => KedProject.StoryFolderName,
         "인물" => ProjectAssets.Parse(AssetKind.Portrait, Name + "/a/01").NewProjectPath()[..^"/a/01.png".Length],
@@ -55,6 +57,12 @@ public sealed record ContentImport(string FilePath, string Kind, string Name)
         "소리" => ProjectAssets.Parse(AssetKind.Audio, Name).NewProjectPath(),
         _ => throw new InvalidDataException("지원하지 않는 종류입니다."),
     });
+
+    internal void CheckReview(ContentPackage.Verified actual, string? origin)
+    {
+        if (ReviewedHash != null && (actual.Manifest.Files.Single().Sha256 != ReviewedHash || origin != ReviewedOrigin))
+            throw new InvalidDataException("확인 후 원본이나 출처가 바뀌었습니다. 다시 확인하세요.");
+    }
 
     internal void Pack(Stream output)
     {
@@ -88,6 +96,42 @@ public sealed record ContentImport(string FilePath, string Kind, string Name)
 
 public sealed partial class LauncherSession
 {
+    public string LibraryFolder => _paths.LibraryDirectory;
+
+    // 이름과 종류는 확인 화면에서 바꿀 수 있다. 원본 바이트와 출처는 확인 당시 값에 고정한다.
+    public static (ContentImport? File, string? Problem) ReviewMedia(ContentImport file)
+    {
+        try
+        {
+            if (file.Kind == "원고" || !ContentImport.Kinds(file.FilePath).Contains(file.Kind))
+                throw new InvalidDataException("PNG 또는 WAV를 선택하세요.");
+            var origin = LooseEvidence(file);
+            using var stream = File.OpenRead(file.FilePath);
+            CastingMedia.CheckHeader(stream, file.Kind == "소리", Path.GetFileName(file.FilePath));
+            if (stream.Length is < 33 or > 1024L * 1024 * 1024) throw new InvalidDataException("파일 크기를 확인하세요.");
+            // 파일 전체를 메모리에 올리지 않고 끝이 잘린 입력을 걸러낸다.
+            Span<byte> tail = stackalloc byte[12];
+            if (file.Kind == "소리")
+            {
+                stream.Position = 4;
+                stream.ReadExactly(tail[..4]);
+                if (System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(tail) + 8L > stream.Length)
+                    throw new InvalidDataException("WAV 파일이 잘렸습니다.");
+            }
+            else
+            {
+                stream.Position = stream.Length - tail.Length;
+                stream.ReadExactly(tail);
+                if (!tail.SequenceEqual(new byte[] { 0,0,0,0,73,69,78,68,174,66,96,130 }))
+                    throw new InvalidDataException("PNG 파일 끝이 손상되었습니다.");
+            }
+            stream.Position = 0;
+            string hash = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(stream));
+            return (file with { ReviewedHash = hash, ReviewedOrigin = origin.Stamp }, null);
+        }
+        catch (Exception e) when (ContentError(e)) { return (null, e.Message); }
+    }
+
     public LibraryResult ImportContent(ContentImport content, Listing? listing = null, bool confirmed = false)
         => SaveStoryTitle(Register(content.Pack, listing: listing, loose: content, confirmed: confirmed), content.Name);
 }

@@ -186,6 +186,37 @@ public sealed class SourceHistoryTests : IDisposable
     }
 
     [Fact]
+    public void BatchLibraryReviewSeparatesDuplicatesFromChangedEvidence()
+    {
+        var root = Fixture();
+        var paths = Paths();
+        var session = Start(paths);
+        var file = new ContentImport(FileAt(root, Bg), "배경", "night");
+        var reviewed = ReviewMedia(file).File!;
+        Assert.Null(session.ImportContent(reviewed).Problem);
+        Assert.True(session.ImportContent(reviewed).Skipped);
+        var part = Assert.Single(session.StudioContents().Items);
+        var target = session.OpenProject(Empty()).Project!;
+        Assert.Null(session.ApplyReviewedContent(target, part).Problem);
+        Assert.Equal(Terms, Read(target.Folder).History!.Source);
+
+        var changed = Json(root);
+        changed["credits"]![0]!["source"]!["terms"] = "다른 조건";
+        Write(root,changed);
+        Assert.Contains("바뀌었습니다", session.ImportContent(reviewed).Problem);
+        var conflict = session.ImportContent(ReviewMedia(file).File!);
+        Assert.False(conflict.Skipped);
+        Assert.Contains("다른 출처", conflict.Problem);
+        Assert.Equal(part, Assert.Single(session.StudioContents().Items));
+
+        var other = session.OpenProject(Empty()).Project!;
+        File.Delete(FileAt(paths.LibraryDirectory,part.Item.Id + ".source.json"));
+        Assert.Contains("출처", session.ApplyReviewedContent(other, part).Problem);
+        Assert.False(File.Exists(FileAt(other.Folder,Bg)));
+        Assert.False(File.Exists(FileAt(other.Folder,Ledger)));
+    }
+
+    [Fact]
     public void D07_C11_KeepOriginalOnConflictFailedImportAndRollback()
     {
         var root = Fixture();

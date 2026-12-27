@@ -14,6 +14,10 @@ public sealed partial class MainWindow
     private (string Path, StudioPart Data)? _sourcePackage;
     private string? _selectedMaterial;
     private string _libraryQuery = "";
+    private string _libraryKind = "모든 종류";
+    private readonly HashSet<StudioPart> _checkedParts = [];
+    private readonly Dictionary<string, string> _copyProblems = [];
+    private ProjectView? _checkedProject;
     private readonly Dictionary<string, Listing> _received = [];
     private readonly Dictionary<string, string> _storyTitles = [];
     private string? _libraryProject;
@@ -31,6 +35,9 @@ public sealed partial class MainWindow
         _sourceFolder = folder;
         _sourcePackage = package;
         _selectedMaterial = null;
+        _libraryKind = "모든 종류";
+        _checkedParts.Clear();
+        _copyProblems.Clear();
         _libraryQuery = "";
         _libraryNotice = null;
     }
@@ -44,7 +51,13 @@ public sealed partial class MainWindow
         if (_libraryProject != project?.Folder)
         {
             _libraryProject = project?.Folder;
-            SelectSource(library.Items.Count == 0 ? projects.FirstOrDefault(row => row.Folder != _libraryProject)?.Folder : null);
+            SelectSource();
+        }
+        if (_checkedProject?.Folder != project?.Folder || _checkedProject?.Manifest != project?.Manifest)
+        {
+            _checkedParts.Clear();
+            _copyProblems.Clear();
+            _checkedProject = project;
         }
         var head = LibraryHead = new("library");
         var header = new StackPanel { Spacing = 12, Margin = new Thickness(18, 14) };
@@ -56,7 +69,7 @@ public sealed partial class MainWindow
         if (library.Items.Any(p => p.Item.Unit.IsStory))
             actions.Children.Add(head.AddButton("보관함에서 조합…", () => Navigate(Screen.Studio), ButtonKind.Text));
         actions.Children.Add(head.AddButton("돌아가기", () => Navigate(_importReturn)));
-        header.Children.Add(ActionBar(head.AddLine("자료 가져오기", 18, Look.Text, FontWeight.SemiBold), actions));
+        header.Children.Add(ActionBar(head.AddLine("보관함", 18, Look.Text, FontWeight.SemiBold), actions));
 
         var menu = new MenuFlyout();
         head.AddMenuItem(menu, "보관한 자료", () => { SelectSource(); Rebuild(); });
@@ -79,6 +92,8 @@ public sealed partial class MainWindow
         var line = Across(9);
         line.Children.Add(Look.Label("가져올 곳", Look.Detail, Look.Dim));
         line.Children.Add(selector);
+        if (origin != null)
+            line.Children.Add(head.AddButton("보관함으로", () => { SelectSource(); Rebuild(); }, ButtonKind.Link));
         DockPanel.SetDock(line, Dock.Left);
         var path = origin == null ? (Control)head.AddButton("보관함 폴더 보기", () =>
         {
@@ -110,6 +125,37 @@ public sealed partial class MainWindow
             }
             if (_sourcePackage == null) problems = library.Problems;
         }
+        bool local = origin == null;
+        var partsById = library.Items.ToDictionary(p => p.Item.Id);
+        var kinds = new[] { "모든 종류" }.Concat(rows.Select(r => r.Unit.Kind).Distinct()).ToArray();
+        if (!kinds.Contains(_libraryKind)) _libraryKind = kinds[0];
+        var kind = Look.PaintCombo(new ComboBox { ItemsSource = kinds, SelectedItem = _libraryKind, Width = 126 });
+        Avalonia.Automation.AutomationProperties.SetName(kind, "종류 필터");
+        var count = head.AddLine("", Look.Detail, Look.Text);
+        var filters = Across(10);
+        filters.Children.Add(kind);
+        filters.Children.Add(count);
+        var copy = head.AddButton("선택 항목 복사", () =>
+        {
+            if (local && head == LibraryHead && project != null && !_libraryBusy && _checkedParts.Count > 0 && IsCurrent(project.Folder))
+                LibraryTask = CopySelection(project, _checkedParts.ToArray());
+        }, ButtonKind.Primary);
+        copy.IsVisible = local && project != null;
+        var controls = ActionBar(filters, copy);
+        if (local)
+        {
+            var target = head.AddLine(project == null ? "열린 작품 없음 · 보관만 가능합니다."
+                : $"복사 대상  ·  {project.Name}  ·  {project.Folder}  ·  같은 이름은 건너뜁니다.", Look.Detail, Look.Soft);
+            target.TextWrapping = TextWrapping.Wrap;
+            header.Children.Add(target);
+        }
+        header.Children.Add(controls);
+        void Selection(int visible)
+        {
+            count.Text = $"자료 {visible}개" + (copy.IsVisible ? $"   ·   선택 {_checkedParts.Count}개" : "");
+            if (copy.IsVisible) copy.Content = $"선택 {_checkedParts.Count}개 복사";
+            copy.IsEnabled = !_libraryBusy && _checkedParts.Count > 0;
+        }
         AddLibraryMessages(header, head, problems);
         DockPanel.SetDock(header, Dock.Top);
         var list = new StackPanel();
@@ -121,12 +167,15 @@ public sealed partial class MainWindow
         split.Children.Add(scroll);
         split.Children.Add(inspector);
         var page = new DockPanel { Children = { header, split }, IsEnabled = !_libraryBusy };
+        var conflict = project == null ? null : LauncherSession.ReviewDestinations(project.Folder);
         void Filter()
         {
             list.Children.Clear();
             _libraryRows.Clear();
             string query = _libraryQuery.Trim();
-            var matches = rows.Where(r => $"{r.Unit.Kind} {r.Unit.Target} {(r.Item == null ? null : _storyTitles.GetValueOrDefault(r.Item.Id))} {r.Item?.Id} {(r.Item == null ? null : _received.GetValueOrDefault(r.Item.Id))}".Contains(query, StringComparison.OrdinalIgnoreCase)).ToList();
+            var matches = rows.Where(r => (_libraryKind == kinds[0] || r.Unit.Kind == _libraryKind) && $"{r.Unit.Kind} {r.Unit.Target} {(r.Item == null ? null : _storyTitles.GetValueOrDefault(r.Item.Id))} {r.Item?.Id} {(r.Item == null ? null : _received.GetValueOrDefault(r.Item.Id))}".Contains(query, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (local) _checkedParts.IntersectWith(matches.Select(m => partsById[m.Item!.Id]));
+            Selection(matches.Count);
             if (matches.Count == 0)
             {
                 preview.Content = null;
@@ -134,17 +183,15 @@ public sealed partial class MainWindow
                 else
                 {
                     var other = Across(8);
+                    if (local) other.Children.Add(head.AddButton("파일 선택…", () => OpenRegistration(), ButtonKind.Primary));
                     other.Children.Add(head.AddButton("다른 프로젝트 열기…", PickLibrarySource));
                     list.Children.Add(CollectionPrompt(_sourceFolder != null ? "가져올 항목이 없습니다" : "보관한 자료가 없습니다",
-                        "프로젝트 폴더를 선택하거나 PNG, WAV, 원고, .kedpack 파일을 끌어 놓으세요.", other));
+                        "파일 가져오기에서 PNG와 WAV를 여러 개 선택하거나 여기로 끌어 놓으세요. 원고와 .kedpack은 한 개씩 여세요.", other));
                 }
                 return;
             }
             string Key((ContentUnit Unit, LibraryItem? Item) m) => m.Item?.Id ?? m.Unit.Target;
             int selected = Math.Max(0, matches.FindIndex(m => Key(m) == _selectedMaterial));
-            var summary = Look.Label($"자료  {matches.Count}개", Look.Detail, Look.Dim);
-            summary.Margin = Look.HeaderPadding;
-            list.Children.Add(new Border { Background = Look.PanelHead, Child = summary });
             var details = new List<Control>();
             void Select(int index)
             {
@@ -162,12 +209,31 @@ public sealed partial class MainWindow
             foreach (var (unit, item) in matches)
             {
                 int index = details.Count;
-                var row = LibraryRow(project, unit, item, () => Select(index), out var detail);
+                var part = local ? partsById[item!.Id] : _sourcePackage?.Data;
+                var row = LibraryRow(project, unit, part, conflict?.Invoke(unit) ?? default, () => Select(index), out var detail);
                 details.Add(detail);
-                list.Children.Add(row);
+                if (!copy.IsVisible || part == null || item == null) { list.Children.Add(row); continue; }
+                var check = new CheckBox { IsChecked = _checkedParts.Contains(part), Margin = new Thickness(12, 0, 0, 0),
+                    VerticalAlignment = VerticalAlignment.Center };
+                Avalonia.Automation.AutomationProperties.SetName(check, $"복사 선택 · {unit.Target} · {item.Id[..8]}");
+                check.IsCheckedChanged += (_, _) =>
+                {
+                    if (_libraryBusy || head != LibraryHead) return;
+                    if (check.IsChecked == true) _checkedParts.Add(part);
+                    else _checkedParts.Remove(part);
+                    Selection(matches.Count);
+                };
+                DockPanel.SetDock(check, Dock.Left);
+                list.Children.Add(new DockPanel { Children = { check, row } });
             }
             Select(selected);
         }
+        kind.SelectionChanged += (_, _) =>
+        {
+            if (head != LibraryHead || kind.SelectedItem is not string value) return;
+            _libraryKind = value;
+            Filter();
+        };
         LibrarySearch.TextChanged += (sender, _) =>
         {
             if (sender != LibrarySearch || _screen != Screen.Library) return;
@@ -189,7 +255,13 @@ public sealed partial class MainWindow
     private void AddLibraryMessages(StackPanel page, CardView head, IReadOnlyList<string> problems)
     {
         if (_libraryNotice != null)
-            page.Children.Add(head.AddLine(_libraryNotice, Look.Detail, _libraryFailed ? Look.Blocked : Look.OkText));
+        {
+            var notice = head.AddLine(_libraryNotice, Look.Detail, _libraryFailed ? Look.TodoText : Look.OkText);
+            notice.TextWrapping = TextWrapping.Wrap;
+            notice.MaxLines = 2;
+            ToolTip.SetTip(notice, _libraryNotice);
+            page.Children.Add(notice);
+        }
         if (problems.Count == 0) return;
         var warning = head.AddLine($"읽기 문제 {problems.Count}건 · {problems[0]}", Look.Detail, Look.TodoText);
         ToolTip.SetTip(warning, string.Join("\n", problems));
@@ -243,17 +315,22 @@ public sealed partial class MainWindow
         return new DockPanel { Children = { right, left } };
     }
 
-    private Control LibraryRow(ProjectView? project, ContentUnit unit, LibraryItem? item, Action select, out Control detail)
+    private Control LibraryRow(ProjectView? project, ContentUnit unit, StudioPart? part,
+        (string? Problem, bool Exists) conflict, Action select, out Control detail)
     {
+        var item = part?.Item;
         var view = new CardView(unit.Target) { Primary = select };
         _libraryRows.Add(view);
-        var source = item == null ? null : _received.GetValueOrDefault(item.Id);
+        var source = part?.Source;
         string name = source == null ? unit.Name : $"{source.Title} · {source.Creator}";
         if (item != null && unit.IsStory) name = _storyTitles[item.Id];
         var summary = new StackPanel { Spacing = 3 };
         summary.Children.Add(Trim(view.AddLine(name, Look.BodySize, Look.Text, FontWeight.SemiBold)));
         string subtitle = item != null && unit.IsStory ? $"{source?.Creator ?? "직접 등록"} · {item.Id[..8]}" : unit.Target;
+        if (item != null && !unit.IsStory) subtitle += $"  ·  {item.Id[..8]}";
         summary.Children.Add(Trim(view.AddLine(subtitle, Look.Caption, Look.Dim), unit.Target));
+        if (item != null && _copyProblems.TryGetValue(item.Id, out var error))
+            summary.Children.Add(Trim(view.AddLine(error, Look.Detail, Look.TodoText), error));
         var button = Look.Paint(new Button
         {
             Content = ActionBar(summary, view.AddLine(unit.Kind, Look.Detail, Look.Soft)),
@@ -274,7 +351,10 @@ public sealed partial class MainWindow
             line.TextWrapping = TextWrapping.Wrap;
             panel.Children.Add(line);
         }
+        if (item != null && _sourcePackage == null)
+            panel.Children.Add(WithCover(Look.Label(unit.Kind + " · " + item.Id[..8], Look.Detail, Look.Soft), item));
         Line(name, Look.Text, Look.SectionTitle);
+        if (item != null && _copyProblems.TryGetValue(item.Id, out var problemText)) Line(problemText, Look.TodoText);
         if (item != null) Line($"{item.Count}개 파일 · {item.Bytes:N0} B · {item.Id[..8]}", Look.Dim);
         if (source != null && unit.IsStory) Line($"원본 · {source.Title} · {source.Creator}", Look.Soft);
         if (source != null) Line("원본 기록 · " + source.Terms, Look.Soft);
@@ -305,14 +385,14 @@ public sealed partial class MainWindow
         bool local = string.Equals(project?.Folder, folder, StringComparison.OrdinalIgnoreCase) && folder != null;
         if (project != null && !local)
         {
-            var (problem, exists) = LauncherSession.ContentConflict(project.Folder, unit);
+            var (problem, exists) = conflict;
             var copy = view.AddButton(exists ? "같은 이름 있음" : problem != null ? "복사 불가" : "이 작품에 복사", () =>
             {
                 if (problem != null || _libraryBusy || !IsCurrent(project.Folder)) return;
                 LibraryTask = Transfer(() => folder != null ? _session!.CopyProjectContent(folder, project.Folder, unit)
                     : package is { } selected ? _session!.CopyPackage(selected.Path, project.Folder, selected.Data)
-                    : _session!.ApplyContent(project.Folder, item!), $"‘{project.Name}’에 복사했습니다", project.Folder);
-            }, ButtonKind.Primary);
+                    : _session!.ApplyReviewedContent(project, part!), $"‘{project.Name}’에 복사했습니다", project.Folder);
+            }, folder == null && package == null ? ButtonKind.Outline : ButtonKind.Primary);
             copy.IsEnabled = problem == null;
             copy.Margin = new Thickness(0, 0, 6, 6);
             actions.Children.Add(copy);
@@ -368,6 +448,45 @@ public sealed partial class MainWindow
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or NotSupportedException)
         {
             SetStatus(e.Message);
+        }
+    }
+
+    private async Task CopySelection(ProjectView project, StudioPart[] selected)
+    {
+        _libraryBusy = true;
+        _libraryFailed = false;
+        _libraryNotice = $"‘{project.Name}’에 {selected.Length}개 복사 중…";
+        Rebuild();
+        try
+        {
+            int success = 0, skip = 0, failed = 0;
+            var warnings = new List<string>();
+            foreach (var part in selected)
+            {
+                var result = await Task.Run(() => _session!.ApplyReviewedContent(project, part));
+                if (result.Problem == null)
+                {
+                    success++;
+                    _checkedParts.Remove(part);
+                    _copyProblems.Remove(part.Item.Id);
+                    warnings.AddRange(result.Warnings);
+                }
+                else
+                {
+                    if (result.Skipped) skip++;
+                    else failed++;
+                    _copyProblems[part.Item.Id] = result.Problem;
+                }
+            }
+            _libraryFailed = failed + skip > 0;
+            _libraryNotice = $"‘{project.Name}’에 복사 · 성공 {success} · 건너뜀 {skip} · 실패 {failed}";
+            if (warnings.Count > 0) _libraryNotice += " · " + string.Join(" · ", warnings.Distinct());
+            SetStatus(_libraryNotice);
+        }
+        finally
+        {
+            _libraryBusy = false;
+            if (_screen == Screen.Library) Rebuild();
         }
     }
 

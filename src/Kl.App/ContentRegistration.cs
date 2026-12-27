@@ -14,105 +14,91 @@ namespace Kl.App;
 internal sealed class ContentRegistration : Window
 {
     private readonly LauncherSession _session;
-    private readonly StackPanel _page = new() { Spacing = 10, Margin = new Thickness(24, 20) };
-    private readonly StackPanel _fileFields = new() { Spacing = 8, IsVisible = false };
-    private readonly TextBlock _file = Look.Label("선택한 파일 없음", Look.BodySize, Look.Text, FontWeight.SemiBold);
-    private readonly TextBlock _origin = Look.Label("PNG · WAV · .vnproject.json", Look.Caption, Look.Soft);
-    private readonly TextBlock _hint = Look.Label("", Look.Caption, Look.Dim);
-    private readonly TextBlock _feedback = Look.Label("", Look.Detail, Look.Blocked);
-    private readonly CardView _controls = new("registration");
-    private readonly Button _submit;
-    private readonly Button? _copy;
     private readonly ProjectView? _target;
+    private readonly StackPanel _page = new() { Spacing = 10 };
+    private readonly StackPanel _rows = new() { Spacing = 6 };
+    private readonly StackPanel _fields = new() { Spacing = 8 };
+    private readonly TextBlock _destination = Caption("");
+    private readonly TextBlock _feedback = Caption("");
+    private readonly CardView _controls = new("registration");
+    private readonly Button _submit, _cancel, _refresh;
+    private readonly RadioButton _project = new() { Content = "현재 작품" };
+    private readonly List<Entry> _items = [];
+    private bool _saving, _picking;
+    private readonly TextBlock _count = Caption("");
+    private StackPanel? _bulk;
+    private Func<ContentUnit, (string? Problem, bool Exists)>? _conflict;
+    private HashSet<string> _stored = new(StringComparer.OrdinalIgnoreCase);
+    private int _revision;
+    private bool Direct => _target != null && _project.IsChecked == true;
+    internal bool Incomplete => _items.Count > 0;
     internal bool Copied { get; private set; }
-    private readonly TextBox _key = Field("저장 이름", 80);
-    private readonly ComboBox _kind = Look.PaintCombo(new ComboBox { Width = 120, MinHeight = 36 });
-    private string? _path;
-    private bool _saving;
-
     internal Action<Task>? Started { get; init; }
     internal string? Notice { get; private set; }
     internal string? Error => _feedback.Text;
+    internal Task ReviewTask { get; private set; } = Task.CompletedTask;
+
+    private sealed class Entry(string path, string[] kinds)
+    {
+        public string Path { get; } = path;
+        public ComboBox Kind { get; } = Look.PaintCombo(new ComboBox { ItemsSource = kinds, SelectedIndex = 0,
+            MinHeight = 36, HorizontalAlignment = HorizontalAlignment.Stretch, IsEnabled = kinds.Length > 1 });
+        public TextBox Name { get; } = Look.PaintBox(new TextBox { Text = ContentImport.SuggestName(path), MaxLength = 80,
+            Height = 36, VerticalContentAlignment = VerticalAlignment.Center });
+        public TextBlock Status { get; } = Caption("");
+        public ContentImport? Reviewed;
+        public string? Error;
+        public bool Duplicate;
+        public bool Exists;
+        public ContentImport Input => (Reviewed ?? new(Path, "", "")) with
+            { Kind = Kind.SelectedItem as string ?? "", Name = Name.Text ?? "" };
+    }
 
     internal ContentRegistration(LauncherSession session)
     {
         _session = session;
         _target = session.Project()?.Project;
         Title = "파일 가져오기";
-        Width = 528;
-        Height = 360;
-        MinHeight = 310;
-        MinWidth = 440;
+        Width = 760; Height = 710; MinHeight = 340; MinWidth = 500;
         Background = Look.Body;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        _page.Children.Add(_controls.AddLine(Title, 20, Look.Text, FontWeight.Bold));
-        var destination = _target == null ? "이 PC의 보관함에 사본을 저장합니다." : $"대상 작품　{_target.Name}";
-        var line = _controls.AddLine(destination, Look.Detail, Look.Dim);
-        line.TextTrimming = TextTrimming.CharacterEllipsis;
-        ToolTip.SetTip(line, _target?.Folder ?? destination);
-        _page.Children.Add(line);
-
-        _file.TextTrimming = TextTrimming.CharacterEllipsis;
-        _hint.TextWrapping = TextWrapping.Wrap;
+        var top = new StackPanel { Spacing = 8 };
         var pick = _controls.AddButton("파일 선택…", Pick);
-        var sources = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
-        sources.Children.Add(pick);
-        DockPanel.SetDock(sources, Dock.Right);
-        var details = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0,0,10,0) };
-        details.Children.Add(_file);
-        _origin.TextTrimming = TextTrimming.CharacterEllipsis;
-        details.Children.Add(_origin);
-        _file.Text = "파일을 여기에 끌어 놓으세요";
-        var box = Look.Frame(new DockPanel { Children = { sources, details } }, Look.Panel);
-        box.Padding = new Thickness(14);
-        _page.Children.Add(box);
-        AutomationProperties.SetName(_kind, "종류");
-        _kind.SelectionChanged += (_, _) => Update();
-        _key.TextChanged += (_, _) => Update();
-        var type = new StackPanel { Spacing = 5, Margin = new Thickness(0, 0, 12, 0),
-            Children = { Caption("종류"), _kind } };
-        DockPanel.SetDock(type, Dock.Left);
-        _fileFields.Children.Add(new DockPanel { Children = { type, Group("저장 이름", _key) } });
-        _fileFields.Children.Add(_hint);
-        _page.Children.Add(_fileFields);
-        EnableDrop(_page, files =>
-        {
-            if (_saving) return;
-            if (files.Count == 1) SelectFile(files[0]);
-            else ShowError("파일을 한 개씩 선택하세요.");
-        });
-        _feedback.TextWrapping = TextWrapping.Wrap;
-        _feedback.Margin = new Thickness(24, 0, 24, 4);
-        _submit = _controls.AddButton("보관함에 담기", () => Submit(false), _target == null ? ButtonKind.Primary : ButtonKind.Outline);
-        var buttons = new StackPanel
-        {
-            Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right,
-            Spacing = 8, Margin = new Thickness(24, 8, 24, 18),
-            Children = { _controls.AddButton("취소", Close), _submit },
-        };
-        if (_target != null)
-        {
-            _copy = _controls.AddButton("이 작품에 복사", () => Submit(true), ButtonKind.Primary);
-            buttons.Children.Add(_copy);
-        }
+        DockPanel.SetDock(pick, Dock.Right);
+        top.Children.Add(new DockPanel { Children = { pick, _controls.AddLine(Title, 21, Look.Text, FontWeight.Bold) } });
+        top.Children.Add(Caption("PNG와 WAV를 여러 개 선택하거나 여기로 끌어 놓으세요. 원고는 한 개씩 선택하세요."));
+        var library = new RadioButton { Content = "보관함", IsChecked = true };
+        var options = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 20, Children = { library } };
+        if (_target != null) options.Children.Add(_project);
+        top.Children.Add(options);
+        top.Children.Add(_destination);
+        top.Children.Add(_fields);
+        _page.Children.Add(top);
+        _page.Children.Add(_rows);
+        EnableDrop(this, SelectFiles);
+        _submit = _controls.AddButton("보관함에 담기", Submit, ButtonKind.Primary);
+        _cancel = _controls.AddButton("취소", Close);
+        _refresh = _controls.AddButton("다시 확인", Review);
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right,
+            Spacing = 8, Margin = new Thickness(0, 8, 0, 0), Children = { _refresh, _cancel, _submit } };
+        _feedback.MaxLines = 3;
+        _feedback.Foreground = Look.TodoText;
         DockPanel.SetDock(buttons, Dock.Bottom);
         DockPanel.SetDock(_feedback, Dock.Bottom);
-        _feedback.MaxHeight = 64;
-        _feedback.TextTrimming = TextTrimming.CharacterEllipsis;
-        Content = new DockPanel { Children = { buttons, _feedback, new ScrollViewer { Content = _page } } };
+        Content = new DockPanel { Margin = new Thickness(22, 16),
+            Children = { buttons, _feedback, new ScrollViewer { Content = _page } } };
         Closing += (_, e) => e.Cancel = _saving;
+        Closed += (_, _) => _revision++;
+        _project.IsCheckedChanged += (_, _) => Update();
         Update();
     }
 
-    private static TextBox Field(string name, int limit)
+    private static TextBlock Caption(string text)
     {
-        var field = Look.PaintBox(new TextBox { Height = 36, MaxLength = limit, VerticalContentAlignment = VerticalAlignment.Center });
-        AutomationProperties.SetName(field, name);
-        return field;
+        var label = Look.Label(text, Look.Detail, Look.Dim);
+        label.TextWrapping = TextWrapping.Wrap;
+        return label;
     }
-
-    private static TextBlock Caption(string text) => Look.Label(text, Look.Detail, Look.Soft);
-    private static StackPanel Group(string label, TextBox field) => new() { Spacing = 5, Children = { Caption(label), field } };
 
     internal static void EnableDrop(Control target, Action<IReadOnlyList<string>> accept)
     {
@@ -132,105 +118,221 @@ internal sealed class ContentRegistration : Window
 
     private async void Pick()
     {
+        if (_saving || _picking) return;
+        _picking = true;
         try
         {
             var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
             {
-                Title = "가져올 파일 선택", AllowMultiple = false,
+                Title = "가져올 파일 선택", AllowMultiple = true,
                 FileTypeFilter = [new FilePickerFileType("그림, 소리, Story Director 원고") { Patterns = ["*.png", "*.wav", "*.vnproject.json"] }],
             });
-            if (files.FirstOrDefault()?.TryGetLocalPath() is { } path) SelectFile(path);
+            if (files.Count > 0) SelectFiles(files.Select(f => f.TryGetLocalPath()).OfType<string>().ToArray());
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or NotSupportedException)
         {
-            ShowError(e.Message);
+            Feedback(e.Message);
         }
+        finally { _picking = false; }
     }
 
-    internal void SelectFile(string path)
+    internal void SelectFile(string path) => SelectFiles([path]);
+
+    internal void SelectFiles(IReadOnlyList<string> paths)
     {
-        var kinds = ContentImport.Kinds(path);
-        _path = kinds.Count == 0 ? null : path;
-        _file.Text = Path.GetFileName(path);
-        _origin.Text = "PNG · WAV · .vnproject.json";
-        ToolTip.SetTip(_file, path);
-        _fileFields.IsVisible = _path != null;
-        _kind.ItemsSource = kinds;
-        _kind.SelectedIndex = kinds.Count == 0 ? -1 : 0;
-        _kind.IsEnabled = kinds.Count > 1;
-        _key.Text = ContentImport.SuggestName(path);
+        if (_saving || paths.Count == 0) return;
+        _items.Clear();
+        (_count.Parent as Grid)?.Children.Remove(_count);
+        _bulk = null;
+        _fields.Children.Clear();
+        _rows.Children.Clear();
+        Feedback("");
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var path in paths)
+        {
+            string[] kinds = ContentImport.Kinds(path).Where(k => paths.Count == 1 || k is not ("원고" or "인물")).ToArray();
+            var row = new Entry(path, kinds) { Duplicate = !seen.Add(path) };
+            _items.Add(row);
+            AutomationProperties.SetName(row.Kind, "종류");
+            AutomationProperties.SetName(row.Name, "저장 이름");
+            row.Name.IsEnabled = kinds.Length != 0 && !row.Duplicate;
+            row.Kind.IsEnabled &= !row.Duplicate;
+            void Edited()
+            {
+                if (row.Reviewed != null) row.Error = null;
+                Update();
+            }
+            row.Name.TextChanged += (_, _) => Edited();
+            row.Kind.SelectionChanged += (_, _) => Edited();
+            var name = Look.Label(Path.GetFileName(path), Look.BodySize, Look.Text, FontWeight.SemiBold);
+            name.TextTrimming = TextTrimming.CharacterEllipsis;
+            name.VerticalAlignment = VerticalAlignment.Center;
+            ToolTip.SetTip(name, path);
+            var line = Columns(name, row.Kind, row.Name);
+            var box = Look.Frame(new StackPanel { Spacing = 4, Children = { line, row.Status } }, Look.Panel);
+            box.Padding = new Thickness(12, 7);
+            _rows.Children.Add(box);
+        }
+        if (_items.Count(r => r.Kind.ItemCount > 1) > 1)
+        {
+            var all = Look.PaintCombo(new ComboBox { ItemsSource = new[] { "배경", "컷인", "팝업", "이모지" },
+                SelectedIndex = 0, Width = 118 });
+            AutomationProperties.SetName(all, "PNG 일괄 종류");
+            var apply = _controls.AddButton("모든 PNG에 적용", () =>
+            {
+                foreach (var row in _items.Where(r => r.Kind.IsEnabled)) row.Kind.SelectedItem = all.SelectedItem;
+            });
+            _bulk = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { all, apply } };
+            _fields.Children.Add(_bulk);
+        }
+        _fields.Children.Add(Columns(_count, Caption("종류"), Caption("저장 이름")));
+        Review();
+    }
+
+    private static Grid Columns(Control file, Control kind, Control name)
+    {
+        Grid.SetColumn(kind, 1);
+        Grid.SetColumn(name, 2);
+        return new Grid { ColumnDefinitions = new("*,110,*"), ColumnSpacing = 10, Children = { file, kind, name } };
+    }
+
+    private void Feedback(string message)
+    {
+        _feedback.Text = message;
+        ToolTip.SetTip(_feedback, message);
+    }
+
+    private void Review()
+    {
+        if (_saving) return;
+        Feedback("");
+        int revision = ++_revision;
+        var media = new List<(Entry Row, ContentImport Input)>();
+        foreach (var row in _items)
+        {
+            row.Error = null;
+            row.Reviewed = null;
+            if (row.Duplicate || row.Kind.ItemCount == 0) continue;
+            if (row.Input.Kind == "원고") row.Reviewed = row.Input;
+            else media.Add((row, row.Input));
+        }
+        Update();
+        ReviewTask = InspectAsync(media, revision);
+    }
+
+    private async Task InspectAsync(List<(Entry Row, ContentImport Input)> media, int revision)
+    {
+        if (media.Count == 0) return;
+        var (reviews, conflict, stored) = await Task.Run(() =>
+            (media.Select(m => LauncherSession.ReviewMedia(m.Input)).ToArray(),
+             _target == null ? null : LauncherSession.ReviewDestinations(_target.Folder),
+             _session.LibraryContents().Items.Select(i => i.Unit.Target).ToHashSet(StringComparer.OrdinalIgnoreCase)));
+        if (_revision != revision) return;
+        _conflict = conflict;
+        _stored = stored;
+        for (int i = 0; i < reviews.Length; i++)
+            (media[i].Row.Reviewed, media[i].Row.Error) = reviews[i];
         Update();
     }
 
-    private ContentImport? Source() => _path != null && _kind.SelectedItem is string kind
-        ? new(_path, kind, _key.Text ?? "") : null;
-
-    private void ShowError(string? error)
+    private static string? Problem(Entry row)
     {
-        _feedback.Text = error;
-        ToolTip.SetTip(_feedback, error);
-        _feedback.IsVisible = !string.IsNullOrEmpty(error);
+        if (row.Duplicate) return "같은 파일을 두 번 선택했습니다.";
+        if (row.Kind.ItemCount == 0) return row.Path.EndsWith(".kedpack", StringComparison.OrdinalIgnoreCase)
+            ? "패키지 열기에서 따로 여세요." : ContentImport.Kinds(row.Path).Contains("원고")
+            ? "원고는 한 개씩 선택하세요." : "지원하지 않는 형식입니다. PNG 또는 WAV를 선택하세요.";
+        return row.Error ?? row.Input.Problem();
     }
 
     private void Update()
     {
         if (_saving) return;
-        var file = Source();
-        _hint.Text = file?.Kind switch
+        _count.Text = $"원본 파일  ·  {_items.Count}개";
+        if (_bulk != null) _bulk.IsVisible = _items.Count(r => r.Kind.IsEnabled) > 1;
+        _destination.Text = Direct ? $"대상 작품  ·  {_target!.Name}  ·  {_target.Folder}\n새 파일만 추가합니다. 기존 자료와 연출, 보관함은 바뀌지 않습니다."
+            : $"보관함  ·  {_session.LibraryFolder}\n작품에는 추가하지 않습니다. 같은 내용은 한 번만 보관합니다.";
+        _submit.Content = Direct ? "이 작품에 복사" : "보관함에 담기";
+        int ready = 0;
+        bool checking = _items.Any(r => !r.Duplicate && r.Kind.ItemCount > 0 && r.Error == null && r.Reviewed == null);
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var row in _items)
         {
-            "인물" => "표정 한 장으로 저장합니다. 의상과 표정이 여러 개라면 프로젝트에서 담으세요.",
-            "원고" => "저장 이름은 보관함에 표시할 원고 제목입니다. 목차와 연결된 본문만 가져옵니다.",
-            _ => "작품에 복사할 때 사용할 이름입니다. 원본 파일명은 바뀌지 않습니다.",
-        };
-        var error = file?.Problem();
-        if (_path == null && _kind.ItemsSource != null)
-            error = "PNG, WAV 또는 .vnproject.json 파일을 선택하세요.";
-        ShowError(error);
-        _submit.IsEnabled = file != null && error == null;
-        if (_copy != null) _copy.IsEnabled = _submit.IsEnabled;
+            row.Exists = false;
+            string? problem = Problem(row);
+            string hint = "";
+            if (problem == null && row.Reviewed == null) hint = "확인 중…";
+            else if (problem == null)
+            {
+                var unit = row.Input.Unit();
+                hint = unit.IsStory ? "원고 제목과 목차에 연결된 본문을 가져옵니다." :
+                    unit.Target + (unit.Kind == "인물" ? "/a/01.png · 표정 한 장" : "");
+                if (Direct)
+                {
+                    (problem, row.Exists) = _conflict?.Invoke(unit) ?? LauncherSession.ContentConflict(_target!.Folder, unit);
+                    if (!names.Add(unit.Target)) { row.Exists = true; problem = "목록에서 같은 저장 이름을 사용합니다."; }
+                }
+                else if (!unit.IsStory && (!names.Add(unit.Target) || _stored.Contains(unit.Target)))
+                    hint += " · 같은 이름 있음 · 내용과 출처를 대조합니다.";
+                if (problem == null) ready++;
+                else if (hint != "") problem = $"{hint} · {problem}";
+            }
+            row.Status.Foreground = problem == null ? Look.Dim : Look.TodoText;
+            row.Status.Text = problem == null ? hint : (row.Exists || row.Duplicate ? "건너뜀 · " : "") + problem;
+        }
+        _submit.IsEnabled = ready > 0 && !checking;
+        if (checking) Feedback("파일과 출처를 확인하고 있습니다…");
+        else if (_feedback.Text == "파일과 출처를 확인하고 있습니다…") Feedback("");
+        _refresh.IsVisible = _items.Count > 0;
     }
 
-    private void Submit(bool copy)
+    private void Submit()
     {
-        if (_saving || !_submit.IsEnabled) return;
-        if (copy && (_target == null || _session.Project()?.Project?.Folder != _target.Folder || _session.Saving))
-        {
-            ShowError("작업 대상과 저장 상태를 다시 확인하세요.");
-            return;
-        }
-        var task = SaveAsync(copy);
+        if (_saving || _picking || !_submit.IsEnabled) return;
+        var task = SaveAsync(Direct);
         Started?.Invoke(task);
     }
 
-    private async Task SaveAsync(bool copy)
+    private async Task SaveAsync(bool direct)
     {
-        if (Source() is not { } source) return;
         _saving = true;
-        _page.IsEnabled = _submit.IsEnabled = false;
-        if (_copy != null) _copy.IsEnabled = false;
-        var pressed = copy ? _copy! : _submit;
-        pressed.Content = "저장 중…";
+        _page.IsEnabled = _refresh.IsEnabled = _submit.IsEnabled = _cancel.IsEnabled = false;
+        int success = 0, skip = 0, failed = 0;
+        var warnings = new List<string>();
         try
         {
-            var result = await Task.Run(() => copy ? _session.CopyFileContent(source, _target!.Folder) : _session.ImportContent(source));
-            if (result.Problem != null)
+            foreach (var row in _items.ToArray())
             {
-                if (result.Item != null) Notice = result.Problem;
-                ShowError(result.Problem);
-                return;
+                if (row.Duplicate || row.Exists) { skip++; continue; }
+                if (Problem(row) != null || row.Reviewed == null) { failed++; continue; }
+                var input = row.Input;
+                Feedback($"{Path.GetFileName(row.Path)} 처리 중…");
+                var result = await Task.Run(() => direct ? _session.CopyReviewedFile(input, _target!) : _session.ImportContent(input));
+                if (result.Problem != null && result.Item == null)
+                {
+                    row.Error = (result.Skipped ? "건너뜀 · " : "") + result.Problem;
+                    if (result.Skipped) skip++;
+                    else failed++;
+                    continue;
+                }
+                success++;
+                if (result.Problem != null) warnings.Add(result.Problem);
+                warnings.AddRange(result.Warnings);
+                int index = _items.IndexOf(row);
+                _items.RemoveAt(index);
+                _rows.Children.RemoveAt(index);
             }
-            Copied = copy;
-            Notice = copy ? $"{(source.Kind == "원고" ? source.Name.Trim() : result.Item!.Unit.Name)} · ‘{_target!.Name}’에 복사했습니다."
-                : $"{(source.Kind == "원고" ? source.Name.Trim() : result.Item!.Unit.Name)} · 보관함에 담았습니다.";
-            Notice += result.WarningText;
+            Copied = direct;
+            Notice = $"{(direct ? _target!.Name + "에 복사" : "보관함에 담기")} · 성공 {success} · 건너뜀 {skip} · 실패 {failed}";
+            if (warnings.Count > 0) Notice += " · " + string.Join(" · ", warnings.Distinct());
+            Feedback(Notice);
+            _cancel.Content = "닫기";
         }
         finally
         {
             _saving = false;
-            _page.IsEnabled = _submit.IsEnabled = true;
-            if (_copy != null) _copy.IsEnabled = true;
-            pressed.Content = copy ? "이 작품에 복사" : "보관함에 담기";
+            _page.IsEnabled = _refresh.IsEnabled = _cancel.IsEnabled = true;
+            Update();
         }
-        Close(true);
+        if (_items.Count == 0) Close();
     }
 }

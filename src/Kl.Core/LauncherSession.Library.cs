@@ -2,6 +2,7 @@ namespace Kl.Core;
 
 public sealed record LibraryResult(LibraryItem? Item, string? Problem)
 {
+    public bool Skipped { get; init; }
     public string[] Warnings { get; init; } = [];
     public string WarningText => Warnings.Length == 0 ? "" : " · " + string.Join(" · ",Warnings.Take(3)) +
         (Warnings.Length > 3 ? $" 외 {Warnings.Length-3}건" : "");
@@ -141,6 +142,7 @@ public sealed partial class LauncherSession
                 if (expected != null && expected != evidence.Part(item))
                     throw new InvalidDataException("출처가 바뀌었습니다. 패키지를 다시 선택하세요.");
                 var credit = evidence.For(verified,item.Unit.Target);
+                loose?.CheckReview(verified, evidence.Stamp);
                 CheckOriginal(verified,sourceProject,loose);
                 if (importPath != null)
                 {
@@ -162,7 +164,7 @@ public sealed partial class LauncherSession
                     if (!ReceiptBytes(old).SequenceEqual(ReceiptBytes(credit)))
                         throw new InvalidDataException("같은 패키지 ID에 다른 출처가 있습니다. 기존 기록을 보존했습니다.");
                     if (listing != null) return ListLocally(item, listing, confirmed);
-                    return new(null,"같은 내용의 패키지가 이미 보관함에 있습니다.");
+                    return new(null,"같은 내용의 패키지가 이미 보관함에 있습니다.") { Skipped = true };
                 }
                 if (Path.Exists(Receipt(item.Id))) throw new InvalidDataException("기존 출처 정보를 확인하세요.");
                 if (evidence.Prior != null || evidence.Listing != null) SaveCollected(temp,target,credit);
@@ -197,11 +199,25 @@ public sealed partial class LauncherSession
         return target;
     }
 
-    public static (string? Problem, bool Exists) ContentConflict(string project, ContentUnit unit)
+    // 화면에 표시하는 동안만 재사용한다. 실제 복사 전에는 항상 새로 검사한다.
+    public static Func<ContentUnit, (string? Problem, bool Exists)> ReviewDestinations(string project)
     {
         try
         {
-            Destination(project, unit, out bool exists);
+            var index = ProjectAssets.Index(ProjectAssets.Scan(project));
+            return unit => ContentConflict(project, unit, index);
+        }
+        catch (Exception e) when (ContentError(e)) { return _ => (e.Message, false); }
+    }
+
+    public static (string? Problem, bool Exists) ContentConflict(string project, ContentUnit unit)
+        => ContentConflict(project, unit, null);
+
+    private static (string? Problem, bool Exists) ContentConflict(string project, ContentUnit unit, Ked.AssetKeys.AssetIndex? index)
+    {
+        try
+        {
+            Destination(project, unit, out bool exists, index);
             return (exists ? ExistingContent : null, exists);
         }
         catch (Exception e) when (ContentError(e)) { return (e.Message, false); }
@@ -227,10 +243,15 @@ public sealed partial class LauncherSession
             return PackCopy(batch,stage,unit,output => ContentPackage.Pack(source,unit,output),source,null);
         });
 
-    public LibraryResult CopyFileContent(ContentImport file, string project)
+    public LibraryResult CopyFileContent(ContentImport file, string project) => CopyFile(file,project,null);
+
+    public LibraryResult CopyReviewedFile(ContentImport file, ProjectView project) => CopyFile(file,project.Folder,project);
+
+    private LibraryResult CopyFile(ContentImport file, string project, ProjectView? expected)
     {
         if (file.Problem() is { } error) return new(null,error);
-        return CopyToProject(project,file.Unit(),(batch,stage) => PackCopy(batch,stage,file.Unit(),file.Pack,null,file));
+        var unit = file.Unit();
+        return CopyToProject(project,unit,(batch,stage) => PackCopy(batch,stage,unit,file.Pack,null,file),expected);
     }
 
     private static Incoming PackCopy(CastingBatch batch, string stage, ContentUnit unit, Action<Stream> pack,
@@ -242,6 +263,7 @@ public sealed partial class LauncherSession
         pack(stream);
         stream.Position = 0;
         var verified = ContentPackage.Verify(stream,stage);
+        loose?.CheckReview(verified, evidence.Stamp);
         return new(verified,evidence.For(verified,unit.Target),() =>
         {
             CheckStaged(stage,verified);
@@ -267,30 +289,44 @@ public sealed partial class LauncherSession
             });
         });
 
-    private LibraryResult CopyToProject(string project, ContentUnit unit, Func<CastingBatch,string,Incoming> copy)
+    private LibraryResult CopyToProject(string project, ContentUnit unit, Func<CastingBatch,string,Incoming> copy,
+        ProjectView? expectedProject = null)
     {
         try
         {
+            if (expectedProject != null) CheckDestination(expectedProject);
             EnsureProject(project);
             if (ReadEditableProject(project).Problem is { } error) throw new InvalidDataException(error);
             var before = LedgerStamp(project);
             string target = Destination(project,unit,out bool exists);
-            if (exists) return new(null,ExistingContent);
+            if (exists) return new(null,ExistingContent) { Skipped = true };
             using var batch = new CastingBatch(project);
             string stage = Path.Combine(batch.Root,"content");
             var part = copy(batch,stage);
             if (part.Package.Item.Unit != unit) throw new InvalidDataException("자료 경로가 바뀌었습니다.");
             Destination(project,unit,out exists);
-            if (exists) return new(null,ExistingContent);
+            if (exists) return new(null,ExistingContent) { Skipped = true };
             batch.Add(stage,target);
             TrackImports(project,batch,[part.Credit]);
             part.Check();
             if (LedgerStamp(project) != before) throw new InvalidDataException("대상 작품의 출처가 바뀌었습니다.");
+            if (expectedProject != null) CheckDestination(expectedProject);
             batch.Commit();
             return new(part.Package.Item,null) { Warnings = part.Warnings };
         }
         catch (Exception e) when (ContentError(e)) { return new(null,e.Message); }
     }
+
+    private void CheckDestination(ProjectView expected)
+    {
+        if (Saving || Project()?.Project is not { } current || current.Folder != expected.Folder ||
+            current.Manifest != expected.Manifest)
+            throw new InvalidDataException("작업 대상이나 저장 상태가 바뀌었습니다. 작품을 다시 확인하세요.");
+    }
+
+    public LibraryResult ApplyReviewedContent(ProjectView project, StudioPart selected) =>
+        CopyToProject(project.Folder,selected.Item.Unit,(_,stage) =>
+            FromLibrary(selected.Item,selected.Item.Unit.Target,stage,selected), project);
 
     public LibraryResult ApplyContent(string project, LibraryItem item) =>
         CopyToProject(project,item.Unit,(_,stage) => FromLibrary(item,item.Unit.Target,stage));

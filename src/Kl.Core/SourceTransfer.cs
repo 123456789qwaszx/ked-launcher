@@ -87,9 +87,11 @@ public sealed partial class LauncherSession
         ContentPackage.Verify(input, expected:item);
     }
 
-    private Incoming FromLibrary(LibraryItem item, string target, string stage)
+    private Incoming FromLibrary(LibraryItem item, string target, string stage, StudioPart? expected = null)
     {
         var evidence = LibraryEvidence(item);
+        if (expected != null && evidence.Part(item) != expected)
+            throw new InvalidDataException("보관함 출처가 바뀌었습니다. 다시 선택하세요.");
         ContentUnit.RejectLink(_paths.LibraryDirectory);
         string file = ContentUnit.Resolve(_paths.LibraryDirectory,item.FileName);
         using var input = File.OpenRead(file);

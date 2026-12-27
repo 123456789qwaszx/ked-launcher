@@ -19,8 +19,7 @@ public sealed partial class ProjectWindowTests
     private static void OpenMaterials(MainWindow window)
     {
             window.Navigate(Screen.Projects);
-            var source = window.ProjectsHead.Buttons.Contains("자료 가져오기…") ? window.ProjectsHead : window.ProjectDetails;
-            source.Click("자료 가져오기…");
+            window.ProjectsHead.Click("보관함");
         Assert.Equal(Screen.Library, window.Screen);
     }
 
@@ -352,13 +351,14 @@ public sealed partial class ProjectWindowTests
                 Assert.False(FindButton(dialog, "보관함에 담기").IsEnabled);
                 Field("저장 이름").Text = "summer_sea";
                 Dispatcher.UIThread.RunJobs();
-                Press(dialog, "보관함에 담기");
-                HeadlessUi.Pump(window.LibraryTask);
-                Assert.Same(dialog, Assert.Single(window.OwnedWindows));
-                Assert.Contains("파일 형식", dialog.Error);
+                HeadlessUi.Pump(dialog.ReviewTask);
+                Assert.False(FindButton(dialog, "보관함에 담기").IsEnabled);
+                Assert.Contains(dialog.GetVisualDescendants().OfType<TextBlock>(), t => t.Text?.Contains("파일 형식") == true);
                 Assert.Empty(session.LibraryContents().Items);
                 File.WriteAllBytes(image, Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="));
                 Dispatcher.UIThread.RunJobs();
+                Press(dialog, "다시 확인");
+                HeadlessUi.Pump(dialog.ReviewTask);
                 RenderShots.Save(dialog, "direct-register");
                 Press(dialog, "보관함에 담기");
                 HeadlessUi.Pump(window.LibraryTask);
@@ -389,7 +389,10 @@ public sealed partial class ProjectWindowTests
                 window.LibraryHead.Click("파일 가져오기");
                 Dispatcher.UIThread.RunJobs();
                 var dialog = Assert.IsType<ContentRegistration>(Assert.Single(window.OwnedWindows));
-                dialog.SelectFile("face.png");
+                string face = Path.Combine(bench.Work, "face.png");
+                File.WriteAllBytes(face, Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="));
+                dialog.SelectFile(face);
+                HeadlessUi.Pump(dialog.ReviewTask);
                 var choice = dialog.GetVisualDescendants().OfType<ComboBox>().Single();
                 choice.SelectedItem = "인물";
                 Dispatcher.UIThread.RunJobs();

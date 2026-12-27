@@ -270,6 +270,7 @@ public sealed partial class ProjectWindowTests
                 window.OpenRegistration(file);
                 Dispatcher.UIThread.RunJobs();
                 var dialog = Assert.IsType<ContentRegistration>(Assert.Single(window.OwnedWindows));
+                dialog.GetVisualDescendants().OfType<RadioButton>().Single(r => r.Content is "현재 작품").IsChecked = true;
                 Press(dialog, "이 작품에 복사");
                 HeadlessUi.Pump(window.LibraryTask);
                 Assert.Empty(window.OwnedWindows);

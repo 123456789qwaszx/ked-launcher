@@ -140,8 +140,11 @@ public sealed partial class MainWindow
         StackPanel actions = new() { Orientation = Orientation.Horizontal, Spacing = 12 };
         _search.Width = _narrow ? 204 : 268;
         _search.PlaceholderText = _narrow ? "프로젝트 검색" : "이름 · 템플릿 · 경로 검색";
-        if (_managementFolder == null)
-            actions.Children.Add(head.AddButton("자료 가져오기…", () => Navigate(Screen.Library), ButtonKind.Text));
+        actions.Children.Add(head.AddButton("보관함", () =>
+        {
+            SelectSource();
+            Navigate(Screen.Library);
+        }, ButtonKind.Outline));
         actions.Children.Add(_search);
         actions.Children.Add(head.AddButton("폴더 추가", AddFolder));
         actions.Children.Add(head.AddButton("새 프로젝트", PickNewProject, ButtonKind.Primary));
