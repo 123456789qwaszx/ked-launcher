@@ -1,0 +1,14 @@
+{
+  "format": "ked-template-assets/1",
+  "templateId": "ked-template-cycle",
+  "assets": [
+    {
+      "kind": "Background",
+      "key": "harbor"
+    },
+    {
+      "kind": "Portrait",
+      "key": "seoha/a/01"
+    }
+  ]
+}

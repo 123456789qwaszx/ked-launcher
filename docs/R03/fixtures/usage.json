@@ -1,0 +1,22 @@
+{
+  "format": "st-assets/3",
+  "project": "C:\\KED\\sample",
+  "projectId": "33333333333333333333333333333333",
+  "fingerprint": "0000000000000000000000000000000000000000000000000000000000000000",
+  "scripts": 1,
+  "uses": [
+    {
+      "catalog": "background",
+      "name": "School/Room",
+      "scene": "z_depart_room",
+      "file": "game/script/z_depart_room.yarn",
+      "line": "demo_001",
+      "command": "bg_spawn",
+      "resolved": {
+        "kind": "Background",
+        "key": "school/room"
+      }
+    }
+  ],
+  "problems": []
+}
