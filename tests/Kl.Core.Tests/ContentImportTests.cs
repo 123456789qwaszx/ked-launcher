@@ -42,6 +42,14 @@ public sealed class ContentImportTests : IDisposable
         Assert.Empty(session.StudioContents().Problems);
     }
 
+    [Fact]
+    public void NewAssetsUseCanonicalKeys()
+    {
+        var image = Image();
+        Assert.Equal("assets/backgrounds/school/room.png", session.ImportContent(new(image, "배경", "School/Room")).Item!.Unit.Target);
+        Assert.NotNull(session.ImportContent(new(image, "인물", "Mina/a")).Problem);
+    }
+
     private string Image()
     {
         string path = Path.Combine(temp.Root, "여름 바다.PNG");
@@ -95,7 +103,7 @@ public sealed class ContentImportTests : IDisposable
     {
         var image = Image();
         var source = new ContentImport(image, "배경", "sea");
-        foreach (var name in new[] { "CON", " ", "../up", "한 칸", "a/b", "a.", ".abc" })
+        foreach (var name in new[] { "CON", " ", "../up", "한 칸", "a//b", "a.png", "a.", ".abc" })
             Assert.NotNull(session.ImportContent(source with { Name = name }).Problem);
         Assert.NotNull(session.ImportContent(source with { Kind = "소리" }).Problem);
         Assert.NotNull(session.ImportContent(source, listing with { Terms = " " }).Problem);

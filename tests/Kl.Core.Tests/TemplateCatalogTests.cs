@@ -5,6 +5,16 @@ namespace Kl.Core.Tests;
 
 public sealed partial class TemplateIntegrationTests
 {
+    private void RadioAssets()
+    {
+        foreach (var part in new[] { "Starter", "sample-project" })
+        {
+            var path = Path.Combine(classic, part, "game/template-assets.json");
+            File.WriteAllText(path, File.ReadAllText(path).Replace("ked-template-classic", "ked-template-radio"));
+        }
+        InventoryV2(classic);
+    }
+
     [Fact]
     public async Task ExtraBundleIsDiscoverableBeforeAddingAndAfterRemoving()
     {
@@ -15,6 +25,7 @@ public sealed partial class TemplateIntegrationTests
         json["templateId"] = id;
         json["catalog"] = JsonSerializer.SerializeToNode(ExampleCatalog, ContractJson.Options);
         File.WriteAllText(Manifest(classic), json.ToJsonString());
+        RadioAssets();
         File.WriteAllText(Path.Combine(root, "catalog.json"), json["catalog"]!.ToJsonString());
         string zip = Path.Combine(feed, $"{id}-v1.0.0.zip");
         System.IO.Compression.ZipFile.CreateFromDirectory(classic, zip);
@@ -101,6 +112,7 @@ public sealed partial class TemplateIntegrationTests
         Assert.Null(session.InstallTemplate(classic).Package);
         json["catalog"] = JsonSerializer.SerializeToNode(ExampleCatalog, ContractJson.Options);
         File.WriteAllText(file, json.ToJsonString());
+        RadioAssets();
         var game = Install(classic);
         var row = CatalogTemplate.From(session.TemplateList()).Single(t => t.Id == "ked-template-radio");
         Assert.Equal("Radio", row.Info.Name);

@@ -33,6 +33,8 @@ public sealed partial class TemplateIntegrationTests
                 Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
                 File.Copy(file, dest);
             }
+            File.Copy(Path.Combine(AppContext.BaseDirectory, "templates", family, "content/game/template-assets.json"),
+                Path.Combine(target, "game/template-assets.json"));
         }
         InventoryV2(source);
         string zip = Path.Combine(temp.Root, "공통 견본.zip");

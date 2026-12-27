@@ -51,6 +51,47 @@ public sealed class CastingTests : IDisposable
     private CastingPlan Plan() => _session.LoadCasting(_project).Plan!;
 
     [Fact]
+    public void NestedLibraryKeysComposeWithBundledTools()
+    {
+        Put(_game, "festival.progression.json", """
+            {"ChapterId":"festival","StartEpisodeId":"e","Nodes":[{"EpisodeId":"e","DialogueEntryId":"Day","NextOptions":[]}]}
+            """);
+        string receipt = Path.Combine(_folder, "exported/.delivered.json");
+        File.WriteAllText(receipt, System.Text.Json.JsonSerializer.Serialize(new
+        {
+            files = new[] { new { name = Scene, format = "DialogueYarn", folder = "../../game/script",
+                sha256 = CastingBatch.Fingerprint(Path.Combine(_game, Scene)) } }
+        }));
+        var source = FakeProject.Make(_temp.Root, "nested");
+        foreach (var path in new[] { "assets/backgrounds/School/Room.PNG", "assets/backgrounds/Night/Room.png", "assets/audio/효과/Bell.WAV" })
+        {
+            Put(source, path, path.EndsWith(".WAV") ? "wav" : "png");
+            Assert.Null(_session.StoreContent(source, new(path)).Problem);
+        }
+        Put(_project, "assets/portraits/Mina/a/1.png", "png");
+        var plan = Plan();
+        var picks = plan.Fields.ToDictionary(f => f.Key, f => plan.Options.Single(o => o.Label == (f.Kind switch
+        {
+            CastingKind.Background => "school/room",
+            CastingKind.Music => "효과/bell",
+            _ => "mina  /  a  /  01"
+        })));
+        var result = _session.SaveCasting(plan, picks, true);
+        Assert.Null(result.Problem);
+        Assert.Equal(2, result.Copied);
+        var text = File.ReadAllText(Path.Combine(_game, Scene));
+        Assert.Contains("bg_spawn bg_main school/room", text);
+        Assert.Contains("bgm 효과/bell 0.5s", text);
+        Assert.Contains("cast s1 mina a 01", text);
+        Assert.Equal("assets/backgrounds/School/Room.PNG", Plan().Saved["background/" + Scene]);
+        Assert.False(File.Exists(Path.Combine(_project, "assets/backgrounds/Night/Room.png")));
+        CastingDraft.Compose(Path.Combine(_folder, "staging"));
+        var next = Plan();
+        Assert.Null(_session.SaveCasting(next, next.Fields.ToDictionary(f => f.Key,
+            f => next.Options.Single(o => o.Package == null && o.Path == picks[f.Key].Path)), true).Problem);
+    }
+
+    [Fact]
     public void SameFolderWithNewProjectIdRejectsOldCastingPlan()
     {
         var old = Plan();
@@ -100,7 +141,7 @@ public sealed class CastingTests : IDisposable
         Assert.Null(result.Problem);
         string text = File.ReadAllText(Path.Combine(_game, Scene));
         Assert.Contains("<<at start bg_spawn bg_main night>>", text);
-        Assert.Contains("<<at start bgm audio/jazz 0.5s>>", text);
+        Assert.Contains("<<at start bgm jazz 0.5s>>", text);
         Assert.Contains("cast s1 snow b 03", text);
         Assert.Single(text.Split('\n'), line => line.Contains("cast s1 leaf a 02"));
         Assert.Equal(Dialogue, string.Join("\n", text.Split('\n').Where(line => !line.StartsWith("<<"))));
@@ -144,6 +185,9 @@ public sealed class CastingTests : IDisposable
         Put(_project, "assets/backgrounds/잘못된 이름.png", "png");
         var plan = Plan();
         Assert.Single(plan.Warnings);
+        Assert.DoesNotContain(plan.Options, o => o.Kind == CastingKind.Background);
+        File.Delete(Path.Combine(_project, "assets/backgrounds/잘못된 이름.png"));
+        plan = Plan();
         var picks = Pick(plan);
         File.Delete(Path.Combine(_project, "assets/backgrounds/night.png"));
         Assert.NotNull(_session.SaveCasting(plan, picks, false).Problem);
@@ -322,9 +366,8 @@ public sealed class CastingTests : IDisposable
     {
         var other = FakeProject.Make(_temp.Root, "invalid");
         Put(other, "assets/backgrounds/학교 앞.png", "png");
-        Assert.Null(_session.StoreContent(other, new("assets/backgrounds/학교 앞.png")).Problem);
+        Assert.Contains("학교 앞.png", _session.StoreContent(other, new("assets/backgrounds/학교 앞.png")).Problem);
         var plan = Plan();
-        Assert.Contains(plan.Warnings, w => w.Contains("학교 앞.png"));
         Put(_project, "assets/audio/jazz.wav", "broken");
         Assert.Contains("파일 형식", _session.SaveCasting(plan, Pick(plan), false).Problem);
         Assert.False(File.Exists(Path.Combine(_project, Face)));

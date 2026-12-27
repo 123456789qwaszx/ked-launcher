@@ -155,11 +155,13 @@ public sealed partial class LauncherSession
 
     private const string ExistingContent = "같은 이름의 항목이 있어 기존 파일을 보호했습니다.";
 
-    private static string Destination(string project, ContentUnit unit, out bool exists)
+    private static string Destination(string project, ContentUnit unit, out bool exists, Ked.AssetKeys.AssetIndex? index = null)
     {
         unit.Validate();
         string target = ContentUnit.Resolve(project, unit.Target);
         exists = Path.Exists(target) || unit.IsStory && Path.Exists(ContentUnit.Resolve(project, KedProject.ScriptFolder));
+        if (!exists && !unit.IsFolder && ProjectAssets.Kind(unit.Target) != null)
+            exists = (index ?? ProjectAssets.Index(ProjectAssets.Scan(project))).Resolve(ProjectAssets.Key(unit.Target)) != null;
         return target;
     }
 
@@ -265,7 +267,6 @@ public sealed partial class LauncherSession
         if (exists) throw new InvalidDataException(ExistingContent);
         ContentUnit.RejectLink(_paths.LibraryDirectory);
         using var input = File.OpenRead(ContentUnit.Resolve(_paths.LibraryDirectory, item.FileName));
-        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
         string stage = Path.Combine(batch.Root, Guid.NewGuid().ToString("N"));
         ContentPackage.Read(input, verify: true, stage, item);
         Destination(project, item.Unit, out exists);

@@ -1,3 +1,4 @@
+using Ked.AssetKeys;
 using System.Text.Json;
 
 namespace Kl.Core;
@@ -5,9 +6,7 @@ namespace Kl.Core;
 // 프로젝트의 재생본에서 정적인 참조만 찾는다. 동적 참조는 검토 시 추가 재료를 포함할 수 있다.
 internal sealed class DistributionStory(string root)
 {
-    internal HashSet<string> Commands { get; } = new(StringComparer.Ordinal);
     internal HashSet<string> Music { get; } = new(StringComparer.OrdinalIgnoreCase);
-    internal bool HasNode(string title) => _nodes.Contains(title);
     internal HashSet<string> Chapters { get; } = new(StringComparer.Ordinal);
     internal bool ForDistribution { get; init; }
     internal HashSet<string> Media { get; } = new(StringComparer.OrdinalIgnoreCase);
@@ -16,10 +15,9 @@ internal sealed class DistributionStory(string root)
     private readonly HashSet<string> _lines = new(StringComparer.Ordinal);
     private readonly HashSet<string> _motions = new(StringComparer.Ordinal);
     private readonly HashSet<string> _emojis = new(StringComparer.Ordinal);
-    private readonly HashSet<string> _motionCalls = new(StringComparer.Ordinal);
-    private readonly HashSet<string> _emojiCalls = new(StringComparer.Ordinal);
-    private readonly HashSet<string> _characters = new(StringComparer.OrdinalIgnoreCase);
-    private readonly HashSet<string> _assets = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<AssetKey, string> _assets = [];
+    private readonly HashSet<string> _characters = new(StringComparer.Ordinal);
+    internal AssetIndex Index { get; private set; } = new([]);
     internal SortedSet<string> Files { get; } = new(StringComparer.Ordinal);
     internal SortedSet<string> Warnings { get; } = new(StringComparer.Ordinal);
     internal int Episodes { get; private set; }
@@ -32,8 +30,11 @@ internal sealed class DistributionStory(string root)
         foreach (var entry in Directory.EnumerateFileSystemEntries(folder).Order(StringComparer.Ordinal))
         {
             string name = Path.GetFileName(entry);
-            if (name.StartsWith('.')) continue;
             ContentUnit.RejectLink(entry);
+            if (name.StartsWith('.')) continue;
+            if (path == "assets" && KedProject.AssetKindFolderNames.Contains(name, StringComparer.OrdinalIgnoreCase)
+                && !KedProject.AssetKindFolderNames.Contains(name))
+                throw new InvalidDataException($"에셋 종류 폴더는 소문자를 사용하세요 · {name}");
             if (Directory.Exists(entry))
             {
                 foreach (var child in Walk(root, path + "/" + name)) yield return child;
@@ -84,6 +85,10 @@ internal sealed class DistributionStory(string root)
         foreach (var name in new[] { "game/motions.json", "game/emojis.json" })
             if (File.Exists(ContentUnit.Resolve(root, name))) Files.Add(name);
 
+        var scripts = Files.Where(f => !f.EndsWith(".motions.json", StringComparison.OrdinalIgnoreCase)
+            && f.StartsWith("game/script/", StringComparison.Ordinal)).Append("game/script/index.json").ToArray();
+        var manifest = KedProject.Parse(File.ReadAllBytes(ContentUnit.Resolve(root, KedProject.FileName)));
+        var before = ScriptReferences.Fingerprint(root, scripts);
         foreach (string file in Files)
         {
             if (file.EndsWith(".yarn", StringComparison.OrdinalIgnoreCase)) ReadYarn(file);
@@ -96,60 +101,105 @@ internal sealed class DistributionStory(string root)
                 {
                     string name = Text(entry, "name");
                     (emoji ? _emojis : _motions).Add(name);
-                    if (emoji && entry.TryGetProperty("rigs", out var rigs))
-                        foreach (var rig in rigs.EnumerateArray())
-                            if (rig.TryGetProperty("sprite", out var sprite) && sprite.GetString() is { Length: > 0 } key)
-                                _assets.Add($"assets/emojis/{key}.png");
+                    if (emoji) EmojiImages(entry, file + " · " + name);
                 }
             }
         }
         if (Episodes == 0 || _nodes.Count == 0) throw new InvalidDataException("진행 파일과 합성된 대본을 먼저 준비하세요.");
-        foreach (string key in _motionCalls.Except(_motions)) Warnings.Add($"모션 목록에서 찾지 못했습니다 · {key}");
-        foreach (string key in _emojiCalls.Except(_emojis)) Warnings.Add($"이모지 목록에서 찾지 못했습니다 · {key}");
         foreach (string node in _calls)
             if (!_nodes.Contains(node)) throw new InvalidDataException($"연결된 Yarn 노드를 찾을 수 없습니다 · {node}");
 
-        foreach (string file in Walk(root, "assets"))
+        if (manifest.Template.Id == "ked-template-cycle") TemplateContent.CheckSchedule(root, Chapters);
+        foreach (var use in ScriptReferences.Read(root, manifest, scripts, before))
         {
-            // Classic의 추가 참조도 같은 색인에서 찾는다. 원래 경로를 보존하고 선택한 파일만 검사한다.
+            if (use.Key is { } key)
+            {
+                _assets.TryAdd(key, use.Location);
+                if (use.Catalog == "bgm") Music.Add(key.Value);
+            }
+            if (use.Catalog == "character")
+                _characters.Add(ProjectAssets.Actor(use.Name));
+            if (use.Catalog == "motion" && !_motions.Contains(use.Name) ||
+                use.Catalog == "emoji" && !_emojis.Contains(use.Name))
+                throw new InvalidDataException($"{use.Location} · {use.Catalog} 정의가 없습니다 · {use.Name}");
+        }
+        try { TemplateAssets(manifest.Template.Id); }
+        catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException or InvalidDataException)
+        {
+            throw new InvalidDataException($"game/template-assets.json · 선언을 확인하세요 · {e.Message}", e);
+        }
+        var files = Walk(root, "assets").ToArray();
+        Index = ProjectAssets.Index(files);
+        var absent = _assets.Where(pair => Index.Resolve(pair.Key) == null).Take(5).ToArray();
+        if (absent.Length != 0)
+        {
+            var details = absent.Select(p => $"{p.Value} · {p.Key.Kind} {p.Key.Value}");
+            var missing = new InvalidDataException("참조한 파일이 없습니다. 키와 파일을 확인하세요 · " + string.Join(", ", details));
+            missing.Data["MissingAssets"] = absent.Select(p => p.Key.NewProjectPath()).ToArray();
+            throw missing;
+        }
+        foreach (var key in _assets.Keys)
+        {
+            Files.Add(Index.Resolve(key)!);
+            if (key.Kind == AssetKind.Portrait) _characters.Add(key.Value.Split('/')[0]);
+        }
+        var found = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var file in files)
+        {
             if (ForDistribution && (file.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ||
                 file.EndsWith(".wav", StringComparison.OrdinalIgnoreCase))) Media.Add(file);
-            if (!AllowedAsset(file)) continue;
-            bool portrait = file.Split('/') is ["assets", "portraits", var actor, ..] && _characters.Contains(actor);
-            if (!_assets.Remove(file) && !portrait && !allAssets) continue;
-            if (file.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+            bool portrait = file.Split('/') is ["assets", "portraits", _, ..];
+            bool metadata = portrait && file.Split('/') is [_, _, _, "character.json"];
+            var kind = ProjectAssets.Kind(file);
+            if (kind == null && !metadata) continue;
+            if (portrait)
             {
-                using var settings = JsonDocument.Parse(File.ReadAllBytes(ContentUnit.Resolve(root, file)));
+                var actor = ProjectAssets.Actor(file.Split('/')[2]);
+                if (!allAssets && !_characters.Contains(actor)) continue;
+                if (!metadata) found.Add(actor);
+            }
+            else if (!allAssets && !Files.Contains(file)) continue;
+            if (metadata)
+            {
+                using var settings = Json(file);
                 if (settings.RootElement.ValueKind != JsonValueKind.Object) throw new InvalidDataException(file);
             }
-            else CastingMedia.Check(root, new(file.EndsWith(".wav", StringComparison.OrdinalIgnoreCase)
-                    ? CastingKind.Music : CastingKind.Background, file, file));
+            else CastingMedia.Check(root, new(kind == AssetKind.Audio ? CastingKind.Music : CastingKind.Background, file, file));
             Files.Add(file);
         }
-        if (_assets.Count > 0)
-        {
-            var keys = _assets.Order(StringComparer.Ordinal).Take(5).ToArray();
-            var problem = new InvalidDataException("참조한 파일이 없습니다 · " + string.Join(", ", keys));
-            problem.Data["MissingAssets"] = keys;
-            throw problem;
-        }
-        foreach (string name in _characters)
-            if (!Files.Any(f => f.StartsWith($"assets/portraits/{name}/", StringComparison.OrdinalIgnoreCase)
-                && f.EndsWith(".png", StringComparison.OrdinalIgnoreCase)))
-                throw new InvalidDataException($"캐릭터 그림이 없습니다 · {name}");
+        foreach (string name in _characters.Except(found))
+            throw new InvalidDataException($"캐릭터 그림이 없습니다 · {name}");
     }
 
-    private static bool AllowedAsset(string file)
+    private void TemplateAssets(string id)
     {
-        bool png = file.EndsWith(".png", StringComparison.OrdinalIgnoreCase);
-        return file.Split('/') switch
+        const string path = "game/template-assets.json";
+        using var doc = Json(path);
+        var data = doc.RootElement;
+        if (Text(data, "format") != "ked-template-assets/1" || Text(data, "templateId") != id)
+            throw new InvalidDataException($"{path} · 템플릿 ID와 선언 형식을 확인하세요.");
+        var seen = new HashSet<AssetKey>();
+        foreach (var entry in data.GetProperty("assets").EnumerateArray())
         {
-            ["assets", "portraits", _, "character.json"] => true,
-            ["assets", "portraits", _, _, _] => png,
-            ["assets", "backgrounds" or "cutin-panels" or "popups" or "emojis", _] => png,
-            ["assets", "audio", ..] => file.EndsWith(".wav", StringComparison.OrdinalIgnoreCase),
-            _ => false
-        };
+            var key = ScriptReferences.Canonical(entry);
+            if (!seen.Add(key)) throw new InvalidDataException($"{path} · 중복 키 · {key.Value}");
+            _assets.TryAdd(key, path);
+            if (key.Kind == AssetKind.Audio) Music.Add(key.Value);
+        }
+        Files.Add(path);
+    }
+
+    private void EmojiImages(JsonElement entry, string source)
+    {
+        void Add(string key) => _assets.TryAdd(ProjectAssets.Parse(AssetKind.EmojiImage, key), source);
+        if (entry.TryGetProperty("rigs", out var rigs))
+            foreach (var rig in rigs.EnumerateArray())
+                if (rig.TryGetProperty("sprite", out var sprite) && sprite.GetString() is { Length: > 0 } key) Add(key);
+        if (!entry.TryGetProperty("clips", out var clips)) return;
+        foreach (var clip in clips.EnumerateArray())
+        foreach (var track in clip.GetProperty("tracks").EnumerateArray())
+            if (Text(track, "channel") == "sprite")
+                foreach (var frame in track.GetProperty("keys").EnumerateArray()) Add(Text(frame, "s"));
     }
 
     private static string Text(JsonElement obj, string key) =>
@@ -237,7 +287,6 @@ internal sealed class DistributionStory(string root)
 
     private void ReadYarn(string file)
     {
-        Dictionary<string, (string Actor, string Pose)> slots = new();
         bool inNode = false;
         foreach (string raw in File.ReadLines(ContentUnit.Resolve(root, file)))
         {
@@ -248,54 +297,12 @@ internal sealed class DistributionStory(string root)
                 string name = line[6..].Trim();
                 if (inNode || name.Length == 0 || !_nodes.Add(name))
                     throw new InvalidDataException($"Yarn 노드가 겹치거나 닫히지 않았습니다 · {file} · {name}");
-                slots.Clear();
                 inNode = true;
             }
             if (line == "===") inNode = false;
             if (LineId(DialogueText(raw)) is { } id && !_lines.Add(id))
                 throw new InvalidDataException($"대사 ID가 중복됩니다 · {id}");
-            if (!line.StartsWith("<<", StringComparison.Ordinal) || line.IndexOf(">>", StringComparison.Ordinal) is not > 2) continue;
-            var args = line[2..line.IndexOf(">>", StringComparison.Ordinal)].Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-            if (args is ["at", _, var command, ..])
-            {
-                Commands.Add(command);
-                args = args[2..];
-            }
-            else if (args is ["at", ..]) throw new InvalidDataException($"앵커 명령이 비어 있습니다 · {file}");
-
-            switch (args)
-            {
-                case ["motion", _, var motion, ..]: _motionCalls.Add(motion); break;
-                case ["emoji", _, var emoji, ..]: _emojiCalls.Add(emoji); break;
-                case ["jump" or "detour", var target]: _calls.Add(target); break;
-                case ["bg_spawn" or "bg_sprite" or "bigcard_open", _, var picture, ..]: _assets.Add($"assets/backgrounds/{picture}.png"); break;
-                case ["cutin_open" or "cutin_panel", _, var panel, ..]: _assets.Add($"assets/cutin-panels/{panel}.png"); break;
-                case ["popup", _, var popup, ..]: _assets.Add($"assets/popups/{popup}.png"); break;
-                case ["bgm" or "sfx" or "voice", var sound, ..]:
-                    string key = sound.StartsWith("audio/", StringComparison.OrdinalIgnoreCase) ? sound[6..] : sound;
-                    _assets.Add($"assets/audio/{key}.wav");
-                    if (args[0] == "bgm") Music.Add(key);
-                    break;
-                case ["cast", var slot, var actor, ..]:
-                    string pose = args.ElementAtOrDefault(3) ?? "a";
-                    slots[slot] = (actor, pose);
-                    Portrait(actor, pose, args.ElementAtOrDefault(4));
-                    break;
-                case ["portrait", var subject, ..]: Portrait(subject, args.ElementAtOrDefault(2) ?? "a", args.ElementAtOrDefault(3)); break;
-                case ["pose", var who, var next, ..] when slots.TryGetValue(who, out var prior):
-                    slots[who] = (prior.Actor, next);
-                    break;
-                case ["face" or "face_swap", var who, var face, ..] when slots.TryGetValue(who, out var cast):
-                    Portrait(cast.Actor, cast.Pose, face);
-                    break;
-            }
         }
         if (inNode) throw new InvalidDataException($"Yarn 노드가 닫히지 않았습니다 · {file}");
-    }
-
-    private void Portrait(string actor, string pose, string? face)
-    {
-        _characters.Add(actor);
-        if (face != null) _assets.Add($"assets/portraits/{actor}/{pose}/{face}.png");
     }
 }

@@ -33,6 +33,54 @@ public sealed class ContentLibraryTests : IDisposable
     }
 
     [Fact]
+    public void R03RoundTripKeepsRelativePathsAndRejectsCollisions()
+    {
+        using var doc = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "r03/keys.json")));
+        foreach (var row in doc.RootElement.GetProperty("valid").EnumerateArray())
+        {
+            string path = row[1].GetString()!;
+            Put(path, row[2].GetString()!);
+        }
+        var actual = _session.ProjectContents(_source);
+        Assert.Empty(actual.Problems);
+        Assert.Equal(8, actual.Items.Count);
+        string direct = FakeProject.Make(_temp.Root, "direct");
+        foreach (var unit in actual.Items)
+        {
+            var item = _session.StoreContent(_source, unit);
+            Assert.Null(item.Problem);
+            Assert.Null(_session.ApplyContent(_target, item.Item!).Problem);
+            Assert.Null(_session.CopyProjectContent(_source, direct, unit).Problem);
+            Assert.True(LauncherSession.ContentConflict(_target, unit).Exists);
+        }
+        foreach (var root in new[] { direct, _target })
+        {
+            var files = DistributionStory.Walk(root, "assets").ToArray();
+            foreach (var row in doc.RootElement.GetProperty("valid").EnumerateArray())
+            {
+                var path = row[1].GetString()!;
+                Assert.Contains(path, files);
+                Assert.Equal(row[2].GetString(), File.ReadAllText(Path.Combine(root, path)));
+            }
+        }
+        foreach (var row in doc.RootElement.GetProperty("invalid").EnumerateArray())
+        {
+            var kind = Enum.Parse<Ked.AssetKeys.AssetKind>(row[0].GetString()!);
+            Assert.Throws<InvalidDataException>(() => ProjectAssets.Parse(kind, row[1].GetString()!));
+        }
+        foreach (var row in doc.RootElement.GetProperty("collision").EnumerateArray())
+        {
+            string a = row[1].GetString()!, b = row[2].GetString()!;
+            var problem = Assert.Throws<InvalidDataException>(() => { ProjectAssets.Index([a, b]); });
+            Assert.Contains(a, problem.Message);
+            Assert.Contains(b, problem.Message);
+        }
+        Put("assets/portraits/Mina/a/01.png");
+        Assert.NotEmpty(_session.ProjectContents(_source).Problems);
+        Assert.NotNull(_session.StoreContent(_source, new("assets/portraits/Mina")).Problem);
+    }
+
+    [Fact]
     public void 직접_복사는_보관함과_현재_작품을_바꾸지_않고_덮어쓰기를_막는다()
     {
         var path = Put("assets/portraits/서리/a/01.png");
@@ -179,7 +227,7 @@ public sealed class ContentLibraryTests : IDisposable
         Assert.Single(list.Problems);
         Assert.Single(list.Items);
         Assert.NotNull(_session.ApplyContent(_target, item).Problem);
-        Assert.Empty(Directory.GetFileSystemEntries(Path.Combine(_target, "assets/portraits")));
+        Assert.False(Directory.Exists(Path.Combine(_target, "assets/portraits")));
         Assert.NotNull(_session.ImportPackage(file).Problem);
     }
 
@@ -203,7 +251,7 @@ public sealed class ContentLibraryTests : IDisposable
         var two = _session.StoreContent(_source, new("assets/audio/second.wav")).Item!;
         File.Copy(Path.Combine(_paths.LibraryDirectory, two.FileName), Path.Combine(_paths.LibraryDirectory, one.FileName), true);
         Assert.NotNull(_session.ApplyContent(_target, one).Problem);
-        Assert.Empty(Directory.EnumerateFileSystemEntries(Path.Combine(_target, "assets/audio")));
+        Assert.False(Directory.Exists(Path.Combine(_target, "assets/audio")));
     }
 
     [Fact]

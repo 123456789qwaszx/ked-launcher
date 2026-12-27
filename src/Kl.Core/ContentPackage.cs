@@ -43,6 +43,13 @@ internal static class ContentPackage
 
     internal static void Pack(string root, ContentUnit unit, Stream output)
     {
+        ContentUnit.RejectLink(root);
+        unit.Validate();
+        if (!unit.IsFolder && ProjectAssets.Kind(unit.Target) != null)
+        {
+            var original = ProjectAssets.Index(ProjectAssets.Scan(root)).Resolve(ProjectAssets.Key(unit.Target));
+            if (original != unit.Target) throw new InvalidDataException($"실제 파일 경로를 확인하세요 · {unit.Target}");
+        }
         PackFiles(unit, unit.SourceFiles(root), path => File.OpenRead(ContentUnit.Resolve(root, path)), output);
     }
 
@@ -103,7 +110,8 @@ internal static class ContentPackage
         foreach (Part file in files)
         {
             if (zip.GetEntry(file.Path) is not { } entry || entry.Length != file.Size ||
-                (entry.ExternalAttributes >> 16 & 0xf000) == 0xa000)
+                (entry.ExternalAttributes >> 16 & 0xf000) == 0xa000 ||
+                (entry.ExternalAttributes & (int)FileAttributes.ReparsePoint) != 0)
                 throw new InvalidDataException($"목차와 파일이 다릅니다. {file.Path}");
             paths?.Add(file.Path, file.Sha256);
             if (!verify) continue;

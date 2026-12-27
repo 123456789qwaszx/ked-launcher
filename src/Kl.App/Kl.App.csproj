@@ -1,8 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TemplateFeed Condition="'$(TemplateFeed)' == ''">../../artifacts/template-feed</TemplateFeed>
+  </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="../../workbench.lock.json" LogicalName="WorkbenchLock" />
     <EmbeddedResource Include="Catalog/**/*.png" LogicalName="Catalog.%(Filename).png" />
-    <Content Include="../../artifacts/template-feed/**/*"
+    <Content Include="$(TemplateFeed)/**/*"
              Link="template-feed/%(RecursiveDir)%(Filename)%(Extension)"
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"
              ExcludeFromSingleFile="true" />

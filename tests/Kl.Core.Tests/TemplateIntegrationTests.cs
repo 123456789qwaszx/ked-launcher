@@ -20,6 +20,32 @@ public sealed partial class TemplateIntegrationTests : IDisposable
         File.WriteAllText(Path.Combine(temp.Sub("launcher/export"), "KedStart.exe"), "stub");
     }
 
+    [Fact]
+    public void R03PreviewPreservesUppercasePngAndDoesNotShipPreviewOnlyFiles()
+    {
+        var spec = new DialogueSpec("ked-dialogue/1", new(46, 0, 360), new(27, 16, 60), true,
+            "assets/backgrounds/School/Room.PNG", "assets/portraits/Mina/a/01.PnG");
+        TemplateFixture.EnableEditor(classic, spec);
+        foreach (var path in new[] { spec.Background!, spec.Portrait! })
+        {
+            var target = Path.Combine(classic, "sample-project", path);
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.Copy(Path.Combine(classic, "Editor/dialogue_box.png"), target);
+        }
+        InventoryV2(classic);
+        var package = Install(classic);
+        Assert.Equal(spec, package.Dialogue);
+        var user = session.CreateUserTemplate(package, "미리보기");
+        var design = session.OpenUserTemplate(user).Draft.Design;
+        Assert.NotNull(design.Background);
+        Assert.NotNull(design.Portrait);
+        var project = Create(package, sample: true);
+        var result = session.CheckDistribution(project.Folder, false);
+        Assert.Null(result.Problem);
+        Assert.DoesNotContain(spec.Background, result.Review!.Content);
+        Assert.DoesNotContain(spec.Portrait, result.Review.Content);
+    }
+
     private LauncherSession NewSession() => new(paths, new ToolsFile("owner", [Fake.Tool], Roles: new Dictionary<string, string> { [ToolsFile.StagerRole] = Fake.Tool }),
         new FolderReleaseSource(temp.Root), starter, new(0, 8, 2));
 
@@ -64,7 +90,7 @@ public sealed partial class TemplateIntegrationTests : IDisposable
         foreach (string sound in new[] { "title", "reply", "bgm/night" })
             required[$"assets/audio/{sound}.wav"] = [.. "RIFF0000WAVE"u8, .. new byte[32]];
         string yarn = Path.Combine(root, "game/script/open.yarn");
-        File.WriteAllText(yarn, File.ReadAllText(yarn).Replace("---", "---\n<<at start bgm audio/bgm/night>>"));
+        File.WriteAllText(yarn, File.ReadAllText(yarn).Replace("---", "---\n<<at start bgm bgm/night>>"));
         foreach (var (path, bytes) in required)
         {
             string file = Path.Combine(root, path);

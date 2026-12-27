@@ -133,7 +133,9 @@ public sealed class MarketTests : IDisposable
         using (var zip = System.IO.Compression.ZipFile.Open(Path.Combine(paths.LibraryDirectory, audio.FileName), System.IO.Compression.ZipArchiveMode.Update))
         using (var stream = zip.GetEntry("assets/audio/rain.wav")!.Open()) stream.WriteByte(42);
         Assert.Equal(2, session.StudioContents().Items.Count);
-        Assert.NotNull(session.Assemble(temp.Root, "취소", parts).Problem);
+        var template = session.InstallTemplate(TemplateFixture.Package(temp, "classic")).Package;
+        Assert.NotNull(template);
+        Assert.Contains("지문", session.Assemble(temp.Root, "취소", parts, template).Problem);
         Assert.False(Directory.Exists(Path.Combine(temp.Root, "취소")));
         Assert.Empty(Directory.GetDirectories(temp.Root, ".ked-*"));
     }

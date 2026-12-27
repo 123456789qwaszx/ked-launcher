@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json;
 
 namespace Kl.Core;
 
@@ -6,17 +7,6 @@ public sealed partial class LauncherSession
 {
     private static bool CastingError(Exception error) => ContentError(error) ||
         error is InvalidOperationException or System.ComponentModel.Win32Exception or KeyNotFoundException;
-
-    private string? Composer()
-    {
-        if (_tools.Programs?.TryGetValue("st", out var program) == true &&
-            ToolCard.Pick(_installed.List(program.Tool), _state.Picked(program.Tool)) is { } picked)
-        {
-            string command = Path.Combine(picked.Directory, program.File);
-            if (File.Exists(command)) return command;
-        }
-        return _locations?.Read("st");
-    }
 
     public (CastingPlan? Plan, string? Problem) LoadCasting(string project)
     {
@@ -51,6 +41,7 @@ public sealed partial class LauncherSession
 
             Dictionary<string, Dictionary<string, string>> contents = new();
             Dictionary<string, string> hashes = new();
+            var index = ProjectAssets.Index(options.Select(o => o.Path));
             var library = LibraryContents(contents);
             warnings.AddRange(library.Problems);
             foreach (var item in library.Items.Where(item => Useful(item.Unit)))
@@ -60,10 +51,12 @@ public sealed partial class LauncherSession
                     var files = contents[item.Id];
                     var receipt = Receipt(item.Id);
                     if (File.Exists(receipt)) offers[item.Id] = ReadCredit(receipt, item.Id);
-                    Destination(project, item.Unit, out bool exists);
+                    Destination(project, item.Unit, out bool exists, index);
                     if (exists && CastingLibrary.Matches(project, files, hashes)) continue;
                     var unit = exists ? CastingLibrary.Alternate(item) : item.Unit;
-                    if (exists && ContentConflict(project, unit).Problem != null)
+                    bool occupied = false;
+                    if (exists) Destination(project, unit, out occupied, index);
+                    if (occupied)
                     {
                         var copies = files.ToDictionary(p => unit.Target + p.Key[item.Unit.Target.Length..], p => p.Value);
                         if (!CastingLibrary.Matches(project, copies, hashes))
@@ -94,7 +87,7 @@ public sealed partial class LauncherSession
             if (problem == null && exported && !HasProgression(source))
                 problem = "재생 데이터가 없습니다. 시나리오 편집에서 다시 저장하세요.";
             if (problem != null) warnings.Add(problem);
-            return (new(project, source.Revision, fields, options, restored, warnings, exported, Composer() != null,
+            return (new(project, source.Revision, fields, options, restored, warnings, exported, true,
                 source.Saved.Outputs.Count > 0, review, source.Saved.Status(source, restored), problem)
             { Sources = sources, SourceProblem = sourceProblem, Offers = offers, Previous = review ? null : source.Saved.Previous(fields, options, warnings) }, null);
         }
@@ -105,8 +98,7 @@ public sealed partial class LauncherSession
     }
 
     public CastingResult SaveCasting(CastingPlan plan, IReadOnlyDictionary<string, CastingOption> selections, bool compose, bool confirmReview = false)
-        => WriteCasting(plan, selections, compose ? Composer() is { } exe ? path => CastingDraft.Compose(exe, path)
-            : _ => throw new InvalidDataException("도구 관리에서 Story Tools를 설치하세요.") : null, confirmReview);
+        => WriteCasting(plan, selections, compose ? CastingDraft.Compose : null, confirmReview);
 
     internal CastingResult WriteCasting(CastingPlan plan, IReadOnlyDictionary<string, CastingOption> selections, Action<string>? compose, bool confirmReview = false)
     {
@@ -157,6 +149,7 @@ public sealed partial class LauncherSession
             foreach (var option in selections.Values.Distinct())
                 CastingMedia.Check(option.Package == null ? plan.Project : batch.Root, option);
 
+            ProjectAssets.Index(ProjectAssets.Scan(plan.Project).Concat(ProjectAssets.Scan(batch.Root)));
             TrackImports(plan.Project, batch, packages);
             var outputs = new Dictionary<string, string>(source.Saved.Outputs);
             int scenes = compose == null ? 0 : PrepareDraft(source, batch, bindings, outputs, compose);
@@ -202,7 +195,7 @@ public sealed partial class LauncherSession
                 throw new InvalidDataException("기존 연출에 별도 장면이나 보관본이 있습니다. 배정만 저장하세요.");
 
         // 복제한 대사와 초안만으로 합성한다. 실제 작품에는 성공한 결과만 반영한다.
-        File.Copy(ContentUnit.Resolve(source.Project, KedProject.FileName), Path.Combine(batch.Root, KedProject.FileName));
+        CopyGraph(source.Project, batch.Root);
         string tempStory = Path.Combine(batch.Root, KedProject.StoryFolderName);
         string tempStage = Directory.CreateDirectory(Path.Combine(tempStory, "staging")).FullName;
         string tempGame = Path.Combine(batch.Root, KedProject.ScriptFolder);
@@ -222,6 +215,7 @@ public sealed partial class LauncherSession
         // 이전 연출이 온전하고 새 대사로 재현되는 출력만 인계받는다.
         VerifyRefresh(source, batch.Root, tempDialogue, staging, game, names, outputs, compose);
         compose(tempStage);
+        TransferDialogueOwnership(source, batch, names, hashes);
         foreach (string name in names)
         {
             if (CastingBatch.Fingerprint(ContentUnit.Resolve(dialogue, name)) != hashes[name])
@@ -252,6 +246,49 @@ public sealed partial class LauncherSession
         }
     }
 
+    // 첫 초안 합성에 성공한 뒤 원본과 일치하는 Yarn만 Director 기록에서 넘겨받는다.
+    private static void TransferDialogueOwnership(CastingSource source, CastingBatch batch, string[] names,
+        Dictionary<string, string> hashes)
+    {
+        var path = Path.Combine(ContentUnit.Resolve(source.Folder, "exported"), ".delivered.json");
+        ContentUnit.RejectLink(path);
+        if (!File.Exists(path)) return;
+        var bytes = File.ReadAllBytes(path);
+        using var doc = JsonDocument.Parse(bytes, new JsonDocumentOptions { AllowDuplicateProperties = false });
+        var records = doc.RootElement.GetProperty("files").EnumerateArray().ToArray();
+        var dialogue = records.Where(r => r.GetProperty("format").GetString() == "DialogueYarn").ToArray();
+        if (dialogue.Length == 0) return;
+        var transferred = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var entry in dialogue)
+        {
+            var name = entry.GetProperty("name").GetString()!;
+            if (entry.GetProperty("folder").GetString() != "../../game/script" ||
+                !transferred.Add(name) || !hashes.TryGetValue(name, out var hash) || entry.GetProperty("sha256").GetString() != hash ||
+                CastingBatch.Fingerprint(ContentUnit.Resolve(source.Project, KedProject.ScriptFolder + "/" + name)) != hash)
+                throw new InvalidDataException($"Director의 기존 재생 파일을 보호했습니다 · {name}");
+        }
+        if (!transferred.SetEquals(names)) throw new InvalidDataException("Director의 대사 출력 목록을 확인하세요.");
+        var pending = Path.Combine(batch.Root, "delivery.json");
+        File.WriteAllBytes(pending, JsonSerializer.SerializeToUtf8Bytes(new { files = records.Except(dialogue) }));
+        batch.Add(pending, path, CastingFile.Hash(bytes));
+    }
+
+    // 임시 합성도 진행 그래프와 일정을 검사한다.
+    private static void CopyGraph(string project, string destination)
+    {
+        var files = DistributionStory.Walk(project, KedProject.ScriptFolder)
+            .Where(f => f.EndsWith(KedProject.ProgressionSuffix, StringComparison.OrdinalIgnoreCase))
+            .Append("game/script/index.json").Append(KedProject.FileName);
+        if (File.Exists(ContentUnit.Resolve(project, TemplateContent.Schedule)))
+            files = files.Append(TemplateContent.Schedule);
+        foreach (var file in files)
+        {
+            var target = ContentUnit.Resolve(destination, file);
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.Copy(ContentUnit.Resolve(project, file), target);
+        }
+    }
+
     private static void VerifyRefresh(CastingSource source, string root, string dialogue, string staging, string game,
         string[] names, Dictionary<string, string> outputs, Action<string> compose)
     {
@@ -262,7 +299,7 @@ public sealed partial class LauncherSession
             return;
 
         string check = Directory.CreateDirectory(Path.Combine(root, ".refresh")).FullName;
-        File.Copy(ContentUnit.Resolve(source.Project, KedProject.FileName), Path.Combine(check, KedProject.FileName));
+        CopyGraph(source.Project, check);
         string story = Path.Combine(check, KedProject.StoryFolderName);
         string stage = Directory.CreateDirectory(Path.Combine(story, "staging")).FullName;
         string copy = Directory.CreateDirectory(Path.Combine(story, "exported/yarn")).FullName;

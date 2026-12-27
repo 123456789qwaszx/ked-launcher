@@ -1,3 +1,5 @@
+using Ked.AssetKeys;
+
 namespace Kl.Core;
 
 /// <summary>원본 파일과 작품에 들어갈 이름을 분리한다. 원본의 이름이나 위치는 바꾸지 않는다.</summary>
@@ -36,8 +38,8 @@ public sealed record ContentImport(string FilePath, string Kind, string Name)
     {
         if (!Kinds(FilePath).Contains(Kind)) return "PNG 그림, WAV 소리 또는 Story Director 원고(.vnproject.json)를 선택하세요.";
         if (Kind == "원고") return TitleProblem(Name);
-        if (Name.Length is 0 or > 80 || !Name.All(Valid)) return "저장 이름은 1~80자의 문자, 숫자, 밑줄, 마침표, 붙임표로 입력하세요.";
-        try { ContentUnit.CheckPath(Name); }
+        if (Name.Length is 0 or > 80) return "저장 이름은 1~80자로 입력하세요.";
+        try { Unit().Validate(); }
         catch (InvalidDataException) { return "파일에 사용할 수 없는 이름입니다. 저장 이름을 바꾸세요."; }
         return null;
     }
@@ -45,12 +47,12 @@ public sealed record ContentImport(string FilePath, string Kind, string Name)
     internal ContentUnit Unit() => new(Kind switch
     {
         "원고" => KedProject.StoryFolderName,
-        "인물" => $"assets/portraits/{Name}",
-        "배경" => $"assets/backgrounds/{Name}.png",
-        "컷인" => $"assets/cutin-panels/{Name}.png",
-        "팝업" => $"assets/popups/{Name}.png",
-        "이모지" => $"assets/emojis/{Name}.png",
-        "소리" => $"assets/audio/{Name}.wav",
+        "인물" => ProjectAssets.Parse(AssetKind.Portrait, Name + "/a/01").NewProjectPath()[..^"/a/01.png".Length],
+        "배경" => ProjectAssets.Parse(AssetKind.Background, Name).NewProjectPath(),
+        "컷인" => ProjectAssets.Parse(AssetKind.CutInPanel, Name).NewProjectPath(),
+        "팝업" => ProjectAssets.Parse(AssetKind.Popup, Name).NewProjectPath(),
+        "이모지" => ProjectAssets.Parse(AssetKind.EmojiImage, Name).NewProjectPath(),
+        "소리" => ProjectAssets.Parse(AssetKind.Audio, Name).NewProjectPath(),
         _ => throw new InvalidDataException("지원하지 않는 종류입니다."),
     });
 

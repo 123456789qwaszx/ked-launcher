@@ -78,6 +78,7 @@ public sealed record TemplateManifest(string Format, string TemplateId, string N
                 throw new InvalidDataException("시작 자료나 견본에 작품 명세를 포함할 수 없습니다.");
             Require(prefix + "story/project.vnproject.json");
             Require(prefix + "game/script/index.json");
+            Require(prefix + "game/template-assets.json");
             if (features.Contains("schedule")) Require(prefix + TemplateContent.Schedule);
         }
         return m;
@@ -148,8 +149,35 @@ internal static class TemplateContent
             .Where(name => name.EndsWith(".vnstory.json", StringComparison.OrdinalIgnoreCase))))
             throw new InvalidDataException("원고 목록과 챕터 파일이 다릅니다.");
         var playback = new DistributionStory(root);
-        playback.InspectIndexed();
+        // 설치 중인 비공개 사본에만 판독용 명세를 만든다.
+        string file = ContentUnit.Resolve(root, KedProject.FileName);
+        using (var output = File.Open(file, FileMode.CreateNew, FileAccess.Write))
+            output.Write(ProjectManifest.New("설치 검사", ProjectTemplate.From(package)).Bytes());
+        try { playback.InspectIndexed(); }
+        finally { File.Delete(file); }
         Extra(root, package, playback);
+    }
+
+    internal static void CheckSchedule(string root, HashSet<string> chapters)
+    {
+        using var schedule = File.OpenRead(ContentUnit.Resolve(root, Schedule));
+        using var records = JsonDocument.Parse(schedule);
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        if (records.RootElement.ValueKind != JsonValueKind.Array)
+            throw new InvalidDataException($"{Schedule} · 일정 목록이 필요합니다.");
+        foreach (var row in records.RootElement.EnumerateArray())
+        {
+            if (row.ValueKind != JsonValueKind.Object || !row.TryGetProperty("Id", out var key) ||
+                key.ValueKind != JsonValueKind.String || key.GetString() is not { Length: > 0 } id)
+                throw new InvalidDataException($"{Schedule} · {ids.Count + 1}번째 일정의 ID가 없습니다.");
+            if (!ids.Add(id)) throw new InvalidDataException($"{Schedule} · 일정 ID가 중복됩니다 · {id}");
+            if (!row.TryGetProperty("ChapterId", out var target) || target.ValueKind != JsonValueKind.String ||
+                target.GetString() is not { Length: > 0 } chapter)
+                throw new InvalidDataException($"{Schedule} · 일정 {id}에 ChapterId가 없습니다.");
+            if (!chapters.Contains(chapter))
+                throw new InvalidDataException($"{Schedule} · 일정 {id}의 ChapterId({chapter})를 game/script에서 찾을 수 없습니다.");
+        }
+        if (ids.Count == 0) throw new InvalidDataException($"{Schedule} · 일정이 비었습니다.");
     }
 
     internal static string? Extra(string root, InstalledTemplate package, DistributionStory data)
@@ -160,34 +188,7 @@ internal static class TemplateContent
             ClassicDistribution.Collect(root, data);
         if (manifest.Features.Contains("schedule"))
         {
-            var chapters = new HashSet<string>(StringComparer.Ordinal);
-            foreach (string file in data.Files.Where(f => f.EndsWith(KedProject.ProgressionSuffix, StringComparison.OrdinalIgnoreCase)))
-            {
-                using var input = File.OpenRead(ContentUnit.Resolve(root, file));
-                using var doc = JsonDocument.Parse(input);
-                if (doc.RootElement.ValueKind != JsonValueKind.Object || !doc.RootElement.TryGetProperty("ChapterId", out var key) ||
-                    key.ValueKind != JsonValueKind.String || key.GetString() is not { Length: > 0 } chapter)
-                    throw new InvalidDataException($"{file} · Cycle의 ChapterId가 없습니다.");
-                if (!chapters.Add(chapter)) throw new InvalidDataException($"{file} · ChapterId가 중복됩니다 · {chapter}");
-            }
-            using var schedule = File.OpenRead(ContentUnit.Resolve(root, Schedule));
-            using var records = JsonDocument.Parse(schedule);
-            var ids = new HashSet<string>(StringComparer.Ordinal);
-            if (records.RootElement.ValueKind != JsonValueKind.Array)
-                throw new InvalidDataException($"{Schedule} · 일정 목록이 필요합니다.");
-            foreach (var row in records.RootElement.EnumerateArray())
-            {
-                if (row.ValueKind != JsonValueKind.Object || !row.TryGetProperty("Id", out var key) ||
-                    key.ValueKind != JsonValueKind.String || key.GetString() is not { Length: > 0 } id)
-                    throw new InvalidDataException($"{Schedule} · {ids.Count + 1}번째 일정의 ID가 없습니다.");
-                if (!ids.Add(id)) throw new InvalidDataException($"{Schedule} · 일정 ID가 중복됩니다 · {id}");
-                if (!row.TryGetProperty("ChapterId", out var target) || target.ValueKind != JsonValueKind.String ||
-                    target.GetString() is not { Length: > 0 } chapter)
-                    throw new InvalidDataException($"{Schedule} · 일정 {id}에 ChapterId가 없습니다.");
-                if (!chapters.Contains(chapter))
-                    throw new InvalidDataException($"{Schedule} · 일정 {id}의 ChapterId({chapter})를 game/script에서 찾을 수 없습니다.");
-            }
-            if (ids.Count == 0) throw new InvalidDataException($"{Schedule} · 일정이 비었습니다.");
+            if (manifest.TemplateId != "ked-template-cycle") CheckSchedule(root, data.Chapters);
             data.Files.Add(Schedule);
         }
         string? digest = null;

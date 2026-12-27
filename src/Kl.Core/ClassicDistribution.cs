@@ -24,7 +24,9 @@ internal static class ClassicDistribution
             try
             {
                 ContentUnit.CheckPath(path);
-                if (!data.Media.TryGetValue(path, out string? file))
+                string? file = ProjectAssets.Kind(path) != null ? data.Index.Resolve(ProjectAssets.Key(path))
+                    : data.Media.TryGetValue(path, out var original) ? original : null;
+                if (file == null)
                 {
                     if (reference == null) return false;
                     var missing = new InvalidDataException($"참조한 파일이 없습니다 · {reference} · {path}");
@@ -45,7 +47,7 @@ internal static class ClassicDistribution
         void Picture(string? key, string field)
         {
             if (!string.IsNullOrWhiteSpace(key))
-                Include($"assets/backgrounds/{key.Replace('\\', '/')}.png", $"{ArchiveFile} · {field}");
+                Include($"assets/backgrounds/{key}.png", $"{ArchiveFile} · {field}");
         }
 
         void Track(string key, string? reference = null)
@@ -76,8 +78,6 @@ internal static class ClassicDistribution
             {
                 if (string.IsNullOrWhiteSpace(key)) continue;
                 string reference = $"{EndingFile} · {field}";
-                if (key.IndexOfAny(['/', '\\', ':', '.']) >= 0)
-                    throw new InvalidDataException($"{reference} · 폴더와 확장자를 뺀 키가 필요합니다 · {key}");
                 if (field == "music") Track(key, reference);
                 else Include($"assets/backgrounds/{key}.png", reference);
             }
@@ -87,14 +87,6 @@ internal static class ClassicDistribution
         Include("assets/backgrounds/cover.png");
         Track("title");
         foreach (string key in data.Music) Track(key);
-        bool summerMusic = data.HasNode("summer_frequency_01_booth_01");
-        if (data.Chapters.Contains("summer_frequency_01") || summerMusic) Track("shore");
-        if (summerMusic)
-        {
-            Track("reply");
-            Include("assets/backgrounds/booth_listen.png");
-            Include("assets/backgrounds/booth.png");
-        }
     }
 
     private static T? Read<T>(string root, string relative, int limit) where T : class

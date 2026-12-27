@@ -52,6 +52,62 @@ public sealed class DistributionTests : IDisposable
     }
 
     [Fact]
+    public void R03TemplateAndBothEmojiSourcesUseOriginalSpelling()
+    {
+        string[] images = ["assets/backgrounds/항구/Day.PNG", "assets/emojis/Red/Heart.png", "assets/emojis/Blue/Heart.PNG"];
+        foreach (string path in images)
+        {
+            var file = Path.Combine(root, path);
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            File.WriteAllBytes(file, Convert.FromBase64String(
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="));
+        }
+        var declaration = Path.Combine(root, "game/template-assets.json");
+        const string asset = """{"kind":"Background","key":"항구/day"}""";
+        const string valid = """{"format":"ked-template-assets/1","templateId":"ked-template-classic","assets":[""" + asset + "]}";
+        File.WriteAllText(Path.Combine(root, "game/emojis.json"), """
+            {"emojis":[{"name":"heart","rigs":[{"sprite":"red/heart"}],
+             "clips":[{"tracks":[{"channel":"sprite","keys":[{"s":"blue/heart"}]}]}]}]}
+            """);
+        File.Delete(declaration);
+        Assert.NotNull(session.CheckDistribution(root, false).Problem);
+        foreach (string broken in new[] { valid.Replace("classic", "cycle"), valid.Replace(asset, asset + "," + asset),
+            valid.Replace("항구/day", "항구/Day"), valid.Replace("항구/day", "missing") })
+        {
+            File.WriteAllText(declaration, broken);
+            Assert.NotNull(session.CheckDistribution(root, true).Problem);
+        }
+        File.WriteAllText(declaration, valid);
+        var review = Inspect();
+        foreach (string path in images) Assert.Contains(path, review.Content);
+        File.Delete(Path.Combine(root, images[2]));
+        Assert.Contains("blue/heart", session.CheckDistribution(root, false).Problem);
+    }
+
+    [Fact]
+    public void R03RejectsForeignStaleAndFailedReads()
+    {
+        var response = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "r03/usage.json")))!;
+        response["ok"] = true;
+        var id = response["projectId"]!.GetValue<string>();
+        var path = response["project"]!.GetValue<string>();
+        var hash = new string('a', 64);
+        void Read() => ScriptReferences.Validate(response.ToJsonString(), path, id, hash, ["game/script/z_depart_room.yarn"]);
+        Assert.Throws<InvalidDataException>(Read);
+        response["fingerprint"] = hash;
+        Read();
+        foreach (var key in new[] { "project", "projectId", "format" })
+        {
+            var old = response[key]!.GetValue<string>();
+            response[key] = "other";
+            Assert.Throws<InvalidDataException>(Read);
+            response[key] = old;
+        }
+        response["problems"] = new System.Text.Json.Nodes.JsonArray("failed");
+        Assert.Throws<InvalidDataException>(Read);
+    }
+
+    [Fact]
     public void PortablePackageHasNoEditingFilesOrOtherStoriesAndLaunchesFromMovedFolder()
     {
         File.WriteAllText(Path.Combine(game, "unexpected.txt"), "private");
@@ -59,7 +115,7 @@ public sealed class DistributionTests : IDisposable
         var review = Inspect();
         Assert.Equal(2, review.Episodes);
         Assert.Equal(2, review.Lines);
-        Assert.Equal(3, review.Content.Length);
+        Assert.Equal(4, review.Content.Length);
         Assert.Equal(5, review.Runtime.Length);
         Assert.Contains("Player/Notices.txt", review.Credits);
         string folder = Export("배포 시험");
@@ -73,7 +129,7 @@ public sealed class DistributionTests : IDisposable
         Assert.Equal("starter", File.ReadAllText(Path.Combine(moved, "배포 시험.exe")));
         Assert.Equal(["--project", start.ArgumentList[1], "--ked-launch", "distributionHome"], start.ArgumentList);
         Assert.StartsWith(Path.Combine(moved, "Content"), start.ArgumentList[1]);
-        Assert.Equal(13, Directory.GetFiles(moved, "*", SearchOption.AllDirectories).Length);
+        Assert.Equal(14, Directory.GetFiles(moved, "*", SearchOption.AllDirectories).Length);
         Assert.DoesNotContain(temp.Root, File.ReadAllText(Path.Combine(moved, "start.json")));
         Assert.False(Directory.Exists(Path.Combine(start.ArgumentList[1], "story")));
         Assert.False(File.Exists(Path.Combine(start.ArgumentList[1], "game/script/unexpected.txt")));

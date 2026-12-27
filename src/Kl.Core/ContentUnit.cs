@@ -18,11 +18,11 @@ public sealed record ContentUnit(string Target)
         ["story"] => "원고",
         ["motions", _] => "모션",
         ["assets", "portraits", _] => "인물",
-        ["assets", "backgrounds", _] => "배경",
-        ["assets", "cutin-panels", _] => "컷인",
-        ["assets", "popups", _] => "팝업",
-        ["assets", "emojis", _] => "이모지",
-        ["assets", "audio", _] => "소리",
+        ["assets", "backgrounds", _, ..] => "배경",
+        ["assets", "cutin-panels", _, ..] => "컷인",
+        ["assets", "popups", _, ..] => "팝업",
+        ["assets", "emojis", _, ..] => "이모지",
+        ["assets", "audio", _, ..] => "소리",
         _ => throw new InvalidDataException("지원하지 않는 에셋입니다."),
     };
 
@@ -33,14 +33,15 @@ public sealed record ContentUnit(string Target)
     {
         ["story"] or ["assets", "portraits", _] => true,
         ["motions", var file] => HasSuffix(file, KedProject.MotionAuthoringSuffix),
-        ["assets", "backgrounds" or "cutin-panels" or "popups" or "emojis", var file] => HasSuffix(file, ".png"),
-        ["assets", "audio", var file] => HasSuffix(file, ".wav"),
-        _ => false,
+        ["assets", "portraits", ..] => false,
+        _ => ProjectAssets.Kind(target) != null,
     };
 
     internal void Validate()
     {
         CheckPath(Target);
+        if (IsPortrait) ProjectAssets.Key(Target + "/a/01.png");
+        else if (ProjectAssets.Kind(Target) != null) ProjectAssets.Key(Target);
         if (!Supported(Target))
             throw new InvalidDataException("지원하지 않는 종류 또는 확장자입니다.");
     }
@@ -88,6 +89,7 @@ public sealed record ContentUnit(string Target)
                     throw new InvalidDataException("이 패키지에 넣을 수 없는 파일입니다.");
             }
         }
+        if (IsPortrait) ProjectAssets.Index(seen);
         if (seen.Count == 0 || IsStory && manuscripts != 1 || IsPortrait && faces == 0)
             throw new InvalidDataException("원고 목차 한 개 또는 인물의 표정 그림이 필요합니다.");
     }
@@ -133,18 +135,25 @@ public sealed record ContentUnit(string Target)
     internal static IEnumerable<ContentUnit> Discover(ProjectView project)
     {
         if (project.Story?.Manuscript != null) yield return new(KedProject.StoryFolderName);
-        foreach (string kind in KedProject.AssetKindFolderNames.Append("motions"))
+        var files = ProjectAssets.Scan(project.Folder);
+        ProjectAssets.Index(files);
+        var portraits = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var file in files)
         {
-            string folder = kind == "motions" ? kind : $"assets/{kind}";
-            string path = Resolve(project.Folder, folder);
-            if (!Directory.Exists(path)) continue;
-            var entries = kind == "portraits" ? Directory.EnumerateDirectories(path) : Directory.EnumerateFiles(path);
-            foreach (string entry in entries.Order(StringComparer.OrdinalIgnoreCase))
+            if (file.Split('/') is ["assets", "portraits", var actor, ..])
             {
-                string target = $"{folder}/{Path.GetFileName(entry)}";
-                if (!Path.GetFileName(entry).StartsWith('.') && Supported(target))
-                    yield return new(target);
+                if (ProjectAssets.Kind(file) != null && portraits.Add(actor))
+                    yield return new($"assets/portraits/{actor}");
             }
+            else yield return new(file);
+        }
+        var motions = Resolve(project.Folder, "motions");
+        if (!Directory.Exists(motions)) yield break;
+        foreach (var entry in Directory.EnumerateFiles(motions).Order(StringComparer.Ordinal))
+        {
+            RejectLink(entry);
+            var target = "motions/" + Path.GetFileName(entry);
+            if (!Path.GetFileName(entry).StartsWith('.') && Supported(target)) yield return new(target);
         }
     }
 
@@ -167,15 +176,7 @@ public sealed record ContentUnit(string Target)
                 yield return Target + "/" + path;
             yield break;
         }
-        if (File.Exists(Path.Combine(folder, "character.json")))
-            yield return Target + "/character.json";
-        foreach (string pose in Directory.EnumerateDirectories(folder))
-        {
-            if (Path.GetFileName(pose).StartsWith('.')) continue;
-            RejectLink(pose);
-            foreach (string face in Directory.EnumerateFiles(pose))
-                if (HasSuffix(face, ".png") && !Path.GetFileName(face).StartsWith('.'))
-                    yield return $"{Target}/{Path.GetFileName(pose)}/{Path.GetFileName(face)}";
-        }
+        foreach (var file in DistributionStory.Walk(root, Target))
+            if (file == Target + "/character.json" || HasSuffix(file, ".png")) yield return file;
     }
 }

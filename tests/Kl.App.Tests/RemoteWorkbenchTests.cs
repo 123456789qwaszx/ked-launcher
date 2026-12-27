@@ -11,7 +11,7 @@ public sealed class RemoteFactAttribute : TheoryAttribute
     public RemoteFactAttribute()
     {
         if (Environment.GetEnvironmentVariable("KWB_TEST_EXE") == null ||
-            Environment.GetEnvironmentVariable("KWB_TEST_BUNDLE") == null) Skip = "Requires a Workbench publish and a Classic bundle";
+            Environment.GetEnvironmentVariable("KWB_TEST_BUNDLE") == null) Skip = "Requires a Workbench publish and a template bundle";
     }
 }
 
@@ -35,17 +35,45 @@ public sealed class RemoteWorkbenchTests
         }
         var session = new LauncherSession(paths,ToolsFile.Read(paths.ToolsFile),new FolderReleaseSource(temp.Sub("feed")),
             new SystemProcessStarter(),LauncherSession.DevelopmentVersion);
-        var package = session.TemplateList().First(t => t.Id == "ked-template-classic").Package!;
+        var templateId = Environment.GetEnvironmentVariable("KWB_TEST_TEMPLATE") ?? "ked-template-classic";
+        var package = session.TemplateList().First(t => t.Id == templateId).Package!;
         var copy = session.CreateTemplateProject(package,temp.Sub("work"),"통합 시험",true);
         Assert.Null(copy.Problem);
         string root = copy.Project!.Folder;
         Assert.Null(session.OpenProject(root).Problem);
         string settings = temp.Sub("settings");
-        HeadlessUi.Run(() =>
+        string original = Environment.GetEnvironmentVariable("KWB_TEST_EXE")!;
+        string exe = Path.Combine(temp.Sub("workbench"), Path.GetFileName(original));
+        File.Copy(original, exe);
+        File.Copy(Path.Combine(Path.GetDirectoryName(original)!, "workbench.json"),
+            Path.Combine(Path.GetDirectoryName(exe)!, "workbench.json"));
+        try { Exercise(); }
+        finally
+        {
+            // Workbench reports Closed before Unity releases the copied native libraries.
+            foreach (string name in new[] { "KedWorkbench", "StoryDirector", "KedPlayer", "KedCycle" })
+            foreach (var child in System.Diagnostics.Process.GetProcessesByName(name))
+            using (child)
+            {
+                try
+                {
+                    if (!child.HasExited && child.MainModule?.FileName is { } path &&
+                        path.StartsWith(temp.Root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) &&
+                        !child.WaitForExit(5000))
+                    {
+                        child.Kill();
+                        child.WaitForExit();
+                    }
+                }
+                catch (InvalidOperationException) when (child.HasExited) { }
+            }
+        }
+
+        void Exercise() => HeadlessUi.Run(() =>
         {
             var window = new MainWindow(session,null,false)
             {
-                WorkbenchExe = Environment.GetEnvironmentVariable("KWB_TEST_EXE")!,
+                WorkbenchExe = exe,
                 WorkbenchSettings = settings
             };
             window.Show();
@@ -81,10 +109,12 @@ public sealed class RemoteWorkbenchTests
                 Assert.Equal(state.Root,session.WorkspaceFolder);
                 Assert.True(PlayerLink.IsRunning(root));
                 if (!editorFirst) Assert.Equal("ok",Send("Editor","writer")?.Result);
+                string? editorTitle = null;
+                string expected = " — " + Path.GetFileName(root);
                 try
                 {
                     Until(() => session.Remote is { Editors:true, Modal:false });
-                    Assert.Equal("blocked",Send("CloseToolbar")?.Result);
+                    Assert.Null(Send("CloseToolbar")); // Protocol v2 rejects blocked commands.
                     Assert.True(Send("GetState")?.Visible);
                 }
                 finally
@@ -98,11 +128,15 @@ public sealed class RemoteWorkbenchTests
                         for (int i=0; i<100 && !director.HasExited; i++)
                         {
                             director.Refresh();
-                            if (director.CloseMainWindow()) break;
+                            Dispatcher.UIThread.RunJobs();
+                            editorTitle = director.MainWindowTitle;
+                            if (editorTitle.EndsWith(expected, StringComparison.Ordinal) &&
+                                director.Responding && director.CloseMainWindow()) break;
                             Thread.Sleep(100);
                         }
                     }
                 }
+                Assert.EndsWith(expected, editorTitle);
                 Until(() => session.Remote?.Editors == false);
                 Assert.Equal("ok",Send("CloseToolbar")?.Result);
                 Until(() => session.Remote?.Visible == false);
@@ -113,7 +147,7 @@ public sealed class RemoteWorkbenchTests
                 session = new LauncherSession(paths,ToolsFile.Read(paths.ToolsFile),new FolderReleaseSource(temp.Sub("restart")), new SystemProcessStarter(),LauncherSession.DevelopmentVersion);
                 window = new MainWindow(session,null,false)
                 {
-                    WorkbenchExe = Environment.GetEnvironmentVariable("KWB_TEST_EXE")!,
+                    WorkbenchExe = exe,
                     WorkbenchSettings = settings
                 };
                 window.Show();

@@ -1,13 +1,27 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- 도메인. 화면도 Avalonia도 모른다 — 바깥(네트워크 · 프로세스)은 인터페이스 뒤에 둔다. 패키지를 쓰지 않는다. -->
+  <!-- Story Tools의 CLI와 같은 관리 어셈블리를 단일 실행 파일에 포함한다. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>Kl.Core</RootNamespace>
   </PropertyGroup>
 
   <ItemGroup>
+    <Reference Include="Ked.AssetKeys" HintPath="../../lib/R03/Ked.AssetKeys.dll" R03Hash="DDDF8B7461A3942EADA58F76D7F54BA0BA4B3AD30D648BF899905B12FFE33D38" />
+    <Reference Include="Ked.Presentation.Core" HintPath="../../lib/R03/Ked.Presentation.Core.dll" R03Hash="8535447684FE7F39D96CC3903E25F33FC24DAF0E0305DD5DBB0F4BA911F5DA74" />
+    <Reference Include="St.Authoring" HintPath="../../lib/R03/St.Authoring.dll" R03Hash="F3A80965DFC48945E1E57BB75FE0A3B90E4D2E4C704AC83532B4731B842458C0" />
+    <Reference Include="st" HintPath="../../lib/R03/st.dll" R03Hash="ABFD06E58249F79EB7C6B74163D2159A7EC0F57ECD0D1BD90E070995AAF6E652" />
+    <Reference Include="St.Spec" HintPath="../../lib/R03/St.Spec.dll" R03Hash="469852417DCD0F6A12A8B055F7A2CDFF57B225C38B4695996AE2707F5807EEC4" />
     <EmbeddedResource Include="Examples/*/*" WithCulture="false" />
     <InternalsVisibleTo Include="Kl.Core.Tests" />
     <InternalsVisibleTo Include="L09.Integration" />
   </ItemGroup>
+  <Target Name="CheckStoryTools" BeforeTargets="ResolveAssemblyReferences">
+    <ItemGroup>
+      <Reader Include="%(Reference.HintPath)" Condition="'%(Reference.R03Hash)' != ''" Expected="%(Reference.R03Hash)" />
+    </ItemGroup>
+    <GetFileHash Files="@(Reader)" Algorithm="SHA256">
+      <Output TaskParameter="Items" ItemName="CheckedReader" />
+    </GetFileHash>
+    <Error Condition="'%(CheckedReader.FileHash)' != '%(CheckedReader.Expected)'" Text="Story Tools DLL 지문 불일치 · %(CheckedReader.Identity)" />
+  </Target>
 </Project>

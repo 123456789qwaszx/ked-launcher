@@ -10,6 +10,40 @@ namespace Kl.App.Tests;
 public sealed partial class ProjectWindowTests
 {
     [Fact]
+    public void SameTitleAfterRestartCanBeDistinguishedById()
+    {
+        using Bench bench = new();
+        var session = bench.Open();
+        var ids = new List<string>();
+        foreach (var name in new[] { "A", "B" })
+        {
+            string file = Path.Combine(bench.Work, name + ".vnproject.json");
+            File.WriteAllText(file, $$"""{"files":[],"name":"{{name}}"}""");
+            ids.Add(session.ImportContent(new(file, "원고", "여름 바다")).Item!.Id[..8]);
+        }
+        HeadlessUi.Run(() =>
+        {
+            var window = new MainWindow(bench.Open(), null, false);
+            window.Show();
+            try
+            {
+                window.Navigate(Screen.Library);
+                window.LibrarySearch.Text = "여름 바다";
+                Dispatcher.UIThread.RunJobs();
+                Assert.Equal(2, window.LibraryRows.Count);
+                window.LibrarySearch.Text = ids[0];
+                Dispatcher.UIThread.RunJobs();
+                Assert.Contains(Assert.Single(window.LibraryRows).Lines, s => s.Contains(ids[0]));
+                window.LibraryHead.Click("보관함에서 조합…");
+                Assert.Equal(2, window.AssemblyRows.Count);
+                foreach (var id in ids)
+                    Assert.Single(window.AssemblyRows, row => row.Lines.Any(s => s.Contains(id)));
+            }
+            finally { window.Close(); }
+        });
+    }
+
+    [Fact]
     public void StoryTitleSearchRenameAndAssembly()
     {
         using Bench bench = new();

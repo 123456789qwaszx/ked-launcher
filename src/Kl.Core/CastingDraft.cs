@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text;
 
 namespace Kl.Core;
@@ -40,24 +39,24 @@ internal static class CastingDraft
                         throw new InvalidDataException($"{file}에서 첫 대사가 조건문 안에 있습니다. 공통 대사를 먼저 두거나 배경과 음악을 연출에서 배치하세요.");
                     if (bindings.TryGetValue("background/" + file, out var background))
                     {
-                        Command($"bg_spawn bg_main {Path.GetFileNameWithoutExtension(background)}");
+                        Command($"bg_spawn bg_main {ProjectAssets.Key(background).Value}");
                         Command("bg_fade_in bg_main 0.3s");
                     }
                     if (bindings.TryGetValue("music/" + file, out var music))
-                        Command($"bgm audio/{Path.GetFileNameWithoutExtension(music)} 0.5s");
+                        Command($"bgm {ProjectAssets.Key(music).Value} 0.5s");
                     sceneStarted = true;
                 }
 
                 int colon = line.IndexOf(": ", StringComparison.Ordinal);
                 if (colon > 0 && bindings.TryGetValue("speaker/" + line[..colon], out var face) && face != showing)
                 {
-                    string[] parts = face.Split('/');
+                    string[] parts = ProjectAssets.Key(face).Value.Split('/');
                     if (!hasSlot)
                     {
                         Command("slot s1 stage00 14");
                         if (conditions == 0) hasSlot = true;
                     }
-                    Command($"cast s1 {parts[2]} {parts[3]} {Path.GetFileNameWithoutExtension(parts[4])}");
+                    Command($"cast s1 {parts[0]} {parts[1]} {parts[2]}");
                     Command("place s1 0u 1.092u 0fr");
                     Command("fade_in s1 0fr");
                     showing = face;
@@ -70,29 +69,11 @@ internal static class CastingDraft
         return output.ToString(0, output.Length - 1);
     }
 
-    // 런처가 선택한 Story Tools의 CLI만 호출한다. 외부 프로젝트의 compose.json은 넘기지 않는다.
-    internal static void Compose(string executable, string staging)
+    internal static void Compose(string staging)
     {
-        var start = new ProcessStartInfo(executable)
-        {
-            ArgumentList = { "compose", staging, "--utf8" },
-            WorkingDirectory = Path.GetDirectoryName(executable)!,
-            UseShellExecute = false, CreateNoWindow = true,
-            RedirectStandardOutput = true, RedirectStandardError = true,
-            StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8,
-        };
-        using var process = Process.Start(start) ?? throw new IOException("Story Tools를 실행할 수 없습니다.");
-        var stdout = process.StandardOutput.ReadToEndAsync();
-        var stderr = process.StandardError.ReadToEndAsync();
-        if (!process.WaitForExit(60000))
-        {
-            process.Kill(entireProcessTree: true);
-            process.WaitForExit();
-            throw new IOException("Story Tools 합성 시간이 60초를 넘었습니다.");
-        }
-        string error = stderr.GetAwaiter().GetResult().Trim();
-        string text = stdout.GetAwaiter().GetResult().Trim();
-        if (process.ExitCode != 0)
-            throw new InvalidDataException($"Story Tools 합성 실패 · {(error.Length == 0 ? text : error)}");
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        if (St.Cli.StCli.Run(["compose", staging, "--json"], output, error) != 0)
+            throw new InvalidDataException($"Story Tools 합성 실패 · {error.ToString().Trim()} {output.ToString().Trim()}");
     }
 }

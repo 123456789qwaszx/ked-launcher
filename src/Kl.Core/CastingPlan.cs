@@ -190,20 +190,14 @@ internal sealed record CastingSource(string Project, string ProjectId, byte[] Ma
 
     internal static CastingOption? Option(string path, LibraryItem? package)
     {
-        string[] parts = path.Split('/');
-        string stem = Path.GetFileNameWithoutExtension(path);
-        if (!Valid(stem)) return null;
-        return parts switch
+        if (ProjectAssets.Kind(path) == null) return null;
+        var key = ProjectAssets.Key(path);
+        return key.Kind switch
         {
-            ["assets", "portraits", var actor, var pose, _] when Valid(actor) && Valid(pose)
-                && path.EndsWith(".png", StringComparison.OrdinalIgnoreCase)
-                => new(CastingKind.Portrait, path, $"{actor}  /  {pose}  /  {stem}", package),
-            ["assets", "backgrounds", _] when path.EndsWith(".png", StringComparison.OrdinalIgnoreCase)
-                => new(CastingKind.Background, path, stem, package),
-            ["assets", "audio", _] when path.EndsWith(".wav", StringComparison.OrdinalIgnoreCase)
-                => new(CastingKind.Music, path, stem, package),
-            _ => null,
+            Ked.AssetKeys.AssetKind.Portrait => new(CastingKind.Portrait, path, key.Value.Replace("/", "  /  "), package),
+            Ked.AssetKeys.AssetKind.Background => new(CastingKind.Background, path, key.Value, package),
+            Ked.AssetKeys.AssetKind.Audio => new(CastingKind.Music, path, key.Value, package),
+            _ => null
         };
-        static bool Valid(string key) => key.Length > 0 && key.All(c => char.IsLetterOrDigit(c) || c is '_' or '-' or '.');
     }
 }

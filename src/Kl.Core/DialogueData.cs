@@ -49,7 +49,7 @@ internal sealed record DialogueData(JsonObject Root, DialogueValues Values, stri
             {
                 if (path == null) return;
                 ContentUnit.CheckPath(path);
-                if (!path.StartsWith("assets/" + dir + "/", StringComparison.Ordinal) || !path.EndsWith(".png", StringComparison.Ordinal))
+                if (!path.StartsWith("assets/" + dir + "/", StringComparison.Ordinal) || !path.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException("미리보기 자료의 상대 경로를 확인하세요.");
             }
             Asset(spec.Background, "backgrounds");

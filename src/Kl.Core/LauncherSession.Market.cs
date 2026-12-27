@@ -209,11 +209,18 @@ public sealed partial class LauncherSession
             try
             {
                 if (KedProject.Create(stage, ProjectTemplate.From(package)) is { } problem) throw new InvalidDataException(problem);
+                // 조합 작품에는 Starter 배경과 음악을 복사하지 않는다.
+                Directory.CreateDirectory(Path.Combine(stage, "game"));
+                File.WriteAllBytes(Path.Combine(stage, "game/template-assets.json"), JsonSerializer.SerializeToUtf8Bytes(new
+                {
+                    format = "ked-template-assets/1", templateId = package.Manifest.TemplateId, assets = Array.Empty<object>()
+                }));
                 using (var batch = new CastingBatch(stage))
                 {
                     foreach (var part in parts) StageContent(stage, part.Item, batch);
                     batch.Commit();
                 }
+                ProjectAssets.Index(ProjectAssets.Scan(stage));
                 var credits = parts.Select(p => new ProjectSource(p.Item.Id, p.Item.Unit.Target, p.Source));
                 File.WriteAllBytes(Path.Combine(stage, "ked-sources.json"), SourceBytes(credits));
                 if (KedProject.Read(stage).Project?.Story?.Manuscript == null)

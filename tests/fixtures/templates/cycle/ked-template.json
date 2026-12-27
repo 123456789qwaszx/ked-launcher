@@ -101,6 +101,14 @@
     {
       "path": "sample-project/story/project.vnproject.json",
       "sha256": "e1eb72c4fd5869e932105e040914635a7d78cab563e1aef87b470681ba8091ca"
+    },
+    {
+      "path": "Starter/game/template-assets.json",
+      "sha256": "2783d91dd80c98cdf08597bd1c035a92f6ce8393faedb9da65dcbbcf184d0481"
+    },
+    {
+      "path": "sample-project/game/template-assets.json",
+      "sha256": "2783d91dd80c98cdf08597bd1c035a92f6ce8393faedb9da65dcbbcf184d0481"
     }
   ]
 }
