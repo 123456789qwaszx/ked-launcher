@@ -351,9 +351,15 @@ public sealed partial class MainWindow
             line.TextWrapping = TextWrapping.Wrap;
             panel.Children.Add(line);
         }
-        if (item != null && _sourcePackage == null)
+        if (unit.Kind != "인물" && item != null && _sourcePackage == null)
             panel.Children.Add(WithCover(Look.Label(unit.Kind + " · " + item.Id[..8], Look.Detail, Look.Soft), item));
         Line(name, Look.Text, Look.SectionTitle);
+        if (unit.Kind == "인물")
+        {
+            panel.Spacing = 8;
+            panel.Children.Add(PortraitDetail(unit, _sourceFolder, item, _sourcePackage?.Path));
+            Line("표정 선택은 미리보기용입니다. 보관·복사는 모든 의상과 표정, 저장된 설정을 포함한 인물 단위로 진행합니다.", Look.Soft);
+        }
         if (item != null && _copyProblems.TryGetValue(item.Id, out var problemText)) Line(problemText, Look.TodoText);
         if (item != null) Line($"{item.Count}개 파일 · {item.Bytes:N0} B · {item.Id[..8]}", Look.Dim);
         if (source != null && unit.IsStory) Line($"원본 · {source.Title} · {source.Creator}", Look.Soft);
@@ -396,7 +402,9 @@ public sealed partial class MainWindow
             copy.IsEnabled = problem == null;
             copy.Margin = new Thickness(0, 0, 6, 6);
             actions.Children.Add(copy);
-            if (problem != null) Line(problem, Look.TodoText);
+            if (problem != null) Line(exists && unit.Kind == "인물"
+                ? "같은 키의 인물이 있습니다. 기존 인물을 덮어쓰거나 의상을 합치지 않습니다."
+                : problem, Look.TodoText);
         }
         if (folder != null || package != null)
         {

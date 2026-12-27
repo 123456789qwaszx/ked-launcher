@@ -186,6 +186,57 @@ public sealed class SourceHistoryTests : IDisposable
     }
 
     [Fact]
+    public void PortraitPreviewStartsWithoutOneOrSettings()
+    {
+        var root = Empty();
+        Put(root, Actor + "/a/02.PNG", Red);
+        var info = Start(Paths()).DescribePortrait(new(Actor), root, null, null);
+        Assert.False(info.HasSettings);
+        Assert.Equal("02", info.Label(Assert.Single(info.Codes)));
+        Assert.Equal(Red, info.Picture("a", "02"));
+        Assert.Null(info.Picture("a", "01"));
+    }
+
+    [Fact]
+    public void PortraitPreviewReadsOnlySelectedImageAndCopiesWholeActor()
+    {
+        var root = Empty();
+        var paths = Paths();
+        var config = """{"format":"ked-character/1","expressions":{"02":"웃음","03":"놀람"},"outfits":{"b":{"offset":[35,160]}}}"""u8.ToArray();
+        Put(root, Config, config);
+        Put(root, First, Red);
+        Put(root, Second, Blue);
+        Put(root, Actor + "/a/03.png", Red);
+        Put(root, Actor + "/b/03.png", Blue);
+        Put(root, Actor + "/b/01.png", Red);
+        var item = Start(paths).StoreContent(root, new(Actor)).Item!;
+        var session = Start(paths);
+        var part = Assert.Single(session.StudioContents().Items);
+        var info = session.DescribePortrait(item.Unit, null, item, null);
+        Assert.True(info.HasSettings);
+        Assert.Null(info.Warning);
+        Assert.Equal(3, info.Count("a"));
+        Assert.Equal(2, info.Count("b"));
+        Assert.Equal(["01", "02 · 웃음", "03 · 놀람"], info.Codes.Select(info.Label));
+        Assert.Null(info.Picture("b", "02"));
+        Assert.Equal(Blue, info.Picture("b", "03"));
+        var project = session.OpenProject(Empty()).Project!;
+        Assert.Null(session.ApplyReviewedContent(project, part).Problem);
+        Assert.True(session.ApplyReviewedContent(project, part).Skipped);
+        Assert.False(File.Exists(FileAt(project.Folder, Actor + "/b/02.png")));
+        foreach (var path in item.Unit.SourceFiles(root))
+            Assert.Equal(File.ReadAllBytes(FileAt(root, path)), File.ReadAllBytes(FileAt(project.Folder, path)));
+
+        using (var zip = ZipFile.Open(FileAt(paths.LibraryDirectory, item.FileName), ZipArchiveMode.Update))
+        {
+            using var stream = zip.GetEntry(Actor + "/b/03.png")!.Open();
+            stream.WriteByte(0);
+        }
+        Assert.Equal(Red, info.Picture("a", "03"));
+        Assert.Throws<InvalidDataException>(() => info.Picture("b", "03"));
+    }
+
+    [Fact]
     public void BatchLibraryReviewSeparatesDuplicatesFromChangedEvidence()
     {
         var root = Fixture();

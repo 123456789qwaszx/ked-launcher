@@ -32,6 +32,50 @@ public sealed partial class ProjectWindowTests
     }
 
     [Fact]
+    public void PortraitPreviewKeepsNumberAcrossOutfitsAndClearsMissingImage()
+    {
+        using Bench bench = new();
+        var session = bench.Open();
+        string source = FakeProject.Make(bench.Work, "source");
+        string actor = Path.Combine(source, "assets/portraits/mina");
+        var png = MediaFiles(bench)[0];
+        foreach (string file in new[] { "a/02.png", "a/03.png", "b/03.png" })
+        {
+            string path = Path.Combine(actor, file);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.Copy(png, path);
+        }
+        File.WriteAllText(Path.Combine(actor, "character.json"),
+            """{"format":"ked-character/1","expressions":{"03":"놀람"}}""");
+        HeadlessUi.Run(() =>
+        {
+            var w = new MainWindow(session, null, false);
+            w.Show();
+            try
+            {
+                OpenMaterials(w);
+                w.OpenLibrarySource(source);
+                Assert.Single(w.LibraryRows).Open();
+                ComboBox? Picker(string name) => w.GetVisualDescendants().OfType<ComboBox>()
+                    .SingleOrDefault(b => b.Name == name && b.ItemCount > 0 && b.IsEffectivelyVisible);
+                for (int i = 0; i < 80 && Picker("PortraitFace") == null; i++)
+                    HeadlessUi.Pump(Task.Delay(25));
+                var face = Assert.IsType<ComboBox>(Picker("PortraitFace"));
+                Assert.Equal("02", face.SelectedItem);
+                face.SelectedIndex = 1;
+                Picker("PortraitOutfit")!.SelectedIndex = 1;
+                Assert.Equal("03 · 놀람", face.SelectedItem);
+                face.SelectedIndex = 0;
+                HeadlessUi.Pump(Task.Delay(60));
+                Assert.Contains(w.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "의상 b에 02번 그림이 없습니다.");
+                Assert.Null(w.GetVisualDescendants().OfType<Image>().Single(i => i.Name == "PortraitImage").Source);
+                RenderShots.Save(w, "r07-gap");
+            }
+            finally { w.Close(); }
+        });
+    }
+
+    [Fact]
     public void BatchLibraryDropOpensOneReviewAndCancellationWritesNothing()
     {
         using Bench bench = new();
@@ -80,6 +124,7 @@ public sealed partial class ProjectWindowTests
             {
                 OpenMaterials(w);
                 var d = Review(w, files);
+                Assert.Contains(d.GetVisualDescendants().OfType<TextBlock>(), t => t.Text?.Contains("인물 → 새 인물") == true);
                 var combos = d.GetVisualDescendants().OfType<ComboBox>().ToArray();
                 var all = combos.Single(b => AutomationProperties.GetName(b) == "PNG 일괄 종류");
                 var kinds = combos.Where(b => b != all).ToArray();

@@ -182,7 +182,11 @@ internal sealed class ContentRegistration : Window
             {
                 foreach (var row in _items.Where(r => r.Kind.IsEnabled)) row.Kind.SelectedItem = all.SelectedItem;
             });
-            _bulk = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { all, apply } };
+            _bulk = new StackPanel { Spacing = 6, Children =
+            {
+                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { all, apply } },
+                Caption("여러 PNG로 한 인물을 만들려면 작품을 열고 리소스 → 인물 → 새 인물…을 선택하세요.")
+            } };
             _fields.Children.Add(_bulk);
         }
         _fields.Children.Add(Columns(_count, Caption("종류"), Caption("저장 이름")));

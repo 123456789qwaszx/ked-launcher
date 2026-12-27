@@ -166,27 +166,38 @@ internal static class ContentPackage
     }
 
     // 그림 한 장만 읽고 실제 바이트, 목차 지문, PNG 크기를 확인한다.
-    internal static byte[]? Preview(Stream input, LibraryItem item)
+    internal static byte[]? Preview(Stream input, LibraryItem item, string? selected = null)
     {
         Dictionary<string, string> paths = [];
         Read(input, false, expected: item, paths: paths);
-        string? name = paths.Keys.Where(k => k.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
+        string? name = paths.Keys.Where(k => (selected == null || selected == k) && k.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
             .Order(StringComparer.Ordinal).FirstOrDefault();
         if (name == null) return null;
+        return PreviewPng(ReadPreviewPart(input, name, paths[name], 8388608));
+    }
+
+    internal static byte[] ReadPreviewPart(Stream input, string name, string hash, int limit)
+    {
         input.Position = 0;
         using var archive = new ZipArchive(input, ZipArchiveMode.Read, leaveOpen: true);
-        var entry = archive.GetEntry(name)!;
-        if (entry.Length is < 33 or > 8388608) return null;
+        var entry = archive.GetEntry(name) ?? throw new InvalidDataException("패키지에 파일이 없습니다.");
+        if (entry.Length > limit) throw new InvalidDataException("미리보기 크기를 초과했습니다.");
         using var source = entry.Open();
         using var buffer = new MemoryStream((int)entry.Length);
-        if (Copy(source, buffer, entry.Length) != paths[name]) return null;
-        var bytes = buffer.GetBuffer().AsSpan(0, (int)entry.Length);
+        if (Copy(source, buffer, entry.Length) != hash) throw new InvalidDataException($"파일 지문이 다릅니다. {name}");
+        return buffer.GetBuffer();
+    }
+
+    internal static byte[]? PreviewPng(byte[] data)
+    {
+        if (data.Length is < 33 or > 8388608) return null;
+        var bytes = data.AsSpan();
         if (!bytes[..8].SequenceEqual(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }) ||
             !bytes[12..16].SequenceEqual("IHDR"u8)) return null;
         int width = System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(bytes[16..20]);
         int height = System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(bytes[20..24]);
         return width is > 0 and <= 4096 && height is > 0 and <= 4096 && width * height <= 10000000
-            ? buffer.GetBuffer() : null;
+            ? data : null;
     }
 
     private static Stream CreatePart(string stage, ContentUnit unit, string path)
