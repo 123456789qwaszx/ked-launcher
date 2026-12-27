@@ -15,6 +15,33 @@ public sealed class ContentImportTests : IDisposable
 
     public void Dispose() => temp.Dispose();
 
+    [Fact]
+    public void StoryTitlesPersistWithoutChangingIdentity()
+    {
+        string file = Path.Combine(temp.Root, "여름 바다.vnproject.json");
+        Assert.Equal("여름 바다", ContentImport.SuggestName(file));
+        File.WriteAllText(file, """{"files":[],"name":"A"}""");
+        var first = session.ImportContent(new(file, "원고", "여름 바다")).Item!;
+        File.WriteAllText(file, """{"files":[],"name":"B"}""");
+        var second = session.ImportContent(new(file, "원고", "겨울 바다")).Item!;
+        Assert.NotEqual(first.Id, second.Id);
+        var reopened = new LauncherSession(paths, new ToolsFile("fake", [Fake.Tool]),
+            new FolderReleaseSource(temp.Sub("other")), new FakeStarter(), new(0, 8, 2));
+        var a = reopened.StudioContents().Items.Single(p => p.Item == first);
+        var b = reopened.StudioContents().Items.Single(p => p.Item == second);
+        Assert.Equal("여름 바다", reopened.StoryTitle(a));
+        Assert.Equal("겨울 바다", reopened.StoryTitle(b));
+        Assert.NotNull(reopened.RenameStory(first, "  ").Problem);
+        Assert.Null(reopened.RenameStory(first, "겨울 바다").Problem);
+        Assert.Equal("겨울 바다", session.StoryTitle(a));
+        Assert.Equal("겨울 바다", session.StoryTitle(b));
+        var template = session.InstallTemplate(TemplateFixture.Package(temp, "classic")).Package;
+        var made = session.Assemble(temp.Root, "작품", [a], template);
+        Assert.Null(made.Problem);
+        Assert.Contains("\"A\"", File.ReadAllText(Path.Combine(made.Project!.Folder, "story", "project.vnproject.json")));
+        Assert.Empty(session.StudioContents().Problems);
+    }
+
     private string Image()
     {
         string path = Path.Combine(temp.Root, "여름 바다.PNG");

@@ -99,6 +99,18 @@ public sealed class MarketTests : IDisposable
     }
 
     [Fact]
+    public void StoryTitleDoesNotReplaceAttribution()
+    {
+        var offer = Prepare();
+        Assert.Null(session.Collect(offer).Problem);
+        var part = Assert.Single(session.StudioContents().Items);
+        Assert.Null(session.RenameStory(part.Item, "내가 쓰는 제목").Problem);
+        Assert.Equal("내가 쓰는 제목", session.StoryTitle(part));
+        Assert.Equal(info, Assert.Single(session.StudioContents().Items).Source);
+        Assert.Equal(part, Assert.Single(session.StudioContents().Items));
+    }
+
+    [Fact]
     public void RejectsChangedTermsOrPackage()
     {
         var offer = Prepare();

@@ -19,6 +19,7 @@ public sealed record ContentImport(string FilePath, string Kind, string Name)
         var file = Path.GetFileName(path);
         var stem = file.EndsWith(KedProject.ManuscriptSuffix, StringComparison.OrdinalIgnoreCase)
             ? file[..^KedProject.ManuscriptSuffix.Length] : Path.GetFileNameWithoutExtension(file);
+        if (Kinds(path).Contains("원고") && TitleProblem(stem) == null) return stem.Trim();
         var name = new string(stem.Select(c => Valid(c) ? c : '_').Take(80).ToArray()).Trim('.', '_');
         if (name.Length == 0) return "asset";
         try { ContentUnit.CheckPath(name); return name; }
@@ -27,9 +28,14 @@ public sealed record ContentImport(string FilePath, string Kind, string Name)
 
     private static bool Valid(char c) => char.IsLetterOrDigit(c) || c is '_' or '-' or '.';
 
+    internal static string? TitleProblem(string title) =>
+        string.IsNullOrWhiteSpace(title) || title.Length > 80 || title.Any(char.IsControl)
+            ? "원고 표시 이름은 줄바꿈 없이 1~80자로 입력하세요." : null;
+
     public string? Problem()
     {
         if (!Kinds(FilePath).Contains(Kind)) return "PNG 그림, WAV 소리 또는 Story Director 원고(.vnproject.json)를 선택하세요.";
+        if (Kind == "원고") return TitleProblem(Name);
         if (Name.Length is 0 or > 80 || !Name.All(Valid)) return "저장 이름은 1~80자의 문자, 숫자, 밑줄, 마침표, 붙임표로 입력하세요.";
         try { ContentUnit.CheckPath(Name); }
         catch (InvalidDataException) { return "파일에 사용할 수 없는 이름입니다. 저장 이름을 바꾸세요."; }
@@ -81,5 +87,5 @@ public sealed record ContentImport(string FilePath, string Kind, string Name)
 public sealed partial class LauncherSession
 {
     public LibraryResult ImportContent(ContentImport content, Listing? listing = null)
-        => Register(content.Pack, listing: listing);
+        => SaveStoryTitle(Register(content.Pack, listing: listing), content.Name);
 }

@@ -9,6 +9,39 @@ namespace Kl.App.Tests;
 
 public sealed partial class ProjectWindowTests
 {
+    [Fact]
+    public void StoryTitleSearchRenameAndAssembly()
+    {
+        using Bench bench = new();
+        var session = bench.Open();
+        string file = Path.Combine(bench.Work, "a.vnproject.json");
+        File.WriteAllText(file, """{"files":[]}""");
+        Assert.Null(session.ImportContent(new(file, "원고", "여름의 잔향")).Problem);
+        HeadlessUi.Run(() =>
+        {
+            var window = new MainWindow(session, null, false);
+            window.Show();
+            try
+            {
+                window.Navigate(Screen.Library);
+                window.LibrarySearch.Text = "겨울";
+                Dispatcher.UIThread.RunJobs();
+                Assert.Empty(window.LibraryRows);
+                window.LibrarySearch.Text = "잔향";
+                Dispatcher.UIThread.RunJobs();
+                var row = Assert.Single(window.LibraryRows);
+                var title = window.GetVisualDescendants().OfType<TextBox>().Single(t => t.PlaceholderText == "원고 표시 이름");
+                title.Text = "겨울 바다";
+                row.Click("표시 이름 저장");
+                HeadlessUi.Pump(window.LibraryTask);
+                Assert.Contains("겨울 바다", Assert.Single(window.LibraryRows).Lines);
+                window.LibraryHead.Click("보관함에서 조합…");
+                Assert.Contains(Assert.Single(window.AssemblyRows).Lines, line => line.Contains("겨울 바다"));
+            }
+            finally { window.Close(); }
+        });
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

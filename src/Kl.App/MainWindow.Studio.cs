@@ -154,7 +154,7 @@ public sealed partial class MainWindow
                 var row = new CardView(item.Unit.Target);
                 AssemblyRows.Add(row);
                 var desc = new StackPanel { Spacing = 4 };
-                desc.Children.Add(Trim(row.AddLine($"{item.Unit.Kind}    {part.Source?.Title ?? item.Unit.Name}", Look.BodySize, Look.Text, FontWeight.SemiBold)));
+                desc.Children.Add(Trim(row.AddLine($"{item.Unit.Kind}    {(story ? _session!.StoryTitle(part) : part.Source?.Title ?? item.Unit.Name)}", Look.BodySize, Look.Text, FontWeight.SemiBold)));
                 desc.Children.Add(Trim(row.AddLine($"{part.Source?.Creator ?? "직접 등록"}  ·  {item.Unit.Target}  ·  {item.Id[..8]}", Look.Caption, Look.Dim)));
                 if (part.Source != null) desc.Children.Add(row.AddLine(part.Source.Terms, Look.Caption, Look.Soft));
                 bool chosen = _chosen.Contains(part);

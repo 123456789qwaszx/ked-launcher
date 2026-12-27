@@ -179,7 +179,7 @@ internal sealed class ContentRegistration : Window
         _hint.Text = file?.Kind switch
         {
             "인물" => "표정 한 장으로 저장합니다. 의상과 표정이 여러 개라면 프로젝트에서 담으세요.",
-            "원고" => "목차와 연결된 본문을 함께 가져옵니다. 연출과 재생 데이터는 제외됩니다.",
+            "원고" => "저장 이름은 보관함에 표시할 원고 제목입니다. 목차와 연결된 본문만 가져옵니다.",
             _ => "작품에 복사할 때 사용할 이름입니다. 원본 파일명은 바뀌지 않습니다.",
         };
         var error = file?.Problem();
@@ -220,8 +220,8 @@ internal sealed class ContentRegistration : Window
                 return;
             }
             Copied = copy;
-            Notice = copy ? $"{result.Item!.Unit.Name} · ‘{_target!.Name}’에 복사했습니다."
-                : $"{result.Item!.Unit.Name} · 보관함에 담았습니다.";
+            Notice = copy ? $"{(source.Kind == "원고" ? source.Name.Trim() : result.Item!.Unit.Name)} · ‘{_target!.Name}’에 복사했습니다."
+                : $"{(source.Kind == "원고" ? source.Name.Trim() : result.Item!.Unit.Name)} · 보관함에 담았습니다.";
         }
         finally
         {

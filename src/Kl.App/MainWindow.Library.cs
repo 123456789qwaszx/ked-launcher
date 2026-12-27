@@ -15,6 +15,7 @@ public sealed partial class MainWindow
     private string? _selectedMaterial;
     private string _libraryQuery = "";
     private readonly Dictionary<string, Listing> _received = [];
+    private readonly Dictionary<string, string> _storyTitles = [];
     private string? _libraryProject;
     private string? _libraryNotice;
     private bool _libraryBusy;
@@ -88,6 +89,7 @@ public sealed partial class MainWindow
         LibrarySearch = CollectionSearch("이름 · 종류 · 창작자 검색", _libraryQuery);
         header.Children.Add(ActionBar(new DockPanel { Children = { line, path } }, LibrarySearch));
         _received.Clear();
+        _storyTitles.Clear();
         List<(ContentUnit Unit, LibraryItem? Item)> rows = [];
         IReadOnlyList<string> problems = [];
         if (_sourceFolder != null)
@@ -101,6 +103,8 @@ public sealed partial class MainWindow
             IEnumerable<StudioPart> parts = _sourcePackage is { } picked ? [picked.Data] : library.Items;
             foreach (var part in parts)
             {
+                if (part.Item.Unit.IsStory) _storyTitles[part.Item.Id] = _sourcePackage == null
+                    ? session.StoryTitle(part) : part.Source?.Title ?? $"원고 {part.Item.Id[..8]}";
                 if (part.Source != null) _received[part.Item.Id] = part.Source;
                 rows.Add((part.Item.Unit, part.Item));
             }
@@ -122,7 +126,7 @@ public sealed partial class MainWindow
             list.Children.Clear();
             _libraryRows.Clear();
             string query = _libraryQuery.Trim();
-            var matches = rows.Where(r => $"{r.Unit.Kind} {r.Unit.Target} {(r.Item == null ? null : _received.GetValueOrDefault(r.Item.Id))}".Contains(query, StringComparison.OrdinalIgnoreCase)).ToList();
+            var matches = rows.Where(r => $"{r.Unit.Kind} {r.Unit.Target} {(r.Item == null ? null : _storyTitles.GetValueOrDefault(r.Item.Id))} {r.Item?.Id} {(r.Item == null ? null : _received.GetValueOrDefault(r.Item.Id))}".Contains(query, StringComparison.OrdinalIgnoreCase)).ToList();
             if (matches.Count == 0)
             {
                 preview.Content = null;
@@ -245,9 +249,11 @@ public sealed partial class MainWindow
         _libraryRows.Add(view);
         var source = item == null ? null : _received.GetValueOrDefault(item.Id);
         string name = source == null ? unit.Name : $"{source.Title} · {source.Creator}";
+        if (item != null && unit.IsStory) name = _storyTitles[item.Id];
         var summary = new StackPanel { Spacing = 3 };
         summary.Children.Add(Trim(view.AddLine(name, Look.BodySize, Look.Text, FontWeight.SemiBold)));
-        summary.Children.Add(Trim(view.AddLine(unit.Target, Look.Caption, Look.Dim), unit.Target));
+        string subtitle = item != null && unit.IsStory ? $"{source?.Creator ?? "직접 등록"} · {item.Id[..8]}" : unit.Target;
+        summary.Children.Add(Trim(view.AddLine(subtitle, Look.Caption, Look.Dim), unit.Target));
         var button = Look.Paint(new Button
         {
             Content = ActionBar(summary, view.AddLine(unit.Kind, Look.Detail, Look.Soft)),
@@ -270,7 +276,21 @@ public sealed partial class MainWindow
         }
         Line(name, Look.Text, Look.SectionTitle);
         if (item != null) Line($"{item.Count}개 파일 · {item.Bytes:N0} B · {item.Id[..8]}", Look.Dim);
+        if (source != null && unit.IsStory) Line($"원본 · {source.Title} · {source.Creator}", Look.Soft);
         if (source != null) Line(source.Terms, Look.Soft);
+        if (item != null && unit.IsStory && _sourcePackage == null && _sourceFolder == null)
+        {
+            var title = new TextBox { Text = name, MaxLength = 80, PlaceholderText = "원고 표시 이름" };
+            Avalonia.Automation.AutomationProperties.SetName(title, "원고 표시 이름");
+            panel.Children.Add(title);
+            panel.Children.Add(view.AddButton("표시 이름 저장", () =>
+            {
+                if (_libraryBusy || _screen != Screen.Library) return;
+                var value = title.Text ?? "";
+                _libraryQuery = "";
+                LibraryTask = Transfer(() => _session!.RenameStory(item, value), "표시 이름을 저장했습니다", project?.Folder);
+            }));
+        }
         Line("대상 작품　" + (project?.Name ?? "열린 프로젝트 없음"), Look.Text);
         if (project != null)
         {
@@ -361,7 +381,7 @@ public sealed partial class MainWindow
         {
             var result = await Task.Run(operation);
             _libraryFailed = result.Problem != null;
-            _libraryNotice = result.Problem ?? $"{result.Item!.Unit.Name} · {success}.";
+            _libraryNotice = result.Problem ?? (result.Item!.Unit.IsStory ? $"원고 · {success}." : $"{result.Item.Unit.Name} · {success}.");
             SetStatus(_libraryNotice);
             if (_libraryProject != project) _libraryNotice = null;
         }

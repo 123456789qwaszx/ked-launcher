@@ -65,11 +65,11 @@ public sealed partial class LauncherSession
         return new([.. items.OrderBy(i => i.Unit.Kind).ThenBy(i => i.FileName)], problems);
     }
 
-    public LibraryResult StoreContent(string project, ContentUnit unit) => Register(output =>
+    public LibraryResult StoreContent(string project, ContentUnit unit) => SaveStoryTitle(Register(output =>
     {
         EnsureProject(project);
         ContentPackage.Pack(project, unit, output);
-    }, sourceProject: project);
+    }, sourceProject: project), unit.IsStory ? KedProject.Read(project).Project?.Name : null);
 
     public LibraryResult ImportPackage(string path, StudioPart? expected = null) => Register(output =>
     {
