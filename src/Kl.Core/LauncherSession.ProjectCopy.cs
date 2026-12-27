@@ -5,6 +5,13 @@ namespace Kl.Core;
 
 public sealed partial class LauncherSession
 {
+    // 동봉 템플릿을 추가하기 전에 이름과 경로를 확인한다. 실제 복사 직전에도 다시 검사한다.
+    public string? CheckProjectDestination(string parent, string name)
+    {
+        try { ProjectDestination(parent, name); return null; }
+        catch (Exception e) when (CastingError(e)) { return e.Message; }
+    }
+
     private (string Parent, string Destination) ProjectDestination(string parent, string name, bool sample = false)
     {
         if (string.IsNullOrWhiteSpace(name) || name.Contains('/') || name.Length > 80)

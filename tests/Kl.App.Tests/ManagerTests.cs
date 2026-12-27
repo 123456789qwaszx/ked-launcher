@@ -147,6 +147,7 @@ public sealed partial class ProjectWindowTests
             window.Show();
             try
             {
+                Assert.Contains("기본 소재", window.Nav.Buttons);
                 Assert.DoesNotContain("보관함", window.Nav.Buttons);
                 Assert.DoesNotContain("도구", window.Nav.Buttons);
                 window.Nav.Click("템플릿");
@@ -159,7 +160,10 @@ public sealed partial class ProjectWindowTests
                 Assert.Contains("작업 공간 열기", window.ProjectDetails.Buttons);
                 Assert.Equal(dest, session.Project()!.Project!.Folder);
                 window.OnKey(Key.Up, KeyModifiers.None);
-                window.ProjectDetails.Click("자료 가져오기…");
+                window.ProjectDetails.Click("프로젝트 리소스");
+                HeadlessUi.Pump(window.LoadingResources);
+                window.ResourceHead.Click("내 자료");
+                Press(window, "보관함 열기");
                 window.LibraryHead.Click("별이 오는 밤");
                 var row = Assert.Single(window.LibraryRows);
                 row.Open();
@@ -172,6 +176,8 @@ public sealed partial class ProjectWindowTests
                 Assert.Equal(new[] { dest, src }, session.RecentProjects);
                 Assert.False(Assert.Single(window.LibraryRows).IsEnabled("같은 이름 있음"));
                 window.LibraryHead.Click("돌아가기");
+                Assert.Equal(Screen.ProjectResources, window.Screen);
+                window.ResourceHead.Click("프로젝트 목록");
                 Assert.Equal(Screen.Projects, window.Screen);
                 Assert.Equal(dest, window.ProjectDetails.Tool);
             }

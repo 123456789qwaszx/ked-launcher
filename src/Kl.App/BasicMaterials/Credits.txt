@@ -1,0 +1,9 @@
+기본 소재 원본
+
+KED Cycle 0.7.2 · 사흘의 책갈피
+항구(harbor)는 KED-Cycle-UI-Kit의 AI 원화입니다.
+도서관(library)과 카페(cafe)는 항구를 참조해 생성한 AI 원화입니다.
+tide와 page는 견본을 위해 합성한 소리입니다.
+
+KED Classic 0.7.2 · 여름 주파수
+shore, reply, mic, tune은 이 견본에 동봉된 합성 음원입니다.

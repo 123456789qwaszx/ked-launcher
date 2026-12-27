@@ -20,10 +20,17 @@ public sealed partial class MainWindow
 
     private Control WithCover(Control detail, LibraryItem item)
     {
-        bool portrait = item.Unit.Kind is "인물";
-        bool picture = item.Unit.Kind is "인물" or "배경" or "컷인" or "팝업" or "이모지";
-        const int height = 66;
-        string icon = item.Unit.Kind switch
+        var cover = MaterialCover(item.Unit, item, null, _narrow ? 82 : 128, 66);
+        cover.Margin = new Thickness(0, 0, 16, 0);
+        DockPanel.SetDock(cover, Dock.Left);
+        return new DockPanel { Children = { cover, detail } };
+    }
+
+    private Border MaterialCover(ContentUnit unit, LibraryItem? item, string? folder, double width, int height, bool full = false)
+    {
+        bool portrait = unit.Kind is "인물";
+        bool picture = unit.Kind is "인물" or "배경" or "컷인" or "팝업" or "이모지";
+        string icon = unit.Kind switch
         {
             "원고" => Look.SampleIcon,
             "소리" => Look.AudioIcon,
@@ -36,12 +43,11 @@ public sealed partial class MainWindow
         var cover = new Border
         {
             Background = Look.Nav,
-            Width = _narrow ? 82 : 128,
+            Width = width,
             Height = height,
             Child = initial,
             ClipToBounds = true,
             CornerRadius = new CornerRadius(5),
-            Margin = new Thickness(0, 0, 16, 0)
         };
         if (picture)
         {
@@ -54,15 +60,17 @@ public sealed partial class MainWindow
                 try
                 {
                     if (version != current) return;
-                    var raw = await Task.Run(() => _session!.PreviewPicture(item, fromMarket: false));
-                    if (version != current || raw == null) return;
+                    var raw = await Task.Run(() => item != null ? _session!.PreviewPicture(item, fromMarket: false)
+                        : _session!.ProjectPicture(folder!, unit));
+                    if (version != current) return;
+                    if (raw == null) { ToolTip.SetTip(cover, "미리보기를 읽을 수 없습니다."); return; }
                     using var input = new MemoryStream(raw);
-                    int width = System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(raw.AsSpan(16));
+                    int widthPx = System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(raw.AsSpan(16));
                     int heightPx = System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(raw.AsSpan(20));
-                    bitmap = heightPx > width
+                    bitmap = heightPx > widthPx
                         ? Avalonia.Media.Imaging.Bitmap.DecodeToHeight(input, Math.Min(heightPx, 240))
-                        : Avalonia.Media.Imaging.Bitmap.DecodeToWidth(input, Math.Min(width, 320));
-                    cover.Child = new Image { Source = bitmap, Stretch = portrait ? Stretch.Uniform : Stretch.UniformToFill };
+                        : Avalonia.Media.Imaging.Bitmap.DecodeToWidth(input, Math.Min(widthPx, full ? 720 : 320));
+                    cover.Child = new Image { Source = bitmap, Stretch = portrait || full ? Stretch.Uniform : Stretch.UniformToFill };
                 }
                 catch (Exception ex) when (ex is not OutOfMemoryException)
                 {
@@ -72,8 +80,7 @@ public sealed partial class MainWindow
             };
             cover.Unloaded += (_, _) => { version++; cover.Child = initial; bitmap?.Dispose(); bitmap = null; };
         }
-        DockPanel.SetDock(cover, Dock.Left);
-        return new DockPanel { Children = { cover, detail } };
+        return cover;
     }
 
     private Control BuildStudio()

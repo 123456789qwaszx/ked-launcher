@@ -10,12 +10,8 @@ namespace Kl.App.Tests;
 
 public sealed partial class ProjectWindowTests
 {
-    [Fact]
-    public void BundledTemplateCanBeRemovedAndAddedAgainWithoutLosingTheProject()
+    private static string BundleClassic(Bench bench, TempFolder temp)
     {
-        using Bench bench = new();
-        using TempFolder temp = new();
-        var session = bench.Open(new(0, 9, 1));
         var folder = TemplateFixture.Package(temp, "classic");
         var id = CatalogTemplate.Classic;
         var feed = Directory.CreateDirectory(Path.Combine(bench.Paths.Root, "template-feed", id, "v1.0.0")).FullName;
@@ -24,14 +20,205 @@ public sealed partial class ProjectWindowTests
         static string Hash(string file) => Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(file)));
         File.WriteAllText(Path.Combine(feed, "release.json"), Fake.Manifest(id, "1.0.0", sha256: Hash(zip)));
         File.WriteAllText(Path.Combine(feed, "ked-template.sha256"), Hash(Path.Combine(folder, "ked-template.json")));
+        return zip;
+    }
+
+    private sealed class TemplateBundleAttribute : TheoryAttribute
+    {
+        public TemplateBundleAttribute()
+        {
+            if (Environment.GetEnvironmentVariable("KL_TEST_TEMPLATE_FEED") == null)
+                Skip = "Classic과 Cycle이 들어 있는 KL_TEST_TEMPLATE_FEED 폴더가 필요합니다.";
+        }
+    }
+
+    [TemplateBundle]
+    [InlineData(CatalogTemplate.Classic, false)]
+    [InlineData(CatalogTemplate.Classic, true)]
+    [InlineData(CatalogTemplate.Cycle, false)]
+    [InlineData(CatalogTemplate.Cycle, true)]
+    public async Task BundledProjectOnFirstUse(string id, bool installed)
+    {
+        using Bench bench = new();
+        string feed = Environment.GetEnvironmentVariable("KL_TEST_TEMPLATE_FEED")!;
+        foreach (var file in Directory.EnumerateFiles(feed, "*", SearchOption.AllDirectories))
+        {
+            var path = Path.Combine(bench.Paths.Root, "template-feed", Path.GetRelativePath(feed, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.Copy(file, path);
+        }
+        var session = bench.Open(LauncherSession.DevelopmentVersion);
+        if (installed) Assert.Null((await session.AddTemplateAsync(id, CancellationToken.None)).Problem);
+        HeadlessUi.Run(() =>
+        {
+            var w = new MainWindow(session, null, false) { WorkbenchExe = Path.Combine(bench.Work, "missing.exe") };
+            w.Show();
+            try
+            {
+                w.ProjectsHead.Click("새 프로젝트");
+                Assert.Equal(installed ? CatalogTemplate.Family(id) : "Classic", SelectedCard(CreationPage(w)));
+                var family = CatalogTemplate.Family(id);
+                SelectCard(w, family);
+                RenderShots.Save(w, installed ? $"installed-{family}" : $"create-{family}");
+                var fields = w.GetVisualDescendants().OfType<TextBox>();
+                fields.Single(t => t.Name == "WorkName").Text = "여름의 끝";
+                fields.Single(t => t.Name == "ParentFolder").Text = bench.Work;
+                ClickTemplate(w, "프로젝트 만들기");
+                for (int i = 0; i < 600 && w.Screen == Screen.NewProject && !TemplateButton(w, "프로젝트 만들기").IsEnabled; i++)
+                    HeadlessUi.Pump(Task.Delay(50));
+                Assert.True(w.Screen == Screen.Projects, w.GetVisualDescendants().OfType<TextBlock>()
+                    .SingleOrDefault(t => t.Name == "CreationNotice")?.Text);
+                var project = session.Project()!.Project!;
+                Assert.Equal("여름의 끝", project.Name);
+                Assert.Equal(project.Folder, w.ProjectDetails.Tool);
+                Assert.Equal(id, project.Template.Id);
+                Assert.Equal(id, Assert.Single(session.TemplateList()).Id);
+                Assert.Null(session.SelectedPlayer(project).Problem);
+                Assert.Empty(bench.Starter.Started);
+                Assert.Contains("작업 공간을 열지 못했습니다", w.StatusText);
+                if (installed) return;
+                RenderShots.Save(w, $"inspector-{family}");
+                w.ProjectDetails.Click("프로젝트 리소스");
+                HeadlessUi.Pump(w.LoadingResources);
+                Assert.Equal(Screen.ProjectResources, w.Screen);
+                Assert.Contains("필요한 자료", w.ResourceHead.Buttons);
+                var inventory = session.ResourcesFor(project);
+                Assert.NotEmpty(inventory.Project);
+                Assert.Contains(inventory.Uses, use => use.Role == "템플릿");
+                Assert.DoesNotContain(inventory.Uses, use => use.Missing);
+                if (id == CatalogTemplate.Classic)
+                {
+                    Assert.Contains(inventory.Uses, use => use.Role == "배경 음악");
+                    Assert.Contains(inventory.Uses, use => use.Role == "효과음");
+                    var effect = inventory.Uses.First(u => u.Role == "효과음").Path;
+                    var file = Path.Combine(project.Folder, effect);
+                    File.Move(file, file + ".bak");
+                    try
+                    {
+                        var missing = session.ResourcesFor(project);
+                        Assert.Contains(missing.Uses, u => u.Path == effect && u.Missing && u.Role == "효과음");
+                    }
+                    finally { File.Move(file + ".bak", file); }
+                }
+                if (RenderShots.Enabled) HeadlessUi.Pump(Task.Delay(450));
+                RenderShots.Save(w, $"resources-{family}");
+                w.ResourceHead.Click("필요한 자료");
+                RenderShots.Save(w, $"needed-{family}");
+                w.ResourceHead.Click("이 프로젝트");
+                w.Width = 820;
+                w.Height = 520;
+                Dispatcher.UIThread.RunJobs();
+                HeadlessUi.Pump(w.LoadingResources);
+                if (RenderShots.Enabled) HeadlessUi.Pump(Task.Delay(350));
+                RenderShots.Save(w, $"resources-small-{family}");
+                Assert.True(w.OnKey(Key.Escape, KeyModifiers.None));
+                w.ProjectDetails.Click("게임 화면 설정");
+                var settings = Assert.Single(w.OwnedWindows);
+                RenderShots.Save(settings, $"game-settings-{family}");
+                var size = settings.GetVisualDescendants().OfType<Slider>().Single(s => s.Name == "DialogueSize");
+                var original = size.Value;
+                size.Value = original == size.Maximum ? original - 1 : original + 1;
+                Press(settings, "저장");
+                Assert.Empty(w.OwnedWindows);
+                var updated = session.OpenDialogue(project, session.SelectedPlayer(project)).Document!.Draft;
+                Assert.Equal((int)size.Value, updated.Saved.Size);
+                Assert.Equal(original, updated.Design.Spec.Size.Default);
+            }
+            finally { w.Close(); }
+        });
+    }
+
+    [Fact]
+    public void FirstProjectStaysInCreationUntilTheBundledTemplateAndProjectAreReady()
+    {
+        using Bench bench = new();
+        using TempFolder temp = new();
+        var session = bench.Open(new(0, 9, 1));
+        var zip = BundleClassic(bench, temp);
         HeadlessUi.Run(() =>
         {
             var w = new MainWindow(session, null, false);
             w.Show();
             try
             {
-                w.OnKey(Key.N, KeyModifiers.Control);
-                ClickTemplate(w.Templates!, "템플릿 둘러보기");
+                w.ProjectsHead.Click("새 프로젝트");
+                CreationPage(w);
+                Assert.Empty(session.TemplateList());
+                Assert.Equal("Classic", SelectedCard(w));
+                Assert.True(TemplateButton(w, "프로젝트 만들기").IsEnabled);
+                Assert.DoesNotContain(w.GetVisualDescendants().OfType<Button>(), b => b.Content as string == "템플릿 둘러보기");
+                RenderShots.Save(w, "new-project");
+                var fields = w.GetVisualDescendants().OfType<TextBox>();
+                var name = fields.Single(t => t.Name == "WorkName");
+                var location = fields.Single(t => t.Name == "ParentFolder");
+                name.Text = "파도 소리";
+                location.Text = bench.Work;
+                SelectCard(w, "Cycle");
+                Assert.False(TemplateButton(w, "프로젝트 만들기").IsEnabled);
+                RenderShots.Save(w, "new-cycle");
+                w.Width = 820;
+                w.Height = 520;
+                SelectCard(w, "Classic");
+                Assert.True(w.OnKey(Key.N, KeyModifiers.Control));
+                Assert.Equal("파도 소리", name.Text);
+                Assert.Equal(bench.Work, location.Text);
+                Assert.Empty(session.TemplateList());
+                RenderShots.Save(w, "new-project-small");
+                EscapeTemplate(w);
+                Assert.Equal(Screen.Projects, w.Screen);
+                Assert.Empty(session.TemplateList());
+                Assert.Empty(session.RecentProjects);
+
+                Assert.True(w.OnKey(Key.N, KeyModifiers.Control));
+                CreationPage(w);
+                name = fields.Single(t => t.Name == "WorkName");
+                location = fields.Single(t => t.Name == "ParentFolder");
+                location.Text = bench.Work;
+                name.Text = "기존";
+                Directory.CreateDirectory(Path.Combine(bench.Work, "기존"));
+                void Submit()
+                {
+                    ClickTemplate(w, "프로젝트 만들기");
+                    for (int i = 0; i < 150 && w.Screen == Screen.NewProject && !TemplateButton(w, "프로젝트 만들기").IsEnabled; i++)
+                        HeadlessUi.Pump(Task.Delay(20));
+                }
+                Submit();
+                Assert.Empty(session.TemplateList());
+                Assert.Contains(w.GetVisualDescendants().OfType<TextBlock>(), t => t.Text?.Contains("같은 이름") == true);
+                name.Text = "파도 소리";
+                var archive = File.ReadAllBytes(zip);
+                File.AppendAllText(zip, "invalid");
+                Submit();
+                Assert.Empty(session.TemplateList());
+                Assert.Equal(Screen.NewProject, w.Screen);
+                Assert.Equal("파도 소리", name.Text);
+                Assert.Empty(session.RecentProjects);
+                File.WriteAllBytes(zip, archive);
+                Submit();
+                Assert.Equal(Screen.Projects, w.Screen);
+                Assert.Equal(CatalogTemplate.Classic, Assert.Single(session.TemplateList()).Id);
+                Assert.Equal(Path.Combine(bench.Work, "파도 소리"), Assert.Single(session.RecentProjects));
+                Assert.Equal(session.RecentProjects.Single(), w.ProjectDetails.Tool);
+                Assert.Empty(bench.Starter.Started);
+            }
+            finally { w.Close(); }
+        });
+    }
+
+    [Fact]
+    public void BundledTemplateCanBeRemovedAndAddedAgainWithoutLosingTheProject()
+    {
+        using Bench bench = new();
+        using TempFolder temp = new();
+        var session = bench.Open(new(0, 9, 1));
+        var zip = BundleClassic(bench, temp);
+        HeadlessUi.Run(() =>
+        {
+            var w = new MainWindow(session, null, false);
+            w.Show();
+            try
+            {
+                w.Nav.Click("템플릿");
                 Assert.DoesNotContain("다운로드", w.TemplateHead.Buttons);
                 w.TemplateRows[1].Open();
                 Assert.Contains("준비 중", w.TemplateHead.Lines);
@@ -52,9 +239,9 @@ public sealed partial class ProjectWindowTests
                 }
                 Add();
                 w.TemplateHead.Click("이 템플릿으로 만들기…");
-                var form = Assert.IsType<TemplateWindow>(w.Templates);
-                Assert.Equal("Classic", ProjectPicker(form).SelectedItem);
-                Assert.Equal("1.0.0", ProjectPicker(form, "ProjectVersion").SelectedItem);
+                var form = CreationPage(w);
+                Assert.Equal("Classic", SelectedCard(form));
+                Assert.Equal("1.0.0", ProjectVersion(form).SelectedItem);
                 EscapeTemplate(form);
                 Assert.Empty(session.RecentProjects);
                 var package = Assert.Single(session.TemplateList()).Package!;
@@ -75,8 +262,8 @@ public sealed partial class ProjectWindowTests
                 Assert.Empty(bench.Starter.Started);
                 w.Nav.Click("프로젝트");
                 w.ProjectsHead.Click("새 프로젝트");
-                Assert.Equal("Classic", ProjectPicker(w.Templates!).SelectedItem);
-                EscapeTemplate(w.Templates!);
+                Assert.Equal("Classic", SelectedCard(CreationPage(w)));
+                EscapeTemplate(w);
             }
             finally { w.Close(); }
         });
@@ -93,7 +280,6 @@ public sealed partial class ProjectWindowTests
             manager.Show();
             try
             {
-                manager.ProjectsHead.Click("새 프로젝트");
                 var w = manager;
                 void Capture(string name)
                 {
@@ -102,7 +288,7 @@ public sealed partial class ProjectWindowTests
                     RenderShots.Save(w, name);
                 }
                 Assert.Equal(Screen.Projects, w.Screen);
-                ClickTemplate(w.Templates!, "템플릿 둘러보기");
+                w.Nav.Click("템플릿");
                 Assert.Equal(Screen.Templates, w.Screen);
                 Assert.Empty(w.OwnedWindows);
                 var row = w.TemplateRows.Single(t => t.Tool == CatalogTemplate.Classic);
@@ -259,8 +445,9 @@ public sealed partial class ProjectWindowTests
                     Avalonia.Automation.AutomationProperties.GetName(b) == "여름 · 새 프로젝트…");
                 use.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
                 Dispatcher.UIThread.RunJobs();
-                Assert.Equal("v1", ProjectPicker(w.Templates!, "ProjectVersion").SelectedItem);
-                EscapeTemplate(w.Templates!);
+                Assert.Equal("v1", ProjectVersion(CreationPage(w)).SelectedItem);
+                Assert.Equal("여름", SelectedCard(w));
+                EscapeTemplate(w);
                 Assert.Null(LauncherSession.SelectedLayout(project.Folder));
                 w.Nav.Click("프로젝트");
                 w.ProjectDetails.Click("템플릿 변경…");
@@ -291,16 +478,15 @@ public sealed partial class ProjectWindowTests
             try
             {
                 Assert.True(w.OnKey(Key.N, KeyModifiers.Control));
-                Assert.Equal(Screen.Projects, w.Screen);
-                Assert.Equal("Classic", Assert.Single(ProjectPicker(w.Templates!).Items));
+                var form = CreationPage(w);
+                Assert.Equal("Classic", SelectedCard(form));
                 Assert.Null(session.Project());
-                var form = Assert.IsType<TemplateWindow>(w.Templates);
                 Dispatcher.UIThread.RunJobs();
                 var fields = form.GetVisualDescendants().OfType<TextBox>();
                 fields.Single(t => t.Name == "WorkName").Text = "새 방송";
                 fields.Single(t => t.Name == "ParentFolder").Text = bench.Work;
-                ClickTemplate(form, "만들기만");
-                for (int i = 0; i < 100 && w.Templates != null; i++) HeadlessUi.Pump(Task.Delay(30));
+                ClickTemplate(form, "프로젝트 만들기");
+                for (int i = 0; i < 100 && w.Screen == Screen.NewProject; i++) HeadlessUi.Pump(Task.Delay(30));
                 Assert.Equal(Path.Combine(bench.Work, "새 방송"), session.Project()!.Project!.Folder);
                 Assert.Equal(Path.Combine(bench.Work, "새 방송", "story"), session.Workbench()!.Current!.Folder);
                 Assert.Empty(bench.Starter.Started);

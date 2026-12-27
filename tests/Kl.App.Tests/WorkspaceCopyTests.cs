@@ -30,7 +30,8 @@ public sealed partial class ProjectWindowTests
                 Assert.Equal(first, previous.Tool);
                 Assert.True(manager.OnKey(Key.Down, KeyModifiers.None));
                 Assert.Equal(second, manager.ProjectDetails.Tool);
-                previous.Click("내 작품으로 저장");
+                previous.Click("프로젝트 리소스");
+                Assert.Equal(Screen.Projects, manager.Screen);
                 Assert.Null(manager.CopyDialog);
                 Assert.Equal(first, session.Project()!.Project!.Folder);
                 Assert.DoesNotContain("원고 만들기", manager.ProjectDetails.Buttons);
@@ -59,7 +60,8 @@ public sealed partial class ProjectWindowTests
             manager.Show();
             try
             {
-                manager.ProjectDetails.Click("내 작품으로 저장");
+                Assert.DoesNotContain("내 작품으로 저장", manager.ProjectDetails.Buttons);
+                Assert.Single(manager.ProjectRows).Click("프로젝트 복제…");
                 var copy = Assert.IsType<Window>(manager.CopyDialog);
                 var fields = copy.GetVisualDescendants().OfType<TextBox>().ToArray();
                 fields.Single(b => b.Name == "CopyName").Text = "별빛 시장";

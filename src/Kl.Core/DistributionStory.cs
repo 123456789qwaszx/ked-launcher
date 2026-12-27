@@ -101,7 +101,8 @@ internal sealed class DistributionStory(string root)
                 {
                     string name = Text(entry, "name");
                     (emoji ? _emojis : _motions).Add(name);
-                    if (emoji) EmojiImages(entry, file + " · " + name);
+                    if (emoji)
+                        foreach (var key in EmojiImages(entry)) _assets.TryAdd(key, file + " · " + name);
                 }
             }
         }
@@ -174,6 +175,17 @@ internal sealed class DistributionStory(string root)
     private void TemplateAssets(string id)
     {
         const string path = "game/template-assets.json";
+        foreach (var key in DeclaredAssets(id))
+        {
+            _assets.TryAdd(key, path);
+            if (key.Kind == AssetKind.Audio) Music.Add(key.Value);
+        }
+        Files.Add(path);
+    }
+
+    internal IEnumerable<AssetKey> DeclaredAssets(string id)
+    {
+        const string path = "game/template-assets.json";
         using var doc = Json(path);
         var data = doc.RootElement;
         if (Text(data, "format") != "ked-template-assets/1" || Text(data, "templateId") != id)
@@ -183,23 +195,32 @@ internal sealed class DistributionStory(string root)
         {
             var key = ScriptReferences.Canonical(entry);
             if (!seen.Add(key)) throw new InvalidDataException($"{path} · 중복 키 · {key.Value}");
-            _assets.TryAdd(key, path);
-            if (key.Kind == AssetKind.Audio) Music.Add(key.Value);
+            yield return key;
         }
-        Files.Add(path);
     }
 
-    private void EmojiImages(JsonElement entry, string source)
+    internal IEnumerable<(AssetKey Key, string Name)> DeclaredEmojiImages()
     {
-        void Add(string key) => _assets.TryAdd(ProjectAssets.Parse(AssetKind.EmojiImage, key), source);
+        const string path = "game/emojis.json";
+        if (!File.Exists(ContentUnit.Resolve(root, path))) yield break;
+        using var doc = Json(path);
+        foreach (var entry in doc.RootElement.GetProperty("emojis").EnumerateArray())
+        foreach (var image in EmojiImages(entry))
+            yield return (image, Text(entry, "name"));
+    }
+
+    private static IEnumerable<AssetKey> EmojiImages(JsonElement entry)
+    {
         if (entry.TryGetProperty("rigs", out var rigs))
             foreach (var rig in rigs.EnumerateArray())
-                if (rig.TryGetProperty("sprite", out var sprite) && sprite.GetString() is { Length: > 0 } key) Add(key);
-        if (!entry.TryGetProperty("clips", out var clips)) return;
+                if (rig.TryGetProperty("sprite", out var sprite) && sprite.GetString() is { Length: > 0 } key)
+                    yield return ProjectAssets.Parse(AssetKind.EmojiImage, key);
+        if (!entry.TryGetProperty("clips", out var clips)) yield break;
         foreach (var clip in clips.EnumerateArray())
         foreach (var track in clip.GetProperty("tracks").EnumerateArray())
             if (Text(track, "channel") == "sprite")
-                foreach (var frame in track.GetProperty("keys").EnumerateArray()) Add(Text(frame, "s"));
+                foreach (var frame in track.GetProperty("keys").EnumerateArray())
+                    yield return ProjectAssets.Parse(AssetKind.EmojiImage, Text(frame, "s"));
     }
 
     private static string Text(JsonElement obj, string key) =>

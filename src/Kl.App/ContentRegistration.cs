@@ -15,6 +15,7 @@ internal sealed class ContentRegistration : Window
 {
     private readonly LauncherSession _session;
     private readonly ProjectView? _target;
+    private readonly ContentUnit? _suggestion;
     private readonly StackPanel _page = new() { Spacing = 10 };
     private readonly StackPanel _rows = new() { Spacing = 6 };
     private readonly StackPanel _fields = new() { Spacing = 8 };
@@ -54,10 +55,11 @@ internal sealed class ContentRegistration : Window
             { Kind = Kind.SelectedItem as string ?? "", Name = Name.Text ?? "" };
     }
 
-    internal ContentRegistration(LauncherSession session)
+    internal ContentRegistration(LauncherSession session, bool toProject = false, ContentUnit? suggestion = null)
     {
         _session = session;
         _target = session.Project()?.Project;
+        _suggestion = suggestion;
         Title = "파일 가져오기";
         Width = 760; Height = 710; MinHeight = 340; MinWidth = 500;
         Background = Look.Body;
@@ -67,7 +69,8 @@ internal sealed class ContentRegistration : Window
         DockPanel.SetDock(pick, Dock.Right);
         top.Children.Add(new DockPanel { Children = { pick, _controls.AddLine(Title, 21, Look.Text, FontWeight.Bold) } });
         top.Children.Add(Caption("PNG와 WAV를 여러 개 선택하거나 여기로 끌어 놓으세요. 원고는 한 개씩 선택하세요."));
-        var library = new RadioButton { Content = "보관함", IsChecked = true };
+        _project.IsChecked = toProject && _target != null;
+        var library = new RadioButton { Content = "보관함", IsChecked = !Direct };
         var options = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 20, Children = { library } };
         if (_target != null) options.Children.Add(_project);
         top.Children.Add(options);
@@ -116,7 +119,7 @@ internal sealed class ContentRegistration : Window
         });
     }
 
-    private async void Pick()
+    internal async void Pick()
     {
         if (_saving || _picking) return;
         _picking = true;
@@ -152,6 +155,11 @@ internal sealed class ContentRegistration : Window
         {
             string[] kinds = ContentImport.Kinds(path).Where(k => paths.Count == 1 || k is not ("원고" or "인물")).ToArray();
             var row = new Entry(path, kinds) { Duplicate = !seen.Add(path) };
+            if (paths.Count == 1 && _suggestion != null && kinds.Contains(_suggestion.Kind))
+            {
+                row.Kind.SelectedItem = _suggestion.Kind;
+                row.Name.Text = _suggestion.Name;
+            }
             _items.Add(row);
             AutomationProperties.SetName(row.Kind, "종류");
             AutomationProperties.SetName(row.Name, "저장 이름");

@@ -5,6 +5,8 @@
   <ItemGroup>
     <EmbeddedResource Include="../../workbench.lock.json" LogicalName="WorkbenchLock" />
     <EmbeddedResource Include="Catalog/**/*.png" LogicalName="Catalog.%(Filename).png" />
+    <Content Include="BasicMaterials/**/*" CopyToOutputDirectory="PreserveNewest"
+             CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
     <Content Include="$(TemplateFeed)/**/*"
              Link="template-feed/%(RecursiveDir)%(Filename)%(Extension)"
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"

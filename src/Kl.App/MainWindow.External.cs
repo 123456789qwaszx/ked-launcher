@@ -30,7 +30,7 @@ public sealed partial class MainWindow
 
     private bool _requestingWorkspace;
 
-    private async Task RequestRemote(ProjectView project, WB.Status state, string? editor)
+    private async Task RequestRemote(ProjectView project, WB.Status state, string? editor, bool gameHome = false)
     {
         if (_requestingWorkspace) return;
         bool Current() => IsVisible && Remote?.Session == state.Session && Remote.Root == project.Folder &&
@@ -51,9 +51,15 @@ public sealed partial class MainWindow
                 }
                 UpdateRemote(active);
             }
-            if (!Current() || Remote is not { Saving: false, Modal: false }) return;
-            var result = editor == null ? await SendRemote("PreviewStart", timeout: 10000)
-                                        : await SendRemote("Editor", editor);
+            if (!Current()) return;
+            if (Remote is not { Saving: false, Modal: false })
+            {
+                SetStatus("작업 공간에서 진행 중인 작업을 확인하세요.");
+                return;
+            }
+            var result = editor == null
+                ? await SendRemote(gameHome ? "Game" : "PreviewStart", timeout: 10000)
+                : await SendRemote("Editor", editor);
             if (!Current()) return;
             SetStatus(result?.Result switch
             {

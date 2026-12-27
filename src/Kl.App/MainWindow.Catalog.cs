@@ -15,7 +15,6 @@ public sealed partial class MainWindow
     private bool _myTemplates;
     private string? _returnToRow;
     private bool _startingSample;
-    private string? _playedSample;
     private string? _confirmTemplateRemoval;
     private readonly Dictionary<string, CancellationTokenSource> _templateAdds = [];
     private readonly Dictionary<string, string> _templateErrors = [];
@@ -87,7 +86,7 @@ public sealed partial class MainWindow
         var info = game == null ? selected.Info : CatalogTemplate.Describe(game);
         var detail = new StackPanel { Spacing = 9, Margin = new Thickness(18, 10) };
         TemplateDetails(detail, selected, info, game);
-        AddScreenshots(detail, selected.Id, info, game);
+        AddScreenshots(detail, selected.Id, info, game, TemplateHead);
         TemplateActions(detail, selected, game);
         stack.Children.Add(new Border { Background = Look.Body, Child = detail });
     }
@@ -243,7 +242,7 @@ public sealed partial class MainWindow
         {
             if (game.Manifest.EditVersion == 1) Add("복사본 만들기…", () => CreateCopy(game));
             if (game.HasSample) Add("견본 실행", () => PlayCatalogSample(game));
-            Add("이 템플릿으로 만들기…", () => ManageTemplates(create: game), ButtonKind.Primary);
+            Add("이 템플릿으로 만들기…", () => PickNewProject(game), ButtonKind.Primary);
         }
         Control hint = item.Id is CatalogTemplate.Classic or CatalogTemplate.Cycle
             ? head.AddButton("화면 편집 연습…", () => OpenExample(CatalogTemplate.Family(item.Id)), ButtonKind.Link)
@@ -277,6 +276,7 @@ public sealed partial class MainWindow
         _templateAdds.Remove(id);
         if (result.Problem != null && !cancel.IsCancellationRequested) _templateErrors[id] = result.Problem;
         if (!IsVisible) return;
+        _creation?.Reload();
         if (_screen != Screen.Templates) return;
         if (_catalogSelection?.Id == id && result.Package is { } installed)
             _catalogSelection = new(id, installed.Fingerprint);
@@ -294,7 +294,6 @@ public sealed partial class MainWindow
         try
         {
             var play = await Task.Run(() => _session.PlayTemplateSample(game));
-            if (play.Ok) _playedSample = game.Fingerprint;
             if (IsVisible && _screen == Screen.Templates && head == TemplateHead)
                 SetStatus(play.Ok ? "견본 실행 중 · 최근 프로젝트는 유지됩니다." : play.Message);
         }

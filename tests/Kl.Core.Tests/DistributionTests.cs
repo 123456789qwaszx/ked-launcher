@@ -69,6 +69,9 @@ public sealed class DistributionTests : IDisposable
             {"emojis":[{"name":"heart","rigs":[{"sprite":"red/heart"}],
              "clips":[{"tracks":[{"channel":"sprite","keys":[{"s":"blue/heart"}]}]}]}]}
             """);
+        var uses = session.ResourcesFor(session.Project()!.Project!).Uses.Where(u => u.Role == "이모지").ToArray();
+        Assert.Equal(images.Skip(1), uses.Select(u => u.Path));
+        Assert.All(uses, u => Assert.False(u.Missing));
         File.Delete(declaration);
         Assert.NotNull(session.CheckDistribution(root, false).Problem);
         foreach (string broken in new[] { valid.Replace("classic", "cycle"), valid.Replace(asset, asset + "," + asset),

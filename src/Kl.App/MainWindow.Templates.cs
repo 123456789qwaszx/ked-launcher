@@ -17,18 +17,16 @@ public sealed partial class MainWindow
     internal CardView TemplateHead { get; private set; } = new("templates");
     internal List<CardView> TemplateRows { get; } = [];
 
-    internal async void ManageTemplates(bool forCurrent = false, InstalledTemplate? create = null,
-        bool install = false, string? family = null, UserRelease? release = null, bool newProject = false)
+    internal async void ManageTemplates(bool forCurrent = false, bool install = false, string? family = null)
     {
         if (_session == null || Templates != null || _switching || !CanChangeProject()) return;
-        var dialog = Templates = new TemplateWindow(_session, forCurrent, create, install, family, release, newProject,
-            preferSample: create != null && _playedSample == create.Fingerprint);
+        var dialog = Templates = new TemplateWindow(_session, forCurrent, install, family);
         await dialog.ShowDialog(this);
         Templates = null;
         if (!IsVisible) return;
-        if (dialog.BrowseCatalog)
+        if (_creation != null)
         {
-            ShowTemplateList(false);
+            if (dialog.Installed != null || !install) _creation.Reload(dialog.Installed);
             return;
         }
         if (dialog.Installed is { } installed)
@@ -37,30 +35,28 @@ public sealed partial class MainWindow
             SetStatus($"{installed.Label} 설치 완료");
             return;
         }
-        if (dialog.Created is not { } created)
-        {
-            Rebuild();
-            return;
-        }
-        var read = _session.OpenProject(created);
-        if (read.Project is { } project)
-        {
-            _search.Text = "";
-            _selectedFolder = project.Folder;
-            Navigate(Screen.Projects);
-            _selectedRow?.Root.BringIntoView();
-            if (dialog.OpenAfterCreation) StartWorkspace(project, justCreated: true);
-            else SetStatus($"{project.Name} 프로젝트를 만들었습니다.");
-            return;
-        }
-        Navigate(Screen.Projects);
-        SetStatus($"작품을 만들었지만 열 수 없습니다 · {created} · {read.Problem}");
+        Rebuild();
     }
 
+    private void OpenCreatedProject(string created)
+    {
+        var read = _session!.OpenProject(created);
+        if (read.Project is not { } project)
+        {
+            Navigate(Screen.Projects);
+            SetStatus($"작품을 만들었지만 열 수 없습니다 · {created} · {read.Problem}");
+            return;
+        }
+        _search.Text = "";
+        _selectedFolder = project.Folder;
+        Navigate(Screen.Projects);
+        _selectedRow?.Root.BringIntoView();
+        StartWorkspace(project, justCreated: true);
+    }
 }
 
 // 설치 목록에서는 현재 작품을 바꾸지 않는다. 새 사본 만들기, 버전 전환, 제거는 별도 단계다.
-internal sealed partial class TemplateWindow : Window
+internal sealed class TemplateWindow : Window
 {
     protected override Type StyleKeyOverride => typeof(Window);
     private readonly LauncherSession _session;
@@ -70,22 +66,14 @@ internal sealed partial class TemplateWindow : Window
     private readonly TextBlock _status = Line("", Look.Soft);
     private readonly Button _cancel = Command("설치 취소");
     private readonly Button _close = Command("닫기");
-    private readonly TextBox _name = Look.PaintBox(new TextBox { Name = "WorkName", PlaceholderText = "작품 이름", MaxLength = 80 });
-    private readonly TextBox _parent = Look.PaintBox(new TextBox { Name = "ParentFolder", PlaceholderText = "저장할 상위 폴더" });
-    private readonly StackPanel _form = new() { Spacing = 10 };
     private CancellationTokenSource? _install;
     private bool _busy, _detail;
     private readonly string? _family;
-    internal bool BrowseCatalog { get; private set; }
-    internal bool OpenAfterCreation { get; private set; }
-    private readonly Button _submit = Command("만들고 열기", ButtonKind.Primary);
-    private readonly Button _only = Command("만들기만");
     private UserRelease? _applied;
     private readonly bool _installOnly;
     internal InstalledTemplate? Installed { get; private set; }
     private string? _focus;
     private string? _repair;
-    internal string? Created { get; private set; }
 
     private static TextBlock Line(string text, IBrush brush, double size = Look.Detail, FontWeight weight = FontWeight.Normal)
     {
@@ -108,32 +96,18 @@ internal sealed partial class TemplateWindow : Window
         return row;
     }
 
-    internal TemplateWindow(LauncherSession session, bool forCurrent = false, InstalledTemplate? create = null,
-        bool install = false, string? family = null, UserRelease? release = null, bool newProject = false,
-        bool preferSample = false)
+    internal TemplateWindow(LauncherSession session, bool forCurrent, bool install, string? family)
     {
         _session = session;
         _family = family;
-        newProject |= create != null;
         _installOnly = install;
         _project = forCurrent ? session.Project()?.Project : null;
-        Title = newProject ? "새 프로젝트" : install ? "템플릿 가져오기" : "템플릿 관리";
-        Width = install ? 510 : newProject ? 590 : 760;
-        Height = install ? 280 : newProject ? 632 : 656;
+        Title = install ? "템플릿 가져오기" : "템플릿 관리";
+        Width = install ? 510 : 760;
+        Height = install ? 280 : 656;
         MinWidth = 400; MinHeight = install ? 245 : 420;
         Background = Look.Body;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        _parent.Text = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
-        AutomationProperties.SetName(_name, "작품 이름");
-        AutomationProperties.SetName(_parent, "저장할 상위 폴더");
-        _form.Children.Add(Line("작품 이름", Look.Text, Look.BodySize, FontWeight.SemiBold));
-        _form.Children.Add(_name);
-        var browse = Command("찾아보기");
-        DockPanel.SetDock(browse, Dock.Right);
-        browse.Margin = new Thickness(8, 0, 0, 0);
-        browse.Click += async (_, _) => await Pick(true, true);
-        _form.Children.Add(Line("저장 위치", Look.Text, Look.BodySize, FontWeight.SemiBold));
-        _form.Children.Add(new DockPanel { Children = { browse, _parent } });
         _cancel.IsVisible = false;
         _cancel.Click += (_, _) => _install?.Cancel();
         _close.Click += (_, _) => Back();
@@ -145,11 +119,8 @@ internal sealed partial class TemplateWindow : Window
             if (_busy) _install?.Cancel();
             else Back();
         };
-        _only.IsVisible = _submit.IsVisible = false;
-        var buttons = Row(_cancel, _submit, _only, _close);
-        DockPanel.SetDock(buttons, newProject ? Dock.Bottom : Dock.Right);
-        if (newProject) buttons.HorizontalAlignment = HorizontalAlignment.Right;
-        if (newProject) _status.Margin = new Thickness(0, 0, 0, 6);
+        var buttons = Row(_cancel, _close);
+        DockPanel.SetDock(buttons, Dock.Right);
         _status.VerticalAlignment = VerticalAlignment.Center;
         _status.MaxLines = 3;
         _status.TextTrimming = TextTrimming.CharacterEllipsis;
@@ -157,8 +128,7 @@ internal sealed partial class TemplateWindow : Window
         DockPanel.SetDock(footer, Dock.Bottom);
         _scroll = new ScrollViewer { Content = _body };
         Content = new DockPanel { Margin = new Thickness(22), Children = { footer, _scroll } };
-        if (newProject) Creation(create, release, preferSample);
-        else if (install) InstallPage();
+        if (install) InstallPage();
         else Library();
     }
 
@@ -355,22 +325,21 @@ internal sealed partial class TemplateWindow : Window
     private void Busy(bool busy)
     {
         _busy = busy;
-        _body.IsEnabled = _only.IsEnabled = _submit.IsEnabled = _close.IsEnabled = !busy;
+        _body.IsEnabled = _close.IsEnabled = !busy;
         _cancel.IsVisible = busy && _install != null;
     }
 
-    private async Task Pick(bool folder, bool destination = false)
+    private async Task Pick(bool folder)
     {
         try
         {
             string? source = folder
                 ? (await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
-                    { Title = destination ? "작품을 저장할 상위 폴더" : "ked-template.json이 있는 폴더" })).FirstOrDefault()?.TryGetLocalPath()
+                    { Title = "ked-template.json이 있는 폴더" })).FirstOrDefault()?.TryGetLocalPath()
                 : (await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
                     { Title = "템플릿 ZIP", FileTypeFilter = [new FilePickerFileType("ZIP") { Patterns = ["*.zip"] }] })).FirstOrDefault()?.TryGetLocalPath();
             if (source == null) return;
-            if (destination) _parent.Text = source;
-            else await Import(source);
+            await Import(source);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or NotSupportedException)
         { Report(e.Message, true); }
@@ -409,32 +378,6 @@ internal sealed partial class TemplateWindow : Window
             Busy(false);
             if (Installed != null) Close();
         }
-    }
-
-    private async Task Create(InstalledTemplate game, bool fromSample, UserRelease? release, bool open)
-    {
-        if (_busy || Created != null) return;
-        string parent = _parent.Text?.Trim() ?? "", name = _name.Text?.Trim() ?? "";
-        if (name.Length == 0 || parent.Length == 0)
-        {
-            Report(name.Length == 0 ? "작품 이름을 입력하세요." : "저장 위치를 선택하세요.", true);
-            FocusOn(name.Length == 0 ? _name : _parent);
-            return;
-        }
-        if (_session.WorkspaceFolder != null || _session.Project()?.Project is { } current && _session.WorkspaceInUse(current.Folder))
-        {
-            Report("작업 공간과 게임, 편집기를 닫은 뒤 새 작품을 만드세요.", true);
-            return;
-        }
-        Busy(true);
-        Report("작품 사본을 확인하고 있습니다…");
-        ProjectRead read;
-        try { read = await Task.Run(() => _session.CreateTemplateProject(game, parent, name, fromSample, release)); }
-        finally { Busy(false); }
-        if (read.Project == null) { Report($"작품을 만들 수 없습니다 · {read.Problem}", true); FocusOn(_name); return; }
-        Created = read.Project.Folder;
-        OpenAfterCreation = open;
-        Close();
     }
 }
 

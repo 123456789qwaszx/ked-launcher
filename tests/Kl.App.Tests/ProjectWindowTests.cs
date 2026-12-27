@@ -18,9 +18,46 @@ public sealed partial class ProjectWindowTests
 {
     private static void OpenMaterials(MainWindow window)
     {
-            window.Navigate(Screen.Projects);
-            window.ProjectsHead.Click("보관함");
+        window.Navigate(Screen.Projects);
+        window.Navigate(Screen.Library);
         Assert.Equal(Screen.Library, window.Screen);
+    }
+
+    [Theory]
+    [InlineData(820)]
+    [InlineData(1280)]
+    public void SidebarKeepsItsButtonsInPlaceAcrossScreens(int width)
+    {
+        using Bench bench = new();
+        var session = bench.Open();
+        session.OpenProject(FakeProject.Make(bench.Work, "moon", "달빛 아래의 약속"));
+        HeadlessUi.Run(() =>
+        {
+            var window = new MainWindow(session, null, false) { Width = width };
+            window.Show();
+            try
+            {
+                string[] labels = ["프로젝트", "템플릿", "기본 소재", "설치", "설정"];
+                Button Find(string label) => window.GetVisualDescendants().OfType<Button>()
+                    .Single(b => AutomationProperties.GetName(b) == label);
+                Rect Bounds(Button button) => new(button.TranslatePoint(default, window)!.Value, button.Bounds.Size);
+                Dispatcher.UIThread.RunJobs();
+                var buttons = labels.Select(Find).ToArray();
+                var positions = buttons.Select(Bounds).ToArray();
+                Assert.All(positions, rect => Assert.InRange(rect.Right, 1, 184));
+                for (int i = 1; i < positions.Length; i++) Assert.True(positions[i].Top >= positions[i - 1].Bottom);
+                foreach (string label in labels.Skip(1).Append("프로젝트"))
+                {
+                    window.Nav.Click(label);
+                    Dispatcher.UIThread.RunJobs();
+                    Assert.Equal(positions, buttons.Select(Bounds).ToArray());
+                    Assert.All(buttons, b => Assert.True(b.IsEffectivelyVisible));
+                    Assert.Same(Find(label), Assert.Single(buttons, b => AutomationProperties.GetItemStatus(b) == "현재 화면"));
+                    RenderShots.Save(window, $"sidebar-{width}-{window.Screen}");
+                }
+            }
+            finally { window.Close(); }
+        });
     }
 
     private const string Writer = "ked-fake-writer";
@@ -288,7 +325,9 @@ public sealed partial class ProjectWindowTests
                 HeadlessUi.Pump(dialog.Saving);
                 Assert.True(File.Exists(Path.Combine(project, "assets/portraits/harin/a/01.png")));
                 Assert.True(File.Exists(Path.Combine(folder, "casting.json")));
-                window.ProjectDetails.Click("캐릭터·배경 설정");
+                window.ProjectDetails.Click("프로젝트 리소스");
+                HeadlessUi.Pump(window.LoadingResources);
+                window.ResourceHead.Click("캐릭터·배경 설정");
                 HeadlessUi.Pump(window.LoadingCasting);
                 var again = Assert.IsType<CastingDialog>(window.Casting);
                 Assert.Contains("미반영", again.StateLabel.Text);
@@ -300,7 +339,8 @@ public sealed partial class ProjectWindowTests
                 RenderShots.Save(again, "casting-replace");
                 again.Actions.Click("배정만 저장");
                 HeadlessUi.Pump(again.Saving);
-                window.ProjectDetails.Click("캐릭터·배경 설정");
+                HeadlessUi.Pump(window.LoadingResources);
+                window.ResourceHead.Click("캐릭터·배경 설정");
                 HeadlessUi.Pump(window.LoadingCasting);
                 var undo = Assert.IsType<CastingDialog>(window.Casting);
                 undo.Actions.Click("이전 배정 불러오기");
@@ -617,11 +657,12 @@ public sealed partial class ProjectWindowTests
                 if (RenderShots.Enabled) HeadlessUi.Pump(Task.Delay(100));
                 RenderShots.Save(window, "projects-empty");
 
+                Assert.DoesNotContain("첫 프로젝트 만들기", head.Buttons);
                 head.Click("새 프로젝트");
-                Assert.Equal(Screen.Projects, window.Screen);
-                Assert.NotNull(window.Templates);
-                Assert.True(TemplateButton(window.Templates, "템플릿 둘러보기").IsVisible);
-                EscapeTemplate(window.Templates);
+                CreationPage(window);
+                Assert.Equal(2, TemplateCards(window).Count());
+                Assert.False(TemplateButton(window, "프로젝트 만들기").IsEnabled);
+                EscapeTemplate(window);
                 Assert.Null(window.Templates);
                 Assert.DoesNotContain(window.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "KED");
                 Assert.DoesNotContain(window.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "게임 가져오기");
@@ -866,12 +907,18 @@ public sealed partial class ProjectWindowTests
                     Ked.Workbench.Binary.Capture(Path.Combine(copy.Folder, KedProject.FileName)).Hash,
                     copy.Folder, true, "Closed", false, false, false);
                 session.ReportWorkbench(state);
+                window.ProjectDetails.Click("게임 실행");
+                var gameRequest = Assert.Single(sent);
+                Assert.Equal("Game", gameRequest.Action);
+                Assert.Equal(copy.ProjectId, gameRequest.ProjectId);
+                sent.Clear();
                 window.HandleInspectionAction(session.Workbench()!, "미리보기");
                 var request = Assert.Single(sent);
                 Assert.Equal("PreviewStart", request.Action);
                 Assert.Equal(copy.ProjectId, request.ProjectId);
                 Assert.Equal(state.Session, request.Session);
                 session.ReportWorkbench(state with { Saving = true });
+                window.ProjectDetails.Click("게임 실행");
                 window.HandleInspectionAction(session.Workbench()!, "미리보기");
                 session.ReportWorkbench(state with { Modal = true });
                 window.HandleInspectionAction(session.Workbench()!, "미리보기");
@@ -1178,7 +1225,7 @@ public sealed partial class ProjectWindowTests
                 FakeProject.AddStory(project, "MainStory");
                 window.SelectCreatedStory();
                 Assert.DoesNotContain("원고 만들기", window.ProjectDetails.Buttons);
-                Assert.Contains("캐릭터·배경 설정", window.ProjectDetails.Buttons);
+                Assert.Contains("프로젝트 리소스", window.ProjectDetails.Buttons);
                 Assert.NotNull(bench.Open().Workbench()!.Current?.Manuscript);
                 Assert.False(session.CreateManuscript(session.Project()!.Project!).Ok);
                 Assert.Single(bench.Starter.Started);

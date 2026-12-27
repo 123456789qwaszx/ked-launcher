@@ -121,7 +121,7 @@ public sealed partial class MainWindow
                 var actions = Across(8);
                 if (game.Manifest.EditVersion == 1)
                     actions.Children.Add(TemplateAction("복사본 만들기…", () => CreateCopy(game), game.Label));
-                actions.Children.Add(TemplateAction("새 프로젝트…", () => ManageTemplates(create: game), game.Label));
+                actions.Children.Add(TemplateAction("새 프로젝트…", () => PickNewProject(game), game.Label));
                 var purpose = Look.Label(info.Purpose, 13, Look.Soft);
                 purpose.TextWrapping = TextWrapping.Wrap;
                 table.Children.Add(TemplateTableRow(columns, false,
@@ -180,7 +180,7 @@ public sealed partial class MainWindow
                 };
                 versions.Children.Add(picker);
                 if (game != null) versions.Children.Add(TemplateAction("새 프로젝트…",
-                    () => ManageTemplates(create: game, release: selected), item.Name));
+                    () => PickNewProject(game, selected), item.Name));
             }
             else versions.Children.Add(Look.Label("아직 확정한 버전 없음", 13, Look.Dim));
             copies.Children.Add(TemplateTableRow(layout, false, left, actions, versions));

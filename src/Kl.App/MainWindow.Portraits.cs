@@ -9,7 +9,7 @@ namespace Kl.App;
 
 public sealed partial class MainWindow
 {
-    private Control PortraitDetail(ContentUnit unit, string? project, LibraryItem? item, string? package)
+    private Control PortraitDetail(ContentUnit unit, string? project, LibraryItem? item, string? package, bool compact = false)
     {
         var panel = new StackPanel { Spacing = 7 };
         var summary = Look.Label("", Look.Detail, Look.Soft);
@@ -101,6 +101,7 @@ public sealed partial class MainWindow
                 if (request != revision) return;
                 summary.Text = $"인물 키  {info.Key}   ·   의상 {info.Outfits.Count}개   ·   character.json {(info.HasSettings ? "있음" : "없음")}";
                 summary.Text += "\n" + string.Join("   ·   ", info.Outfits.Select(o => $"{o} 표정 {info.Count(o)}장"));
+                if (compact) summary.Text = $"의상 {info.Outfits.Count}개  ·  표정 그림 {info.Outfits.Sum(info.Count)}장";
                 note.Text = info.Warning;
                 note.IsVisible = info.Warning != null;
                 outfit.ItemsSource = info.Outfits.Select(o => $"{o}  ·  {info.Count(o)}장").ToArray();

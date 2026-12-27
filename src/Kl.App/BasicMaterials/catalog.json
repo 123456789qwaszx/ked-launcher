@@ -1,0 +1,11 @@
+[
+  { "category": "배경", "file": "backgrounds/harbor.png", "name": "항구", "tags": "야외 · 바다", "set": "바닷마을" },
+  { "category": "배경", "file": "backgrounds/library.png", "name": "도서관", "tags": "실내 · 책장", "set": "바닷마을" },
+  { "category": "배경", "file": "backgrounds/cafe.png", "name": "카페", "tags": "테라스 · 바다", "set": "바닷마을" },
+  { "category": "BGM", "file": "audio/shore.wav", "name": "파도와 피아노", "tags": "타이틀 · 피아노" },
+  { "category": "BGM", "file": "audio/reply.wav", "name": "답장이 왔어요", "tags": "엔딩 · 여운" },
+  { "category": "BGM", "file": "audio/tide.wav", "name": "밀물", "tags": "일상 · 바다" },
+  { "category": "효과음", "file": "audio/page.wav", "name": "책장 넘기기", "tags": "생활 · 종이" },
+  { "category": "효과음", "file": "audio/mic.wav", "name": "마이크 켜기", "tags": "방송 · 스위치" },
+  { "category": "효과음", "file": "audio/tune.wav", "name": "주파수 맞추기", "tags": "방송 · 라디오" }
+]

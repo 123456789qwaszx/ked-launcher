@@ -20,7 +20,7 @@ public sealed partial class MainWindow
         LoadingCasting = ReadCasting(_session, bench.Project, _screen);
     }
 
-    private async Task ReadCasting(LauncherSession session, ProjectView project, Screen origin)
+    private async Task ReadCasting(LauncherSession session, ProjectView project, Screen origin, string? focus = null)
     {
         const string loading = "원고와 보관함 에셋을 확인하고 있습니다…";
         SetStatus(loading);
@@ -36,12 +36,14 @@ public sealed partial class MainWindow
             return;
         }
         SetStatus("");
-        ShowCasting(session, plan);
+        ShowCasting(session, plan, focus);
     }
 
-    private async void ShowCasting(LauncherSession session, CastingPlan plan)
+    private async void ShowCasting(LauncherSession session, CastingPlan plan, string? focus)
     {
         Casting = new CastingDialog(session, plan);
+        if (focus != null && Casting.Picks.TryGetValue(focus, out var target))
+            target.Loaded += (_, _) => { target.Focus(); target.BringIntoView(); };
         var result = await Casting.ShowDialog<CastingResult?>(this);
         Casting = null;
         if (result == null) return;

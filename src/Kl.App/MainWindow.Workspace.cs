@@ -48,7 +48,6 @@ public sealed partial class MainWindow
         var result = await Task.Run(() => _session!.PlayTemplateSample(sample));
         if (!IsVisible) return;
         Rebuild();
-        if (result.Ok) _playedSample = sample.Fingerprint;
-        else SetStatus("견본을 열 수 없습니다 · " + result.Message);
+        if (!result.Ok) SetStatus("견본을 열 수 없습니다 · " + result.Message);
     }
 }

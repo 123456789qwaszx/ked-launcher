@@ -19,7 +19,8 @@ public sealed partial class MainWindow
         new("게임 메뉴", "18.png"), new("환경 설정", "02.png"), new("저장 · 불러오기", "07.png"), new("앨범", "11.png")
     ];
 
-    private void AddScreenshots(StackPanel page, string id, TemplateInfo info, InstalledTemplate? game)
+    private void AddScreenshots(StackPanel page, string id, TemplateInfo info, InstalledTemplate? game, CardView head,
+        bool compact = false)
     {
         bool bundled = info.Screenshots.Length == 0 && id == CatalogTemplate.Classic;
         var shots = bundled ? ClassicShots : info.Screenshots;
@@ -43,35 +44,44 @@ public sealed partial class MainWindow
             }
         }
 
-        var grid = new UniformGrid { Columns = 4, MaxWidth = 840, Margin = new Thickness(0, 0, 0, 16) };
+        var grid = new UniformGrid
+        {
+            Columns = 4, MaxWidth = compact ? 576 : 840, Margin = compact ? default : new Thickness(0, 0, 0, 16),
+            HorizontalAlignment = compact ? HorizontalAlignment.Left : HorizontalAlignment.Stretch
+        };
         grid.SizeChanged += (_, e) =>
         {
-            int columns = e.NewSize.Width < 480 ? 2 : e.NewSize.Width < 660 ? 3 : 4;
+            int columns = compact ? 4 : e.NewSize.Width < 480 ? 2 : e.NewSize.Width < 660 ? 3 : 4;
             if (grid.Columns != columns) grid.Columns = columns;
         };
         var available = new List<CatalogScreenshot>();
         foreach (var shot in shots)
         {
-            var thumbnail = Load(shot, 320);
+            var thumbnail = Load(shot, compact ? 256 : 320);
             if (thumbnail == null) continue;
             var index = available.Count;
             available.Add(shot);
             var picture = new Image { Source = thumbnail, Stretch = Stretch.Uniform };
+            var title = Look.Label(shot.Title, compact ? Look.Caption : Look.Detail, Look.Soft);
+            if (compact) Trim(title);
             var tile = Look.Paint(new Button
             {
-                Margin = new Thickness(5, 0, 5, 6), Padding = new Thickness(2),
+                Margin = compact ? new Thickness(0, 0, 6, 5) : new Thickness(5, 0, 5, 6), Padding = new Thickness(2),
                 HorizontalAlignment = HorizontalAlignment.Stretch,
                 HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                Content = new StackPanel { Spacing = 4, Children = { picture, Look.Label(shot.Title, 13, Look.Soft) } }
+                Content = new StackPanel { Spacing = 4, Children = { picture, title } }
             }, ButtonKind.Text);
             AutomationProperties.SetName(tile, shot.Title + " 확대");
             void Show() => ShowScreenshot(available, index, shot => Load(shot, 1600));
-            TemplateHead.Track(shot.Title + " 확대", tile, Show);
+            head.Track(shot.Title + " 확대", tile, Show);
             grid.Children.Add(tile);
         }
         if (available.Count == 0) return;
-        page.Children.Add(new Border { Height = 1, Background = Look.Line });
-        page.Children.Add(TemplateHead.AddLine(bundled ? "스크린샷 · Classic 예시" : "스크린샷", 14, Look.Text, FontWeight.SemiBold));
+        if (!compact)
+        {
+            page.Children.Add(new Border { Height = 1, Background = Look.Line });
+            page.Children.Add(head.AddLine(bundled ? "스크린샷 · Classic 예시" : "스크린샷", 14, Look.Text, FontWeight.SemiBold));
+        }
         page.Children.Add(grid);
         grid.DetachedFromVisualTree += (_, _) =>
         {

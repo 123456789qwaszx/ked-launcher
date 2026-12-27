@@ -92,7 +92,7 @@ internal static class RenderShots
 
         System.IO.Directory.CreateDirectory(directory);
         Dispatcher.UIThread.RunJobs();
-        Bitmap? frame = window.CaptureRenderedFrame();
+        using Bitmap? frame = window.CaptureRenderedFrame();
         frame?.Save(Path.Combine(directory, name + ".png"), new PngBitmapEncoderOptions());
     }
 }

@@ -21,7 +21,7 @@ public sealed partial class MainWindow
 
     internal Window? CopyDialog { get; private set; }
 
-    private static Window ProjectDialog(string title, StackPanel body) => new()
+    private static Window ProjectDialog(string title, Control body) => new()
     {
         Title = title, Width = 540, SizeToContent = SizeToContent.Height, CanResize = false,
         WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Look.Panel, Content = body
@@ -43,7 +43,7 @@ public sealed partial class MainWindow
         if (CopyDialog != null || _session?.Workbench() is not { } bench || !CanChangeProject()) return;
         var project = bench.Project;
         var origin = _screen;
-        const string title = "내 작품으로 저장";
+        const string title = "프로젝트 복제";
         var body = DialogBody(title, "저장된 원고·연출·리소스를 새 폴더에 복사합니다. 편집 중인 내용은 먼저 저장하세요. 게임이나 편집기가 열려 있으면 사본만 만들고 현재 작품을 유지합니다.");
         var dialog = CopyDialog = ProjectDialog(title, body);
         var name = Look.PaintBox(new TextBox { Text = project.Name + " 사본", MaxLength = 80, Name = "CopyName" });

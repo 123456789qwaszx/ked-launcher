@@ -13,7 +13,10 @@ internal enum Screen
 {
     /// <summary>프로젝트 목록 — 고르고 · 만들고 · 더하는 곳.</summary>
     Projects,
+    NewProject,
+    ProjectResources,
     Templates,
+    Materials,
     Settings,
     Library,
     Studio,
@@ -36,7 +39,13 @@ public sealed partial class MainWindow : Window
     private readonly TextBlock _status = new() { FontSize = 12, Foreground = Look.Dim, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
     private readonly Button _selfNotice = Look.Paint(new Button { FontSize = 12, IsVisible = false, Padding = new Thickness(8, 2), MinHeight = 24 }, ButtonKind.Link);
     private readonly CardView _nav = new("nav");
-    private readonly Dictionary<string, Button> _navButtons = new(StringComparer.Ordinal);
+    private readonly Dictionary<Screen, Button> _navButtons = [];
+    private readonly Border _navigation = new()
+    {
+        Background = Look.Nav, BorderBrush = Look.Line, BorderThickness = new Thickness(0, 0, 1, 0),
+        Padding = new Thickness(10, 14)
+    };
+    private readonly TextBlock _selectionName = Look.Label("선택 없음", Look.BodySize, Look.Text, FontWeight.SemiBold);
     private readonly Ellipse _toolsDot = Look.Dot(Look.Accent);
     private Button _guide = new() { IsVisible = false };
     private Screen _screen;
@@ -78,6 +87,7 @@ public sealed partial class MainWindow : Window
         Content = BuildShell();
         Closing += (_, e) =>
         {
+            if (_creation?.Busy == true) { e.Cancel = true; return; }
             if (_session?.EditingTemplate != true) return;
             e.Cancel = true;
             SetStatus("템플릿 편집기를 먼저 닫으세요.");
@@ -113,6 +123,7 @@ public sealed partial class MainWindow : Window
             SavePlacement();
         };
         Closed += (_, _) => CancelDownloads();
+        Closed += (_, _) => StopMaterialAudio();
         SizeChanged += (_, _) => OnResized();
         PositionChanged += (_, _) => TrackNormalBounds();
 
@@ -154,17 +165,19 @@ public sealed partial class MainWindow : Window
     /// <summary>그 화면으로 간다 — 일의 끝에 가는 것(프로젝트 상세 · 받으러 갈 툴의 줄). 알림 줄은 그 일이 쓴다.</summary>
     internal void Go(Screen screen)
     {
+        if (_creation?.Busy == true) return;
         if (screen is Screen.Settings or Screen.Tools && _screen is not (Screen.Settings or Screen.Tools))
-            _settingsReturn = _screen;
+            _settingsReturn = _screen == Screen.NewProject ? Screen.Projects : _screen;
         if (screen == Screen.Library && _screen is not (Screen.Studio or Screen.Library))
-            _importReturn = Screen.Projects;
+            _importReturn = _screen == Screen.ProjectResources ? Screen.ProjectResources : Screen.Projects;
         if (screen != Screen.Tools)
         {
             _pending = null;
             _changeResult = null;
             _confirmRemove = null;
         }
-        if (screen != Screen.Templates) _catalogSelection = null;
+        if (screen is not (Screen.Templates or Screen.NewProject)) _catalogSelection = null;
+        if (screen != Screen.NewProject) _creation = null;
         _confirmTemplateRemoval = null;
         _screen = screen;
         Rebuild();
@@ -210,54 +223,68 @@ public sealed partial class MainWindow : Window
 
         _statusBar.Child = statusRow;
 
-        Control nav = BuildNav();
+        BuildNav();
 
         DockPanel shell = new();
         DockPanel.SetDock(_statusBar, Dock.Bottom);
-        DockPanel.SetDock(nav, Dock.Top);
+        DockPanel.SetDock(_navigation, Dock.Left);
         shell.Children.Add(_statusBar);
-        shell.Children.Add(nav);
+        shell.Children.Add(_navigation);
         shell.Children.Add(_body);
         return shell;
     }
 
-    private Control BuildNav()
+    private void BuildNav()
     {
-        var tabs = Across(2);
-        Button Tab(string label, Screen screen)
+        Button Tab(string label, Screen screen, string icon)
         {
+            var face = IconLabel(icon, label, Look.Soft);
+            if (screen == Screen.Tools) face.Children.Add(_toolsDot);
             var tab = _nav.Track(label, Look.Paint(new Button
             {
-                Content = label, Padding = new Thickness(16, 9), MinHeight = 42
+                Content = face, MinHeight = 42, Padding = new Thickness(12, 9),
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = HorizontalAlignment.Left
             }, ButtonKind.Text), () => Navigate(screen));
-            tab.CornerRadius = default;
-            tab.BorderThickness = new Thickness(0, 0, 0, 2);
-            _navButtons[label] = tab;
+            tab.BorderThickness = new Thickness(3, 0, 0, 0);
+            Avalonia.Automation.AutomationProperties.SetName(tab, label);
+            _navButtons[screen] = tab;
             return tab;
         }
-        tabs.Children.Add(Tab("프로젝트", Screen.Projects));
-        tabs.Children.Add(Tab("템플릿", Screen.Templates));
+        var brand = Across(9);
+        brand.Margin = new Thickness(6, 6, 0, 8);
+        brand.Children.Add(Look.Icon("M3 6L12 2L21 6L12 10Z M3 12L12 16L21 12 M3 18L12 22L21 18", Look.Accent, 24, 2.2));
+        brand.Children.Add(Look.Label("KED 런처", 17, Look.Text, FontWeight.Bold));
+        _selectionName.TextTrimming = TextTrimming.CharacterEllipsis;
+        var railHeader = new StackPanel
         {
-            var installs = Tab("설치", Screen.Tools);
-            var label = Across(7);
-            label.Children.Add(new TextBlock { Text = "설치", VerticalAlignment = VerticalAlignment.Center });
-            label.Children.Add(_toolsDot);
-            installs.Content = label;
-            Avalonia.Automation.AutomationProperties.SetName(installs, "설치");
-            tabs.Children.Add(installs);
-        }
-        var settings = Tab("설정", Screen.Settings);
-        var face = Across(7);
-        face.Children.Add(Look.Icon(Look.ToolsIcon, Look.Soft, 16));
-        face.Children.Add(new TextBlock { Text = "설정", VerticalAlignment = VerticalAlignment.Center });
-        settings.Content = face;
-        Avalonia.Automation.AutomationProperties.SetName(settings, "설정");
-        DockPanel.SetDock(settings, Dock.Right);
-        return new Border
-        {
-            Padding = new Thickness(12, 0), Background = Look.Nav, BorderBrush = Look.Line,
-            BorderThickness = new Thickness(0, 0, 0, 1), Child = new DockPanel { Children = { settings, tabs } },
+            Spacing = 14, Margin = new Thickness(0, 0, 0, 14),
+            Children =
+            {
+                brand,
+                new Border
+                {
+                    Background = Look.Panel, CornerRadius = Look.Radius, Padding = new Thickness(12),
+                    Child = new StackPanel { Spacing = 5, Children =
+                        { Look.Label("선택한 프로젝트", Look.Caption, Look.Dim), _selectionName } }
+                }
+            }
         };
+        var tabs = new StackPanel
+        {
+            Spacing = 5,
+            Children =
+            {
+                railHeader,
+                Tab("프로젝트", Screen.Projects, Look.FolderIcon),
+                Tab("템플릿", Screen.Templates, "M3 4H21V20H3Z M3 10H21 M10 10V20"),
+                Tab("기본 소재", Screen.Materials, Look.AssetsIcon),
+                Tab("설치", Screen.Tools, Look.DownloadIcon)
+            }
+        };
+        var settings = Tab("설정", Screen.Settings, Look.ToolsIcon);
+        DockPanel.SetDock(settings, Dock.Bottom);
+        _navigation.Child = new DockPanel { Children = { settings, tabs } };
     }
 
     private void AddGuide(Panel panel)
@@ -274,15 +301,15 @@ public sealed partial class MainWindow : Window
     /// <summary>현재 화면과 설정의 업데이트 표시.</summary>
     private void PaintNav()
     {
-        foreach ((string label, Button button) in _navButtons)
+        _navigation.Width = _narrow ? 136 : 184;
+        var active = _screen switch
         {
-            bool current = label switch
-            {
-                "템플릿" => _screen == Screen.Templates,
-                "설치" => _screen == Screen.Tools,
-                "설정" => _screen == Screen.Settings || _screen == Screen.Tools && !_navButtons.ContainsKey("설치"),
-                _ => _screen is Screen.Projects or Screen.Library or Screen.Studio,
-            };
+            Screen.NewProject or Screen.ProjectResources or Screen.Library or Screen.Studio => Screen.Projects,
+            _ => _screen
+        };
+        foreach (var (screen, button) in _navButtons)
+        {
+            bool current = screen == active;
             button.BorderBrush = current ? Look.Accent : Look.Transparent;
             button.FontWeight = current ? FontWeight.SemiBold : FontWeight.Normal;
             Avalonia.Automation.AutomationProperties.SetItemStatus(button, current ? "현재 화면" : "");
@@ -308,7 +335,10 @@ public sealed partial class MainWindow : Window
 
         _body.Child = _screen switch
         {
+            Screen.NewProject => _creation!,
+            Screen.ProjectResources => BuildResources(),
             Screen.Templates => BuildTemplates(),
+            Screen.Materials => BuildMaterials(),
             Screen.Settings => BuildSettings(),
             Screen.Tools => BuildTools(),
             Screen.Library => AcceptContent(BuildLibrary()),
@@ -342,9 +372,15 @@ public sealed partial class MainWindow : Window
 
     private void ClearHandles()
     {
+        StopMaterialAudio();
         ClearProjectHandles();
         ClearToolHandles();
         _libraryRows.Clear();
+        if (_screen != Screen.ProjectResources && ResourceHead.Tool != "")
+        {
+            ResourceHead = new("");
+            ResourceDetail = new("");
+        }
     }
 
     /// <summary>지금 화면에 그려질 것의 지문 — 창으로 돌아왔을 때 달라진 것이 있는지 견준다.</summary>
@@ -363,6 +399,7 @@ public sealed partial class MainWindow : Window
         {
             var plan = _session.Startup();
             parts.AddRange([plan.Title, plan.Reason, _session.RecentProjects.FirstOrDefault() ?? ""]);
+            if (_managementFolder != null) parts.Add(_session.WorkspaceInUse(_managementFolder).ToString());
             parts.AddRange(_session.ProjectRows().Select(row => $"{row.Folder}|{row.ProjectId}|{row.Story}|{row.Name}|{row.Problem}|{row.TemplateProblem}|{row.NewerSample}|{row.Binding}|{row.IsPinned}|{row.LastUsed}"));
         }
         else if (_screen != Screen.Templates && _session.Project() is { } read)
@@ -410,7 +447,9 @@ public sealed partial class MainWindow : Window
         _statusBar.IsVisible = true;
         _context.IsVisible = string.IsNullOrEmpty(StatusText);
         if (_context.IsVisible)
-            _context.Text = _session?.WorkspaceFolder != null && _session.Project()?.Project is { } p ? $"실행 중　{p.Name}" : "";
+            _context.Text = _session?.Project()?.Project is { } p &&
+                (_session.WorkspaceFolder == p.Folder || _session.OwnedGame(p.Folder) != null) ? $"실행 중　{p.Name}" :
+                _screen == Screen.Projects && _session != null ? "준비됨" : "";
         _context.TextTrimming = TextTrimming.CharacterEllipsis;
     }
 

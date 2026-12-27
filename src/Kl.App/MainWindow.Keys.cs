@@ -19,8 +19,8 @@ public sealed partial class MainWindow
         new("F5", "새로 고침 — 도구 업데이트 확인 및 폴더 다시 읽기", "어디서나"),
         new("↑ · ↓", "줄 고르기", "프로젝트 목록"),
         new("Enter", "고른 줄 열기(찾기 칸에서는 맞는 첫 줄)", "프로젝트 목록"),
-        new("Ctrl+F", "찾기 칸으로", "프로젝트 목록"),
-        new("Esc", "검색어 지우기 · 확인 취소", "프로젝트 목록 · 도구"),
+        new("Ctrl+F", "찾기 칸으로", "프로젝트 목록 · 기본 소재"),
+        new("Esc", "미리 듣기 정지 · 검색어 지우기 · 생성 화면 닫기 · 확인 취소", "프로젝트 · 기본 소재 · 도구"),
     ];
 
     private void WireKeys() => AddHandler(KeyDownEvent, (_, e) => e.Handled = OnKey(e.Key, e.KeyModifiers), RoutingStrategies.Tunnel);
@@ -37,8 +37,33 @@ public sealed partial class MainWindow
         bool alt = modifiers == KeyModifiers.Alt;
         bool none = modifiers == KeyModifiers.None;
 
+        if (_creation?.Busy == true) return false;
         switch (key)
         {
+            case Key.F when ctrl && _screen == Screen.Materials:
+                MaterialSearch.Focus();
+                MaterialSearch.SelectAll();
+                return true;
+            case Key.Escape when none && _screen == Screen.Materials:
+                if (_playingMaterial != null) StopMaterialAudio();
+                else if (!string.IsNullOrEmpty(MaterialSearch.Text)) MaterialSearch.Text = "";
+                else return false;
+                return true;
+            case Key.F5 when none && _screen == Screen.Materials:
+                _materialCatalog = null;
+                Rebuild();
+                return true;
+            case Key.Escape when none && _screen == Screen.ProjectResources:
+                if (FocusManager?.GetFocusedElement() is ComboBox { IsDropDownOpen: true }) return false;
+                Navigate(Screen.Projects);
+                return true;
+            case Key.F5 when none && _screen == Screen.ProjectResources:
+                Rebuild();
+                return true;
+            case Key.Escape when none && _creation != null:
+                if (FocusManager?.GetFocusedElement() is ComboBox { IsDropDownOpen: true }) return false;
+                Navigate(_creation.Origin);
+                return true;
             case Key.N when ctrl:
                 PickNewProject();
                 return true;
