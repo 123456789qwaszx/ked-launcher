@@ -147,7 +147,7 @@ public sealed partial class ProjectWindowTests
             window.Show();
             try
             {
-                Assert.Contains("기본 소재", window.Nav.Buttons);
+                Assert.Contains("소재 폴더", window.Nav.Buttons);
                 Assert.DoesNotContain("보관함", window.Nav.Buttons);
                 Assert.DoesNotContain("도구", window.Nav.Buttons);
                 window.Nav.Click("템플릿");

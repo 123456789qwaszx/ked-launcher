@@ -19,10 +19,9 @@ public sealed partial class MainWindow
                 break;
             case "캐릭터·배경 설정": OpenCasting(current); break;
             case "미리보기": RequestWorkspace(current.Project); break;
-            case "자료 가져오기": Navigate(Screen.Library); break;
+            case "프로젝트 리소스": OpenResources(current); break;
             case "도구 관리": Navigate(Screen.Tools); break;
-            case "시나리오 편집" when current.Tools.FirstOrDefault(t => t.Role == ToolsFile.WriterRole) is { } tool:
-                OpenTool(current, tool); break;
+            case "시나리오 편집": OpenStoryEditor(current); break;
         }
     }
 }
@@ -67,8 +66,13 @@ internal sealed partial class DistributionDialog
         }
         finally { _busy = false; }
 
-        status.Text = report?.Next ?? problem ?? "원고를 검사할 수 없습니다.";
-        status.Foreground = report?.ReadyToPreview == true ? Look.LinkText : Look.TodoText;
+        // 현재 재생본을 열 수 있는지와 새 배정이 초안에 반영됐는지는 별개다.
+        bool canPreview = _bench.Play.CanPlay && report is { HasGameFiles: true, PlayerProblem: null, StoryProblem: null };
+        status.Text = canPreview ? "현재 재생 파일로 미리볼 수 있습니다."
+            : problem ?? report?.PlayerProblem ?? report?.StoryProblem
+              ?? (!_bench.Play.CanPlay ? _bench.Play.Sub : "재생할 장면이 없거나 비어 있습니다.");
+        status.Foreground = canPreview ? Look.LinkText : Look.TodoText;
+        top.Children.Add(view.AddLine("‘Windows ZIP 배포’에서 누락 파일과 이용 조건을 별도로 검사합니다.", Look.Detail, Look.Soft));
         var buttons = new WrapPanel { Margin = new Thickness(0, 12, 0, 0), HorizontalAlignment = HorizontalAlignment.Right };
         void Add(string label, Action action, ButtonKind kind = ButtonKind.Outline)
         {
@@ -86,20 +90,20 @@ internal sealed partial class DistributionDialog
         page.Children.Add(new ScrollViewer { Content = list });
         var writer = _bench.Tools.FirstOrDefault(t => t.Role == ToolsFile.WriterRole);
         var tools = new WrapPanel();
-        foreach (string name in new[] { "도구 관리", "자료 가져오기", "시나리오 편집", "캐릭터·배경 설정", "미리보기" })
+        foreach (string name in new[] { "도구 관리", "프로젝트 리소스", "시나리오 편집", "캐릭터·배경 설정", "미리보기" })
         {
             var button = view.AddButton(name, () => LeaveFor(name), ButtonKind.Text);
             button.IsEnabled = name switch
             {
                 "시나리오 편집" => writer != null,
                 "캐릭터·배경 설정" => report != null,
-                "미리보기" => _bench.Play.CanPlay && report is { HasGameFiles: true, PlayerProblem: null, StoryProblem: null },
+                "미리보기" => canPreview,
                 _ => true
             };
             if (name == "미리보기" && !button.IsEnabled)
             {
                 ToolTip.SetShowOnDisabled(button, true);
-                ToolTip.SetTip(button, report?.StoryProblem ?? report?.PlayerProblem ?? problem ?? "재생 파일을 확인하세요.");
+                ToolTip.SetTip(button, status.Text);
             }
             tools.Children.Add(button);
         }
@@ -123,14 +127,17 @@ internal sealed partial class DistributionDialog
             list.Children.Add(row);
         }
         Section("원고와 재생 준비");
+        if ((!report.Exported || plan.NeedsReview || report.HasBrokenBindings ||
+            plan.State is DraftState.Changed or DraftState.Unknown or DraftState.Pending) && report.Next != status.Text)
+            Line(report.Next, true);
         Field("대사", report.Exported ? "내보내기 완료" : plan.HasDialogue ? "다시 확인" : "내보내기 필요", !report.Exported);
-        Field("연출", report.Draft);
+        if (plan.State != DraftState.None) Field("연출", report.Draft);
         Field("재생 파일", report.HasGameFiles ? "있음" : "미완성", !report.HasGameFiles);
-        Field("Story Director", writer?.Installed == true ? "설치됨" : "설치 필요");
-        Field("Story Tools 합성", plan.CanCompose ? "사용 가능" : "설치 또는 경로 확인");
         Field("Player", report.PlayerProblem ?? "사용 가능", report.PlayerProblem != null);
-        if (report.StoryProblem is { } reason && reason != report.PlayerProblem && reason != report.Next) Line(reason, true);
-        Section($"배정 {report.Materials.Count(m => m.State == MaterialState.Assigned)} / {report.Materials.Count}    ·    빈 칸은 선택 사항입니다");
+        if (report.StoryProblem is { } reason && reason != status.Text) Line(reason, true);
+        Section("인물·배경·음악 배정");
+        Line("배정은 선택 사항입니다. 미배정 항목은 배포를 막지 않습니다.");
+        var optional = new StackPanel { Spacing = 6 };
         foreach (var m in report.Materials)
         {
             var f = m.Field;
@@ -141,9 +148,17 @@ internal sealed partial class DistributionDialog
                 _ => $"{f.Detail} / {f.Label} · 음악"
             };
             string source = m.Credit?.Source is { } info ? "   (원본 기록 · " + info.Creator + " · " + m.Credit.Id[..8] + ")" : "";
-            Line($"{title}    {m.Detail}{source}", m.State is MaterialState.Invalid or MaterialState.Missing);
+            if (m.State == MaterialState.Unassigned)
+                optional.Children.Add(view.AddLine($"{title}    {m.Detail}", Look.Detail, Look.Dim));
+            else
+                Line($"{title}    {m.Detail}{source}", m.State is MaterialState.Invalid or MaterialState.Missing);
         }
+        if (optional.Children.Count > 0)
+            list.Children.Add(new Expander { Header = "배정하지 않은 항목 보기", Content = optional, HorizontalAlignment = HorizontalAlignment.Stretch });
         foreach (string note in plan.Warnings.Distinct().Where(w => w != report.Next)) Line(note, true);
+        Section("편집 도구");
+        Field("Story Director", writer?.Installed == true ? "설치됨" : "미설치");
+        Field("Story Tools 합성", plan.CanCompose ? "사용 가능" : "설치 또는 경로 확인");
         Section("작품에 가져온 자료 · 프로젝트의 배정 기준");
         if (report.SourceProblem != null) Line(report.SourceProblem, true);
         else if (report.Sources.Count == 0) Line("기록된 출처가 없습니다.");

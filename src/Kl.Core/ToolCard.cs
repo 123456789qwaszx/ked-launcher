@@ -63,6 +63,7 @@ public sealed record ToolCard(
 
     public ToolVersion? Latest { get; init; }
     public bool CheckFailed { get; init; }
+    public string? Role { get; init; }
 
     // 직접 선택한 버전과 가장 높은 설치 버전은 모두 남긴다.
     public IEnumerable<ToolVersion> CleanupVersions =>
@@ -171,6 +172,7 @@ public sealed record ToolCard(
             guideUrl)
         {
             Latest = latest?.Version,
+            Role = role,
             CheckFailed = releases.Problem is not null || latest is null || releases.NeedsNewerLauncher,
             PinParts = mismatches.Select(mismatch => PinCheck.PartLabel(mismatch.Part)).Distinct().ToList(),
         };

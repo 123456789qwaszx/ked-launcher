@@ -4,6 +4,7 @@
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="../../workbench.lock.json" LogicalName="WorkbenchLock" />
+    <AssemblyMetadata Include="PreviewName" Value="$(PreviewName)" Condition="'$(PreviewName)' != ''" />
     <EmbeddedResource Include="Catalog/**/*.png" LogicalName="Catalog.%(Filename).png" />
     <Content Include="BasicMaterials/**/*" CopyToOutputDirectory="PreserveNewest"
              CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />

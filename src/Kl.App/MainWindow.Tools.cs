@@ -97,10 +97,6 @@ public sealed partial class MainWindow
         title.Children.Add(path);
         string counts = $"제작 도구 {cards.Count(card => card.Picked is not null)}/{cards.Count}개 설치  ·  ";
         counts += _session.Offline ? "오프라인" : $"업데이트 {updates.Count}개";
-        if (!_session.Offline && !_narrow && _checkedAt is { } checkedAt)
-        {
-            counts += $"  ·  마지막 조회 시도 {checkedAt:HH:mm}";
-        }
         title.Children.Add(Look.Label(counts, Look.Detail, Look.Dim));
         header.Children.Add(title);
         page.Children.Add(header);
@@ -112,8 +108,8 @@ public sealed partial class MainWindow
         automatic.IsCheckedChanged += (_, _) => _session.AutoInstallEditors = automatic.IsChecked == true;
         page.Children.Add(new StackPanel { Spacing = 3, Children =
         {
-            automatic, Look.Label(_session.Offline ? "오프라인에서는 설치된 도구만 사용할 수 있습니다." :
-                "자동 설치 대상은 Story Director·Tools·Assets입니다. 모두 업데이트는 아래 제작 도구에만 적용됩니다.", Look.Caption, Look.Dim),
+            automatic, _toolsHead.AddLine(_session.Offline ? "오프라인에서는 설치된 도구만 사용할 수 있습니다." :
+                "자동 설치 대상은 스토리·리소스·연출 편집기입니다. ‘모두 업데이트’는 아래 목록에서 이미 설치한 도구에만 적용됩니다.", Look.Caption, Look.Dim),
         } });
 
         if (_pending is { } plan)
@@ -167,7 +163,7 @@ public sealed partial class MainWindow
     }
 
     /// <summary>줄의 칸 — 이름 · 설명(넓게) · 판 · 상태 · ⋯.</summary>
-    private Grid ToolGrid() => new() { ColumnDefinitions = new ColumnDefinitions(_narrow ? "*,8,88,8,76,8,184,8,32" : "*,16,112,16,104,16,228,16,32") };
+    private Grid ToolGrid() => new() { ColumnDefinitions = new ColumnDefinitions("*,8,88,8,76,8,184,8,32") };
 
     private CardView BuildToolRow(ToolCard card)
     {
@@ -181,6 +177,14 @@ public sealed partial class MainWindow
 
         if (card.Summary is { Length: > 0 } summary)
         {
+            // 작업 공간의 버튼 이름을 함께 표시한다. 배포본의 이름은 버전마다 다를 수 있다.
+            summary = card.Role switch
+            {
+                ToolsFile.WriterRole => $"스토리 · {summary}",
+                ToolsFile.StagerRole => $"연출 · {summary}",
+                ToolsFile.AssetsRole => $"리소스 · {summary}",
+                _ => summary,
+            };
             TextBlock description = view.AddLine(summary, Look.Caption, Look.Dim);
             description.MaxLines = 2;
             description.TextTrimming = TextTrimming.CharacterEllipsis;
@@ -328,7 +332,7 @@ public sealed partial class MainWindow
                     StartInstall(card.Tool);
                 }
             }, ButtonKind.Outline, Look.Detail);
-            get.Padding = new Thickness(_narrow ? 8 : 12, 4);
+            get.Padding = new Thickness(8, 4);
             get.IsEnabled = (update ? CanChange : CanInstall) && _session?.WriteProblem is null;
             DockPanel.SetDock(get, Dock.Right);
             row.Children.Add(get);

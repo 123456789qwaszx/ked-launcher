@@ -105,7 +105,7 @@ public sealed class RemoteWorkbenchTests
                 var state = session.Remote!;
                 Assert.Equal(root,state.Root);
                 Assert.True(state.Visible);
-                if (!editorFirst) Assert.Equal(WindowState.Minimized,window.WindowState);
+                Assert.Equal(WindowState.Normal, window.WindowState);
                 Assert.Equal(state.Root,session.WorkspaceFolder);
                 Assert.True(PlayerLink.IsRunning(root));
                 if (!editorFirst) Assert.Equal("ok",Send("Editor","writer")?.Result);

@@ -54,15 +54,18 @@ public sealed class BasicMaterial
     }
 
     // 부가 정보가 붙은 WAV도 실제 데이터 구간만 센다.
-    private static TimeSpan WaveDuration(Stream input)
+    internal static TimeSpan WaveDuration(Stream input)
     {
-        using var reader = new BinaryReader(input);
-        input.Position = 4;
+        using var reader = new BinaryReader(input, System.Text.Encoding.UTF8, leaveOpen: true);
+        if (reader.ReadUInt32() != 0x46464952) throw new InvalidDataException("WAV 형식이 아닙니다.");
         long end = 8L + reader.ReadUInt32();
-        input.Position = 12;
+        if (reader.ReadUInt32() != 0x45564157 || end > input.Length)
+            throw new InvalidDataException("WAV 헤더를 확인하세요.");
         uint rate = 0, length = 0;
-        while (input.Position + 8 <= end)
+        int chunks = 0;
+        while (input.Position + 8 <= end && (rate == 0 || length == 0))
         {
+            if (++chunks > 4096) throw new InvalidDataException("WAV 구간 수를 확인하세요.");
             uint id = reader.ReadUInt32(), size = reader.ReadUInt32();
             long next = input.Position + size;
             if (next > end) throw new InvalidDataException("WAV 데이터가 잘렸습니다.");
@@ -75,7 +78,9 @@ public sealed class BasicMaterial
             input.Position = next + (size & 1);
         }
         if (rate == 0 || length == 0) throw new InvalidDataException("WAV 길이를 읽을 수 없습니다.");
-        return TimeSpan.FromSeconds((double)length / rate);
+        var duration = TimeSpan.FromSeconds((double)length / rate);
+        if (duration > TimeSpan.FromMilliseconds(int.MaxValue)) throw new InvalidDataException("WAV 길이를 확인하세요.");
+        return duration;
     }
 
     public static LibraryList<BasicMaterial> ReadCatalog() => ReadCatalog(Path.Combine(AppContext.BaseDirectory, "BasicMaterials"));

@@ -37,7 +37,7 @@ public sealed partial class ProjectWindowTests
             window.Show();
             try
             {
-                string[] labels = ["프로젝트", "템플릿", "기본 소재", "설치", "설정"];
+                string[] labels = ["프로젝트", "템플릿", "소재 폴더", "설치", "설정"];
                 Button Find(string label) => window.GetVisualDescendants().OfType<Button>()
                     .Single(b => AutomationProperties.GetName(b) == label);
                 Rect Bounds(Button button) => new(button.TranslatePoint(default, window)!.Value, button.Bounds.Size);
@@ -1132,18 +1132,22 @@ public sealed partial class ProjectWindowTests
 
             try
             {
-                Assert.False(window.IsNarrow);
+                var row = Assert.Single(window.ProjectRows);
+                var details = window.ProjectDetails;
+                RenderShots.Save(window, "compact-wide");
 
                 window.Width = 860;
                 Dispatcher.UIThread.RunJobs();
-                Assert.True(window.IsNarrow);
+                Assert.Same(row, Assert.Single(window.ProjectRows));
+                Assert.Same(details, window.ProjectDetails);
                 Assert.DoesNotContain("프로젝트 도구", window.ProjectDetails.Buttons);
                 RenderShots.Save(window, "workbench-narrow");
 
                 window.Width = 1200;
                 window.Height = 700;
                 Dispatcher.UIThread.RunJobs();
-                Assert.False(window.IsNarrow);
+                Assert.Same(row, Assert.Single(window.ProjectRows));
+                Assert.Same(details, window.ProjectDetails);
             }
             finally
             {

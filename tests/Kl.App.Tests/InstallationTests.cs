@@ -26,6 +26,12 @@ public sealed partial class ProjectWindowTests
                 Assert.Contains("런처의 최신 버전", w.StatusText);
                 Assert.Single(ToolChange.Updates(session.Cards()));
                 Assert.Contains("모두 업데이트", w.ToolsHead.Buttons);
+                Assert.Contains(w.ToolsHead.Lines, line => line.Contains("이미 설치한 도구에만"));
+                var rows = w.CardViews.ToDictionary(row => row.Tool);
+                Assert.StartsWith("스토리 · ", rows[Writer].Lines[1]);
+                Assert.StartsWith("연출 · ", rows[Stager].Lines[1]);
+                Assert.StartsWith("리소스 · ", rows[Assets].Lines[1]);
+                Assert.Equal("비주얼 노벨 실행 및 테스트", rows[Player].Lines[1]);
                 HeadlessUi.Pump(Task.Delay(80));
                 RenderShots.Save(w, "l06-updates");
             }

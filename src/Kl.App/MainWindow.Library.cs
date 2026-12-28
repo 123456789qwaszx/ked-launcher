@@ -86,7 +86,7 @@ public sealed partial class MainWindow
             : _sourcePackage is { } opened ? Path.GetFileName(opened.Path) : "보관한 자료";
         var selector = Look.Paint(new Button
         {
-            Content = AcrossLabel(sourceName), Flyout = menu, MinHeight = Look.RowButton, MaxWidth = _narrow ? 165 : 250,
+            Content = AcrossLabel(sourceName), Flyout = menu, MinHeight = Look.RowButton, MaxWidth = 165,
         }, ButtonKind.Outline);
         Avalonia.Automation.AutomationProperties.SetName(selector, "가져올 곳 · " + sourceName);
         var line = Across(9);
@@ -98,7 +98,7 @@ public sealed partial class MainWindow
         var path = origin == null ? (Control)head.AddButton("보관함 폴더 보기", () =>
         {
             if (session.ShowLibrary() is { } error) SetStatus(error);
-        }, ButtonKind.Text) : Trim(head.AddLine(ProjectRow.ShortPath(origin, _narrow ? 28 : 58), Look.Caption, Look.Dim), origin);
+        }, ButtonKind.Text) : Trim(head.AddLine(ProjectRow.ShortPath(origin, 28), Look.Caption, Look.Dim), origin);
         path.HorizontalAlignment = HorizontalAlignment.Left;
         path.Margin = new Thickness(12, 0, 0, 0);
         LibrarySearch = CollectionSearch("이름 · 종류 · 창작자 검색", _libraryQuery);
@@ -162,7 +162,7 @@ public sealed partial class MainWindow
         var preview = new ScrollViewer();
         var inspector = new Border { Child = preview, Background = Look.Panel, BorderBrush = Look.Line, BorderThickness = new Thickness(1, 0, 0, 0) };
         Grid.SetColumn(inspector, 1);
-        var split = new Grid { ColumnDefinitions = new(_narrow ? "*,300" : "1.65*,*") };
+        var split = new Grid { ColumnDefinitions = new("*,300") };
         var scroll = new ScrollViewer { Content = list };
         split.Children.Add(scroll);
         split.Children.Add(inspector);
@@ -281,7 +281,7 @@ public sealed partial class MainWindow
 
     private TextBox CollectionSearch(string hint, string query) => Look.PaintBox(new TextBox
     {
-        PlaceholderText = hint, Text = query, Width = _narrow ? 190 : 260,
+        PlaceholderText = hint, Text = query, Width = 190,
         Height = Look.CommandHeight, VerticalContentAlignment = VerticalAlignment.Center,
         InnerLeftContent = new Border { Padding = new Thickness(10, 0, 0, 0), Child = Look.Icon(Look.SearchIcon, Look.Faint, 16) },
     });
@@ -381,7 +381,7 @@ public sealed partial class MainWindow
         if (project != null)
         {
             var target = Path.GetFullPath(Path.Combine(project.Folder, unit.Target));
-            Line(ProjectRow.ShortPath(target, _narrow ? 38 : 62), Look.Dim, Look.Caption);
+            Line(ProjectRow.ShortPath(target, 38), Look.Dim, Look.Caption);
             ToolTip.SetTip(panel.Children[^1], target);
         }
         var actions = new WrapPanel();

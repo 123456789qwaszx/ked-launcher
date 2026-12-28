@@ -46,13 +46,8 @@ public sealed partial class MainWindow
 
         var grid = new UniformGrid
         {
-            Columns = 4, MaxWidth = compact ? 576 : 840, Margin = compact ? default : new Thickness(0, 0, 0, 16),
+            Columns = compact ? 4 : 3, MaxWidth = compact ? 576 : 840, Margin = compact ? default : new Thickness(0, 0, 0, 16),
             HorizontalAlignment = compact ? HorizontalAlignment.Left : HorizontalAlignment.Stretch
-        };
-        grid.SizeChanged += (_, e) =>
-        {
-            int columns = compact ? 4 : e.NewSize.Width < 480 ? 2 : e.NewSize.Width < 660 ? 3 : 4;
-            if (grid.Columns != columns) grid.Columns = columns;
         };
         var available = new List<CatalogScreenshot>();
         foreach (var shot in shots)

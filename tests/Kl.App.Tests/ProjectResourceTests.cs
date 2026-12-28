@@ -48,12 +48,14 @@ public sealed partial class ProjectWindowTests
                 var list = w.GetVisualDescendants().OfType<ListBox>().Single(c => c.Name == "ResourceList");
                 Assert.Equal(1, list.ItemCount);
                 Assert.Equal(unit.Target, w.ResourceDetail.Tool);
+                Assert.DoesNotContain("파일 위치 열기", w.ResourceDetail.Buttons);
                 RenderShots.Save(w, "missing-background");
                 var toggle = w.GetVisualDescendants().OfType<CheckBox>().Single(c => c.Name == "ShowUnassigned");
                 toggle.IsChecked = true;
                 Assert.Equal(3, list.ItemCount);
                 RenderShots.Save(w, "optional-assignment");
                 w.ResourceDetail.Click("내 자료에서 확인");
+                Assert.DoesNotContain("파일 위치 열기", w.ResourceDetail.Buttons);
                 w.ResourceDetail.Click("이 작품에 복사");
                 HeadlessUi.Pump(w.LibraryTask);
                 HeadlessUi.Pump(w.LoadingResources);
@@ -63,11 +65,64 @@ public sealed partial class ProjectWindowTests
                 w.ResourceHead.Click("이 프로젝트");
                 Assert.Equal(unit.Target, w.ResourceDetail.Tool);
                 Assert.Contains("원고 배정", w.ResourceDetail.Lines);
+                Assert.True(w.ResourceDetail.IsEnabled("파일 위치 열기"));
                 Assert.True(w.OnKey(Key.Escape, KeyModifiers.None));
                 Assert.Equal(project, w.ProjectDetails.Tool);
             }
             finally { w.Close(); }
         });
+    }
+
+    [Fact]
+    public void ProjectResourceLocationSelectsTheFileAndRechecksItOnClick()
+    {
+        using Bench bench = new();
+        var session = bench.Open();
+        var project = FakeProject.Make(bench.Work, "여름 이야기");
+        var folder = Directory.CreateDirectory(Path.Combine(project, "assets", "backgrounds")).FullName;
+        var path = Path.Combine(folder, "rain.png");
+        File.WriteAllBytes(path, ResourcePng);
+        session.OpenProject(project);
+        Assert.NotNull(session.ShowProjectResourceLocation(project, new("assets/backgrounds/../backgrounds/rain.png")));
+        Assert.Empty(bench.Starter.Started);
+        Assert.Empty(bench.Starter.Opened);
+        HeadlessUi.Run(() =>
+        {
+            var w = new MainWindow(session, null, false);
+            w.Show();
+            try
+            {
+                w.ProjectDetails.Click("프로젝트 리소스");
+                HeadlessUi.Pump(w.LoadingResources);
+                w.ResourceDetail.Click("파일 위치 열기");
+                if (OperatingSystem.IsWindows())
+                {
+                    Assert.Equal("explorer.exe", Path.GetFileName(Assert.Single(bench.Starter.Started).File));
+                    Assert.Equal(new[] { "/select,", path }, Assert.Single(bench.Starter.Arguments));
+                }
+                else Assert.Equal(folder, Assert.Single(bench.Starter.Opened));
+
+                File.Delete(path);
+                w.ResourceDetail.Click("파일 위치 열기");
+                Assert.Contains("파일을 찾을 수 없습니다", w.StatusText);
+                Assert.Equal(1, bench.Starter.Started.Count + bench.Starter.Opened.Count);
+            }
+            finally { w.Close(); }
+        });
+    }
+
+    [Fact]
+    public void ProjectPortraitLocationOpensTheActorFolder()
+    {
+        using Bench bench = new();
+        var session = bench.Open();
+        var project = FakeProject.Make(bench.Work);
+        var actor = Path.Combine(project, "assets", "portraits", "harin");
+        var pose = Directory.CreateDirectory(Path.Combine(actor, "a"));
+        File.WriteAllBytes(Path.Combine(pose.FullName, "01.png"), ResourcePng);
+        Assert.Null(session.ShowProjectResourceLocation(project, new("assets/portraits/harin")));
+        Assert.Equal(actor, Assert.Single(bench.Starter.Opened));
+        Assert.Empty(bench.Starter.Started);
     }
 
     [Fact]

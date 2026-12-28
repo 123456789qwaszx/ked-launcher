@@ -25,6 +25,20 @@ public sealed class LauncherState
     private readonly string _path;
     private readonly Dictionary<string, ToolVersion> _picked = new(StringComparer.Ordinal);
     private readonly List<string> _projects = [];
+    private readonly List<string> _materialFolders = [];
+    internal IReadOnlyList<string> MaterialFolders => _materialFolders;
+
+    internal bool SetMaterialFolder(string folder, bool connected)
+    {
+        int index = _materialFolders.FindIndex(item => Same(item, folder));
+        if (connected == (index >= 0)) return true;
+        if (connected) _materialFolders.Add(folder);
+        else _materialFolders.RemoveAt(index);
+        if (Save()) return true;
+        if (connected) _materialFolders.Remove(folder);
+        else _materialFolders.Insert(index, folder);
+        return false;
+    }
     private readonly HashSet<string> _pinned = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, DateTimeOffset> _activity = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, DateTimeOffset> _opened = new(StringComparer.OrdinalIgnoreCase);
@@ -69,6 +83,14 @@ public sealed class LauncherState
             {
                 state.AutoInstallEditors = root["autoInstallEditors"]?.GetValueKind() == JsonValueKind.True;
                 state.FollowPlayer = root["followPlayer"]?.GetValueKind() != JsonValueKind.False;
+                if (root["materialFolders"] is JsonArray folders)
+                {
+                    foreach (var node in folders)
+                        if (node?.GetValueKind() == JsonValueKind.String &&
+                            MaterialFolder.Normalize(node.GetValue<string>()) is { } folder &&
+                            !state._materialFolders.Contains(folder, StringComparer.OrdinalIgnoreCase))
+                            state._materialFolders.Add(folder);
+                }
                 foreach ((string tool, JsonNode? value) in picked)
                 {
                     if (value?.GetValueKind() == JsonValueKind.String && ToolVersion.TryParse(value.GetValue<string>(), out ToolVersion version))
@@ -295,7 +317,7 @@ public sealed class LauncherState
         Save();
     }
 
-    private void Save()
+    private bool Save()
     {
         JsonObject picked = [];
 
@@ -335,6 +357,8 @@ public sealed class LauncherState
 
         root["autoInstallEditors"] = AutoInstallEditors;
         root["followPlayer"] = FollowPlayer;
+        if (_materialFolders.Count > 0)
+            root["materialFolders"] = new JsonArray(_materialFolders.Select(p => (JsonNode?)JsonValue.Create(p)).ToArray());
         root["pinnedProjects"] = pins;
         root["activity"] = activity;
         if (Window is { } window)
@@ -358,6 +382,8 @@ public sealed class LauncherState
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             // 쓰지 못해도 던지지 않는다 — 다음에 켤 때 가장 높은 판이 골라지고 프로젝트를 다시 고를 뿐이다.
+            return false;
         }
+        return true;
     }
 }

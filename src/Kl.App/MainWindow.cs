@@ -4,6 +4,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Shapes;
 using Avalonia.Layout;
 using Avalonia.Media;
+using System.Reflection;
 using Kl.Core;
 
 namespace Kl.App;
@@ -54,12 +55,8 @@ public sealed partial class MainWindow : Window
     private string _signature = string.Empty;
     private readonly Border _statusBar = new() { Height = 32, Padding = new Thickness(16, 0), Background = Look.Nav,
         BorderThickness = new Thickness(0, 1, 0, 0), BorderBrush = Look.Line, IsVisible = false };
-    private bool _narrow;
     private PixelPoint _normalPosition;
     private Size _normalSize;
-
-    /// <summary>이보다 좁은 창에서는 툴 줄의 작은 글을 숨기고 칸을 줄인다.</summary>
-    internal const double NarrowWidth = 1040;
 
     /// <summary>실제 창 — exe 곁의 <c>tools.json</c>으로 연다. 읽지 못하면 그 까닭만 보인다.</summary>
     public MainWindow()
@@ -73,7 +70,9 @@ public sealed partial class MainWindow : Window
         session?.BeginStartup(manage: true);
         _refreshOnOpen = refreshOnOpen && startProblem == null;
 
-        Title = "KED 런처";
+        var preview = typeof(MainWindow).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
+            .FirstOrDefault(a => a.Key == "PreviewName")?.Value;
+        Title = string.IsNullOrWhiteSpace(preview) ? "KED 런처" : $"KED 런처 — {preview}";
         Width = 1280;
         Height = 800;
         MinWidth = 820;
@@ -81,7 +80,6 @@ public sealed partial class MainWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         Background = Look.Body;
         RestorePlacement();
-        _narrow = Width < NarrowWidth;
 
         _screen = Screen.Projects;
         Content = BuildShell();
@@ -123,8 +121,8 @@ public sealed partial class MainWindow : Window
             SavePlacement();
         };
         Closed += (_, _) => CancelDownloads();
-        Closed += (_, _) => StopMaterialAudio();
-        SizeChanged += (_, _) => OnResized();
+        Closed += (_, _) => StopMaterialBrowsing();
+        SizeChanged += (_, _) => TrackNormalBounds();
         PositionChanged += (_, _) => TrackNormalBounds();
 
         // 창으로 돌아오면 프로젝트 폴더를 다시 읽는다 — 툴에서 이야기를 더했거나 저장했을 수 있다. 달라진 것이 있을 때만 다시 짓는다.
@@ -158,9 +156,6 @@ public sealed partial class MainWindow : Window
 
     /// <summary>런처 자신의 새 판을 알리는 단추의 글 — 없으면 <c>null</c>.</summary>
     internal string? SelfNoticeText => _selfNotice.IsVisible ? _selfNotice.Content as string : null;
-
-    /// <summary>프로젝트 정보를 좁은 창에 맞춰 표시한다.</summary>
-    internal bool IsNarrow => _narrow;
 
     /// <summary>그 화면으로 간다 — 일의 끝에 가는 것(프로젝트 상세 · 받으러 갈 툴의 줄). 알림 줄은 그 일이 쓴다.</summary>
     internal void Go(Screen screen)
@@ -278,7 +273,7 @@ public sealed partial class MainWindow : Window
                 railHeader,
                 Tab("프로젝트", Screen.Projects, Look.FolderIcon),
                 Tab("템플릿", Screen.Templates, "M3 4H21V20H3Z M3 10H21 M10 10V20"),
-                Tab("기본 소재", Screen.Materials, Look.AssetsIcon),
+                Tab("소재 폴더", Screen.Materials, Look.AssetsIcon),
                 Tab("설치", Screen.Tools, Look.DownloadIcon)
             }
         };
@@ -301,7 +296,7 @@ public sealed partial class MainWindow : Window
     /// <summary>현재 화면과 설정의 업데이트 표시.</summary>
     private void PaintNav()
     {
-        _navigation.Width = _narrow ? 136 : 184;
+        _navigation.Width = 136;
         var active = _screen switch
         {
             Screen.NewProject or Screen.ProjectResources or Screen.Library or Screen.Studio => Screen.Projects,
@@ -370,9 +365,17 @@ public sealed partial class MainWindow : Window
         if (IsVisible && _screen is Screen.Projects or Screen.Tools or Screen.Settings) Rebuild();
     }
 
-    private void ClearHandles()
+    private void StopMaterialBrowsing()
     {
         StopMaterialAudio();
+        _materialRead?.Cancel();
+        _materialRead?.Dispose();
+        _materialRead = null;
+    }
+
+    private void ClearHandles()
+    {
+        StopMaterialBrowsing();
         ClearProjectHandles();
         ClearToolHandles();
         _libraryRows.Clear();
@@ -501,19 +504,6 @@ public sealed partial class MainWindow : Window
         {
             _session.RememberWindow(new WindowPlacement(
                 _normalPosition.X, _normalPosition.Y, _normalSize.Width, _normalSize.Height, WindowState == WindowState.Maximized));
-        }
-    }
-
-    /// <summary>창의 폭이 문턱을 넘나들면 지금 화면을 다시 짓는다 — 좁으면 툴 줄의 작은 글을 숨긴다.</summary>
-    private void OnResized()
-    {
-        TrackNormalBounds();
-        bool narrow = Bounds.Width < NarrowWidth;
-
-        if (narrow != _narrow)
-        {
-            _narrow = narrow;
-            Rebuild();
         }
     }
 }

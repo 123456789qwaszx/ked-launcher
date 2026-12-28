@@ -63,13 +63,12 @@ public sealed partial class MainWindow
             _session = session;
             Origin = owner.Screen;
             _versionRow = ActionBar(Heading("버전"), _version);
-            ColumnDefinitions = new("*,358");
+            ColumnDefinitions = new("*,280");
             _gallery = BuildGallery();
             var settings = BuildSettings();
             SetColumn(settings, 1);
             Children.Add(_gallery);
             Children.Add(settings);
-            SizeChanged += (_, e) => ColumnDefinitions[1].Width = new(e.NewSize.Width < 860 ? 280 : 358);
             PreviewPath();
             Reload(game, release);
             Loaded += (_, _) => { _name.Focus(); _name.SelectAll(); };
@@ -281,13 +280,19 @@ public sealed partial class MainWindow
             _version.ItemsSource = choice.Editions.Select(e => e.Version).ToArray();
             if (choice.Ready) _version.SelectedIndex = row.EditionIndex;
             _feedback.Children.Clear();
-            var hint = choice.Ready ? $"{choice.Name} 템플릿으로 만들고 바로 엽니다." :
-                item.Available ? $"동봉된 {choice.Name}을 추가하고 바로 엽니다." :
+            var hint = choice.Ready ? $"{choice.Name} 기본 자료로 시작합니다." :
+                item.Available ? $"{choice.Name} 설치 후 작업 공간을 엽니다." :
                 item.NeedsRepair ? "설치된 템플릿을 확인하세요." :
                 "준비 중인 템플릿입니다. 다른 템플릿을 선택하거나 가져오세요.";
             var message = Note(hint, choice.Available ? Look.Dim : Look.TodoText, choice.Available ? Look.Caption : Look.Detail);
             message.TextAlignment = TextAlignment.Center;
             _feedback.Children.Add(message);
+            if (choice.Available)
+            {
+                var first = Note("작업 공간 → 스토리에서 대사 수정", Look.Soft, Look.Detail);
+                first.TextAlignment = TextAlignment.Center;
+                _feedback.Children.Add(first);
+            }
             if (item.NeedsRepair && !choice.Ready)
             {
                 var repair = Command("설치 관리…");
@@ -310,23 +315,13 @@ public sealed partial class MainWindow
         private static Grid Columns(Control name, TextBlock purpose, Control tags, bool header = false)
         {
             var grid = new Grid { RowDefinitions = new("Auto,Auto"), Children = { name, purpose, tags } };
-            void ArrangeColumns(bool narrow)
-            {
-                grid.ColumnDefinitions = narrow ? new("*,148") : new("108,*,148");
-                SetColumn(tags, narrow ? 1 : 2);
-                SetColumn(purpose, narrow ? 0 : 1);
-                SetRow(purpose, narrow ? 1 : 0);
-                SetColumnSpan(purpose, narrow ? 2 : 1);
-                purpose.IsVisible = !narrow || !header;
-                purpose.FontSize = narrow || header ? Look.Caption : Look.Detail;
-                purpose.Margin = narrow ? new Thickness(26, 4, 8, 0) : new Thickness(0, 0, 10, 0);
-            }
-            ArrangeColumns(false);
-            grid.SizeChanged += (_, e) =>
-            {
-                bool narrow = e.NewSize.Width < 532;
-                if (narrow != (grid.ColumnDefinitions.Count == 2)) ArrangeColumns(narrow);
-            };
+            grid.ColumnDefinitions = new("*,148");
+            SetColumn(tags, 1);
+            SetRow(purpose, 1);
+            SetColumnSpan(purpose, 2);
+            purpose.IsVisible = !header;
+            purpose.FontSize = Look.Caption;
+            purpose.Margin = new Thickness(26, 4, 8, 0);
             return grid;
         }
 

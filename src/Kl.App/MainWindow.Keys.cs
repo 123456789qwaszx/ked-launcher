@@ -19,8 +19,8 @@ public sealed partial class MainWindow
         new("F5", "새로 고침 — 도구 업데이트 확인 및 폴더 다시 읽기", "어디서나"),
         new("↑ · ↓", "줄 고르기", "프로젝트 목록"),
         new("Enter", "고른 줄 열기(찾기 칸에서는 맞는 첫 줄)", "프로젝트 목록"),
-        new("Ctrl+F", "찾기 칸으로", "프로젝트 목록 · 기본 소재"),
-        new("Esc", "미리 듣기 정지 · 검색어 지우기 · 생성 화면 닫기 · 확인 취소", "프로젝트 · 기본 소재 · 도구"),
+        new("Ctrl+F", "찾기 칸으로", "프로젝트 목록 · 소재 폴더"),
+        new("Esc", "미리 듣기 정지 · 검색어 지우기 · 생성 화면 닫기 · 확인 취소", "프로젝트 · 소재 폴더 · 도구"),
     ];
 
     private void WireKeys() => AddHandler(KeyDownEvent, (_, e) => e.Handled = OnKey(e.Key, e.KeyModifiers), RoutingStrategies.Tunnel);
@@ -45,12 +45,12 @@ public sealed partial class MainWindow
                 MaterialSearch.SelectAll();
                 return true;
             case Key.Escape when none && _screen == Screen.Materials:
+                if (FocusManager?.GetFocusedElement() is ComboBox { IsDropDownOpen: true }) return false;
                 if (_playingMaterial != null) StopMaterialAudio();
                 else if (!string.IsNullOrEmpty(MaterialSearch.Text)) MaterialSearch.Text = "";
                 else return false;
                 return true;
             case Key.F5 when none && _screen == Screen.Materials:
-                _materialCatalog = null;
                 Rebuild();
                 return true;
             case Key.Escape when none && _screen == Screen.ProjectResources:

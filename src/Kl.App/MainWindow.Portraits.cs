@@ -23,7 +23,7 @@ public sealed partial class MainWindow
         status.VerticalAlignment = VerticalAlignment.Center;
         var frame = new Border
         {
-            Background = Look.Nav, Height = _narrow ? 148 : 190, CornerRadius = new(6),
+            Background = Look.Nav, Height = 148, CornerRadius = new(6),
             Child = new Grid { Children = { picture, status } }
         };
         var choices = new Grid { ColumnDefinitions = new("2*,3*"), ColumnSpacing = 10 };

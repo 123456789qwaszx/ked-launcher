@@ -82,7 +82,7 @@ internal sealed partial class DistributionDialog : Window
         top.Children.Add(Actions.AddLine($"{_project.Name}  ·  재생 데이터와 Player를 포함합니다.", Look.Detail, Look.Soft));
         if (_project.Story?.Manuscript == null)
             top.Children.Add(Actions.AddLine("원고가 없어 재생 데이터로 배포를 검사합니다.", Look.Detail, Look.Dim));
-        top.Children.Add(Actions.AddLine("작품 이름 · ZIP과 실행 파일에 사용", Look.Detail, Look.Text));
+        top.Children.Add(Actions.AddLine("배포본 이름 · ZIP과 실행 파일에 사용하며 원본 프로젝트 이름은 그대로 유지됩니다.", Look.Detail, Look.Text));
         _title = Look.PaintBox(new TextBox { Text = draft?.Title ?? _project.Name, Name = "ExportTitle", MaxLength = 80 });
         top.Children.Add(_title);
         top.Children.Add(_all);
@@ -130,6 +130,13 @@ internal sealed partial class DistributionDialog : Window
         Confirm.IsEnabled = !_busy && Confirm.IsVisible;
         _save.IsEnabled = !_busy && _review != null && (!Confirm.IsVisible || Confirm.IsChecked == true)
             && !string.IsNullOrWhiteSpace(_title.Text);
+        if (!_busy && _review != null)
+        {
+            _status.Foreground = _save.IsEnabled ? Look.LinkText : Look.TodoText;
+            _status.Text = string.IsNullOrWhiteSpace(_title.Text) ? "ZIP과 실행 파일 이름을 입력하세요."
+                : !_save.IsEnabled ? $"저장 전 확인 필요 · 자료 {_review.RequiredConfirmations.Count}건의 이용 조건을 확인하세요."
+                : "저장 위치를 선택하면 Windows용 ZIP을 만듭니다.";
+        }
     }
 
     internal void Inspect()
@@ -145,6 +152,7 @@ internal sealed partial class DistributionDialog : Window
         _review = null;
         Confirm.IsChecked = false;
         _details.Children.Clear();
+        _status.Foreground = Look.Soft;
         _status.Text = "재생 파일, 분기와 Player 빌드를 확인하고 있습니다…";
         Update();
         try
@@ -152,6 +160,7 @@ internal sealed partial class DistributionDialog : Window
             var (review, problem, missing) = await Task.Run(() => _session.CheckDistribution(_project.Folder, all));
             if (review == null)
             {
+                _status.Foreground = Look.Blocked;
                 _status.Text = "배포 차단 · 수정한 뒤 다시 검사하세요.";
                 _details.Children.Add(new TextBlock { Text = problem, Foreground = Look.Blocked, TextWrapping = TextWrapping.Wrap });
                 if (missing.Length > 0)
@@ -160,7 +169,7 @@ internal sealed partial class DistributionDialog : Window
                         Look.Detail, Look.Soft));
                     foreach (string item in missing)
                         _details.Children.Add(Look.PaintBox(new TextBox { Text = item, IsReadOnly = true }));
-                    var fix = Look.Paint(new Button { Content = "리소스 열기" }, ButtonKind.Outline);
+                    var fix = Look.Paint(new Button { Content = "Story Assets 열기" }, ButtonKind.Outline);
                     fix.Click += (_, _) => LeaveFor("리소스 열기");
                     _details.Children.Add(fix);
                 }
@@ -168,7 +177,6 @@ internal sealed partial class DistributionDialog : Window
                     _details.Children.Add(Look.Label("프로젝트 검사로 돌아가 원고와 재생 준비 상태를 확인할 수 있습니다.", Look.Detail, Look.Soft));
                 return;
             }
-            _status.Text = "표시된 이용 조건은 가져올 때의 기록입니다. 배포 권한은 직접 확인하세요.";
             _review = review;
             Confirm.Content = $"이번 배포에 포함할 자료 {review.RequiredConfirmations.Count}건의 이용 조건과 권한을 확인했습니다.";
             void Section(string text)
@@ -199,6 +207,7 @@ internal sealed partial class DistributionDialog : Window
             if (warnings.Length > 0) Line(string.Join("\n",warnings),Look.TodoText);
             if (review.Warnings.Length == 0) Section("배포 검사 통과");
             Section("크레디트와 이용 조건");
+            Line("표시된 이용 조건은 가져올 때의 기록입니다. 배포 권한은 직접 확인하세요.", Look.Soft);
             Line(review.Credits, Look.Soft);
             Section($"포함 콘텐츠 {review.Content.Length}개");
             Line(string.Join("\n", review.Content), Look.Soft);
@@ -236,7 +245,7 @@ internal sealed partial class DistributionDialog : Window
 
     private async Task Export(DistributionReview review, string parent, string title)
     {
-        if (_session.Saving) { _status.Text = "저장·합성 후 다시 검사하세요."; _review = null; Confirm.IsChecked = false; Update(); return; }
+        if (_session.Saving) { _status.Foreground = Look.TodoText; _status.Text = "저장·합성 후 다시 검사하세요."; _review = null; Confirm.IsChecked = false; Update(); return; }
         using var operation = new CancellationTokenSource();
         _export = operation;
         _busy = true;
@@ -255,6 +264,7 @@ internal sealed partial class DistributionDialog : Window
             {
                 _review = null;
                 Confirm.IsChecked = false;
+                _status.Foreground = Look.Blocked;
                 _status.Text = problem + " · 다시 검사 후 저장하세요.";
             }
             else

@@ -9,6 +9,37 @@ public sealed class BasicMaterialTests
         new ToolsFile("fake", [Fake.Tool]), new FolderReleaseSource(temp.Sub("source")), new FakeStarter(), new(0, 8, 2));
 
     [Fact]
+    public void ConnectedFoldersDoNotNeedACatalogAndDoNotWriteToTheSource()
+    {
+        using TempFolder temp = new();
+        var session = Launcher(temp);
+        var folder = temp.Sub("도시");
+        var sub = Directory.CreateDirectory(Path.Combine(folder, "밤")).FullName;
+        File.WriteAllBytes(Path.Combine(sub, "공원.PNG"), Png);
+        File.WriteAllText(Path.Combine(folder, "catalog.json"), "not a KED catalog");
+        File.WriteAllBytes(Path.Combine(folder, "bad.wav"), [0, 1, 2, 3]);
+        Assert.NotNull(session.ConnectMaterialFolder("relative").Problem);
+        Assert.NotNull(session.ConnectMaterialFolder(Path.GetPathRoot(folder)!).Problem);
+        Assert.Equal(folder, session.ConnectMaterialFolder(folder).Folder);
+        Assert.Equal(folder, session.ConnectMaterialFolder(Path.Combine(folder, ".")).Folder);
+        var items = MaterialFolder.Read(folder, CancellationToken.None);
+        Assert.Single(items.Problems);
+        Assert.Equal(Path.Combine("밤", "공원.PNG"), Assert.Single(items.Items).Tags);
+        using var stop = new CancellationTokenSource();
+        stop.Cancel();
+        Assert.Throws<OperationCanceledException>(() => MaterialFolder.Read(folder, stop.Token));
+        var moved = Path.Combine(temp.Root, "이동");
+        Directory.Move(folder, moved);
+        var next = Launcher(temp);
+        Assert.Equal(folder, Assert.Single(next.MaterialFolders));
+        Assert.Single(MaterialFolder.Read(folder, CancellationToken.None).Problems);
+        Assert.True(next.DisconnectMaterialFolder(folder));
+        Assert.Empty(Launcher(temp).MaterialFolders);
+        Assert.Equal(Png, File.ReadAllBytes(Path.Combine(moved, "밤", "공원.PNG")));
+        Assert.Equal(3, Directory.GetFiles(moved, "*", SearchOption.AllDirectories).Length);
+    }
+
+    [Fact]
     public void OnlyDeclaredAllowedFilesCanBeIncluded()
     {
         using TempFolder temp = new();

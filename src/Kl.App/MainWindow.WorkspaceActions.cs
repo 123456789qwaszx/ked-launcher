@@ -21,6 +21,13 @@ public sealed partial class MainWindow
         Orientation = Orientation.Horizontal, Spacing = spacing, VerticalAlignment = VerticalAlignment.Center,
     };
 
+    private void OpenStoryEditor(WorkbenchView bench)
+    {
+        if (bench.Tools.FirstOrDefault(t => t.Role == ToolsFile.WriterRole) is { } writer)
+            OpenTool(bench, writer);
+        else SetStatus("Story Director가 연결되어 있지 않습니다. 설치 탭을 확인하세요.");
+    }
+
     private void OpenTool(WorkbenchView bench, WorkbenchTool tool)
     {
         if (tool.Problem is { } problem)

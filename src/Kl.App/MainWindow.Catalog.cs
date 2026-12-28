@@ -108,7 +108,7 @@ public sealed partial class MainWindow
         var stack = new StackPanel();
         Grid Columns(Control name, Control purpose, Control tags, Control status, Control? arrow = null)
         {
-            var grid = new Grid { ColumnDefinitions = new("1.15*,3*,2*,86,16"), ColumnSpacing = _narrow ? 10 : 18 };
+            var grid = new Grid { ColumnDefinitions = new("1.15*,3*,2*,86,16"), ColumnSpacing = 10 };
             grid.Children.Add(name);
             Grid.SetColumn(purpose, 1);
             grid.Children.Add(purpose);

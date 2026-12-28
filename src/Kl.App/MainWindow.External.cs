@@ -240,7 +240,6 @@ public sealed partial class MainWindow
                         await RequestRemote(project, ready, editor);
                         return;
                     }
-                    if (ready.Game is "Starting" or "Running") WindowState = WindowState.Minimized;
                     SetStatus(ready.Game is "Starting" or "Running" ? "" : "작업 공간을 열었습니다. 게임 실행 상태는 도구 모음에서 확인하세요.");
                     return;
                 }

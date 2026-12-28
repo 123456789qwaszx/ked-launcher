@@ -60,7 +60,7 @@ public sealed partial class MainWindow
         var header = new StackPanel { Spacing = 12 };
         var left = Across(10);
         left.Children.Add(back);
-        left.Children.Add(head.AddLine("프로젝트 리소스", _narrow ? 19 : Look.PageTitle, Look.Text, FontWeight.Bold));
+        left.Children.Add(head.AddLine("프로젝트 리소스", 19, Look.Text, FontWeight.Bold));
         DockPanel.SetDock(left, Dock.Left);
         var name = Trim(head.AddLine(project.Name, Look.Detail, Look.Dim), project.Folder);
         name.Margin = new Thickness(12, 0, 0, 0);
@@ -78,7 +78,7 @@ public sealed partial class MainWindow
         DockPanel.SetDock(header, Dock.Top);
         var content = new Border { Margin = new Thickness(0, 12, 0, 0),
             Child = Look.Label("프로젝트와 보관함을 확인하고 있습니다…", Look.BodySize, Look.Dim) };
-        var page = new DockPanel { Margin = new Thickness(_narrow ? 12 : 20, 16), Children = { header, content } };
+        var page = new DockPanel { Margin = new Thickness(12, 16), Children = { header, content } };
         ContentRegistration.EnableDrop(page, files =>
         {
             if (!CurrentResources(head, project) || _libraryBusy || files.Count == 0) return;
@@ -115,6 +115,11 @@ public sealed partial class MainWindow
 
     private bool CurrentResources(CardView head, ProjectView project) =>
         ResourceHead == head && IsManagementTarget(project, Screen.ProjectResources) && !_session!.Saving;
+
+    private void ShowFileLocation(string path) => ReportLocation(_session!.ShowFileLocation(path));
+
+    private void ReportLocation(string? problem) =>
+        SetStatus(problem == null ? "" : $"위치를 열 수 없습니다. {problem}");
 
     private void StartAssignment(CardView head, ProjectView project, CastingField? field = null)
     {
@@ -173,7 +178,7 @@ public sealed partial class MainWindow
         top.Children.Add(filters);
         top.Margin = new Thickness(0, 0, 0, 12);
         DockPanel.SetDock(top, Dock.Top);
-        var details = new ScrollViewer { Width = _narrow ? 252 : 332, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+        var details = new ScrollViewer { Width = 252, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
         var side = new Border { Margin = new Thickness(14, 0, 0, 0), Child = details, Background = Look.Panel,
             CornerRadius = Look.Radius, BorderThickness = new Thickness(1), BorderBrush = Look.Line };
         DockPanel.SetDock(side, Dock.Right);
@@ -199,8 +204,8 @@ public sealed partial class MainWindow
                 ChangeResourceTab(tab);
                 search.Text = "";
                 ChooseTab();
-            }, ButtonKind.Text, _narrow ? 13 : 14);
-            button.Padding = new Thickness(_narrow ? 8 : 13, 7);
+            }, ButtonKind.Text, 13);
+            button.Padding = new Thickness(8, 7);
             button.CornerRadius = default;
             button.BorderThickness = new Thickness(0, 0, 0, 2);
             button.Content = $"{label}  {count}";
@@ -314,14 +319,14 @@ public sealed partial class MainWindow
         var panel = new DockPanel { Margin = new Thickness(2, 5) };
         if (entry.Unit != null)
         {
-            var cover = MaterialCover(entry.Unit, entry.Part?.Item, project.Folder, _narrow ? 64 : 92, _narrow ? 40 : 52);
+            var cover = MaterialCover(entry.Unit, entry.Part?.Item, project.Folder, 64, 40);
             DockPanel.SetDock(cover, Dock.Left);
             cover.Margin = new Thickness(0, 0, 12, 0);
             panel.Children.Add(cover);
         }
         bool missing = entry.Unit == null && entry.Uses.Length > 0;
         var note = Trim(Look.Label(entry.Note, Look.Caption, missing ? Look.TodoText : Look.Soft));
-        note.MaxWidth = _narrow ? 112 : 230;
+        note.MaxWidth = 112;
         note.Margin = new Thickness(8, 0, 0, 0);
         DockPanel.SetDock(note, Dock.Right);
         panel.Children.Add(note);
@@ -337,7 +342,7 @@ public sealed partial class MainWindow
     private Control ResourceInspector(CardView head, ProjectView project, ResourceEntry entry, ResourceInventory data, Action<string> find)
     {
         var view = ResourceDetail = new(entry.Id);
-        var body = new StackPanel { Spacing = 10, Margin = new Thickness(_narrow ? 12 : 16) };
+        var body = new StackPanel { Spacing = 6, Margin = new Thickness(12) };
         void Line(string text, IBrush ink, double size = Look.Detail) => body.Children.Add(view.AddLine(text, size, ink));
         void ActionButton(string label, Action action, bool enabled = true, ButtonKind kind = ButtonKind.Primary)
         {
@@ -358,7 +363,7 @@ public sealed partial class MainWindow
             if (unit.Kind == "인물")
                 body.Children.Add(PortraitDetail(unit, item == null ? project.Folder : null, item, null, compact: true));
             else if (unit.Kind is not ("소리" or "모션"))
-                body.Children.Add(MaterialCover(unit, item, project.Folder, double.NaN, _narrow ? 126 : 168, full: true));
+                body.Children.Add(MaterialCover(unit, item, project.Folder, double.NaN, 126, full: true));
             Line(unit.Target, Look.Soft);
             if (entry.Part is { } part)
             {
@@ -370,8 +375,12 @@ public sealed partial class MainWindow
                 if (conflict.Problem != null) Line(conflict.Problem, Look.TodoText);
             }
             else
+            {
+                ActionButton(unit.Kind == "인물" ? "캐릭터 폴더 열기" : "파일 위치 열기",
+                    () => ReportLocation(_session!.ShowProjectResourceLocation(project.Folder, unit)), kind: ButtonKind.Text);
                 ActionButton("보관함에 담기", () => LibraryTask = TransferResource(head, project,
                     () => _session!.StoreContent(project.Folder, unit), "보관함에 담았습니다."), kind: ButtonKind.Outline);
+            }
         }
         else
         {

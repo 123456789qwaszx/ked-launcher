@@ -143,7 +143,7 @@ public sealed partial class MainWindow
         _managementBusy = _managementFolder != null && _session.WorkspaceInUse(_managementFolder);
 
         CardView head = _projectsHead;
-        StackPanel page = new() { Spacing = 12, Margin = new Thickness(_narrow ? 14 : 22, 18) };
+        StackPanel page = new() { Spacing = 12, Margin = new Thickness(14, 18) };
 
         if (!_searchWired)
         {
@@ -157,8 +157,8 @@ public sealed partial class MainWindow
         // 목록에서 작품을 고르는 동안 현재 작업 대상은 그대로 둔다.
         DockPanel header = new();
         var actions = Across(9);
-        _search.Width = _narrow ? 174 : 260;
-        _search.PlaceholderText = _narrow ? "프로젝트 검색" : "이름 · 템플릿 · 경로 검색";
+        _search.Width = 174;
+        _search.PlaceholderText = "프로젝트 검색";
         actions.Children.Add(_search);
         actions.Children.Add(WithIcon(head.AddButton("폴더 추가", AddFolder), Look.FolderAddIcon));
         actions.Children.Add(WithIcon(head.AddButton("새 프로젝트", PickNewProject, ButtonKind.Primary), Look.AddIcon, Look.OnAccent));
@@ -184,7 +184,7 @@ public sealed partial class MainWindow
         _rowsHost = new StackPanel();
         _properties = new Border { Background = Look.PanelHead, BorderBrush = Look.Line, BorderThickness = new Thickness(1, 0, 0, 0) };
         Grid.SetColumn(_properties, 1);
-        var list = new DockPanel { Margin = new Thickness(_narrow ? 10 : 18, 0, _narrow ? 10 : 18, 12) };
+        var list = new DockPanel { Margin = new Thickness(10, 0, 10, 12) };
         var sorts = SortBar();
         DockPanel.SetDock(sorts, Dock.Top);
         list.Children.Add(sorts);
@@ -204,7 +204,7 @@ public sealed partial class MainWindow
         else list.Children.Add(new ScrollViewer { Content = _rowsHost });
         var split = new Grid
         {
-            ColumnDefinitions = new(_rows.Count == 0 ? "*,0" : _narrow ? "*,276" : "*,336"),
+            ColumnDefinitions = new(_rows.Count == 0 ? "*,0" : "*,276"),
             Children = { list, _properties },
         };
         FillProjectRows();
@@ -366,13 +366,6 @@ public sealed partial class MainWindow
 
         StackPanel first = new() { Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
         first.Children.Add(name);
-        if (!_narrow)
-        {
-            var path = Trim(view.AddLine(ProjectRow.ShortPath(row.Folder, 40), Look.Caption,
-                row.CanOpen ? Look.Dim : Look.Faint), row.Folder);
-            path.FontFamily = Look.Mono;
-            first.Children.Add(path);
-        }
 
         // 버전과 경고가 긴 경우에도 실행 단추의 자리는 남겨 둔다.
         Control player;
@@ -425,13 +418,19 @@ public sealed partial class MainWindow
         ToolTip.SetTip(pin, pinLabel);
         AutomationProperties.SetName(pin, $"{row.Name} · {pinLabel}");
         DockPanel project = new();
-        if (!_narrow) project.Children.Add(ProjectMark(row, 40));
         project.Children.Add(first);
 
         // 복제는 이 행의 작품을 기준으로 연다. 다시 그리기 전의 메뉴는 무시한다.
         (Button more, MenuFlyout menu) = CardView.MoreButton("이 프로젝트의 일");
 
         if (row.CanOpen) view.AddMenuItem(menu, WorkspaceCommand(row), () => OpenRecent(row));
+        if (row.CanOpen && row.Story?.Manuscript != null)
+            view.AddMenuItem(menu, "스토리 열기", () =>
+            {
+                if (!_projectRows.Contains(view) || OtherProjectBusy(row)) return;
+                SelectRow(view);
+                ManageProject(row, OpenStoryEditor);
+            }).IsEnabled = !OtherProjectBusy(row);
         view.AddMenuItem(menu, pinLabel, TogglePin);
         if (row.CanOpen)
             view.AddMenuItem(menu, "프로젝트 복제…", () =>
@@ -449,15 +448,15 @@ public sealed partial class MainWindow
         view.AddMenuItem(menu, "탐색기에서 보기", () => ShowFolder(row.Folder)).IsEnabled = !row.IsMissing;
         view.AddMenuItem(menu, "목록에서 빼기 (폴더는 그대로)", () => ForgetProject(row.Folder), Look.Blocked);
 
-        var quick = Across(_narrow ? 3 : 6);
-        quick.Margin = new Thickness(_narrow ? 10 : 14, 0, 0, 0);
+        var quick = Across(3);
+        quick.Margin = new Thickness(10, 0, 0, 0);
         if (row.CanOpen)
         {
             Button Quick(string label, string icon, Action run)
             {
                 var button = view.AddButton(label, run);
-                button.Padding = new Thickness(_narrow ? 6 : 10, 4);
-                if (_narrow) button.Content = Look.Icon(icon, Look.Soft, 16);
+                button.Padding = new Thickness(6, 4);
+                button.Content = Look.Icon(icon, Look.Soft, 16);
                 AutomationProperties.SetName(button, $"{row.Name} · {label}");
                 ToolTip.SetTip(button, label);
                 quick.Children.Add(button);
@@ -470,29 +469,19 @@ public sealed partial class MainWindow
                 RunProject(row);
             });
             EnableGame(run, row);
-            if (_narrow && !run.IsEnabled) run.Content = Look.Icon(Look.PlayIcon, Look.DisabledIcon, 16);
+            if (!run.IsEnabled) run.Content = Look.Icon(Look.PlayIcon, Look.DisabledIcon, 16);
             Quick("작업 공간", WorkspaceIcon, () => OpenRecent(row));
         }
         quick.Children.Add(more);
 
         DockPanel.SetDock(quick, Dock.Right);
         var grid = new DockPanel { Children = { quick, pin } };
-        if (_narrow)
-        {
-            first.Children.Add(ActionBar(player, when));
-        }
-        else
-        {
-            var details = new StackPanel { Width = 136, Spacing = 3, VerticalAlignment = VerticalAlignment.Center,
-                Children = { player, when } };
-            DockPanel.SetDock(details, Dock.Right);
-            grid.Children.Add(details);
-        }
+        first.Children.Add(ActionBar(player, when));
         grid.Children.Add(project);
 
         Border root = new()
         {
-            Padding = new Thickness(_narrow ? 5 : 10, 13),
+            Padding = new Thickness(5, 13),
             Background = Look.Panel,
             BorderBrush = Look.TileLine,
             BorderThickness = new Thickness(3, 1, 1, 1),
@@ -615,10 +604,10 @@ public sealed partial class MainWindow
     {
         var head = ProjectDetails = new CardView(row.Folder);
         bool managed = row.Folder == _managementFolder;
-        var body = new StackPanel { Spacing = _narrow ? 9 : 12 };
+        var body = new StackPanel { Spacing = 9 };
         var identity = new StackPanel { Spacing = 5, VerticalAlignment = VerticalAlignment.Center };
         identity.Children.Add(Trim(head.AddLine(row.Name, 17, Look.Text, FontWeight.SemiBold), row.Name));
-        identity.Children.Add(Trim(head.AddLine(ProjectRow.ShortPath(row.Folder, _narrow ? 21 : 29),
+        identity.Children.Add(Trim(head.AddLine(ProjectRow.ShortPath(row.Folder, 21),
             Look.Caption, Look.Dim), row.Folder));
         body.Children.Add(new DockPanel { Margin = new Thickness(0, 0, 0, 5),
             Children = { ProjectMark(row, 46), identity } });
@@ -626,6 +615,7 @@ public sealed partial class MainWindow
         {
             var open = WithIcon(head.AddButton(WorkspaceCommand(row), () => OpenRecent(row), ButtonKind.Primary, 14),
                 WorkspaceIcon, Look.OnAccent);
+            ToolTip.SetTip(open, "스토리·리소스·연출을 편집하는 작업 공간을 엽니다.");
             var play = WithIcon(head.AddButton("게임 실행", () => RunProject(row), ButtonKind.Outline, 14), Look.PlayIcon);
             EnableGame(play, row);
             open.HorizontalAlignment = play.HorizontalAlignment = HorizontalAlignment.Stretch;
@@ -638,7 +628,7 @@ public sealed partial class MainWindow
         {
             var label = head.AddLine(key, Look.Detail, Look.Dim);
             label.TextWrapping = TextWrapping.NoWrap;
-            label.Width = _narrow && key == "템플릿" ? 50 : 68;
+            label.Width = key == "템플릿" ? 50 : 68;
             var value = head.AddLine(text, Look.Detail, color ?? Look.Text);
             value.TextWrapping = TextWrapping.Wrap;
             var line = new DockPanel { Children = { label, value } };
@@ -728,8 +718,8 @@ public sealed partial class MainWindow
             {
                 Background = Look.Panel, BorderBrush = Look.TileLine, BorderThickness = new Thickness(1),
                 VerticalAlignment = VerticalAlignment.Top,
-                CornerRadius = Look.Radius, Padding = new Thickness(_narrow ? 12 : 18),
-                Margin = _narrow ? new Thickness(10) : new Thickness(16, 18), Child = body
+                CornerRadius = Look.Radius, Padding = new Thickness(12),
+                Margin = new Thickness(10), Child = body
             }
         };
     }

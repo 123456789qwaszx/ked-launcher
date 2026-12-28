@@ -1,5 +1,6 @@
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -34,7 +35,7 @@ public sealed partial class ProjectWindowTests
             w.Show();
             try
             {
-                w.Nav.Click("기본 소재");
+                w.Nav.Click("소재 폴더");
                 HeadlessUi.Pump(w.LoadingMaterials);
                 Assert.Equal(Screen.Materials, w.Screen);
                 Assert.DoesNotContain(w.GetVisualDescendants().OfType<Button>(), b =>
@@ -47,10 +48,10 @@ public sealed partial class ProjectWindowTests
                 ClickMaterial(preview, "다음 스크린샷");
                 Assert.Equal("카페", preview.Title);
                 Press(preview, "닫기");
-                Press(w, "프로젝트에 추가…");
-                var dialog = Assert.Single(w.OwnedWindows);
-                Assert.True(FindButton(dialog, "프로젝트로 이동").IsEnabled);
-                Press(dialog, "취소");
+                ClickMaterial(w, "도서관 파일 위치 열기");
+                Assert.Empty(w.OwnedWindows);
+                Press(w, "폴더 열기");
+                Assert.Contains(MaterialFolder.BundledPath, bench.Starter.Opened);
                 w.MaterialSearch.Text = "야외";
                 Dispatcher.UIThread.RunJobs();
                 Assert.Equal("선택됨", AutomationProperties.GetItemStatus(MaterialButton(w, "항구")));
@@ -62,62 +63,76 @@ public sealed partial class ProjectWindowTests
                 RenderShots.Save(w, $"music-{width}");
                 ClickMaterial(w, "효과음");
                 MaterialButton(w, "마이크 켜기 미리 듣기");
-                ClickMaterial(w, "감정표현");
-                ClickMaterial(w, "화면 효과");
+                Assert.DoesNotContain(w.GetVisualDescendants().OfType<Button>(), b =>
+                    b.Content as string is "프로젝트에 추가…" or "세트 추가 (3)…");
                 Assert.Empty(session.RecentProjects);
             }
             finally { w.Close(); }
         });
     }
 
-    [Fact]
-    public void BasicMaterialSetGoesOnlyToConfirmedProjectAndDoesNotOverwriteOrSwitch()
+    [Theory]
+    [InlineData(1280, 800)]
+    [InlineData(820, 520)]
+    public void ConnectedFoldersBrowseTheOriginalsWithoutChangingTheProject(int width, int height)
     {
         using Bench bench = new();
         var session = bench.Open();
-        var target = FakeProject.Make(bench.Work, "paper", "사흘의 기록");
-        var open = FakeProject.Make(bench.Work, "summer", "여름의 끝");
-        var folder = Directory.CreateDirectory(Path.Combine(target, "assets", "backgrounds")).FullName;
-        File.WriteAllText(Path.Combine(folder, "cafe.png"), "original");
-        session.OpenProject(target);
-        session.OpenProject(open);
+        string project = FakeProject.Make(bench.Work, "paper", "사흘의 기록");
+        session.OpenProject(project);
+        var root = Directory.CreateDirectory(Path.Combine(bench.Work, "여름 풍경")).FullName;
+        var sub = Directory.CreateDirectory(Path.Combine(root, "해 질 녘")).FullName;
+        var path = Path.Combine(sub, "항구의 저녁.png");
+        var bundled = BasicMaterial.ReadCatalog().Items;
+        File.Copy(bundled.First(i => i.Category == "배경").File.FilePath, path);
+        File.Copy(bundled.First(i => i.Duration != null).File.FilePath, Path.Combine(root, "파도.wav"));
+        var before = Directory.GetFiles(project, "*", SearchOption.AllDirectories);
         HeadlessUi.Run(() =>
         {
-            var w = new MainWindow(session, null, false);
+            var w = new MainWindow(session, null, false) { Width = width, Height = height };
             w.Show();
             try
             {
-                w.OnKey(Key.Down, KeyModifiers.None);
-                Assert.Equal(target, w.ProjectDetails.Tool);
-                w.Nav.Click("기본 소재");
+                w.Nav.Click("소재 폴더");
+                w.ConnectMaterials([root, root + Path.DirectorySeparatorChar]);
                 HeadlessUi.Pump(w.LoadingMaterials);
-                RenderShots.Save(w, "materials-project");
-                Press(w, "세트 추가 (3)…");
-                var dialog = Assert.Single(w.OwnedWindows);
-                Assert.Equal("사흘의 기록", dialog.GetVisualDescendants().OfType<ComboBox>().Single().SelectedItem);
-                RenderShots.Save(dialog, "materials-target");
-                Press(dialog, "추가");
-                HeadlessUi.Pump(w.AddingMaterials);
-                Assert.Contains("2개 추가", w.StatusText);
-                Assert.Contains("1개 건너뜀", w.StatusText);
-                Assert.Equal("original", File.ReadAllText(Path.Combine(folder, "cafe.png")));
-                Assert.True(File.Exists(Path.Combine(folder, "harbor.png")));
-                Assert.True(File.Exists(Path.Combine(folder, "library.png")));
-                Assert.False(File.Exists(Path.Combine(open, "assets", "backgrounds", "harbor.png")));
-                Assert.Equal(open, session.Project()!.Project!.Folder);
-                Assert.Equal(new[] { open, target }, session.RecentProjects);
-                Press(w, "프로젝트에 추가…");
-                dialog = Assert.Single(w.OwnedWindows);
-                Assert.False(FindButton(dialog, "추가").IsEnabled);
-                Press(dialog, "취소");
-                ClickMaterial(w, "BGM");
-                ClickMaterial(w, "밀물 프로젝트에 추가");
-                dialog = Assert.Single(w.OwnedWindows);
-                dialog.GetVisualDescendants().OfType<ComboBox>().Single().SelectedIndex = 0;
-                Press(dialog, "추가");
-                HeadlessUi.Pump(w.AddingMaterials);
-                Assert.True(File.Exists(Path.Combine(open, "assets", "audio", "tide.wav")));
-                Assert.False(File.Exists(Path.Combine(target, "assets", "audio", "tide.wav")));
+                Assert.Equal(root, Assert.Single(bench.Open().MaterialFolders));
+                w.MaterialSearch.Text = "해 질 녘";
+                Dispatcher.UIThread.RunJobs();
+                ClickMaterial(w, "항구의 저녁");
+                if (RenderShots.Enabled)
+                {
+                    // 첫 렌더에서 Loaded가 발생하고 파일을 비동기로 읽기 시작한다.
+                    using var initial = w.CaptureRenderedFrame();
+                    for (int i = 0; i < 100 && w.GetVisualDescendants().OfType<Image>().Count(x => x.Source != null) < 2; i++)
+                        HeadlessUi.Pump(Task.Delay(20));
+                    Assert.Equal(2, w.GetVisualDescendants().OfType<Image>().Count(x => x.Source != null));
+                }
+                RenderShots.Save(w, $"linked-materials-{width}");
+                ClickMaterial(w, "항구의 저녁 파일 위치 열기");
+                if (OperatingSystem.IsWindows())
+                    Assert.Equal(new[] { "/select,", path }, Assert.Single(bench.Starter.Arguments));
+                Press(w, "폴더 열기");
+                Assert.Contains(root, bench.Starter.Opened);
+                ClickMaterial(w, "소리");
+                MaterialButton(w, "파도 미리 듣기");
+                var box = w.GetVisualDescendants().OfType<ComboBox>().Single();
+                box.SelectedIndex = 0;
+                HeadlessUi.Pump(w.LoadingMaterials);
+                MaterialButton(w, "도서관");
+                w.GetVisualDescendants().OfType<ComboBox>().Single().SelectedIndex = 1;
+                HeadlessUi.Pump(w.LoadingMaterials);
+                MaterialButton(w, "항구의 저녁");
+                File.Move(path, Path.Combine(sub, "다른 이름.png"));
+                Assert.True(w.OnKey(Key.F5, KeyModifiers.None));
+                HeadlessUi.Pump(w.LoadingMaterials);
+                MaterialButton(w, "다른 이름");
+                Press(w, "연결 해제");
+                HeadlessUi.Pump(w.LoadingMaterials);
+                Assert.Empty(bench.Open().MaterialFolders);
+                Assert.True(File.Exists(Path.Combine(sub, "다른 이름.png")));
+                Assert.Equal(project, Assert.Single(session.RecentProjects));
+                Assert.Equal(before, Directory.GetFiles(project, "*", SearchOption.AllDirectories));
                 Assert.Empty(session.LibraryContents().Items);
             }
             finally { w.Close(); }
@@ -139,7 +154,7 @@ public sealed partial class ProjectWindowTests
             w.Show();
             try
             {
-                w.Nav.Click("기본 소재");
+                w.Nav.Click("소재 폴더");
                 HeadlessUi.Pump(w.LoadingMaterials);
                 ClickMaterial(w, "BGM");
                 ClickMaterial(w, "파도와 피아노 미리 듣기");

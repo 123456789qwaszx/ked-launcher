@@ -20,7 +20,7 @@ public sealed partial class MainWindow
 
     private Control WithCover(Control detail, LibraryItem item)
     {
-        var cover = MaterialCover(item.Unit, item, null, _narrow ? 82 : 128, 66);
+        var cover = MaterialCover(item.Unit, item, null, 82, 66);
         cover.Margin = new Thickness(0, 0, 16, 0);
         DockPanel.SetDock(cover, Dock.Left);
         return new DockPanel { Children = { cover, detail } };

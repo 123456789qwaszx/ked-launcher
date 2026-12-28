@@ -42,7 +42,7 @@ public sealed partial class ProjectWindowTests
             {
                 session.ReportWorkbench(state);
                 var current = session.Workbench()!;
-                window.HandleInspectionAction(current, "시나리오 편집");
+                Assert.Single(window.ProjectRows).Click("스토리 열기");
                 window.HandleInspectionAction(current, "시나리오 편집");
                 Assert.Equal("Activate", Assert.Single(sent).Action);
                 if (replaceSession) session.ReportWorkbench(state with { Session = "other" });
