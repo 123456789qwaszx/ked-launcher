@@ -6,7 +6,7 @@ namespace Kl.Core;
 // 폴더와 ZIP을 동일한 파일 집합으로 검사한다. 원본에 쓰거나 링크를 따라가지 않는다.
 internal sealed class TemplateStore(LauncherPaths paths, ToolVersion launcher)
 {
-    // 도구 모음이 같은 작품을 주기적으로 표시한다. 짧은 표시 캐시는 실행과 복사·배포 검사에서 사용하지 않는다.
+    // 짧은 표시 캐시는 실행과 복사·배포 검사에서 사용하지 않는다.
     private readonly Lock _gate = new();
     private (string Folder, long At, InstalledTemplate Game)? _display;
     private readonly Dictionary<string, string> _failedFiles = new(StringComparer.OrdinalIgnoreCase);

@@ -81,8 +81,7 @@ public sealed partial class MainWindow
         timer.Tick += async (_,_) => await PollWorkbench();
         timer.Start();
         Closed += (_,_) => { timer.Stop(); _remoteStop.Cancel(); _remoteProcess?.Dispose(); };
-        Activated += (_,_) => { if (Remote != null) _ = SendRemote("Active","True"); };
-        Deactivated += (_,_) => { _remoteKeys.Clear(); if (Remote != null) _ = SendRemote("Active","False"); };
+        Deactivated += (_,_) => _remoteKeys.Clear();
         AddHandler(KeyDownEvent, (_,e) =>
         {
             if (Remote is not { Visible:true, Modal:false, Keys: { } keys } || e.Handled || !IsEnabled ||

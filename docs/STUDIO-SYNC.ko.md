@@ -2,7 +2,36 @@
 
 이 문서가 KED-STUDIO-PLAN의 저장·재생·잠금 정책을 대체한다. 기존 파일 형식과 전문 편집기의 독립 편집은 유지한다. 이번 작업에서 Player의 자동 갱신 정책은 변경하지 않는다.
 
-## 저장소별 순서와 통과 기준
+## 현재 구조와 유지보수 기준
+
+Launcher에서 **작업 공간 열기**를 선택하면 외부 Workbench가 게임과 Story Assets 패널, 완본을 한 창에 표시한다. **스토리**와 **연출**은 개별 편집기를 별도 창으로 연다. **리소스**는 소재 패널에 초점을 둔다. 메뉴와 단축키는 [사용 안내](GUIDE.md#6-매일의-흐름), 실행 파일 준비는 [Workbench 개발과 배포](WORKBENCH.ko.md)를 참고한다.
+
+| 구성 | 유지하는 기능 | 정리한 항목 |
+|---|---|---|
+| Director · Story Tools | 독립 편집, 연결된 창의 임시 입력 전송과 원본 갱신, 합성 CLI | 탭 전용 빌드, 과거 호스트 초기화 및 재생 리소스 |
+| Story Assets | 공용 AssetsView, 패널의 완본 이동, 독립 창의 연출 도구 이동 | 별도 탭 모듈과 중복 이동 처리 |
+| Workbench | 단일 Studio 창, 6개 단축키, 원본·완본·재생본 확인 | 부동 도구 모음, 방향과 고정, 별도 창 배치 및 복원, 중복 작품 경로 전달 |
+| Launcher | 프로젝트 관리와 게임 실행, 세션 v2 실행 및 상태 확인 | 창 고정용 활성화 상태 전송 |
+
+이전 7개·8개 단축키 설정에서 지금도 사용하는 키를 읽는다. 기존 설정과 사용자 자료를 삭제하지 않는다. 구버전 Launcher가 보낸 `Active`는 호환을 위해 수신만 한다. 원고·연출·템플릿 형식과 Player의 자동 갱신 정책은 변경하지 않았다.
+
+## Workbench 0.1.3 정리와 검증
+
+기존 `SyncPreview`와 사용자 작품은 그대로 둔다. 이번 로컬 확인본은 `ked-workbench/artifacts/CleanupPreview/KedLauncher.exe`다. 목록에 등록한 `CleanupSamples/classic`과 `CleanupSamples/cycle`은 별도 사본이다. 같은 버전의 기존 편집기와 구별하려고 실행 파일에 `CleanupPreview-`를 붙였다. 외부 배포용 릴리스가 아니다.
+
+| 저장소 | 소스 | 검사 결과 |
+|---|---|---|
+| ked-story-director | `4ac2a003` | 원고 968건, 앱 888건 통과. 설정을 공유하는 앱 검사는 순차 실행했다. |
+| ked-story-tools | `499ca03` | 도메인과 명령 규격, 연출 편집, 앱 총 1,288건 통과 |
+| ked-story-assets | `ebbf28f` | 핵심 81건, 앱 43건 통과. 실제 소재 교체와 사용처 이동을 포함한다. |
+| ked-workbench | `a509b4a` | 60건과 별도 프로세스의 원고 반영·취소, 소재 사용처 각 1건 통과. Cycle로 실행, 편집기 연결과 재합성 3건을 추가 확인했다. |
+| ked-launcher | [고정 버전](../workbench.lock.json) | 핵심 460건과 앱 111건 통과. 별도 Template Editor에서 여백을 직접 바꾸는 수동 검사 1건은 실행하지 않았다. |
+
+Workbench의 이전 88건에는 부동 도구 모음과 별도 창 배치 전용 시험이 포함돼 있었다. 해당 구현과 시험을 함께 정리했다. 현재 62건은 Studio 창의 초기 구성, 설정, 연결 중 닫기, 이전 단축키 읽기와 편집·저장·재생을 검사한다.
+
+`Prepare-Workbench.ps1 -Pinned`에서 커밋, 버전, 제어 계약과 배포 파일을 확인했다. Launcher에 포함된 버전과 커밋, `workbench.json`의 SHA-256과 실행 파일을 다시 대조했다.
+
+## 초기 동기화 구현 순서와 통과 기준
 
 | 단계 | 저장소 | 변경 및 검증 |
 |---|---|---|
@@ -22,7 +51,7 @@
 - 완본 Ctrl+S는 검증 후 저장하며 편집권을 유지한다. 편집 완료 시 남은 내용을 처리하고 원본을 먼저 읽힌다. 닫힌 도구는 다음에 열 때 저장된 원본을 읽는다. 새로 읽은 내용은 사용자 입력으로 재전송하지 않는다.
 - ked-story-assets는 사용처 갱신과 잠금 회귀 검증 대상이다. ked-template-classic과 ked-template-cycle은 게임용 결과를 점검한다. ked-presentation-runtime의 자동 갱신, ked-progression-runtime, ked-command-executor, ked-template-editor와 UIPresentationFlow에는 이번 편집 정책을 추가하지 않는다.
 
-## 실행 결과
+## 초기 동기화 구현 결과 (Workbench 0.1.2)
 
 | 단계 | Director | Story Tools | Workbench | 검사 |
 |---|---|---|---|---|
@@ -41,7 +70,7 @@
 - 완본은 **직접 편집**을 눌러 쓴다. 두 도구는 잠금 직전 내용을 열람한다. Ctrl+S는 원본과 재생본을 저장하며 잠금을 유지한다. **편집 완료** 시 열린 도구 각각의 읽기 확인을 받은 뒤 잠금을 해제한다. 원고를 새로 열거나 연출 파일을 다시 읽으면 해당 편집 이력은 초기화될 수 있다. 변경이 없는 경우에는 원본을 다시 열지 않는다.
 - 완본에서 대사·화자·명령을 바꾸고 한 카드 안에서 대사를 추가·이동할 수 있다. 장면·분기 구조 변경은 Director에서 한다. 플레이어의 자동 갱신은 이번 범위에서 제외했다.
 
-### 검증 환경
+### 0.1.2 검증 환경
 
 Windows x64, .NET 10, Classic·Cycle 0.7.2 사본을 사용했다. `ked-workbench/artifacts/SyncPreview/KedLauncher.exe`는 로컬 확인용 빌드다. 등록한 두 작품은 `artifacts/SyncSamples`에 있으며 기존 설치본과 원작업물을 교체하지 않았다. 같은 버전의 기존 설치본과 구분하도록 편집기 실행 파일 이름에 `SyncPreview-`를 붙였다.
 

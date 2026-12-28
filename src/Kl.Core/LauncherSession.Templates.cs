@@ -74,7 +74,7 @@ public sealed partial class LauncherSession
         catch (Exception e) when (CastingError(e)) { return (null, "템플릿 설치 실패 · " + e.Message); }
     }
 
-    // 도구 모음의 주기적인 표시와 관리창이 목록을 공유한다. 실행과 복사는 별도로 전체 파일을 검사한다.
+    // 작업 공간과 관리 창이 표시용 목록을 공유한다. 실행과 복사는 별도로 전체 파일을 검사한다.
     public IReadOnlyList<TemplateEntry> TemplateList(bool refresh = true)
     {
         lock (_listGate)

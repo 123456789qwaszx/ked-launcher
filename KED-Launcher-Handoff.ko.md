@@ -1,5 +1,7 @@
 # KED Launcher 인수인계 — 실제 작품 제작으로 사용성 점검하기
 
+> 이전 작업 기록이다. 현재 개발과 검증에는 [편집과 동기화](docs/STUDIO-SYNC.ko.md)와 [Workbench 배포 절차](docs/WORKBENCH.ko.md)를 따른다. 아래 복구 기준과 실행 경로는 작성 당시의 정보다.
+
 2026-12-24 작성 · Windows / PowerShell · 로컬 시험본 0.9.2-preview
 
 > **2026-12-27 정정**  이 문서는 12월 24일 당시의 기록이다. 새 채팅에서는 [12월 27일 인수인계](docs/LAUNCHER-HANDOFF-2026-12-27.ko.md)의 복구 기준과 사용자 결정을 먼저 확인한다. 아래의 실행 경로, 화면 배치와 브랜치 상태는 당시 정보다.
@@ -129,11 +131,11 @@ dotnet run --project src/Kl.App -- --manage
 
 | 담당 영역 | 우선 확인할 파일 |
 |---|---|
-| 시작 상태와 파란 버튼 | [Startup.cs](src/Kl.Core/Startup.cs), [CompanionWindow.cs](src/Kl.App/CompanionWindow.cs), [MainWindow.Projects.cs](src/Kl.App/MainWindow.Projects.cs) |
-| 목록과 상세, 체험 | [MainWindow.Catalog.cs](src/Kl.App/MainWindow.Catalog.cs), [MainWindow.TemplateTrial.cs](src/Kl.App/MainWindow.TemplateTrial.cs) |
+| 시작 상태와 파란 버튼 | [Startup.cs](src/Kl.Core/Startup.cs), `src/Kl.App/CompanionWindow.cs` (당시 경로), [MainWindow.Projects.cs](src/Kl.App/MainWindow.Projects.cs) |
+| 목록과 상세, 체험 | [MainWindow.Catalog.cs](src/Kl.App/MainWindow.Catalog.cs), `src/Kl.App/MainWindow.TemplateTrial.cs` (당시 경로) |
 | 설치·새 작품·버전 관리 | [MainWindow.Templates.cs](src/Kl.App/MainWindow.Templates.cs), [LauncherSession.Templates.cs](src/Kl.Core/LauncherSession.Templates.cs) |
 | 템플릿 명세와 검증 | [TemplateCatalog.cs](src/Kl.Core/TemplateCatalog.cs), [TemplatePackage.cs](src/Kl.Core/TemplatePackage.cs), [TemplateBinding.cs](src/Kl.Core/TemplateBinding.cs), [TemplateStore.cs](src/Kl.Core/TemplateStore.cs) |
-| 편집기 연동 | [WorkspaceTools.cs](src/Kl.Core/WorkspaceTools.cs), [StorySync.cs](src/Kl.Core/StorySync.cs), 인접 저장소 `ked-story-director`, `ked-story-tools` |
+| 편집기 연동 | `src/Kl.Core/WorkspaceTools.cs` (당시 경로), [StorySync.cs](src/Kl.Core/StorySync.cs), 인접 저장소 `ked-story-director`, `ked-story-tools` |
 | 새 테스트와 사용법 | [CatalogTests.cs](tests/Kl.App.Tests/CatalogTests.cs), [TemplateCatalogTests.cs](tests/Kl.Core.Tests/TemplateCatalogTests.cs), [GUIDE.md](docs/GUIDE.md) |
 
 저장소 루트에서 .NET 10으로 실행한다.

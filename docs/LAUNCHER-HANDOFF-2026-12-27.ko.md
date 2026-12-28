@@ -1,5 +1,7 @@
 # KED Launcher 인수인계 · 2026년 12월 27일
 
+> 이전 작업 기록이다. 현재 개발과 검증에는 [편집과 동기화](STUDIO-SYNC.ko.md)와 [Workbench 배포 절차](WORKBENCH.ko.md)를 따른다. 아래 복구 기준과 실행 경로는 작성 당시의 정보다.
+
 **복구 기준은 `dev`의 `7ba8184`다. 다음 대화의 출발점은 받은 소재를 어디서 어떻게 관리할지에 대한 설계 논의다.** 마지막 폴더 관리 구현은 사용자가 취소했고 소스도 되돌렸다. 그 구현을 이어서 진행하라는 요청은 없다.
 
 ## 1. 새 채팅에서 먼저 읽을 내용
@@ -173,7 +175,7 @@
 | 목록 선택, 우측 상세, 프로젝트 복제 | [MainWindow.Projects.cs](../src/Kl.App/MainWindow.Projects.cs), [MainWindow.ProjectMenu.cs](../src/Kl.App/MainWindow.ProjectMenu.cs) |
 | 생성 양식, 상세 펼침, 스크린샷 | [MainWindow.Creation.cs](../src/Kl.App/MainWindow.Creation.cs), [MainWindow.Screenshots.cs](../src/Kl.App/MainWindow.Screenshots.cs), [MainWindow.Templates.cs](../src/Kl.App/MainWindow.Templates.cs) |
 | 게임 화면 설정, 리소스와 누락 판정 | [MainWindow.GameSettings.cs](../src/Kl.App/MainWindow.GameSettings.cs), [MainWindow.Resources.cs](../src/Kl.App/MainWindow.Resources.cs), [LauncherSession.Resources.cs](../src/Kl.Core/LauncherSession.Resources.cs) |
-| 복구된 기본 소재 목록·미리보기, 대상 확인, 파일 복사 | [MainWindow.Materials.cs](../src/Kl.App/MainWindow.Materials.cs), [MainWindow.MaterialTarget.cs](../src/Kl.App/MainWindow.MaterialTarget.cs), [LauncherSession.BasicMaterials.cs](../src/Kl.Core/LauncherSession.BasicMaterials.cs) |
+| 복구된 기본 소재 목록·미리보기, 대상 확인, 파일 복사 | [MainWindow.Materials.cs](../src/Kl.App/MainWindow.Materials.cs), `../src/Kl.App/MainWindow.MaterialTarget.cs` (당시 경로), [LauncherSession.BasicMaterials.cs](../src/Kl.Core/LauncherSession.BasicMaterials.cs) |
 | 기존 개인 보관함 | [MainWindow.Library.cs](../src/Kl.App/MainWindow.Library.cs), [LauncherSession.Library.cs](../src/Kl.Core/LauncherSession.Library.cs) |
 | 회귀 검사 | [프로젝트와 탐색](../tests/Kl.App.Tests/ProjectWindowTests.cs), [템플릿](../tests/Kl.App.Tests/CatalogTests.cs), [리소스](../tests/Kl.App.Tests/ProjectResourceTests.cs), [기본 소재 화면](../tests/Kl.App.Tests/BasicMaterialTests.cs), [기본 소재 코어](../tests/Kl.Core.Tests/BasicMaterialTests.cs) |
 
