@@ -240,7 +240,7 @@ public sealed partial class MainWindow
                         await RequestRemote(project, ready, editor);
                         return;
                     }
-                    SetStatus(ready.Game is "Starting" or "Running" ? "" : "작업 공간을 열었습니다. 게임 실행 상태는 도구 모음에서 확인하세요.");
+                    SetStatus(ready.Game is "Starting" or "Running" ? "" : "작업 공간을 열었습니다. Studio에서 게임 실행 상태를 확인하세요.");
                     return;
                 }
                 await Task.Delay(100);

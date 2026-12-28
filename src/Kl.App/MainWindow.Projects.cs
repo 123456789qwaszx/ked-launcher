@@ -615,7 +615,7 @@ public sealed partial class MainWindow
         {
             var open = WithIcon(head.AddButton(WorkspaceCommand(row), () => OpenRecent(row), ButtonKind.Primary, 14),
                 WorkspaceIcon, Look.OnAccent);
-            ToolTip.SetTip(open, "스토리·리소스·연출을 편집하는 작업 공간을 엽니다.");
+            ToolTip.SetTip(open, "게임·소재·완본을 한 창에서 엽니다. 스토리 디렉터와 연출 도구는 별도 창으로 열립니다.");
             var play = WithIcon(head.AddButton("게임 실행", () => RunProject(row), ButtonKind.Outline, 14), Look.PlayIcon);
             EnableGame(play, row);
             open.HorizontalAlignment = play.HorizontalAlignment = HorizontalAlignment.Stretch;

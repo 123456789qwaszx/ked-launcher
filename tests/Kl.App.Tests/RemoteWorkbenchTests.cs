@@ -41,6 +41,8 @@ public sealed class RemoteWorkbenchTests
         Assert.Null(copy.Problem);
         string root = copy.Project!.Folder;
         Assert.Null(session.OpenProject(root).Problem);
+        var writer = session.Workbench()!.Tools.Single(t => t.Role == ToolsFile.WriterRole);
+        var directorName = Path.GetFileNameWithoutExtension(session.ResolveEditor(writer).Program!.Path);
         string settings = temp.Sub("settings");
         string original = Environment.GetEnvironmentVariable("KWB_TEST_EXE")!;
         string exe = Path.Combine(temp.Sub("workbench"), Path.GetFileName(original));
@@ -51,7 +53,7 @@ public sealed class RemoteWorkbenchTests
         finally
         {
             // Workbench reports Closed before Unity releases the copied native libraries.
-            foreach (string name in new[] { "KedWorkbench", "StoryDirector", "KedPlayer", "KedCycle" })
+            foreach (string name in new[] { "KedWorkbench", directorName, "KedPlayer", "KedCycle" })
             foreach (var child in System.Diagnostics.Process.GetProcessesByName(name))
             using (child)
             {
@@ -120,7 +122,7 @@ public sealed class RemoteWorkbenchTests
                 finally
                 {
                     // Only the Director launched from this test's isolated copy.
-                    foreach (var director in System.Diagnostics.Process.GetProcessesByName("StoryDirector"))
+                    foreach (var director in System.Diagnostics.Process.GetProcessesByName(directorName))
                     using (director)
                     {
                         if (director.MainModule?.FileName is not { } path ||

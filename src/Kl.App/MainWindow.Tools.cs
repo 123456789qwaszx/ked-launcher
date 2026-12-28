@@ -48,7 +48,7 @@ public sealed partial class MainWindow
             page.Children.Add(frame);
         }
         if (ShowWorkspaceSettings is { } workspace)
-            Row("워크스페이스", "도구 모음 · 단축키 · 창 배치", head.AddButton("작업 공간 설정…", workspace));
+            Row("워크스페이스", "Studio 단축키 · 현재 줄 따라가기", head.AddButton("작업 공간 설정…", workspace));
         Row("도구 설치 및 업데이트", _session!.AutoInstallEditors ? "처음 사용할 때 자동 설치" : "처음 사용할 때 설치 확인",
             head.AddButton("도구 관리…", () => Navigate(Screen.Tools)));
         return new ScrollViewer { Content = page };
