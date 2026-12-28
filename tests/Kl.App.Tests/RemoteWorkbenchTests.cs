@@ -100,7 +100,9 @@ public sealed class RemoteWorkbenchTests
                     Until(() => session.Remote is { Editors:true, Modal:false });
                     Assert.Equal("Closed",session.Remote!.Game);
                     Assert.False(PlayerLink.IsRunning(root));
-                    Assert.NotNull(Send("Game"));
+                    var play = Send("Game");
+                    Assert.NotNull(play);
+                    Assert.True(play.Game is "Starting" or "Running", play.Result);
                 }
                 else window.ProjectDetails.Click("작업 공간 열기");
                 Until(() => session.Remote?.Game == "Running");

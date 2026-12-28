@@ -20,11 +20,14 @@ public sealed class WorkbenchPackageTests
         void Write(int protocol,string version) =>
             File.WriteAllText(manifest,JsonSerializer.Serialize(new {version,protocol,sha256}),
                 new System.Text.UTF8Encoding(bom));
-        Write(1,"0.1.1");
+        using var resource = typeof(WorkbenchPackage).Assembly.GetManifestResourceStream("WorkbenchLock")!;
+        using var pin = JsonDocument.Parse(resource);
+        var current = pin.RootElement.GetProperty("version").GetString()!;
+        Write(1,current);
         Assert.Throws<InvalidDataException>(() => WorkbenchPackage.Check(exe));
         Write(2,"0.0.0");
         Assert.Throws<InvalidDataException>(() => WorkbenchPackage.Check(exe));
-        Write(2,"0.1.1");
+        Write(2,current);
         WorkbenchPackage.Check(exe);
         File.AppendAllText(exe,"!");
         Assert.Throws<InvalidDataException>(() => WorkbenchPackage.Check(exe));

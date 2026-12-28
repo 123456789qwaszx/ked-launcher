@@ -53,7 +53,7 @@ public sealed partial class StorySync
             File.WriteAllBytes(stamp, JsonSerializer.SerializeToUtf8Bytes(new StorySync(root)._opened));
     }
 
-    internal static void CheckCurrent(string root)
+    internal static void CheckCurrent(string root, bool allowPendingStaging = false)
     {
         string script = ContentUnit.Resolve(root, Game);
         if (Directory.Exists(script) && Directory.EnumerateFiles(script).Any(KedProject.IsRetiredYarn))
@@ -62,10 +62,42 @@ public sealed partial class StorySync
         string ledger = PathOf(root, "story/staging/.composed.json");
         if (File.Exists(stamp))
         {
-            if (JsonSerializer.Deserialize<string>(File.ReadAllBytes(stamp)) != new StorySync(root)._opened)
-                throw new InvalidDataException("원고 또는 게임이 마지막 합성 뒤 바뀌었습니다. 다시 확인하고 저장·합성하세요.");
+            var sync = new StorySync(root);
+            var expected = JsonSerializer.Deserialize<string>(File.ReadAllBytes(stamp));
+            if (expected != sync._opened)
+            {
+                if (!sync.OnlyStagingChanged(expected))
+                    throw new InvalidDataException("원고 또는 게임이 마지막 합성 뒤 바뀌었습니다. 원본과 출력 파일을 확인하세요.");
+                if (!allowPendingStaging)
+                    throw new InvalidDataException("연출이 아직 반영되지 않았습니다. 작업 공간을 열어 완본을 확인하세요.");
+            }
         }
         else if (File.Exists(ledger)) CheckLedger(root, ledger);
+    }
+
+    // Workbench may repair a pending Tools edit before starting Player. All other
+    // consumers (play, export, copy) still require the exact published receipt.
+    private bool OnlyStagingChanged(string? expected)
+    {
+        static bool Staged(string key) => key.StartsWith("story/staging/", StringComparison.Ordinal) &&
+            key.EndsWith(".yarn", StringComparison.OrdinalIgnoreCase) && !KedProject.IsRetiredYarn(key);
+        var prior = Snapshot(_root);
+        if (!prior.ContainsKey("story/exported/.delivered.json") || !prior.Keys.Any(Staged)) return false;
+        foreach (var key in prior.Keys.Where(Staged).ToArray())
+        {
+            if (!prior.ContainsKey(Ledger)) prior.Remove(key);
+            else if (prior.TryGetValue(Game + "/" + Path.GetFileName(key), out var hash)) prior[key] = hash;
+            else return false;
+        }
+        if (Digest(prior) == expected) return true;
+        // A reviewed command can retain wording older than the exported dialogue.
+        var basis = PathOf(_root, "story/.ked-stage-basis.json");
+        if (!File.Exists(basis)) return false;
+        var hashes = JsonSerializer.Deserialize<Dictionary<string,string>>(File.ReadAllBytes(basis));
+        if (hashes == null || !hashes.Keys.All(Staged)) return false;
+        foreach (var key in prior.Keys.Where(Staged).ToArray()) prior.Remove(key);
+        foreach (var (key, hash) in hashes) prior[key] = hash;
+        return Digest(prior) == expected;
     }
 
     private static void CheckLedger(string root, string ledger)

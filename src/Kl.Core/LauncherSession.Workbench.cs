@@ -40,7 +40,7 @@ public sealed partial class LauncherSession
         {
             try
             {
-                StorySync.CheckCurrent(root);
+                StorySync.CheckCurrent(root, allowPendingStaging: true);
                 var data = new DistributionStory(root);
                 data.InspectIndexed();
                 TemplateContent.Extra(root, package!, data);

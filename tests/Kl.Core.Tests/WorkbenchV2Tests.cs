@@ -7,6 +7,35 @@ namespace Kl.Core.Tests;
 public sealed partial class TemplateIntegrationTests
 {
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void OnlyWorkbenchMayRecoverPendingStaging(bool olderWords)
+    {
+        var root = Create(Install(classic)).Folder;
+        var settings = Path.Combine(temp.Root, "settings.json");
+        var game = Directory.EnumerateFiles(Path.Combine(root, "game/script"), "*.yarn").First();
+        var folder = Directory.CreateDirectory(Path.Combine(root, "story/staging")).FullName;
+        var stage = Path.Combine(folder, Path.GetFileName(game));
+        var delivery = Directory.CreateDirectory(Path.Combine(root, "story/exported")).FullName;
+        File.WriteAllText(Path.Combine(delivery, ".delivered.json"), "{}");
+        File.Copy(game, stage, true);
+        File.WriteAllText(Path.Combine(folder, ".composed.json"), "{}");
+        if (olderWords) File.AppendAllText(stage, "\n// 검토 중");
+        var receipt = Path.Combine(root, "story/.ked-sync.json");
+        File.WriteAllText(receipt, "");
+        StorySync.RenameCopy(root);
+        var basis = new Dictionary<string,string> { ["story/staging/" + Path.GetFileName(stage)] = CastingBatch.Fingerprint(stage)! };
+        if (olderWords) File.WriteAllBytes(Path.Combine(root, "story/.ked-stage-basis.json"), JsonSerializer.SerializeToUtf8Bytes(basis));
+        StorySync.CheckCurrent(root);
+        File.AppendAllText(stage, "\n// 연출 수정");
+        Assert.Throws<InvalidDataException>(() => StorySync.CheckCurrent(root));
+        Assert.False(session.StartGame(root).Ok);
+        Assert.NotNull(session.DescribeWorkbench(root, settings).Player);
+        File.AppendAllText(game, "\n// 외부 출력 변경");
+        Assert.Null(session.DescribeWorkbench(root, settings).Player);
+    }
+
+    [Theory]
     [InlineData("PreviewStart", false)]
     [InlineData("Install", true)]
     [InlineData("GetState", false)]
