@@ -98,13 +98,17 @@ public sealed class RemoteWorkbenchTests
                 {
                     window.HandleInspectionAction(session.Workbench()!, "시나리오 편집");
                     Until(() => session.Remote is { Editors:true, Modal:false });
-                    Assert.Equal("Closed",session.Remote!.Game);
-                    Assert.False(PlayerLink.IsRunning(root));
-                    var play = Send("Game");
-                    Assert.NotNull(play);
-                    Assert.True(play.Game is "Starting" or "Running", play.Result);
                 }
-                else window.ProjectDetails.Click("작업 공간 열기");
+                else
+                {
+                    window.ProjectDetails.Click("작업 공간 열기");
+                    Until(() => session.Remote is { Visible:true, Modal:false });
+                }
+                Assert.Equal("Closed",session.Remote!.Game);
+                Assert.False(PlayerLink.IsRunning(root));
+                var play = Send("Game");
+                Assert.NotNull(play);
+                Assert.True(play.Game is "Starting" or "Running", play.Result);
                 Until(() => session.Remote?.Game == "Running");
                 var state = session.Remote!;
                 Assert.Equal(root,state.Root);

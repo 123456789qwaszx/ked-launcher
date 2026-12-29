@@ -211,7 +211,7 @@ public sealed partial class MainWindow
             Go(Screen.Projects);
             _beforeWorkspace = WindowState;
             var spec = _session.DescribeWorkbench(project.Folder,WorkbenchSettings);
-            if (preview || editor != null) spec = spec with { OpenHome = false };
+            spec = spec with { OpenHome = false };
             _pendingWorkbench = spec;
             var data = JsonSerializer.SerializeToUtf8Bytes(spec,WB.Wire.Json);
             path = Path.Combine(Path.GetTempPath(),"ked-workbench-"+spec.Id+".json");
@@ -239,7 +239,7 @@ public sealed partial class MainWindow
                         await RequestRemote(project, ready, editor);
                         return;
                     }
-                    SetStatus(ready.Game is "Starting" or "Running" ? "" : "작업 공간을 열었습니다. Studio에서 게임 실행 상태를 확인하세요.");
+                    SetStatus("편집 무대를 열었습니다.");
                     return;
                 }
                 await Task.Delay(100);
