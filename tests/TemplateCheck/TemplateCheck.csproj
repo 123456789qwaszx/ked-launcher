@@ -4,6 +4,8 @@
     <OutputType>Exe</OutputType>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../src/Kl.App/WorkbenchPackage.cs" Link="WorkbenchPackage.cs" />
+    <EmbeddedResource Include="../../workbench.lock.json" LogicalName="WorkbenchLock" />
     <ProjectReference Include="../../src/Kl.Core/Kl.Core.csproj" />
   </ItemGroup>
 </Project>

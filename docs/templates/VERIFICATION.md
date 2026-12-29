@@ -57,13 +57,13 @@ Launcher `b110bb6`에서 시작해 Classic `982816b`과 공통 런타임 `0cd582
 
 ### 오프라인 조립
 
-릴리스 도구의 게시 폴더에 KedLauncher.exe, tools.json과 export/KedStart.exe를 준비한다. 공급 폴더의 ked-story-director, ked-story-assets, ked-story-tools 아래에 각각 v0.14.0, v0.7.0, v0.4.0 Windows 릴리스의 release.json과 ZIP을 둔다. 공급 폴더 루트에 Pretendard-LICENSE.txt를 둔다. tests/TemplateCheck/Offline.cs가 manifest와 글꼴 고지의 원문 지문을 고정하며 실제 도구 설치기가 압축 파일을 검사한다.
+게시 폴더에 단일 파일로 빌드한 KedLauncher.exe, tools.json, export/KedStart.exe, BasicMaterials 및 런처와 함께 고정한 workbench 폴더를 준비한다. 공급 폴더의 ked-story-director 아래에는 내장 합성 지원 버전(0.14.2 이상)의 release.json과 Windows ZIP을 둔다. Director 배포자가 제공한 release.json의 SHA-256을 별도로 전달한다. 공급 폴더 루트에는 ked-story-assets/src/Sa.App/Fonts/Pretendard-LICENSE.txt를 복사한다. 생성기는 Workbench 버전과 파일 지문, Director 메타데이터와 ZIP, 글꼴 고지를 검사한다.
 
 ~~~text
-dotnet run -c Release --project tests/TemplateCheck -- --offline 게시폴더 공급폴더 새파일.zip Classic.zip Classic지문 Cycle.zip Cycle지문
+dotnet run -c Release --project tests/TemplateCheck -- --offline 게시폴더 공급폴더 새파일.zip Director메타데이터지문 Classic.zip Classic지문 Cycle.zip Cycle지문
 ~~~
 
-마지막 네 인수를 모두 생략하면 편집 도구만 동봉한다. 포함할 때는 각 게임의 별도 ked-template.sha256에 적힌 지문 문자열을 전달한다. 두 설치본과 세 도구를 함께 넣는 경로는 Unity 파일만 대역인 비공개 시험 ZIP으로 확인했다. 실제 공급용 도구 묶음에는 대역을 넣지 않았다. studio/offline 표시가 있는 설치본은 네트워크 업데이트를 조회하지 않는다. KED_LAUNCHER_SOURCE로 지정한 로컬 공급 폴더가 우선한다.
+마지막 네 인수를 생략하면 게임 템플릿을 설치하지 않는다. 포함할 때는 각 템플릿의 ked-template.sha256에 적힌 값을 쓴다. 오프라인 묶음에는 Workbench와 Director가 들어가며 별도 연출 및 리소스 편집기를 설치하지 않는다. `studio/offline` 표시가 있는 설치본은 네트워크 업데이트를 조회하지 않는다. `KED_LAUNCHER_SOURCE`로 지정한 로컬 공급 폴더가 우선한다.
 
 ## L09
 
