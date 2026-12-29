@@ -266,7 +266,7 @@ tests\Kl.App.Tests    xunit — 화면은 헤드리스(HeadlessUi.Run · KL_REND
 | 최초 원고 만들기 | Launcher가 Director에 `--create-manuscript`와 `story/project.vnproject.json`의 절대 경로를 전달한다. |
 | 스토리 | Director가 해당 원고를 별도 창에서 연다. 입력 중 미리보기와 저장 결과를 구분한다. |
 | 연출 | Workbench가 완본과 무대, 도프시트에서 편집한 명령을 `story/staging/`에 저장한다. [원고 저장과 합성](DIRECTOR-COMPOSITION.ko.md)도 Workbench가 담당한다. |
-| 리소스 | Workbench가 같은 작품에 붙인 Story Assets 패널을 활성화한다. 사용처를 선택하면 해당 줄로 이동한다. |
+| 리소스 | Workbench가 같은 작품에 붙인 Story Assets 패널을 활성화한다. 저장된 대본과 템플릿, 이모지, 모션을 검사한다. 줄 ID가 있는 사용처를 선택하면 해당 대사로 이동한다. |
 | 줄 재생 | Workbench가 저장 결과와 선택한 줄을 검사하고 Player에 요청한다. |
 
 ---

@@ -31,11 +31,23 @@ Workbench 0.1.18부터 Studio에서 연 Director의 저장은 Workbench가 관�
 
 1. **ked-workbench**에서 외부 합성기 호출을 내장 합성으로 교체하고 기존 작품의 저장과 재시도를 확인했다.
 2. **ked-story-director**에서 외부 프로그램 탐색과 실행을 제거했다. 따로 실행한 Director도 기존 KED 작품을 저장할 수 있도록 같은 합성 라이브러리를 포함한다. 이때만 Director가 사본을 직접 합성한다.
-3. **ked-story-assets**에서 실행 파일을 통한 사용처 조회 경로를 제거했다. **ked-story-tools**는 합성, 명령 사양, 카탈로그, 사용처 조회 라이브러리를 제공한다. 기존 화면은 회귀 테스트용으로만 빌드한다.
+3. **ked-story-assets**에서 실행 파일을 통한 사용처 조회 경로를 제거했다. **ked-story-tools**는 합성, 명령 사양, 카탈로그, 사용처 조회 라이브러리를 제공한다. 이전 편집창과 명령줄 프로젝트는 제거했다.
 4. **ked-workbench**의 독립 연출 버튼, Ctrl+Shift+5, 연출 창 잠금 및 동기화 통신을 제거했다. **ked-launcher**는 이전 설정의 연출 도구와 합성기 등록을 무시한다. 설치 파일과 선택 기록은 삭제하지 않는다.
 5. 런처와 Workbench의 시작 계약 및 고정 버전을 함께 갱신했다. [오프라인 패키지](templates/VERIFICATION.md)에도 Workbench와 Director를 포함한다.
 
-런처의 [연출 초안](../src/Kl.Core/CastingDraft.cs)과 [사용처 검사](../src/Kl.Core/ScriptReferences.cs)는 호환 라이브러리 `st.dll`의 함수를 호출한다. 이 라이브러리에는 실행 진입점이 없다. 줄 단위 북마크, 작업 상태 UI와 별도 연출 담당자용 작업 흐름은 이관하지 않았다.
+## Workbench 0.1.19의 공용 라이브러리
+
+런처의 [연출 초안](../src/Kl.Core/CastingDraft.cs)은 St.Authoring의 ComposeFolder.Run으로 합성한다. 보류 파일이나 오류가 있으면 저장을 중단한다. [사용처 검사](../src/Kl.Core/ScriptReferences.cs)는 ScriptAssets.Read가 반환한 작품 경로, ID, 대본 수, 지문과 자료 키를 검증한다. 기존 st.dll과 명령줄 JSON 변환은 제거했다.
+
+Workbench의 상단 리소스 패널과 교체 확인창은 저장된 대본과 템플릿 선언, 이모지와 모션을 함께 확인한다. 하단 사용처 목록은 편집 중인 완본을 검색한다. 일부 자료를 확인할 수 없으면 미사용 판정을 보류한다.
+
+Director와의 통신은 창 활성화와 대사 따라가기를 분리한다. 완본이나 패널에서 대사를 선택하면 Workbench 안에서 이동한다. 저장 동기화, 편집 잠금, 외부 변경 검사는 유지한다.
+
+### 패키지 검사
+
+Classic과 Cycle의 빌드 전 검사는 PowerShell 7.6 이상에서 런처의 lib/R03/St.Authoring.dll을 읽는다. 다른 폴더에서 검사하려면 KED_AUTHORING에 파일 경로를 지정한다. Ked.AssetKeys.dll과 Ked.Presentation.Core.dll, St.Spec.dll도 같은 폴더에 둔다.
+
+런처와 Workbench, Director가 포함하는 St.Authoring.dll은 SHA-256으로 대조한다. 0.1.19 로컬 검증본의 SHA-256은 `38aeac6415b63145e6272c1e3e5d39b28c78c27237e0e5cfa5135eebc87cd89e`이다. 이 파일은 코드 정리 커밋 직전에 빌드해 제품 버전에는 직전 커밋이 표시된다. 정리 후 빌드와 형식·메서드 서명, IL 및 내장 리소스를 대조했다.
 
 ## 검증 범위
 

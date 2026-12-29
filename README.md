@@ -19,7 +19,7 @@ Windows에서 KED 작품을 만들고 관리합니다. **Launcher**는 작품 �
 |---|---|
 | **스토리** | [Story Director](https://github.com/123456789qwaszx/ked-story-director) 창에서 대사·화자·구조를 편집하고 Ctrl+S로 저장합니다. |
 | **연출 편집** | Workbench의 무대와 도프시트, 완본에서 편집합니다. **F2**로 커맨드 목록을 엽니다. |
-| **리소스** | [Story Assets](https://github.com/123456789qwaszx/ked-story-assets) 관리 패널을 Workbench 안에서 엽니다. 하단 **오디오**에서 WAV를 미리 듣고 **사용처**에서 완본의 해당 줄로 이동합니다. |
+| **리소스** | [Story Assets](https://github.com/123456789qwaszx/ked-story-assets) 관리 패널에서 저장된 대본과 템플릿, 이모지, 모션의 참조를 확인합니다. 하단 **오디오**에서 WAV를 미리 듣고 **사용처**에서 완본의 해당 줄로 이동합니다. |
 | **완본** | 대사와 명령을 함께 확인합니다. **직접 편집** 중에는 연결된 Director가 읽기 전용입니다. 저장한 뒤 **편집 완료**를 눌러 원본을 다시 읽히고 편집권을 돌려줍니다. |
 | **편집 무대** | [대사와 앵커를 선택](docs/STUDIO-TIMELINE.ko.md)해 화면을 확인합니다. 아래 왼쪽의 소재를 오른쪽 객체에 배정한 뒤 객체를 무대로 끌어와 연출합니다. |
 
