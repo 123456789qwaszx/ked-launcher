@@ -289,10 +289,9 @@ internal sealed class CastingDialog : Window
             : conflict ? "같은 에셋의 버전을 하나만 선택하세요." : _plan.DraftProblem;
         _status.Text = blocked ?? (selected.Values.Any(o => o.SeparateCopy) ? "같은 이름의 기존 에셋을 보존하고 새 파일명으로 복사합니다."
             : !_plan.HasDialogue ? "초안을 적용하려면 먼저 시나리오 편집에서 원고를 저장해 대사를 내보내세요."
-            : !_plan.CanCompose ? "초안을 적용하려면 도구 관리에서 Story Tools를 설치하세요."
             : "초안은 말하는 인물 한 명을 중앙에 세웁니다. 직접 편집한 연출은 보호됩니다.");
         _status.Foreground = blocked == null ? Look.Dim : Look.TodoText;
-        _apply.IsEnabled = blocked == null && _plan.HasDialogue && _plan.CanCompose && (selected.Count > 0 || _plan.HasDraft);
+        _apply.IsEnabled = blocked == null && _plan.HasDialogue && (selected.Count > 0 || _plan.HasDraft);
 
         string CastingSourceLabel(string path) => _plan.Options.FirstOrDefault(o => o.Path == path && o.Package == null) is { } old ? _plan.Describe(old) : $"누락 · {System.IO.Path.GetFileName(path)}";
     }

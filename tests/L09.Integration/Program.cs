@@ -18,7 +18,7 @@ foreach (var kind in new[] { "classic", "cycle" })
         var paths = new LauncherPaths(Path.Combine(tmp, "launcher"));
         var feed = Directory.CreateDirectory(Path.Combine(paths.Root, "template-feed", id, "v0.7.2")).FullName;
         foreach (var source in Directory.GetFiles(dir)) File.Copy(source, Path.Combine(feed, Path.GetFileName(source)));
-        var session = new LauncherSession(paths, new ToolsFile("test", ["writer", "stager"], Roles: new Dictionary<string, string> { { "writer", "writer" }, { "stager", "stager" } }), new FolderReleaseSource(tmp),
+        var session = new LauncherSession(paths, new ToolsFile("test", ["writer"], Roles: new Dictionary<string, string> { { "writer", "writer" } }), new FolderReleaseSource(tmp),
             new SystemProcessStarter(), LauncherSession.DevelopmentVersion);
         var result = await session.AddTemplateAsync(id, default);
         var game = result.Package ?? throw new Exception(result.Problem);
@@ -57,11 +57,8 @@ foreach (var kind in new[] { "classic", "cycle" })
             File.WriteAllBytes(ticketFile, System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(spec, Ked.Workbench.Wire.Json));
             var received = Ked.Workbench.Start.Read(ticketFile, Ked.Workbench.Binary.Capture(ticketFile).Hash);
             Console.WriteLine($"v{received.Version} {received.Player!.Hash} tools={received.Tools.Length} {string.Join(",", received.Features)}");
-            if (!ids.Add(p.ProjectId) || p.Template.Fingerprint != game.Fingerprint || p.Story?.HasGame != true || p.Story.Manuscript == null || session.SelectedPlayer(p).Problem != null) throw new Exception("bad project");
+            if (received.Tools is not [{ Role: "writer" }] || !ids.Add(p.ProjectId) || p.Template.Fingerprint != game.Fingerprint || p.Story?.HasGame != true || p.Story.Manuscript == null || session.SelectedPlayer(p).Problem != null) throw new Exception("bad project");
             var story = Vn.Authoring.Serialization.KedProject.Require(p.Story.Manuscript);
-            var cli = Path.GetFullPath("../ked-story-tools/artifacts/R03/cli/st.exe");
-            File.WriteAllText(Path.Combine(tmp, "st.txt"), cli);
-            var composer = new Vn.Authoring.Composing.StComposer(new Vn.Authoring.Composing.StOutside(tmp));
             var model = Vn.Authoring.Serialization.ProjectStore.Load(story.Manifest).Project;
             var record = Path.Combine(story.StagingFolder, ".composed.json");
             using (var saved = JsonDocument.Parse(File.ReadAllBytes(record)))
@@ -126,7 +123,7 @@ foreach (var kind in new[] { "classic", "cycle" })
             var marker = "검증" + p.ProjectId;
             var edited = text.Insert(text.IndexOfAny(['\r', '\n']) is int end && end >= 0 ? end : text.Length, " " + marker);
             if (!new Vn.Authoring.Editing.ProjectEditor(model).ApplyScenarioText(node, edited).Applied) throw new Exception("edit");
-            Vn.Authoring.Serialization.DirectorSave.Save(story.Manifest, model, story.ProjectHash, composer: composer);
+            Vn.Authoring.Serialization.DirectorSave.Save(story.Manifest, model, story.ProjectHash);
             Compose(story.StagingFolder);
             if (session.OpenProject(p.Folder).Project?.ProjectId != p.ProjectId) throw new Exception("reopen");
             var reloaded = Vn.Authoring.Serialization.ProjectStore.Load(story.Manifest).Project;

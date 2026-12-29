@@ -17,7 +17,7 @@ public sealed record CastingOption(CastingKind Kind, string Path, string Label, 
 
 public sealed record CastingPlan(string Project, string Revision, IReadOnlyList<CastingField> Fields,
     IReadOnlyList<CastingOption> Options, IReadOnlyDictionary<string, string> Saved, IReadOnlyList<string> Warnings,
-    bool HasDialogue, bool CanCompose, bool HasDraft, bool NeedsReview = false, DraftState State = DraftState.None, string? DraftProblem = null)
+    bool HasDialogue, bool HasDraft, bool NeedsReview = false, DraftState State = DraftState.None, string? DraftProblem = null)
 {
     public IReadOnlyDictionary<string, string>? Previous { get; init; }
     public IReadOnlyList<ProjectSource> Sources { get; init; } = [];

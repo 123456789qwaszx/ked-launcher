@@ -19,7 +19,7 @@ public sealed record ProductionReport(CastingPlan Plan, IReadOnlyList<Production
         : Plan.State is DraftState.Changed or DraftState.Unknown ? "기존 연출을 확인하세요. 수동 편집한 파일은 그대로 유지됩니다."
         : Plan.State == DraftState.None ? "캐릭터·배경 설정에서 원하는 인물과 배경, 음악을 골라 주세요. 빈 칸은 남겨도 됩니다."
         : Plan.State == DraftState.Pending ? "저장한 배정을 반영하려면 캐릭터·배경 설정에서 연출 초안을 적용하세요."
-        : !HasGameFiles ? "재생용 장면이 없거나 비어 있습니다. 시나리오 편집과 연출 편집에서 다시 확인하세요."
+        : !HasGameFiles ? "재생용 장면이 없거나 비어 있습니다. Studio에서 원고와 연출을 확인한 뒤 저장하세요."
         : PlayerProblem ?? StoryProblem ?? "초안이 현재 배정과 일치합니다. 미리보기로 확인하세요.";
 
     public string Draft => Plan.State switch

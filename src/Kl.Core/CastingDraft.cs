@@ -74,6 +74,6 @@ internal static class CastingDraft
         using var output = new StringWriter();
         using var error = new StringWriter();
         if (St.Cli.StCli.Run(["compose", staging, "--json"], output, error) != 0)
-            throw new InvalidDataException($"Story Tools 합성 실패 · {error.ToString().Trim()} {output.ToString().Trim()}");
+            throw new InvalidDataException($"내장 합성 실패 · {error.ToString().Trim()} {output.ToString().Trim()}");
     }
 }

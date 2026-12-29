@@ -254,7 +254,6 @@ public sealed partial class ProjectSessionTests
         string more = Path.Combine(story, "extra.vnproject.json");
         LauncherSession session = bench.Open();
         await bench.InstallAsync(session, Writer);
-        await bench.InstallAsync(session, Stager);
         session.OpenProject(project);
         WorkbenchView initial = session.Workbench()!;
         File.WriteAllText(more, "{}");
@@ -270,8 +269,8 @@ public sealed partial class ProjectSessionTests
         Assert.False(session.OpenTool(ToolsFile.StagerRole).Ok);
         Assert.Empty(bench.Starter.Started);
         File.WriteAllText(Path.Combine(folder, "scene.yarn"), "title: Start");
-        Assert.True(session.OpenTool(ToolsFile.StagerRole).Ok);
-        Assert.Equal(Path.Combine(story, "staging"), Assert.Single(bench.Starter.Arguments[0]));
+        Assert.False(session.OpenTool(ToolsFile.StagerRole).Ok);
+        Assert.Empty(bench.Starter.Started);
     }
 
     [Fact]
@@ -282,7 +281,7 @@ public sealed partial class ProjectSessionTests
         FakeProject.AddStory(folder, "draft", staging: true);
         var full = KedProject.Read(folder).Project!;
         Assert.Equal(Path.Combine(folder, "story", "project.vnproject.json"), WorkbenchView.Target(ToolsFile.WriterRole, full, full.Story).Path);
-        Assert.Equal(Path.Combine(folder, "story", "staging"), WorkbenchView.Target(ToolsFile.StagerRole, full, full.Story).Path);
+        Assert.Null(WorkbenchView.Target(ToolsFile.StagerRole, full, full.Story).Path);
         Assert.Null(WorkbenchView.Target(ToolsFile.AssetsRole, full, full.Story).Path);
     }
 

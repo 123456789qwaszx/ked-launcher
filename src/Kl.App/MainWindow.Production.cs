@@ -156,7 +156,6 @@ internal sealed partial class DistributionDialog
         foreach (string note in plan.Warnings.Distinct().Where(w => w != report.Next)) Line(note, true);
         Section("편집 도구");
         Field("Story Director", writer?.Installed == true ? "설치됨" : "미설치");
-        Field("Story Tools 합성", plan.CanCompose ? "사용 가능" : "설치 또는 경로 확인");
         Section("작품에 가져온 자료 · 프로젝트의 배정 기준");
         if (report.SourceProblem != null) Line(report.SourceProblem, true);
         else if (report.Sources.Count == 0) Line("기록된 출처가 없습니다.");

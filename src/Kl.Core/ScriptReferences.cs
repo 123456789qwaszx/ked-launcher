@@ -5,7 +5,7 @@ using Ked.AssetKeys;
 
 namespace Kl.Core;
 
-// Program.Main의 전역 st.txt 등록을 피하고 동봉된 CLI의 공개 진입점을 호출한다.
+// 내장 라이브러리로 사용처를 조회한다.
 internal static class ScriptReferences
 {
     internal sealed record Use(string Catalog, string Name, string Location, AssetKey? Key);
@@ -27,7 +27,7 @@ internal static class ScriptReferences
         using var output = new StringWriter();
         using var error = new StringWriter();
         int status = St.Cli.StCli.Run(["assets", root, "--json"], output, error);
-        if (status != 0) throw new InvalidDataException($"st assets · {error.ToString().Trim()}");
+        if (status != 0) throw new InvalidDataException($"사용처 조회 · {error.ToString().Trim()}");
         if (before != Fingerprint(root, files) ||
             manifest != KedProject.Parse(File.ReadAllBytes(ContentUnit.Resolve(root, KedProject.FileName))))
             throw new InvalidDataException("검사 중 프로젝트 또는 재생본이 바뀌었습니다. 다시 검사하세요.");

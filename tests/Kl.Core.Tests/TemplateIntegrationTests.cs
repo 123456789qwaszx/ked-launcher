@@ -46,7 +46,7 @@ public sealed partial class TemplateIntegrationTests : IDisposable
         Assert.DoesNotContain(spec.Portrait, result.Review.Content);
     }
 
-    private LauncherSession NewSession() => new(paths, new ToolsFile("owner", [Fake.Tool], Roles: new Dictionary<string, string> { [ToolsFile.StagerRole] = Fake.Tool }),
+    private LauncherSession NewSession() => new(paths, new ToolsFile("owner", [Fake.Tool], Roles: new Dictionary<string, string> { [ToolsFile.WriterRole] = Fake.Tool }),
         new FolderReleaseSource(temp.Root), starter, new(0, 8, 2));
 
     public void Dispose() => temp.Dispose();

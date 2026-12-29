@@ -5,7 +5,7 @@ namespace Kl.Core;
 /// <summary>
 /// PC의 자리 파일(docs/SPEC.md §6.1 · 런타임 docs/PLAN_player.md §5.5) — <c>%LOCALAPPDATA%\Ked\programs\&lt;이름&gt;.txt</c>.
 /// 파일마다 실행 파일의 절대 경로 한 줄을 기록한다(UTF-8, BOM 없음).
-/// 독립 저장의 합성기는 <c>st.txt</c>를 사용한다. <c>player.txt</c>는 공용 Player 경로다.
+/// <c>player.txt</c>는 공용 Player 경로다.
 /// </summary>
 public sealed class ProgramLocations(string directory)
 {

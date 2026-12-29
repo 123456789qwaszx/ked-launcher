@@ -96,10 +96,10 @@ public sealed class ConfigTests
             var tools = ToolsFile.Parse(input);
             Assert.Equal("editor", Assert.Single(tools.Tools));
             Assert.Equal("writer", Assert.Single(tools.Roles!).Key);
-            Assert.Equal("st", Assert.Single(tools.Programs!).Key);
+            Assert.Empty(tools.Programs!);
             Assert.Equal("editor", Assert.Single(tools.Guides!).Key);
         }
-        Assert.Throws<LauncherConfigException>(() => ToolsFile.Parse(json.Replace("st.exe", "../st.exe")));
+        Assert.Empty(ToolsFile.Parse(json.Replace("st.exe", "../st.exe")).Programs!);
     }
 
     [Fact]
@@ -129,7 +129,7 @@ public sealed class ConfigTests
     {
         ToolsFile tools = ToolsFile.Read(Path.Combine(RepoRoot(), "src", "Kl.App", "tools.json"));
 
-        string[] authoring = ["ked-story-director", "ked-story-tools"];
+        string[] authoring = ["ked-story-director"];
         const string player = "ked-presentation-runtime";
         const string assets = "ked-story-assets";
 
@@ -143,16 +143,16 @@ public sealed class ConfigTests
         Assert.Null(tools.GuideOf(player));
 
         Assert.Equal(authoring[0], tools.ToolOf(ToolsFile.WriterRole));
-        Assert.Equal(authoring[1], tools.ToolOf(ToolsFile.StagerRole));
+        Assert.Null(tools.ToolOf(ToolsFile.StagerRole));
         Assert.Null(tools.ToolOf(ToolsFile.RiggerRole));
         Assert.Equal(player, tools.ToolOf(ToolsFile.PlayerRole));
         Assert.Null(tools.ToolOf(ToolsFile.AssetsRole));
 
-        // 자리를 적어 주는 실행 파일 — 이름은 툴이 읽는 자리 파일의 이름이다(player.txt · st.txt — 런타임 docs/PLAN_player.md §5.5).
+        // 자리를 적어 주는 실행 파일 — 이름은 툴이 읽는 자리 파일의 이름이다(player.txt — 런타임 docs/PLAN_player.md §5.5).
         Assert.Equal(new ProgramFile(player, "KedPlayer.exe"), tools.Programs!["player"]);
-        Assert.Equal(new ProgramFile(authoring[1], "st.exe"), tools.Programs["st"]);
+        Assert.DoesNotContain("st", tools.Programs.Keys);
         Assert.DoesNotContain("rigger", tools.Programs.Keys);
-        Assert.Equal(2, tools.Programs.Count);
+        Assert.Single(tools.Programs);
     }
 
     [Fact]

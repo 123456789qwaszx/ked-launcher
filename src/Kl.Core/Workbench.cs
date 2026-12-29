@@ -3,8 +3,8 @@ namespace Kl.Core;
 /// <summary>
 /// 작업대의 툴 줄의 단추 하나(docs/SPEC.md §8.4) — 지금 작업대의 프로젝트로 맡은 툴을 연다.
 /// </summary>
-/// <param name="Role">맡은 일(<c>tools.json</c>의 <c>roles</c>) — <c>writer</c> · <c>stager</c>.</param>
-/// <param name="Label">단추의 이름 — 시나리오 편집 · 연출 편집.</param>
+/// <param name="Role">맡은 일(<c>tools.json</c>의 <c>roles</c>) — <c>writer</c>.</param>
+/// <param name="Label">단추의 이름 — 시나리오 편집.</param>
 /// <param name="Tool">맡은 툴(저장소 이름).</param>
 /// <param name="Title">툴의 이름 — 깔린 판 · 받을 판의 것, 모르면 저장소 이름.</param>
 /// <param name="Version">깔린 판(고른 판) — 깔리지 않았으면 <c>null</c>.</param>
@@ -26,7 +26,7 @@ public sealed record WorkbenchTool(string Role, string Label, string Tool, strin
 /// <param name="Sub">고정된 템플릿 이름 또는 재생할 수 없는 이유.</param>
 public sealed record WorkbenchPlay(bool CanPlay, string Sub);
 
-/// <summary>작업대 하나 — 프로젝트와 툴 줄(시나리오 편집 · 연출 편집)과 「미리보기」.</summary>
+/// <summary>작업대 하나 — 프로젝트와 툴 줄(시나리오 편집)과 「미리보기」.</summary>
 public sealed record WorkbenchView(ProjectView Project, IReadOnlyList<WorkbenchTool> Tools, ProjectStory? Current, WorkbenchPlay Play)
 {
 
@@ -35,16 +35,12 @@ public sealed record WorkbenchView(ProjectView Project, IReadOnlyList<WorkbenchT
     public static readonly IReadOnlyList<(string Role, string Label)> Order =
     [
         (ToolsFile.WriterRole, "시나리오 편집"),
-        (ToolsFile.StagerRole, "연출 편집"),
     ];
 
     public static (string? Path, string What, string? Problem) Target(string role, ProjectView project, ProjectStory? focus)
         => role switch
         {
             ToolsFile.WriterRole => (focus?.Manuscript, project.Name, null),
-            ToolsFile.StagerRole when focus is null => (null, project.Name, "시나리오 편집에서 원고를 먼저 만드세요."),
-            ToolsFile.StagerRole when !focus.CanStage => (null, project.Name, "시나리오 편집에서 대사를 먼저 내보내세요."),
-            ToolsFile.StagerRole => (Path.Combine(focus.Folder, "staging"), project.Name, null),
             _ => (null, project.Name, "지원하지 않는 외부 도구입니다."),
         };
 }

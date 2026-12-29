@@ -148,14 +148,12 @@ public sealed record ToolCard(
             shown?.Name ?? tool switch
             {
                 "ked-story-director" => "Story Director",
-                "ked-story-tools" => "Story Tools",
                 "ked-presentation-runtime" => "공용 Player",
                 _ => tool,
             },
             role switch
             {
                 ToolsFile.WriterRole => "시나리오 및 분기 편집",
-                ToolsFile.StagerRole => "장면 및 대사 연출 편집",
                 ToolsFile.PlayerRole => "비주얼 노벨 실행 및 테스트",
                 _ => shown?.Summary,
             },

@@ -26,6 +26,9 @@ public sealed partial class ProjectWindowTests
         File.WriteAllText(Path.Combine(partial, "personal.txt"), "keep");
         var damaged = Directory.CreateDirectory(paths.VersionDirectory(Stager, version)).FullName;
         File.WriteAllText(Path.Combine(damaged, LauncherPaths.ManifestFileName), "{");
+        string legacyCli = Path.Combine(damaged, "st.exe");
+        File.WriteAllText(legacyCli, "previous installation");
+        Assert.Null(locations.Write("st", legacyCli));
         Fake.Release(bench.Source, old, "2.0.0");
         Fake.Release(bench.Source, Writer, "1.0.0", name: "Story Director");
         Fake.Release(bench.Source, Stager, "1.0.1", name: "Story Tools");
@@ -35,7 +38,7 @@ public sealed partial class ProjectWindowTests
             { "format": "ked-launcher-tools/1", "owner": "local",
               "tools": ["{{Writer}}","{{Stager}}","{{old}}","{{Player}}","{{Assets}}"],
               "roles": {"writer":"{{Writer}}","stager":"{{Stager}}","rigger":"{{old}}","player":"{{Player}}","assets":"{{Assets}}"},
-              "programs": {"rigger":{"tool":"{{old}}","file":"Mt.App.exe"} },
+              "programs": {"st":{"tool":"{{Stager}}","file":"st.exe"}, "rigger":{"tool":"{{old}}","file":"Mt.App.exe"} },
               "guides": {"{{old}}":"https://example.com/old"}, "guide":"https://example.com/start" }
             """);
         LauncherSession Open() => new(paths, ToolsFile.Read(paths.ToolsFile), new FolderReleaseSource(bench.Source),
@@ -73,6 +76,8 @@ public sealed partial class ProjectWindowTests
         Assert.Contains(motion, originals.Keys);
 
         var session = Open();
+        Assert.False(session.Run(Stager).Ok);
+        Assert.False((await session.InstallAsync(Stager, null, CancellationToken.None)).Ok);
         Assert.False(session.Run(old).Ok);
         Assert.NotNull(session.Pick(old, version));
         Assert.False(session.Remove(old, version).Ok);
@@ -91,12 +96,12 @@ public sealed partial class ProjectWindowTests
                 window.Nav.Click("설정");
                 window.SettingsHead.Click("도구 관리…");
                 HeadlessUi.Pump(window.RefreshAsync());
-                Assert.Equal(new[] { Writer, Stager, Player }, window.CardViews.Select(c => c.Tool));
+                Assert.Equal(new[] { Writer, Player }, window.CardViews.Select(c => c.Tool));
                 Assert.False(window.ToolsDotVisible);
                 Assert.Null(window.PinNotice);
                 Assert.Null(window.SelfNoticeText);
                 Assert.DoesNotContain(session.Cards(), card => card.Status == CardStatus.UpdateAvailable);
-                Assert.Null(session.Cards().Single(c => c.Tool == Stager).Picked);
+                Assert.DoesNotContain(session.Cards(), c => c.Tool == Stager);
                 Assert.Equal(version, session.Cards().Single(c => c.Tool == Writer).Picked);
                 if (available && last == "Market") RenderShots.Save(window, "K074-tools");
                 OpenMaterials(window);
@@ -109,6 +114,9 @@ public sealed partial class ProjectWindowTests
             finally { window.Close(); }
         });
         Assert.Empty(bench.Starter.Started);
+        Assert.False(File.Exists(paths.CacheFile(Stager)));
+        Assert.Equal(legacyCli, locations.Read("st"));
+        Assert.Equal("previous installation", File.ReadAllText(legacyCli));
         Assert.False(File.Exists(paths.CacheFile(old)));
         Assert.Equal(version, LauncherState.Load(paths.StateFile).Picked(old));
         Assert.Equal(project, Assert.Single(Open().RecentProjects));

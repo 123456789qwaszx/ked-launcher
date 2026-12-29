@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Story Tools의 CLI와 같은 관리 어셈블리를 단일 실행 파일에 포함한다. -->
+  <!-- 합성과 사용처 조회용 관리 어셈블리를 단일 실행 파일에 포함한다. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>Kl.Core</RootNamespace>
@@ -8,8 +8,8 @@
   <ItemGroup>
     <Reference Include="Ked.AssetKeys" HintPath="../../lib/R03/Ked.AssetKeys.dll" R03Hash="DDDF8B7461A3942EADA58F76D7F54BA0BA4B3AD30D648BF899905B12FFE33D38" />
     <Reference Include="Ked.Presentation.Core" HintPath="../../lib/R03/Ked.Presentation.Core.dll" R03Hash="8535447684FE7F39D96CC3903E25F33FC24DAF0E0305DD5DBB0F4BA911F5DA74" />
-    <Reference Include="St.Authoring" HintPath="../../lib/R03/St.Authoring.dll" R03Hash="14540D436C04D6A3FA5FF5CEF8C15850CB4B9293450B37E7718A522D08BFDFA0" />
-    <Reference Include="st" HintPath="../../lib/R03/st.dll" R03Hash="6DDD81281B37448A210305AC710B67085E98A76A7A5296F9F64F7AE7B083FDCC" />
+    <Reference Include="St.Authoring" HintPath="../../lib/R03/St.Authoring.dll" R03Hash="51807E7A9195287A54F0E92B055C8150610B571ABC094479DE66A0FF4797BEE4" />
+    <Reference Include="st" HintPath="../../lib/R03/st.dll" R03Hash="8C7E77B3BCBDC8A33C10618A1EFB9130C47CD3D544613D1F7248DABEFD4D0306" />
     <Reference Include="St.Spec" HintPath="../../lib/R03/St.Spec.dll" R03Hash="469852417DCD0F6A12A8B055F7A2CDFF57B225C38B4695996AE2707F5807EEC4" />
     <EmbeddedResource Include="Examples/*/*" WithCulture="false" />
     <InternalsVisibleTo Include="Kl.Core.Tests" />
@@ -22,6 +22,6 @@
     <GetFileHash Files="@(Reader)" Algorithm="SHA256">
       <Output TaskParameter="Items" ItemName="CheckedReader" />
     </GetFileHash>
-    <Error Condition="'%(CheckedReader.FileHash)' != '%(CheckedReader.Expected)'" Text="Story Tools DLL 지문 불일치 · %(CheckedReader.Identity)" />
+    <Error Condition="'%(CheckedReader.FileHash)' != '%(CheckedReader.Expected)'" Text="합성 라이브러리 지문 불일치 · %(CheckedReader.Identity)" />
   </Target>
 </Project>

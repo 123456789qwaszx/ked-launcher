@@ -23,7 +23,7 @@ public sealed record ToolsFile(
     /// <summary>이야기의 글을 쓰는 툴 — 「쓰기」.</summary>
     public const string WriterRole = "writer";
 
-    /// <summary>이야기의 연출을 붙이는 툴 — 「연출」.</summary>
+    /// <summary>구 설정에서만 인식하는 독립 연출 도구.</summary>
     public const string StagerRole = "stager";
 
     /// <summary>이전 설치의 설정을 판별할 때만 쓰는 역할.</summary>
@@ -39,11 +39,13 @@ public sealed record ToolsFile(
     public string? GuideOf(string tool) => Guides is not null && Guides.TryGetValue(tool, out string? url) ? url : null;
 
     private static bool LegacyTool(string? name) =>
+        string.Equals(name, "ked-story-tools", StringComparison.OrdinalIgnoreCase) ||
         string.Equals(name, "ked-story-assets", StringComparison.OrdinalIgnoreCase) ||
         string.Equals(name, "ked-motion-tool-characterRig", StringComparison.OrdinalIgnoreCase) ||
         string.Equals(name, RiggerRole, StringComparison.OrdinalIgnoreCase);
 
     private static bool LegacyRole(string name) =>
+        name.Equals(StagerRole, StringComparison.OrdinalIgnoreCase) || name.Equals("st", StringComparison.OrdinalIgnoreCase) ||
         name.Equals(AssetsRole, StringComparison.OrdinalIgnoreCase) || name.Equals(RiggerRole, StringComparison.OrdinalIgnoreCase);
 
     // 구 버전의 목록과 직접 구성한 세션에 같은 규칙을 적용한다. 디스크의 설치·선택·자리 파일은 건드리지 않는다.

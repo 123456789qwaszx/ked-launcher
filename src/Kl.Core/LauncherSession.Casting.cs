@@ -90,7 +90,7 @@ public sealed partial class LauncherSession
             if (problem == null && exported && !HasProgression(source))
                 problem = "재생 데이터가 없습니다. 시나리오 편집에서 다시 저장하세요.";
             if (problem != null) warnings.Add(problem);
-            return (new(project, source.Revision, fields, options, restored, warnings, exported, true,
+            return (new(project, source.Revision, fields, options, restored, warnings, exported,
                 source.Saved.Outputs.Count > 0, review, source.Saved.Status(source, restored), problem)
             { LedgerHash = ledgerHash, ReceiptHashes = receipts, Sources = sources, SourceProblem = sourceProblem, Offers = offers, Previous = review ? null : source.Saved.Previous(fields, options, warnings) }, null);
         }
@@ -189,7 +189,7 @@ public sealed partial class LauncherSession
         if (!Directory.Exists(dialogue) || !HasProgression(source))
             throw new InvalidDataException("먼저 Story Director에서 저장해 대사와 재생 데이터를 내보내세요.");
         if (File.Exists(Path.Combine(staging, "compose.json")))
-            throw new InvalidDataException("별도 합성 경로를 쓰는 작품입니다. 배정만 저장하고 연출은 Story Tools에서 편집하세요.");
+            throw new InvalidDataException("별도 합성 경로를 쓰는 작품입니다. 배정만 저장하고 story/staging/compose.json 설정을 확인하세요.");
 
         string[] names = Directory.EnumerateFiles(dialogue, "*.yarn").Select(f => Path.GetFileName(f)).ToArray();
         var expected = source.Fields().Where(f => f.Kind == CastingKind.Background).Select(f => f.Key["background/".Length..]).ToHashSet();

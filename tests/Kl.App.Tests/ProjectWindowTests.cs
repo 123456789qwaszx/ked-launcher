@@ -776,7 +776,6 @@ public sealed partial class ProjectWindowTests
         string staged = FakeProject.AddStory(project, "dune_bazaar", staging: true, game: true);
         LauncherSession session = bench.Open();
         await bench.InstallAsync(session, Writer, "Story Director");
-        await bench.InstallAsync(session, Stager, "Story Tools");
         await bench.InstallAsync(session, Player, "Player");
 
         HeadlessUi.Run(() =>
@@ -1037,7 +1036,6 @@ public sealed partial class ProjectWindowTests
         string sand = session.CreateTemplateProject(game, bench.Work, "모래 시장").Project!.Folder;
         FakeProject.AddStory(sand, "ch_open", manuscript: false, staging: true);
         await bench.InstallAsync(session, Writer, "Story Director");
-        await bench.InstallAsync(session, Stager, "Story Tools");
         session.OpenProject(sand);
         session.OpenProject(moon);
 

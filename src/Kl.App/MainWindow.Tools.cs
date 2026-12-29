@@ -109,7 +109,7 @@ public sealed partial class MainWindow
         page.Children.Add(new StackPanel { Spacing = 3, Children =
         {
             automatic, _toolsHead.AddLine(_session.Offline ? "오프라인에서는 설치된 도구만 사용할 수 있습니다." :
-                "자동 설치 대상은 스토리·연출 편집기입니다. 리소스 관리는 Workbench에 포함됩니다. ‘모두 업데이트’는 아래 목록에서 이미 설치한 도구에만 적용됩니다.", Look.Caption, Look.Dim),
+                "자동 설치 대상은 스토리 디렉터입니다. 연출 편집과 리소스 관리는 Workbench에 포함됩니다. ‘모두 업데이트’는 아래 목록에서 이미 설치한 도구에만 적용됩니다.", Look.Caption, Look.Dim),
         } });
 
         if (_pending is { } plan)
@@ -181,7 +181,6 @@ public sealed partial class MainWindow
             summary = card.Role switch
             {
                 ToolsFile.WriterRole => $"스토리 · {summary}",
-                ToolsFile.StagerRole => $"연출 · {summary}",
                 _ => summary,
             };
             TextBlock description = view.AddLine(summary, Look.Caption, Look.Dim);

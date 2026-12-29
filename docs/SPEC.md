@@ -23,14 +23,14 @@ Workbench는 게임 표시와 프로젝트, 줄 ID를 확인하고 연결된 편
 ```json
 {
   "format": "ked-release/1",
-  "tool": "ked-story-tools",
-  "name": "Story Tools",
-  "summary": "대사와 장면의 연출을 편집한다",
+  "tool": "ked-story-director",
+  "name": "Story Director",
+  "summary": "원고와 분기를 편집한다",
   "version": "0.1.0",
   "packages": {
     "win-x64": {
-      "asset": "ked-story-tools-v0.1.0-win-x64.zip",
-      "run": "St.App.exe",
+      "asset": "ked-story-director-v0.1.0-win-x64.zip",
+      "run": "StoryDirector.exe",
       "sha256": "…64자…"
     }
   },
@@ -94,25 +94,22 @@ KedLauncher\
 {
   "format": "ked-launcher-tools/1",
   "owner": "123456789qwaszx",
-  "tools": ["ked-story-director", "ked-story-tools", "ked-presentation-runtime"],
+  "tools": ["ked-story-director", "ked-presentation-runtime"],
   "roles": {
     "writer": "ked-story-director",
-    "stager": "ked-story-tools",
     "player": "ked-presentation-runtime"
   },
   "programs": {
-    "player": { "tool": "ked-presentation-runtime", "file": "KedPlayer.exe" },
-    "st": { "tool": "ked-story-tools", "file": "st.exe" }
+    "player": { "tool": "ked-presentation-runtime", "file": "KedPlayer.exe" }
   },
   "guide": "https://github.com/123456789qwaszx/ked-launcher/blob/main/docs/GUIDE.md",
   "guides": {
-    "ked-story-director": "https://github.com/123456789qwaszx/ked-story-director/blob/main/docs/writer-guide.md",
-    "ked-story-tools": "https://github.com/123456789qwaszx/ked-story-tools/blob/main/docs/USER-GUIDE.md"
+    "ked-story-director": "https://github.com/123456789qwaszx/ked-story-director/blob/main/docs/writer-guide.md"
   }
 }
 ```
 
-도구 관리에는 Story Director, Story Tools, Player 순서로 표시한다. 리소스 관리는 Workbench에 포함된다. 이전 설정의 `ked-story-assets`와 `assets` 전용 도구는 설치·갱신 대상에서 제외한다. 기존 설치 파일과 선택 기록은 보존한다. Workbench의 외부 편집기 역할은 `writer`와 `stager`다. `Editor` 요청의 `assets` 값은 내장 패널을 연다.
+도구 관리는 Story Director와 Player를 표시한다. Workbench의 외부 편집기 역할은 `writer` 하나다. `Editor assets` 요청은 내장 리소스 패널을 연다. 이전 설정의 `ked-story-tools`, `ked-story-assets`, `stager`, `assets`, `programs.st`는 설치·갱신 및 경로 등록에서 제외한다. 이전 설치와 선택 기록은 디스크에 보존한다.
 
 `programs`(런처가 PC에 자리를 적어 주는 실행 파일 — §6.1)와 `roles`(프로젝트의 단추가 여는 툴 — §8.4)는 없어도 된다. 있으면 툴의 이름은 `tools`에 있어야
 하고, `programs`의 이름은 자리 파일의 이름이 되므로 글자 · 숫자 · `-` · `_`만, `file`은 깐 폴더 안의 상대 경로여야 한다 — 아니면 `tools.json`을 거절한다.
@@ -251,14 +248,13 @@ tests\Kl.App.Tests    xunit — 화면은 헤드리스(HeadlessUi.Run · KL_REND
 | 파일 | 가리키는 것 | 읽는 쪽 |
 |---|---|---|
 | `player.txt` | `KedPlayer.exe` | 공용 Player 경로가 필요한 호환 환경 |
-| `st.txt` | `st.exe` | Director 독립 저장 시 합성 등 CLI 소비자 |
 
 - 런처는 `tools.json`의 `programs`에 적힌 것만 적는다 — 그 툴의 **고른 판**의 폴더에서 본 `file`.
 - **적는 때**: 깔았을 때 · 판을 골랐을 때 · 판을 지웠을 때(그 툴의 것을 덮어쓴다). 그리고 켤 때 — **자리 파일이 없거나 죽은 자리를 가리키는 것만** 메운다.
-- 플레이어와 Story Tools도 켜질 때마다 제 자리를 적는다 — **마지막에 적은 쪽이 이긴다.** 그래서 런처는 켤 때 살아 있는 자리를 덮지 않는다
+- 플레이어도 켜질 때마다 제 자리를 적는다 — **마지막에 적은 쪽이 이긴다.** 그래서 런처는 켤 때 살아 있는 자리를 덮지 않는다
   (소스에서 지은 것을 쓰는 사람의 자리를 켤 때마다 되돌리지 않는다).
 - 한 번에 바꿔 쓴다(`<이름>.txt.tmp`에 쓰고 이름 바꾸기).
-- 고른 판에 그 파일이 없으면(예: `st.exe`가 들기 전의 Story Tools) 적지 않고 툴 화면의 그 줄이 알린다. 적지 못해도 그 줄이 알린다 — 툴의 실행은 막지 않는다.
+- 고른 판에 그 파일이 없으면 적지 않고 툴 화면의 그 줄이 알린다. 적지 못해도 그 줄이 알린다 — 툴의 실행은 막지 않는다.
 - 남은 판이 없으면 자리 파일은 그대로 둔다 — 가리키는 실행 파일이 없으니 읽는 쪽이 "찾지 못했다"로 본다.
 
 ### 6.2 열 것을 넘긴다
@@ -269,7 +265,7 @@ tests\Kl.App.Tests    xunit — 화면은 헤드리스(HeadlessUi.Run · KL_REND
 |---|---|
 | 최초 원고 만들기 | Launcher가 Director에 `--create-manuscript`와 `story/project.vnproject.json`의 절대 경로를 전달한다. |
 | 스토리 | Director가 해당 원고를 별도 창에서 연다. 입력 중 미리보기와 저장 결과를 구분한다. |
-| 연출 | Story Tools가 `story/staging/`을 연다. 확정된 연출은 Workbench에서 저장된 대사와 합성한다. |
+| 연출 | Workbench가 완본과 무대, 도프시트에서 편집한 명령을 `story/staging/`에 저장한다. [원고 저장과 합성](DIRECTOR-COMPOSITION.ko.md)도 Workbench가 담당한다. |
 | 리소스 | Workbench가 같은 작품에 붙인 Story Assets 패널을 활성화한다. 사용처를 선택하면 해당 줄로 이동한다. |
 | 줄 재생 | Workbench가 저장 결과와 선택한 줄을 검사하고 Player에 요청한다. |
 
@@ -279,7 +275,7 @@ tests\Kl.App.Tests    xunit — 화면은 헤드리스(HeadlessUi.Run · KL_REND
 
 - 본다: 툴마다 **고른 판**의 `pins`.
 - 같은 `repo` + `part`를 든 툴이 둘 이상이고 `commit`이 다르면(짧은 쪽의 길이로 앞머리를 견준다) — 툴 화면의 목록 아래에 **흐린 한 줄**:
-  "연출 코어 버전 차이 · Story Tools ↔ Player". 「자세히」를 누르면 툴마다의 까닭
+  "진행 코어 버전 차이 · Story Director ↔ Player". 「자세히」를 누르면 툴마다의 까닭
   ("이 판은 `7847bf63`, Player은(는) `8c89b42c`에 맞춰져 있다")이 펼쳐진다. 넘어가기로 정한 일이라 경고의 색을 쓰지 않는다(`PLAN.md` §8 — D5).
 - `part`가 다르면 견주지 않는다(director의 진행 코어 ↔ 나머지의 연출 코어).
 - 깔리지 않은 툴은 견주지 않는다. `pins`가 없는 툴도.
@@ -323,7 +319,7 @@ tests\Kl.App.Tests    xunit — 화면은 헤드리스(HeadlessUi.Run · KL_REND
 #### 화면 표시 용어
 
 - 왼쪽의 「소재 폴더」에서는 기본 소재와 연결한 폴더를 작품 없이도 열 수 있다. 개인 보관함은 「프로젝트 리소스 → 내 자료 → 보관함 열기」로 접근한다.
-- 이야기 작업은 시나리오 편집, 캐릭터·배경 설정, 연출 편집, 미리보기 순서다. 프로젝트 도구에서 에셋 관리를 연다.
+- 이야기 작업은 시나리오 편집, 캐릭터·배경 설정, 연출 편집, 미리보기 순서다. 연출 편집과 리소스 관리는 Workbench에서 한다.
 - 역할을 지정한 도구는 런처의 기능 설명을 표시한다. 역할이 없는 도구는 릴리스 설명을 표시한다. 패키지 형식과 도구 실행 인자는 유지한다.
 
 ### 8.2 알림 줄
@@ -442,7 +438,7 @@ tests\Kl.App.Tests    xunit — 화면은 헤드리스(HeadlessUi.Run · KL_REND
 
 원고 목차와 본문, 배정표, 선택한 재료와 패키지를 다시 확인한다. 내보낸 대사를 줄 ID로 대조하고 선택한 PNG·WAV 헤더를 검사한다. 전체 파일 디코딩은 Player가 담당한다. 대본에 쓰는 키는 문자·숫자·밑줄·붙임표·점만 허용한다. 보관함의 같은 인물을 여러 번 선택하면 한 번만 복사한다. 프로젝트와 이름이 같고 내용이 다르면 패키지 지문 앞 8자를 붙인 별도 사본을 제시한다. 인물은 폴더 단위로 복사한다. 같은 최종 경로를 서로 다른 패키지가 요구하면 전체 작업을 중단한다.
 
-초안은 배정한 장면의 첫 대사와 각 노드의 발화 전환에 `at start` 커맨드를 붙인다. 배경은 `bg_main`, 인물은 `s1`을 사용한다. 임시 프로젝트에서 Story Tools의 `st compose`를 실행한 뒤 성공한 결과만 반영한다. `--force`는 쓰지 않는다. 직전 연출 원본의 지문이 그대로면 기존 연출과 최신 대사를 임시 프로젝트에서 재합성할 수 있다. 모든 게임 파일과 합성 기록이 재현된 경우에만 Director의 자동 갱신으로 인정한다. 첫 내보내기 대사본, 직전 초안, 재현한 자동 갱신 가운데 어느 것과도 일치하지 않는 변경은 보호한다. 복사·교체가 중간에 실패하면 역순으로 복원한다. 원고 패키지에는 프로젝트별 배정표를 포함하지 않는다.
+초안은 배정한 장면의 첫 대사와 각 노드의 발화 전환에 `at start` 커맨드를 붙인다. 배경은 `bg_main`, 인물은 `s1`을 사용한다. 임시 프로젝트에서 내장 합성기를 호출한 뒤 성공한 결과만 반영한다. `--force`는 쓰지 않는다. 직전 연출 원본의 지문이 그대로면 기존 연출과 최신 대사를 임시 프로젝트에서 재합성할 수 있다. 모든 게임 파일과 합성 기록이 재현된 경우에만 Director의 자동 갱신으로 인정한다. 첫 내보내기 대사본, 직전 초안, 재현한 자동 갱신 가운데 어느 것과도 일치하지 않는 변경은 보호한다. 복사·교체가 중간에 실패하면 역순으로 복원한다. 원고 패키지에는 프로젝트별 배정표를 포함하지 않는다.
 
 ## 9. 잘못될 때 — 조용히 넘기지 않는다
 

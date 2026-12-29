@@ -17,11 +17,9 @@ public sealed partial class LauncherSession
         var installed = ToolCard.Pick(_installed.List(button.Tool),_state.Picked(button.Tool));
         string? problem = null;
         var path = installed == null ? null : ToolRunner.Executable(installed,out problem);
-        var cli = installed == null ? null : Path.Combine(installed.Directory,OperatingSystem.IsWindows() ? "st.exe" : "st");
         if (path == null) problem ??= $"{button.Title} 설치가 필요합니다.";
         var tool = new WB.Tool(button.Role, button.Tool, button.Title, installed?.Version.ToString() ?? "0.0.0",
-            path == null ? null : WB.Binary.Capture(path), problem,
-            path != null && button.Role == ToolsFile.StagerRole && File.Exists(cli) ? WB.Binary.Capture(cli) : null);
+            path == null ? null : WB.Binary.Capture(path), problem);
         tool.Validate();
         return tool;
     }

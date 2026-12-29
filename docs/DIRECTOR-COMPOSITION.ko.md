@@ -1,37 +1,45 @@
-# Director 저장과 외부 합성기 조사
+# Director 저장과 Workbench 내장 합성
 
-Workbench 0.1.17 기준으로 연출 편집 창과 합성기의 역할을 나누어 확인했다. 이미 연출한 작품을 저장하려면 현재 Story Tools 패키지가 필요하다. 연출 창을 열어 둘 필요는 없다.
+Workbench 0.1.18부터 Studio에서 연 Director의 저장은 Workbench가 관리한다. 연출 명령은 무대와 도프시트, 완본에서 편집한다. 커맨드 목록은 F2로 연다. Story Tools를 따로 설치하거나 `st.exe` 경로를 지정할 필요가 없다.
 
-## 어디서 무엇을 실행하는가
+## 원본과 편집 권한
 
-| 작업 | 합성을 맡는 코드 | 설치한 `st.exe` |
-|---|---|---|
-| Workbench에서 Director의 저장 요청 처리 | `Kwb.Core/WorkspaceSave.cs` → `StorySync.SaveCore` → `ComposeWorkspace` | 기존 연출 또는 새 장면 기본 슬롯이 있을 때 실행 |
-| 독립 Director로 KED 작품 저장 | `Vn.Authoring/Serialization/DirectorSave.cs` → `Chapters/ExportDelivery.cs` → `Composing/StComposer.cs` | 활성 연출 파일이 있을 때 `st.txt`에서 실행 파일을 찾아 호출 |
-| 편집기의 작업본을 완본에 실시간 표시 | `Kwb.Core/WorkingText.cs`의 `LayerComposer.Compose` | 사용하지 않음 |
-| Workbench 완본 직접 저장 및 연출 반영 | `Kwb.Core/StudioScript.cs`, `StagingSync.cs`의 `ComposeFolder.Run` | 사용하지 않음 |
-| 무대 하단과 상단 리소스 사용처 | 현재 완본의 `ScriptAssets.UsesIn`, 관리 화면의 `ScriptAssets.Read` | 사용하지 않음 |
-| 런처의 연출 초안과 리소스 검사 | [CastingDraft](../src/Kl.Core/CastingDraft.cs)와 [ScriptReferences](../src/Kl.Core/ScriptReferences.cs)가 동봉한 `St.Cli.StCli.Run`을 직접 호출 | 별도 프로세스를 띄우지 않음 |
+| 구분 | 저장 위치와 동작 |
+|---|---|
+| 원고 | Director가 `story/project.vnproject.json`을 관리하고 대사를 `story/exported/yarn`으로 내보낸다. |
+| 연출 | Workbench가 `story/staging`의 연출과 원고를 줄 ID로 연결한다. 기존 연출과 보관 기록을 유지한다. |
+| 완본 | 저장한 재생본은 `game/script`에 있다. 연결된 Director의 미저장 입력은 기존 연출과 함께 화면에 임시로 표시한다. |
+| 직접 편집 | Workbench가 작품 편집권을 얻고 연결된 Director의 잠금을 확인한다. Ctrl+S로 원고·연출·재생본을 저장한다. **편집 완료** 시 Director의 재읽기 확인 후 잠금을 해제한다. |
 
-## Workbench에서 Director를 열고 저장할 때
+## Director에서 Ctrl+S를 누른 경우
 
-1. [런처](../src/Kl.Core/LauncherSession.Workbench.cs)는 선택한 Story Tools 설치 경로에서 편집기와 그 옆의 `st.exe`를 찾는다. 편집기 실행 파일을 확인해야 합성기 경로와 지문도 전달한다. 지금 구조에서는 편집기만 제거하고 같은 폴더에 합성기를 남겨도 전달되지 않는다.
-2. Director는 Workbench에 저장 요청을 보낸다. Workbench는 기존 원본 지문과 출력 소유권을 확인하고 작품 아래 임시 사본을 만든다. 연결된 연출 편집기가 있으면 쓰기를 잠시 멈춘다.
-3. Director가 요청받은 사본에 `DirectorSave.ExportCopy`로 원고와 대사를 내보낸다. 이 호출은 합성기를 전달하지 않는다. Workbench가 대사 내보내기 다음 단계를 맡는다.
-4. `StorySync.SaveCore`는 기존 `story/staging/*.yarn` 중 `.retired.yarn`을 제외한 파일이 하나라도 있거나, `SeedNewScenes`가 새 장면에 기본 슬롯을 썼으면 합성을 요청한다. 두 조건이 모두 거짓이면 합성기를 호출하지 않는다. 새 장면은 이전 대사 출력과 완본 모두에 그 파일명이 없고, 첫 줄에 실제 초기화 명령이 추가된 경우다.
-5. Workbench가 합성기 지문을 대조하고 `st.exe compose <사본의 story/staging> --json --utf8`을 실행한다. 제한 시간은 11.5초다. 경로·출력 소유자·실행 결과·충돌·이동된 beat를 검사한다. 대사 변경으로 재검토할 줄과 저장할 수 없는 오류를 구분한다.
-6. 새 완본, 출력 기록, 줄 ID와 원본 변경 여부를 검사하고 사본의 허용된 변경을 한 번에 반영한다. 실패하면 원본을 유지한다. 열린 연출 편집기는 성공 시 새 저장본을 읽고 실패 시 기존 작업을 재개한다.
+1. [런처](../src/Kl.Core/LauncherSession.Workbench.cs)가 선택한 Director 실행 파일과 지문을 작업 공간에 전달한다. 외부 편집기 역할은 `writer` 하나다.
+2. Workbench의 `WorkspaceSave.SaveDialogue`가 작품과 요청을 확인하고 `StorySync.Save`로 임시 사본을 준비한다.
+3. Director는 지정된 사본에 `DirectorSave.ExportCopy`로 원고와 대사를 내보낸다. Workbench는 기존 연출과 새 장면에 필요한 기본 슬롯을 확인한다.
+4. 합성이 필요하면 Workbench가 사본의 설정과 명령 사양을 읽어 `ComposeFolder.Run`을 직접 호출한다. 출력 소유권, 합성 오류, 보류 파일, 단어 앵커의 이동과 재검토 줄을 확인한다.
+5. Workbench가 저장 직전까지 원본의 외부 변경과 요청 만료 여부를 확인한다. 검증을 통과한 파일만 반영하고 Director에 결과를 반환한다.
 
-## 확인한 범위
+| 증상 | 확인할 사항 |
+|---|---|
+| 완본에만 변경이 보임 | Director 원고 또는 완본 초안이 미저장 상태인지 확인한 뒤 해당 창에서 저장한다. |
+| 단어 앵커 확인 요청 | 안내된 파일과 줄 ID에서 변경한 대사와 기존 박자 위치를 확인한다. 앵커가 옮겨지면 자동 저장하지 않는다. |
+| 외부 변경 또는 저장 보류 | 원본과 작성 중인 내용을 비교한다. 저장이 보류된 파일은 덮어쓰지 않는다. |
+| 재검토 안내 | 저장된 대사와 연출 타이밍을 해당 줄에서 확인한다. |
+| 편집 완료 후에도 잠금 유지 | 열린 Director의 상태를 확인하고 Workbench에서 **반영 재시도**를 누른다. |
 
-- `ked-workbench/tests/Kwb.Tests/DirectorCompositionTests.cs`에서 Classic 사본으로 연출 편집기와 합성기 없이 Director 저장 통신을 재현했다. 내보내기 뒤 응답은 `tools`였고 작품 지문이 바뀌지 않았다. 이 테스트는 Director의 내보내기 함수를 사용하고 통신 상대는 테스트용으로 구성한다.
-- 별도 Classic 사본 두 개에서 같은 대사 변경을 각각 설치된 0.4.1의 합성기와 Workbench 내장 `ComposeFolder.Run`에 전달했다. 둘 다 저장에 성공했고 결과 메시지와 `StorySync.Revision`이 일치했다. 이 지문은 원고·연출·완본·관련 JSON 기록을 포함한다. 에셋과 모든 파일을 비교하는 검사는 아니다.
-- `InstalledTests.SaveWithRealComposer`는 잘못된 줄 ID로 저장에 실패한 뒤 정상 재시도하는 경로를 검사한다. `StageNewSceneIsSeededOnTheFirstDirectorSave`는 새 장면의 초기 카메라·슬롯 13개와 기존 완본 보존을 검사한다. `FirstSaveAndCancel`은 Director 화면의 저장, 완본 재편집 반영과 취소를 검사한다.
-- 이번 비교로 분기, 카드, 충돌, 삭제, 타이밍 보정 등 모든 프로젝트에서 두 구현의 결과가 같다고 결론 내릴 수는 없다. 독립 Director의 호출은 소스에서 확인했다.
+## 저장소별 전환 순서
 
-## 전환 순서 제안
+1. **ked-workbench**에서 외부 합성기 호출을 내장 합성으로 교체하고 기존 작품의 저장과 재시도를 확인했다.
+2. **ked-story-director**에서 외부 프로그램 탐색과 실행을 제거했다. 따로 실행한 Director도 기존 KED 작품을 저장할 수 있도록 같은 합성 라이브러리를 포함한다. 이때만 Director가 사본을 직접 합성한다.
+3. **ked-story-assets**에서 실행 파일을 통한 사용처 조회 경로를 제거했다. **ked-story-tools**는 합성, 명령 사양, 카탈로그, 사용처 조회 라이브러리를 제공한다. 기존 화면은 회귀 테스트용으로만 빌드한다.
+4. **ked-workbench**의 독립 연출 버튼, Ctrl+Shift+5, 연출 창 잠금 및 동기화 통신을 제거했다. **ked-launcher**는 이전 설정의 연출 도구와 합성기 등록을 무시한다. 설치 파일과 선택 기록은 삭제하지 않는다.
+5. 런처와 Workbench의 시작 계약 및 고정 버전을 함께 갱신했다. [오프라인 패키지](templates/VERIFICATION.md)에도 Workbench와 Director를 포함한다.
 
-1. Workbench의 Director 저장부터 내장 합성으로 바꾼다. 사본과 출력 소유권 검증, 변경된 beat 거부, 재검토 줄 안내, 저장 직전 재검사와 일괄 반영을 유지한다. 현재의 `StudioScript.Check`만 호출하면 모든 검증이 보존되지 않는다.
-2. Classic과 Cycle에서 신규 장면, 연출이 없는 원고, 마지막 연출 삭제, 기존 카드와 주석, 분기, 실패 후 재시도를 비교한다. Story Tools를 설치하지 않은 상태에서 Director 저장 → 완본 편집 → Director 재열기까지 검증한다.
-3. 독립 Director에서 기존 KED 작품을 계속 저장할 수 있도록 합성 모듈을 공유하거나 KED 작품의 저장을 Workbench로 전달한다. 독립 Director의 별도 원고 작성·내보내기 기능은 구분한다.
-4. 두 경로에서 외부 의존을 해소한 뒤 연출 창과 설치 역할, 실행 파일 위치 등록, 편집권 협상과 갱신 통신을 정리한다. 줄 단위 북마크와 상태 관리, 전담 연출 작업 흐름은 이식 범위에서 제외한다. 기존 작품의 연출 원본과 공용 라이브러리는 보존한다.
+런처의 [연출 초안](../src/Kl.Core/CastingDraft.cs)과 [사용처 검사](../src/Kl.Core/ScriptReferences.cs)는 호환 라이브러리 `st.dll`의 함수를 호출한다. 이 라이브러리에는 실행 진입점이 없다. 줄 단위 북마크, 작업 상태 UI와 별도 연출 담당자용 작업 흐름은 이관하지 않았다.
+
+## 검증 범위
+
+- `DirectorCompositionTests.HostedDirectorSavesWithOnlyWriterInstalled`는 Director의 실제 내보내기 함수와 테스트용 통신 상대를 사용한다. 대사가 바뀌고 기존 카메라 명령이 남는지 확인한다.
+- `FirstSaveAndCancel`은 Director 화면을 포함한 저장과 취소를 검사한다. Workbench 테스트는 첫 저장 시 기본 슬롯 생성, 연출 없는 원고, 직접 편집 잠금과 재시도, 분기 및 일정 보존도 검사한다.
+- Classic과 Cycle의 시작 작품과 견본에서 대사를 수정하고 기존 출력 보호, 재생본과 배포 ZIP, 템플릿 복원을 확인했다. 실제 실행 파일로 두 템플릿에서 Workbench와 Director 연결, Player 복원을 검사했다.
+- 검증에 사용한 Director 0.14.2는 로컬 빌드다. 기존 설치를 자동 교체하지 않는다. 별도 실행한 구형 Director에는 이전 합성기 의존성이 남아 있을 수 있다.
