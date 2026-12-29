@@ -1,8 +1,8 @@
-# KED Studio 새 채팅 인수인계 · Workbench 0.1.23
+# KED Studio 새 채팅 인수인계 · Workbench 0.1.24
 
 ## 여기서 이어가기
 
-**타임라인에서 한 명령만 옮기거나 더블클릭해 해당 행의 인자를 편집할 수 있다.** 사용자는 기본 조작과 레이아웃 정리를 우선한다. 다음 개선은 실사용 피드백에 맞춰 진행한다. 완본의 대사·비트 접기와 여러 종류 동시 표시를 유지한다. 연출을 일반 텍스트로 골라 다른 대사와 작품에서 재사용할 수 있어야 한다.
+**타임라인에서 객체와 속성별로 명령을 모아 보여 준다. 완본과 타임라인에서 같은 명령을 선택하면 같은 시각으로 이동한다.** 사용자는 기본 조작과 레이아웃 정리를 우선한다. 다음 개선은 실사용 피드백에 맞춰 진행한다. 완본의 대사·비트 접기와 여러 종류 동시 표시를 유지한다. 연출을 일반 텍스트로 골라 다른 대사와 작품에서 재사용할 수 있어야 한다.
 
 - 개발 환경은 Windows x64, .NET 10 SDK, PowerShell 7.6이다. 기준 폴더는 `C:\Users\river\Documents\GitHub\ked-launcher`이고 관련 저장소들은 같은 상위 폴더에 있다.
 - 아래 7개 저장소의 작업 브랜치는 모두 `dev`다. **로컬 커밋만 존재하는 변경이 많다.** 새 채팅에서 원격 기준으로 초기화하면 작업이 사라질 수 있다. 각 저장소에서 `git status --short --branch`와 `git log -1 --oneline`으로 현황부터 확인한다.
@@ -15,6 +15,7 @@
 
 | 목적 | 경로 |
 |---|---|
+| 객체별 타임라인과 선택 동기화 0.1.24 | `../ked-workbench/artifacts/TracksPreview/KedLauncher.exe` |
 | 타임라인 정리와 개별 명령 편집 0.1.23 | `../ked-workbench/artifacts/TimelinePreview/KedLauncher.exe` |
 | 명령 접기와 복수 선택 0.1.22 | `../ked-workbench/artifacts/FoldPreview/KedLauncher.exe` |
 | 이전 실행본 0.1.21 | `../ked-workbench/artifacts/HistoryPreview/KedLauncher.exe` |
@@ -64,7 +65,7 @@
 | 리소스와 객체 | 왼쪽 소재를 오른쪽 슬롯에 배정한 뒤 객체를 무대로 드래그하거나 클릭한다. 기존 슬롯에 다른 소재를 놓아 교체한다. **기타 → 카메라**에서 샷을 조정한다. 배경·인물은 즉시 숨김, 페이드 아웃, 불투명도 조절이 가능하다. |
 | 명령 수정 | **설정 → 같은 대사·앵커의 기존 연출 명령 수정**은 기본으로 켜져 있다. 줄 ID, 앵커, 객체, 속성을 기준으로 수정한다. 꺼 두면 새 명령을 추가한다. |
 | 시간과 단어 | 30fps, 첫 글자 `start`가 0fr다. **대사 전**에서 -30을 적용하면 앞 앵커에 30fr의 `gap`을 설정한다. 눈금 아래에는 단어가 이어지고 현재 단어가 밝아진다. |
-| 타임라인 | 명령을 한 번 클릭하면 해당 시점으로 이동하고 더블클릭하면 그 행의 인자만 편집한다. 마름모나 막대로 시작 시각을 옮기고 끝 손잡이로 길이를 바꾼다. 다른 명령과 타이핑 시각, 눈금 배율과 재생 헤드를 유지한다. |
+| 타임라인 | 객체별로 접고 펼친다. 같은 속성의 명령은 시간이 겹칠 때만 행을 나눈다. 마름모나 막대를 클릭하면 해당 시점으로 이동하고 더블클릭하면 그 명령만 편집한다. 몸통으로 시작 시각을 옮기고 끝 손잡이로 길이를 바꾼다. 다른 명령과 타이핑 시각, 눈금 배율과 재생 헤드를 유지한다. |
 
 `gap`은 앵커 사이의 시간 간격을 정한다. `pause`는 같은 앵커에서 뒤따르는 명령을 지연한다. 단어 위치를 맞추려고 임의의 `pause`를 계속 쌓지 않는다. 저장할 때 `at`과 `gap`이 모두 참조하지 않는 `[beat=…/]`만 정리한다. 명령에서 참조하는 표지가 사라진 경우에는 해당 행을 확인해야 한다.
 
@@ -100,7 +101,7 @@ Workbench에서 수정 대상을 찾을 때는 아래 파일부터 본다.
 | 완본 색상·필터·복사 | `ScriptBox.cs`의 AvaloniaEdit 문서에 원문을 유지한다. `ScriptPresentation.cs`가 YarnLineReader의 줄 위치로 표시 범위와 수정 보호를 계산한다. `ScriptHighlight.cs`, `CompanionWindow.ScriptView.cs`, `CompanionWindow.Script.cs`, `ScriptViewTests.cs`도 함께 확인한다. |
 | 완본 표시·저장·잠금 | `CompanionWindow.Studio.cs`, `WorkingText.cs`, `WorkspaceSave.cs`, `StorySync.cs`, `StudioEditing.cs`, `StudioScript.cs`, `StagingSync.cs` |
 | 무대·소재·미니 편집창 | `CompanionWindow.Stage.cs`, `CompanionWindow.Shelf.cs`, `CompanionWindow.Inspector.cs`, `StageRigs.cs`, `StageCommandEdit.cs` |
-| 타임라인·도프시트 | `CompanionWindow.Timeline.cs`, `CompanionWindow.Sheet.cs`, `StageTiming.cs`, `StageSheet.Move.cs`, `StageSheet.Gap.cs`, `StudioBeats.cs`, `CueRuler.cs`, `DopeSheet.cs` |
+| 타임라인·도프시트 | `CompanionWindow.Timeline.cs`, `CompanionWindow.Sheet.cs`, `StageScene.cs`, `StageTiming.cs`, `StageSheet.Move.cs`, `StageSheet.Gap.cs`, `StudioBeats.cs`, `CueRuler.cs`, `DopeSheet.cs`, `DopeSheet.Tracks.cs` |
 | 사용처 차이 | 상단은 `CompanionWindow.Studio.cs`의 `ProjectQuery.Ask`, 하단은 `CompanionWindow.Usage.cs`와 `ShelfReferences.cs` |
 
 ## 개발과 검증
@@ -117,6 +118,14 @@ Workbench를 배포할 때는 테스트 후 커밋한 다음 Launcher의 `workbe
 $env:KWB_STUDIO_SAMPLES = (Resolve-Path ../ked-workbench/artifacts/RefineSamples).Path
 dotnet test ../ked-workbench/tests/Kwb.Tests -c Release --no-restore --filter "FullyQualifiedName~ReferenceShelfTests"
 ```
+
+### 객체별 트랙과 선택 동기화 · 0.1.24
+
+Workbench `7a83f89`에서 객체와 속성별로 트랙을 묶었다. 같은 프레임에서 시작하는 명령과 진행 시간이 겹치는 명령은 별도 행으로 나눈다. 드래그 중에는 행 구성을 유지하고 적용 후에 다시 배치한다. 객체 이름 옆 화살표로 접는다. 초기 슬롯 선언은 기본으로 접힌다. 완본에서 명령을 선택하면 해당 객체를 펼쳐 선택 위치를 보여 준다.
+
+`StageScene.Focus`와 타임라인이 명령의 실제 시작 시각을 공유한다. 같은 행에 명령이 여러 개 있어도 원본 행으로 구분하고 빈 공간 더블클릭은 편집창을 열지 않는다. 리소스 관리 화면 통합과 무대 직접 조작은 아직 적용하지 않았다.
+
+여름 주파수 사본에서 첫 대사의 명령 38개가 기본 17행, 슬롯 선언까지 펼치면 28행으로 표시됐다. 인물 `s1`의 명령 14개는 6행에 나뉜다. 2,730가지 이동과 저장 후 다시 읽기를 확인했다. Workbench 회귀 162개, Director 첫 저장·취소 1개, Launcher 화면 및 Classic 연결 111개, Cycle 연결 2개가 통과했다. 로그는 `../ked-workbench/artifacts/TracksTests/`, 화면은 그 아래 `shots/Timeline.png`, `shots/FoldActor.png`, `shots/TrackOverlap.png`에 있다.
 
 ### 타임라인과 개별 명령 편집 · 0.1.23
 
@@ -166,6 +175,6 @@ dotnet test ../ked-workbench/tests/Kwb.Tests -c Release -m:1 --no-restore --filt
 
 ## 새 채팅 첫 메시지 예시
 
-> `ked-launcher/docs/KED-STUDIO-HANDOFF.ko.md`를 먼저 읽어 주세요. Workbench 0.1.23의 로컬 실사용본을 기준으로 개선을 이어갑니다. 아래에 설명하는 증상을 현재 코드에서 확인한 다음, 관련 저장소별 변경 순서를 정리하고 구현·검증·커밋까지 진행해 주세요.
+> `ked-launcher/docs/KED-STUDIO-HANDOFF.ko.md`를 먼저 읽어 주세요. Workbench 0.1.24의 로컬 실사용본을 기준으로 개선을 이어갑니다. 아래에 설명하는 증상을 현재 코드에서 확인한 다음, 관련 저장소별 변경 순서를 정리하고 구현·검증·커밋까지 진행해 주세요.
 
 기능별 상세 설명은 [편집 무대와 타임라인](STUDIO-TIMELINE.ko.md), [사용 안내](GUIDE.md), [Workbench 빌드·배포](WORKBENCH.ko.md), 형제 저장소의 `ked-workbench/README.md`를 참고한다. 초기 설계 문서의 두 편집기 동시 연결 설명은 이전 구현 기록이다.
