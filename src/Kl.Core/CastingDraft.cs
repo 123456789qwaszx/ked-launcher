@@ -1,3 +1,5 @@
+using Ked.Presentation.Core;
+using St.Authoring.Composing;
 using System.Text;
 
 namespace Kl.Core;
@@ -71,9 +73,13 @@ internal static class CastingDraft
 
     internal static void Compose(string staging)
     {
-        using var output = new StringWriter();
-        using var error = new StringWriter();
-        if (St.Cli.StCli.Run(["compose", staging, "--json"], output, error) != 0)
-            throw new InvalidDataException($"내장 합성 실패 · {error.ToString().Trim()} {output.ToString().Trim()}");
+        staging = Path.GetFullPath(staging);
+        var settings = ComposeSettings.Load(staging) ?? throw new InvalidDataException("연출 폴더를 확인하세요.");
+        var outcome = ComposeFolder.Run(staging, settings, false, StageCommandSpecTable.Default);
+        if (outcome.Held || !outcome.Result.Ok || outcome.DryRun)
+        {
+            var held = outcome.Files.Where(f => f.Change == FileChange.Held).Select(f => $"{f.Name} · {f.Reason}");
+            throw new InvalidDataException("내장 합성 실패 · " + string.Join("\n", outcome.Result.Errors.Concat(held)));
+        }
     }
 }

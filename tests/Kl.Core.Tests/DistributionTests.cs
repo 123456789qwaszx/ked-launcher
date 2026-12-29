@@ -1,3 +1,4 @@
+using St.Authoring.Reading;
 using System.IO.Compression;
 
 namespace Kl.Core.Tests;
@@ -90,24 +91,18 @@ public sealed class DistributionTests : IDisposable
     [Fact]
     public void R03RejectsForeignStaleAndFailedReads()
     {
-        var response = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "r03/usage.json")))!;
-        response["ok"] = true;
-        var id = response["projectId"]!.GetValue<string>();
-        var path = response["project"]!.GetValue<string>();
-        var hash = new string('a', 64);
-        void Read() => ScriptReferences.Validate(response.ToJsonString(), path, id, hash, ["game/script/z_depart_room.yarn"]);
-        Assert.Throws<InvalidDataException>(Read);
-        response["fingerprint"] = hash;
-        Read();
-        foreach (var key in new[] { "project", "projectId", "format" })
+        const string file = "game/script/z_depart_room.yarn";
+        var read = new AssetUses(root, "id", new string('a', 64), 1,
+            [new("character", "mina", "z_depart_room", file, "001", "cast")], []);
+        void Validate(AssetUses data) => ScriptReferences.Validate(data, root, "id", read.Fingerprint, [file]);
+        Validate(read);
+        foreach (var invalid in new[]
         {
-            var old = response[key]!.GetValue<string>();
-            response[key] = "other";
-            Assert.Throws<InvalidDataException>(Read);
-            response[key] = old;
-        }
-        response["problems"] = new System.Text.Json.Nodes.JsonArray("failed");
-        Assert.Throws<InvalidDataException>(Read);
+            read with { Project = "other" }, read with { ProjectId = "other" }, read with { Fingerprint = "stale" },
+            read with { Scripts = 2 }, read with { Problems = [new(file, "failed")] },
+            read with { Uses = [read.Uses[0] with { File = "foreign.yarn" }] },
+            read with { Uses = [read.Uses[0] with { Catalog = "bgm" }] }
+        }) Assert.Throws<InvalidDataException>(() => Validate(invalid));
     }
 
     [Fact]

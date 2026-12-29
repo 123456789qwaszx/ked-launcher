@@ -3,7 +3,6 @@ using Kl.Core;
 // Run from the launcher root with the R03 handoff packages and published KedStart.
 using System.Diagnostics;
 using System.Text.Json;
-using St.Cli;
 if (args.Any(arg => arg is not ("--player" or "--keep"))) throw new ArgumentException("Use --player or --keep");
 bool runPlayer = args.Contains("--player");
 var failures = 0;
@@ -108,13 +107,14 @@ foreach (var kind in new[] { "classic", "cycle" })
             var stageText = File.ReadAllText(stage);
             File.WriteAllText(stage, stageText.Insert(stageText.IndexOf("<<at in bg_spawn", StringComparison.Ordinal),
                 "<<at in bg_spawn r03 school/room stage00>>\n<<at in bg_sprite r03 night/room>>\n<<at in bgm summer 0.5s>>\n<<at in sfx 효과/bell>>\n<<at in slot r03slot stage00 14>>\n<<at in cast r03slot mina a 1>>\n"));
-            Compose(story.StagingFolder);
+            CastingDraft.Compose(story.StagingFolder);
             var playback = Path.Combine(story.GameFolder, Path.GetFileName(stage));
             var original = File.ReadAllBytes(playback);
             File.AppendAllText(playback, "\n// external edit");
             var changed = File.ReadAllBytes(playback);
-            if (StCli.Run(["compose", story.StagingFolder, "--json"], TextWriter.Null, TextWriter.Null) == 0 ||
-                !File.ReadAllBytes(playback).SequenceEqual(changed)) throw new Exception("overwrite protection");
+            try { CastingDraft.Compose(story.StagingFolder); throw new Exception("external edit accepted"); }
+            catch (InvalidDataException) { }
+            if (!File.ReadAllBytes(playback).SequenceEqual(changed)) throw new Exception("overwrite protection");
             File.WriteAllBytes(playback, original);
             Console.WriteLine("first edit and overwrite protection OK");
             var node = model.StartNodeId!;
@@ -124,7 +124,7 @@ foreach (var kind in new[] { "classic", "cycle" })
             var edited = text.Insert(text.IndexOfAny(['\r', '\n']) is int end && end >= 0 ? end : text.Length, " " + marker);
             if (!new Vn.Authoring.Editing.ProjectEditor(model).ApplyScenarioText(node, edited).Applied) throw new Exception("edit");
             Vn.Authoring.Serialization.DirectorSave.Save(story.Manifest, model, story.ProjectHash);
-            Compose(story.StagingFolder);
+            CastingDraft.Compose(story.StagingFolder);
             if (session.OpenProject(p.Folder).Project?.ProjectId != p.ProjectId) throw new Exception("reopen");
             var reloaded = Vn.Authoring.Serialization.ProjectStore.Load(story.Manifest).Project;
             if (!Vn.Authoring.Rendering.WorkingDialoguePreview.ScenarioText(reloaded, node).Contains(marker)) throw new Exception("saved manuscript");
@@ -141,11 +141,11 @@ foreach (var kind in new[] { "classic", "cycle" })
             File.Delete(duplicate);
             string staged = File.ReadAllText(stage);
             File.WriteAllText(stage, staged.Replace("효과/bell", "audio/효과/bell"));
-            Compose(story.StagingFolder);
+            CastingDraft.Compose(story.StagingFolder);
             if (session.CheckDistribution(p.Folder, false).Problem is not { } prefix || !prefix.Contains("audio/효과/bell"))
                 throw new Exception("legacy prefix accepted");
             File.WriteAllText(stage, staged);
-            Compose(story.StagingFolder);
+            CastingDraft.Compose(story.StagingFolder);
             Console.WriteLine("missing, collision, legacy prefix blocked");
             var check = session.CheckDistribution(p.Folder, false);
             if (check.Review == null) { Console.WriteLine($"{kind} sample={sample} BLOCKED {check.Problem}"); failures++; continue; }
@@ -196,13 +196,6 @@ foreach (var kind in new[] { "classic", "cycle" })
     }
 }
 return failures;
-
-static void Compose(string stage)
-{
-    using var error = new StringWriter();
-    if (StCli.Run(["compose", stage, "--json"], TextWriter.Null, error) != 0)
-        throw new InvalidDataException(error.ToString());
-}
 
 static async Task RunStart(string folder, string name, string player)
 {

@@ -10,7 +10,7 @@ public sealed partial class ProjectSessionTests
         var story = FakeProject.AddStory(root, "chapter");
         var staging = Directory.CreateDirectory(Path.Combine(story, "staging")).FullName;
         File.WriteAllText(Path.Combine(staging, "scene.RETIRED.yarn"), "보관");
-        Assert.False(KedProject.Read(root).Project!.Story!.CanStage);
+        Assert.False(KedProject.Read(root).Project!.Story!.HasStaging);
         File.WriteAllText(Path.Combine(staging, "scene.yarn"), "활성");
         Assert.True(KedProject.Read(root).Project!.Story!.HasStaging);
     }

@@ -36,7 +36,6 @@ public sealed record ProjectManifest(string Format, string ProjectId, string Nam
 
 public sealed record ProjectStory(string Folder, string? Manuscript, bool HasStaging, bool HasGame, bool HasDialogue)
 {
-    public bool CanStage => HasStaging || HasDialogue;
 }
 
 public sealed record ProjectView(string Folder, ProjectManifest Manifest, ProjectStory? Story, IReadOnlyList<string> MotionFiles)

@@ -1,3 +1,5 @@
+using Ked.Presentation.Core;
+using St.Authoring.Reading;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -24,44 +26,37 @@ internal static class ScriptReferences
     internal static List<Use> Read(string root, ProjectManifest manifest, string[] files, string before)
     {
         root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
-        using var output = new StringWriter();
-        using var error = new StringWriter();
-        int status = St.Cli.StCli.Run(["assets", root, "--json"], output, error);
-        if (status != 0) throw new InvalidDataException($"사용처 조회 · {error.ToString().Trim()}");
+        var read = ScriptAssets.Read(root, StageCommandSpecTable.Default);
         if (before != Fingerprint(root, files) ||
             manifest != KedProject.Parse(File.ReadAllBytes(ContentUnit.Resolve(root, KedProject.FileName))))
             throw new InvalidDataException("검사 중 프로젝트 또는 재생본이 바뀌었습니다. 다시 검사하세요.");
-        return Validate(output.ToString(), root, manifest.ProjectId, before, files);
+        return Validate(read, root, manifest.ProjectId, before, files);
     }
 
-    internal static List<Use> Validate(string json, string root, string id, string fingerprint, string[] files)
+    internal static List<Use> Validate(AssetUses data, string root, string id, string fingerprint, string[] files)
     {
-        using var doc = JsonDocument.Parse(json, new JsonDocumentOptions { AllowDuplicateProperties = false });
-        var data = doc.RootElement;
         var yarn = files.Where(f => f.EndsWith(".yarn", StringComparison.OrdinalIgnoreCase)).ToHashSet(StringComparer.Ordinal);
-        if (data.GetProperty("format").GetString() != "st-assets/3" || !data.GetProperty("ok").GetBoolean() ||
-            data.GetProperty("project").GetString() != root || data.GetProperty("projectId").GetString() != id ||
-            data.GetProperty("fingerprint").GetString() != fingerprint || data.GetProperty("scripts").GetInt32() != yarn.Count ||
-            data.GetProperty("problems").GetArrayLength() != 0)
-            throw new InvalidDataException("st-assets/3 · 작품과 재생본 지문 또는 판독 오류를 확인하세요.");
+        if (data.Project != root || data.ProjectId != id || data.Fingerprint != fingerprint ||
+            data.Scripts != yarn.Count || data.Problems.Count != 0)
+            throw new InvalidDataException("작품과 재생본 지문 또는 판독 오류를 확인하세요.");
 
         var result = new List<Use>();
-        foreach (var use in data.GetProperty("uses").EnumerateArray())
+        foreach (var use in data.Uses)
         {
-            string file = Required(use, "file");
-            if (!yarn.Contains(file)) throw new InvalidDataException($"st-assets/3 · 대본 경로 오류 · {file}");
-            string location = $"{file} · {use.GetProperty("scene").GetString()} · {use.GetProperty("line").GetString()} · {Required(use, "command")}";
-            var catalog = Required(use, "catalog");
-            var resolved = use.GetProperty("resolved");
-            var key = resolved.ValueKind == JsonValueKind.Null ? null : Canonical(resolved);
+            if (!yarn.Contains(use.File) || use.Scene != Path.GetFileNameWithoutExtension(use.File) ||
+                string.IsNullOrWhiteSpace(use.Command) || string.IsNullOrWhiteSpace(use.Name) || string.IsNullOrWhiteSpace(use.Catalog))
+                throw new InvalidDataException($"대본 참조 오류 · {use.File}");
+            string location = $"{use.File} · {use.Scene} · {use.Line} · {use.Command}";
+            var catalog = use.Catalog;
+            var key = use.Resolved;
             AssetKind? expected = catalog switch
             {
                 "background" => AssetKind.Background, "cutin_panel" => AssetKind.CutInPanel,
                 "popup" => AssetKind.Popup, "bgm" or "sfx" or "voice" => AssetKind.Audio,
                 "face" => AssetKind.Portrait, _ => null
             };
-            if (key?.Kind != expected) throw new InvalidDataException($"{location} · {catalog} 참조를 확정하지 못했습니다.");
-            result.Add(new(catalog, Required(use, "name"), location, key));
+            if (key?.Kind != expected || key is not null && ProjectAssets.Parse(key.Kind, key.Value).Value != key.Value) throw new InvalidDataException($"{location} · {catalog} 참조를 확정하지 못했습니다.");
+            result.Add(new(catalog, use.Name, location, key));
         }
         return result;
     }
