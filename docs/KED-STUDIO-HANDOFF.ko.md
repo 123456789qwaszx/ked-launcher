@@ -1,8 +1,8 @@
-# KED Studio 새 채팅 인수인계 · Workbench 0.1.21
+# KED Studio 새 채팅 인수인계 · Workbench 0.1.22
 
 ## 여기서 이어가기
 
-**완본과 무대·도프시트에서 실행 취소와 다시 실행을 지원한다.** 사용자가 다음 개선을 제안하면 현재 동작을 확인하고 진행한다. 자동완성, 명령 접기, 오류 표시, 명령별 속성 편집은 보류했다. 연출 일부를 일반 텍스트로 골라 다른 대사와 작품에서 재사용할 수 있어야 한다.
+**완본에서 대사·비트 단위로 명령을 접고 여러 종류를 함께 표시할 수 있다.** 사용자가 다음 개선을 제안하면 현재 동작을 확인하고 진행한다. 자동완성, 오류 표시, 명령별 속성 편집은 보류했다. 연출 일부를 일반 텍스트로 골라 다른 대사와 작품에서 재사용할 수 있어야 한다.
 
 - 개발 환경은 Windows x64, .NET 10 SDK, PowerShell 7.6이다. 기준 폴더는 `C:\Users\river\Documents\GitHub\ked-launcher`이고 관련 저장소들은 같은 상위 폴더에 있다.
 - 아래 7개 저장소의 작업 브랜치는 모두 `dev`다. **로컬 커밋만 존재하는 변경이 많다.** 새 채팅에서 원격 기준으로 초기화하면 작업이 사라질 수 있다. 각 저장소에서 `git status --short --branch`와 `git log -1 --oneline`으로 현황부터 확인한다.
@@ -15,7 +15,8 @@
 
 | 목적 | 경로 |
 |---|---|
-| Ctrl+Z·Ctrl+Y 지원 0.1.21 | `../ked-workbench/artifacts/HistoryPreview/KedLauncher.exe` |
+| 명령 접기와 복수 선택 0.1.22 | `../ked-workbench/artifacts/FoldPreview/KedLauncher.exe` |
+| 이전 실행본 0.1.21 | `../ked-workbench/artifacts/HistoryPreview/KedLauncher.exe` |
 | 이전 완본 편집기 0.1.20 | `../ked-workbench/artifacts/ScriptPreview/KedLauncher.exe` |
 | 이전 실행본 0.1.19 | `../ked-workbench/artifacts/RefinePreview/KedLauncher.exe` |
 | 여름 주파수 · Classic | `../ked-workbench/artifacts/RefineSamples/classic` |
@@ -25,7 +26,7 @@
 
 런처에서 작품을 선택하고 **작업 공간 열기**를 누른다. 실제 게임은 런처의 **게임 실행**으로 연다. 로컬 검증본에는 Director 0.14.2가 들어 있다. 공식 릴리스와 기존 설치는 교체하지 않았다.
 
-**세 실행본은 같은 RefineSamples 작품 경로를 가리킨다.** 사용자가 편집 중일 수 있으므로 저장·복구·교체 실험은 별도 사본에서 한다. 이전 프리뷰를 새로 복사해 덮어쓰거나, 잠금 파일의 존재만 보고 파일을 지우지 않는다. 처음 검증한 참조 건수도 현재 사본의 편집 상태에 따라 달라질 수 있다.
+**네 실행본은 같은 RefineSamples 작품 경로를 가리킨다.** 사용자가 편집 중일 수 있으므로 저장·복구·교체 실험은 별도 사본에서 한다. 이전 프리뷰를 새로 복사해 덮어쓰거나, 잠금 파일의 존재만 보고 파일을 지우지 않는다. 처음 검증한 참조 건수도 현재 사본의 편집 상태에 따라 달라질 수 있다.
 
 ## 프로그램과 데이터의 책임
 
@@ -55,7 +56,8 @@
 |---|---|
 | 대사·명령 선택 | 대사 클릭 시 완본 행 강조와 무대·시간표 갱신이 함께 일어난다. 명령 클릭 시 해당 대사의 앵커까지 강조하고 앵커 시작으로 이동한다. |
 | 대사 오버레이 | 이전·현재·다음 대사를 표시한다. 이전·다음 클릭은 해당 대사로 이동하고 현재 대사의 단어 클릭은 타임라인과 드롭다운을 맞춘다. 설정에서 표시를 전환한다. |
-| 완본 읽기 | 같은 대사와 앵커가 이어지는 명령을 색으로 묶는다. 기본은 전체 명령 표시와 줄 ID 숨김이다. 대사만 또는 명령 종류별로 필터링한다. 원문은 필터를 해제하고 줄 ID를 표시한다. |
+| 완본 읽기 | 기본은 모든 명령 표시와 줄 ID 숨김이다. 일곱 종류를 독립적으로 켜고 끈다. 전체는 모든 종류를 선택하고 대사만은 선택을 비운다. 원문은 모든 접기와 필터를 해제하고 줄 ID를 표시한다. |
+| 명령 접기 | 대사 옆 − / +는 대사 전체, 명령 옆 화살표는 같은 대사의 해당 비트 전체에 적용한다. 대사를 펼칠 때 개별 비트 상태가 유지된다. 상단 접기와 펼치기는 현재 파일 전체에 적용하며 필터를 유지한다. 다른 파일을 열면 접기 상태를 초기화한다. |
 | 편집 기록 | 완본, 무대에 적용한 연출, 도프시트의 확정된 변경은 Ctrl+Z·Ctrl+Y로 되돌리고 다시 실행한다. Ctrl+S 후에도 유지되며 다른 파일로 전환하거나 편집을 완료하면 초기화된다. 검색창과 숫자 입력칸은 자체 기록을 쓴다. |
 | 텍스트와 연출 재사용 | Ctrl+C는 선택한 표시 텍스트를, 연출 복사는 대사 앞 연출 전체를 가져온다. 앵커와 소재 이름은 유지한다. Alt+Shift로 열 선택과 다중 행 수정을 한다. F2는 명령 카탈로그를 연다. |
 | 리소스와 객체 | 왼쪽 소재를 오른쪽 슬롯에 배정한 뒤 객체를 무대로 드래그하거나 클릭한다. 기존 슬롯에 다른 소재를 놓아 교체한다. **기타 → 카메라**에서 샷을 조정한다. 배경·인물은 즉시 숨김, 페이드 아웃, 불투명도 조절이 가능하다. |
@@ -115,6 +117,12 @@ $env:KWB_STUDIO_SAMPLES = (Resolve-Path ../ked-workbench/artifacts/RefineSamples
 dotnet test ../ked-workbench/tests/Kwb.Tests -c Release --no-restore --filter "FullyQualifiedName~ReferenceShelfTests"
 ```
 
+### 대사와 비트 접기 · 0.1.22
+
+Workbench `d5be837` 기준 회귀 154개, Director 첫 저장·취소 1개, Launcher 화면 및 Classic 연결 111개, Cycle 연결 2개가 통과했다. 여름 주파수 실사용 작품의 임시 사본에서도 비트 접기와 카메라·배경 동시 선택, 전체 연출 복사를 확인했다. 로그는 `../ked-workbench/artifacts/FoldTests/`, 화면은 그 아래 `shots/SceneBeat.png`, `SceneFold.png`, `SceneMulti.png`에 있다.
+
+`ScriptFolds.cs`가 줄 ID와 앵커로 상태를 관리한다. ID 발급 전에는 문서의 대사 줄을 사용한다. `ScriptFoldMargin.cs`가 대사와 비트별 버튼을 그린다. `ScriptPresentation.cs`는 요약 줄을 표시하는 범위와 복사·편집에서 제외할 범위를 구분한다. 검색과 붙여넣기는 해당 대사·비트와 필요한 종류만 열어 준다. `ScriptFoldTests.cs`는 실제 클릭, 편집 보호, 복사, 실행 취소와 저장을 확인한다.
+
 ### 실행 취소와 다시 실행 · 0.1.21
 
 Workbench `4a15fb7` 기준 회귀 152개, Director 첫 저장·취소 1개, Launcher 화면 및 Classic 연결 111개, Cycle 연결 2개가 통과했다. 테스트 로그는 `../ked-workbench/artifacts/HistoryTests/`의 `final.log`, `final-director.log`, `launcher.log`, `launcher-cycle.log`에 있다.
@@ -149,6 +157,6 @@ dotnet test ../ked-workbench/tests/Kwb.Tests -c Release -m:1 --no-restore --filt
 
 ## 새 채팅 첫 메시지 예시
 
-> `ked-launcher/docs/KED-STUDIO-HANDOFF.ko.md`를 먼저 읽어 주세요. Workbench 0.1.21의 로컬 실사용본을 기준으로 개선을 이어갑니다. 아래에 설명하는 증상을 현재 코드에서 확인한 다음, 관련 저장소별 변경 순서를 정리하고 구현·검증·커밋까지 진행해 주세요.
+> `ked-launcher/docs/KED-STUDIO-HANDOFF.ko.md`를 먼저 읽어 주세요. Workbench 0.1.22의 로컬 실사용본을 기준으로 개선을 이어갑니다. 아래에 설명하는 증상을 현재 코드에서 확인한 다음, 관련 저장소별 변경 순서를 정리하고 구현·검증·커밋까지 진행해 주세요.
 
 기능별 상세 설명은 [편집 무대와 타임라인](STUDIO-TIMELINE.ko.md), [사용 안내](GUIDE.md), [Workbench 빌드·배포](WORKBENCH.ko.md), 형제 저장소의 `ked-workbench/README.md`를 참고한다. 초기 설계 문서의 두 편집기 동시 연결 설명은 이전 구현 기록이다.
