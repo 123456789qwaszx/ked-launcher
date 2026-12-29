@@ -1,8 +1,8 @@
-# KED Studio 새 채팅 인수인계 · Workbench 0.1.19
+# KED Studio 새 채팅 인수인계 · Workbench 0.1.20
 
 ## 여기서 이어가기
 
-**현재 단계는 실사용 피드백을 받아 다음 개선을 정하는 시점이다.** 리소스 사용처 누락 수정과 독립 도구 종료에 따른 코드 정리, 통합 검증, 로컬 커밋까지 끝났다. 다음 기능은 아직 정하지 않았다. 사용자가 화면이나 증상을 제시하면 그 동작을 먼저 확인한다.
+**완본 가독성과 연출 재사용을 개선했다.** 사용자가 다음 개선을 제안하면 현재 동작을 확인하고 진행한다. 향후 자동완성, 명령 접기, 오류 표시, 명령별 속성 편집을 검토한다. 어떤 기능을 추가하더라도 연출 일부를 일반 텍스트로 골라 다른 대사와 작품에서 재사용할 수 있어야 한다.
 
 - 개발 환경은 Windows x64, .NET 10 SDK, PowerShell 7.6이다. 기준 폴더는 `C:\Users\river\Documents\GitHub\ked-launcher`이고 관련 저장소들은 같은 상위 폴더에 있다.
 - 아래 7개 저장소의 작업 브랜치는 모두 `dev`다. **로컬 커밋만 존재하는 변경이 많다.** 새 채팅에서 원격 기준으로 초기화하면 작업이 사라질 수 있다. 각 저장소에서 `git status --short --branch`와 `git log -1 --oneline`으로 현황부터 확인한다.
@@ -15,15 +15,16 @@
 
 | 목적 | 경로 |
 |---|---|
-| 직전 실사용과 같은 구성으로 열기 | `../ked-workbench/artifacts/RefinePreview/KedLauncher.exe` |
+| 새 완본 편집기 0.1.20 | `../ked-workbench/artifacts/ScriptPreview/KedLauncher.exe` |
+| 이전 실행본 0.1.19 | `../ked-workbench/artifacts/RefinePreview/KedLauncher.exe` |
 | 여름 주파수 · Classic | `../ked-workbench/artifacts/RefineSamples/classic` |
 | 사흘의 책갈피 · Cycle | `../ked-workbench/artifacts/RefineSamples/cycle` |
-| 다른 폴더에 풀어 설치 상태부터 검증하기 | `../ked-workbench/artifacts/RefineBuild/KED-Studio-0.1.19-local.zip` |
+| 이전 0.1.19 설치 검증용 ZIP | `../ked-workbench/artifacts/RefineBuild/KED-Studio-0.1.19-local.zip` |
 | ZIP 지문과 직전 테스트 로그 | 같은 폴더의 `KED-Studio-0.1.19-local.zip.sha256`, `full.log`, `seeded.log`, `unpacked*.log` 등 |
 
 런처에서 작품을 선택하고 **작업 공간 열기**를 누른다. 실제 게임은 런처의 **게임 실행**으로 연다. 로컬 검증본에는 Director 0.14.2가 들어 있다. 공식 릴리스와 기존 설치는 교체하지 않았다.
 
-**RefineSamples에는 사용자가 실사용하며 변경한 내용이 있을 수 있다.** 저장·복구·교체 실험은 별도 사본에서 한다. 이전 프리뷰를 새로 복사해 덮어쓰거나, 잠금 파일의 존재만 보고 파일을 지우지 않는다. 처음 검증한 참조 건수도 현재 사본의 편집 상태에 따라 달라질 수 있다.
+**두 실행본은 같은 RefineSamples 작품 경로를 가리킨다.** 사용자가 편집 중일 수 있으므로 저장·복구·교체 실험은 별도 사본에서 한다. 이전 프리뷰를 새로 복사해 덮어쓰거나, 잠금 파일의 존재만 보고 파일을 지우지 않는다. 처음 검증한 참조 건수도 현재 사본의 편집 상태에 따라 달라질 수 있다.
 
 ## 프로그램과 데이터의 책임
 
@@ -53,7 +54,8 @@
 |---|---|
 | 대사·명령 선택 | 대사 클릭 시 완본 행 강조와 무대·시간표 갱신이 함께 일어난다. 명령 클릭 시 해당 대사의 앵커까지 강조하고 앵커 시작으로 이동한다. |
 | 대사 오버레이 | 이전·현재·다음 대사를 표시한다. 이전·다음 클릭은 해당 대사로 이동하고 현재 대사의 단어 클릭은 타임라인과 드롭다운을 맞춘다. 설정에서 표시를 전환한다. |
-| 텍스트와 연출 재사용 | Alt+Shift로 열 선택과 다중 행 수정을 한다. F2는 명령 카탈로그를 연다. |
+| 완본 읽기 | 같은 대사와 앵커가 이어지는 명령을 색으로 묶는다. 기본은 전체 명령 표시와 줄 ID 숨김이다. 대사만 또는 명령 종류별로 필터링한다. 원문은 필터를 해제하고 줄 ID를 표시한다. |
+| 텍스트와 연출 재사용 | Ctrl+C는 선택한 표시 텍스트를, 연출 복사는 대사 앞 연출 전체를 가져온다. 앵커와 소재 이름은 유지한다. Alt+Shift로 열 선택과 다중 행 수정을 한다. F2는 명령 카탈로그를 연다. |
 | 리소스와 객체 | 왼쪽 소재를 오른쪽 슬롯에 배정한 뒤 객체를 무대로 드래그하거나 클릭한다. 기존 슬롯에 다른 소재를 놓아 교체한다. **기타 → 카메라**에서 샷을 조정한다. 배경·인물은 즉시 숨김, 페이드 아웃, 불투명도 조절이 가능하다. |
 | 명령 수정 | **설정 → 같은 대사·앵커의 기존 연출 명령 수정**은 기본으로 켜져 있다. 줄 ID, 앵커, 객체, 속성을 기준으로 수정한다. 꺼 두면 새 명령을 추가한다. |
 | 시간과 단어 | 30fps, 첫 글자 `start`가 0fr다. **대사 전**에서 -30을 적용하면 앞 앵커에 30fr의 `gap`을 설정한다. 대사 중 명령 추가·이동은 드롭다운의 단어에 맞는 기존 표지를 쓰거나 새 표지를 만든다. |
@@ -74,7 +76,7 @@
 
 ## 저장소별 기준점과 코드 찾기
 
-표의 커밋은 이번 인수인계 문서 작성 직전의 로컬 작업 순서다. 마지막 정리 작업에서 7개 저장소에 14개 커밋을 만들었다.
+아래 표는 0.1.19까지의 정리 작업 기준점이다. 현재 Workbench 커밋은 [고정 버전](../workbench.lock.json)을 확인한다.
 
 | 저장소 | 커밋 순서 | 변경하거나 확인할 곳 |
 |---|---|---|
@@ -90,6 +92,7 @@ Workbench에서 수정 대상을 찾을 때는 아래 파일부터 본다.
 
 | 증상 | 화면 및 로직 |
 |---|---|
+| 완본 색상·필터·복사 | `ScriptBox.cs`의 AvaloniaEdit 문서에 원문을 유지한다. `ScriptPresentation.cs`가 YarnLineReader의 줄 위치로 표시 범위와 수정 보호를 계산한다. `ScriptHighlight.cs`, `CompanionWindow.ScriptView.cs`, `CompanionWindow.Script.cs`, `ScriptViewTests.cs`도 함께 확인한다. |
 | 완본 표시·저장·잠금 | `CompanionWindow.Studio.cs`, `WorkingText.cs`, `WorkspaceSave.cs`, `StorySync.cs`, `StudioEditing.cs`, `StudioScript.cs`, `StagingSync.cs` |
 | 무대·소재·미니 편집창 | `CompanionWindow.Stage.cs`, `CompanionWindow.Shelf.cs`, `CompanionWindow.Inspector.cs`, `StageRigs.cs`, `StageCommandEdit.cs` |
 | 타임라인·도프시트 | `CompanionWindow.Timeline.cs`, `CompanionWindow.Sheet.cs`, `StageTiming.cs`, `StageSheet.Move.cs`, `StageSheet.Gap.cs`, `StudioBeats.cs` |
@@ -110,7 +113,21 @@ $env:KWB_STUDIO_SAMPLES = (Resolve-Path ../ked-workbench/artifacts/RefineSamples
 dotnet test ../ked-workbench/tests/Kwb.Tests -c Release --no-restore --filter "FullyQualifiedName~ReferenceShelfTests"
 ```
 
-### 직전 검증 기록
+### 완본 편집기 검증 · 0.1.20
+
+Workbench의 일반 회귀 149개와 별도 Director 첫 저장·취소 1개가 통과했다. 고정 커밋 `37ff12b`로 빌드한 실행본으로 Launcher 화면 및 Classic 연결 111개와 Cycle 연결 2개도 통과했다. 로그는 `../ked-workbench/artifacts/ScriptViews/final*.log`에 있다.
+
+편집기 테스트는 고정 문구와 연출이 있는 초기 샘플을 사용한다. 아래 환경 변수는 현재 PowerShell 세션에서만 쓰며, `KL_RENDER_DIR`을 설정하면 Skia로 렌더링한다.
+
+```powershell
+$env:KWB_STUDIO_SAMPLES = (Resolve-Path ../ked-workbench/artifacts/CleanupSamples).Path
+$env:KL_RENDER_DIR = (Resolve-Path ../ked-workbench/artifacts/ScriptViews/shots).Path
+dotnet test ../ked-workbench/tests/Kwb.Tests -c Release -m:1 --no-restore --filter "FullyQualifiedName~ScriptViewTests|FullyQualifiedName~ColumnTests"
+```
+
+실사용하던 여름 주파수 작품은 별도 임시 사본으로 확인했다. 헤드폰 장면에서 카메라 필터를 켜고 끌 때 대사 위치가 유지되고, 카메라 3줄과 연출 전체 11줄이 각각 원문 순서대로 복사됐다. 당시 화면은 `../ked-workbench/artifacts/ScriptViews/shots/Scene.png`와 `SceneCamera.png`에 있다. 한글 입력과 저장은 자동 테스트로 확인했다. Windows 한글 IME 조합 중의 동작은 실기 확인이 남았다.
+
+### 이전 검증 기록 · 0.1.19
 
 | 범위 | 결과 |
 |---|---|
@@ -124,6 +141,6 @@ dotnet test ../ked-workbench/tests/Kwb.Tests -c Release --no-restore --filter "F
 
 ## 새 채팅 첫 메시지 예시
 
-> `ked-launcher/docs/KED-STUDIO-HANDOFF.ko.md`를 먼저 읽어 주세요. Workbench 0.1.19의 로컬 실사용본을 기준으로 개선을 이어갑니다. 이전 단계의 레거시 정리는 완료됐습니다. 아래에 설명하는 증상을 현재 코드에서 확인한 다음, 관련 저장소별 변경 순서를 정리하고 구현·검증·커밋까지 진행해 주세요.
+> `ked-launcher/docs/KED-STUDIO-HANDOFF.ko.md`를 먼저 읽어 주세요. Workbench 0.1.20의 로컬 실사용본을 기준으로 개선을 이어갑니다. 아래에 설명하는 증상을 현재 코드에서 확인한 다음, 관련 저장소별 변경 순서를 정리하고 구현·검증·커밋까지 진행해 주세요.
 
 기능별 상세 설명은 [편집 무대와 타임라인](STUDIO-TIMELINE.ko.md), [사용 안내](GUIDE.md), [Workbench 빌드·배포](WORKBENCH.ko.md), 형제 저장소의 `ked-workbench/README.md`를 참고한다. 초기 설계 문서의 두 편집기 동시 연결 설명은 이전 구현 기록이다.
