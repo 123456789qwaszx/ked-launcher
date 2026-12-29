@@ -1,4 +1,6 @@
-# Workbench 중심의 편집과 동기화
+# Workbench 중심의 편집과 동기화 · 초기 구현 기록
+
+> Workbench 0.1.19의 현재 구조는 [새 채팅 인수인계](KED-STUDIO-HANDOFF.ko.md)와 [Director 저장과 내장 합성](DIRECTOR-COMPOSITION.ko.md)을 참고한다. 아래의 독립 연출창 및 두 편집기 연결 절차는 이전 버전의 기록이다.
 
 이 문서가 KED-STUDIO-PLAN의 저장·재생·잠금 정책을 대체한다. 기존 파일 형식과 전문 편집기의 독립 편집은 유지한다. 이번 작업에서 Player의 자동 갱신 정책은 변경하지 않는다.
 

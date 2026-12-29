@@ -1,0 +1,129 @@
+# KED Studio 새 채팅 인수인계 · Workbench 0.1.19
+
+## 여기서 이어가기
+
+**현재 단계는 실사용 피드백을 받아 다음 개선을 정하는 시점이다.** 리소스 사용처 누락 수정과 독립 도구 종료에 따른 코드 정리, 통합 검증, 로컬 커밋까지 끝났다. 다음 기능은 아직 정하지 않았다. 사용자가 화면이나 증상을 제시하면 그 동작을 먼저 확인한다.
+
+- 개발 환경은 Windows x64, .NET 10 SDK, PowerShell 7.6이다. 기준 폴더는 `C:\Users\river\Documents\GitHub\ked-launcher`이고 관련 저장소들은 같은 상위 폴더에 있다.
+- 아래 7개 저장소의 작업 브랜치는 모두 `dev`다. **로컬 커밋만 존재하는 변경이 많다.** 새 채팅에서 원격 기준으로 초기화하면 작업이 사라질 수 있다. 각 저장소에서 `git status --short --branch`와 `git log -1 --oneline`으로 현황부터 확인한다.
+- 사용자는 직접 사용해 보고 개선할 지점을 먼저 제시한다. 여러 저장소에 걸친 구현은 저장소별 순서와 검증 방법을 먼저 설명한 뒤 진행하고, 각 단계의 검증과 실제 커밋까지 마친다. 결과에 변경 이유, 확인한 동작, 남은 한계와 커밋을 함께 적는다.
+- 초기 A안·B안과 W02·W03은 폐기됐다. 이전 계획의 독립 연출창, 별도 리소스 실행 파일, Director의 Player 실행, 줄 단위 북마크·작업 상태 관리는 현재 범위에서 제외했다.
+
+## 지금 열어 볼 실행본
+
+아래 경로는 `ked-launcher`에서 본 상대 경로다. 실행본과 작품은 이 PC의 로컬 산출물이다. Git으로 새로 받은 환경에는 없을 수 있다.
+
+| 목적 | 경로 |
+|---|---|
+| 직전 실사용과 같은 구성으로 열기 | `../ked-workbench/artifacts/RefinePreview/KedLauncher.exe` |
+| 여름 주파수 · Classic | `../ked-workbench/artifacts/RefineSamples/classic` |
+| 사흘의 책갈피 · Cycle | `../ked-workbench/artifacts/RefineSamples/cycle` |
+| 다른 폴더에 풀어 설치 상태부터 검증하기 | `../ked-workbench/artifacts/RefineBuild/KED-Studio-0.1.19-local.zip` |
+| ZIP 지문과 직전 테스트 로그 | 같은 폴더의 `KED-Studio-0.1.19-local.zip.sha256`, `full.log`, `seeded.log`, `unpacked*.log` 등 |
+
+런처에서 작품을 선택하고 **작업 공간 열기**를 누른다. 실제 게임은 런처의 **게임 실행**으로 연다. 로컬 검증본에는 Director 0.14.2가 들어 있다. 공식 릴리스와 기존 설치는 교체하지 않았다.
+
+**RefineSamples에는 사용자가 실사용하며 변경한 내용이 있을 수 있다.** 저장·복구·교체 실험은 별도 사본에서 한다. 이전 프리뷰를 새로 복사해 덮어쓰거나, 잠금 파일의 존재만 보고 파일을 지우지 않는다. 처음 검증한 참조 건수도 현재 사본의 편집 상태에 따라 달라질 수 있다.
+
+## 프로그램과 데이터의 책임
+
+| 위치 | 현재 책임 |
+|---|---|
+| Launcher | 작품 생성·목록, 템플릿, 도구 설치, 게임 실행, 배포, Workbench 버전과 실행 파일 검증 |
+| Workbench | 편집 무대, 완본, 소재·객체, 타임라인, 도프시트, 상단 리소스 관리, 연결된 Director의 저장·합성 및 편집권 조정 |
+| Director | **스토리** 버튼으로 여는 외부 원고 편집기. 화자, 대사, 장면·에피소드, 노드·분기·조건을 관리한다. 외부 편집기 역할은 `writer` 하나다. |
+| Story Assets | `Sa.Core`와 `KedStoryAssets`가 Workbench 내부의 관리 패널, 사용처·교체·출처 확인, WAV 미리듣기를 제공한다. |
+| Story Tools | `St.Authoring`과 `St.Spec`이 합성, 명령 사양, 카탈로그, 앵커·타이밍 편집, 사용처 판독을 제공한다. |
+| Presentation Runtime·Animation Core | 편집 무대의 프레임 평가와 미리보기에 사용한다. 실제 Player의 자동 갱신 정책은 향후 런타임 기능과 함께 검토한다. |
+
+### 원본과 저장 순서
+
+작품 루트는 `ked-project.json`으로 식별한다. Director 원고는 `story/project.vnproject.json`과 `story/chapters/`, 순수 대사 내보내기는 `story/exported/yarn/`, 연출 원본은 `story/staging/`, 합성된 재생본은 `game/script/`에 있다. `#line:` ID로 대사와 연출을 연결한다. 완본 화면은 최신 작업 내용을 우선 보여 주므로 디스크 재생본과 잠시 다를 수 있다.
+
+1. **Director에서 입력**하면 Workbench가 약 0.65초 간격으로 작업본을 확인해 기존 연출과 합쳐 표시한다. 취소한 내용은 사라진다. 저장 전에는 재생본이 갱신되지 않는다.
+2. **연결된 Director에서 Ctrl+S**를 누르면 Workbench가 임시 사본을 만든다. Director의 `DirectorSave.ExportCopy`가 원고와 대사를 내보낸다. Workbench는 새 장면의 기본 슬롯을 준비하고 필요할 때 `ComposeFolder.Run`으로 합성한다. 출력 소유권, 외부 변경, 충돌과 앵커 이동을 검사한 뒤 반영한다.
+3. **Workbench에서 직접 편집**하면 작품 편집권을 획득하고 연결된 Director를 읽기 전용으로 전환한다. 대사와 `<<at …>>`를 함께 고칠 수 있다. Ctrl+S는 원고·연출·재생본을 저장하고 편집권을 유지한다. **편집 완료** 시 Director가 저장본을 다시 읽었다는 응답을 받은 뒤 잠금을 해제한다. 실패하면 잠금을 유지하고 **반영 재시도**를 제공한다.
+4. **Director를 독립 실행**한 경우에는 Director가 내장 라이브러리로 임시 사본을 합성한다. 별도의 `st.exe`나 `st.dll`을 찾지 않는다.
+
+기존 줄 ID와 카드 출처, 접힘 표시, 주석을 보존한다. 복사한 대사의 중복 ID는 저장 시 새로 발급한다. 구조를 바꾸는 편집은 Director에서 한다. 마지막 연출 삭제 승인, 보관 연출 `*.retired.yarn`, 출력 기록, 비정상 종료 후 `.ked/studio-draft-*.json` 복구를 유지한다. 저장이 막히면 [저장 진단표](DIRECTOR-COMPOSITION.ko.md)를 먼저 확인한다.
+
+## 사용자가 확정한 편집 동작
+
+| 작업 | 기대 동작 |
+|---|---|
+| 대사·명령 선택 | 대사 클릭 시 완본 행 강조와 무대·시간표 갱신이 함께 일어난다. 명령 클릭 시 해당 대사의 앵커까지 강조하고 앵커 시작으로 이동한다. |
+| 대사 오버레이 | 이전·현재·다음 대사를 표시한다. 이전·다음 클릭은 해당 대사로 이동하고 현재 대사의 단어 클릭은 타임라인과 드롭다운을 맞춘다. 설정에서 표시를 전환한다. |
+| 텍스트와 연출 재사용 | Alt+Shift로 열 선택과 다중 행 수정을 한다. F2는 명령 카탈로그를 연다. |
+| 리소스와 객체 | 왼쪽 소재를 오른쪽 슬롯에 배정한 뒤 객체를 무대로 드래그하거나 클릭한다. 기존 슬롯에 다른 소재를 놓아 교체한다. **기타 → 카메라**에서 샷을 조정한다. 배경·인물은 즉시 숨김, 페이드 아웃, 불투명도 조절이 가능하다. |
+| 명령 수정 | **설정 → 같은 대사·앵커의 기존 연출 명령 수정**은 기본으로 켜져 있다. 줄 ID, 앵커, 객체, 속성을 기준으로 수정한다. 꺼 두면 새 명령을 추가한다. |
+| 시간과 단어 | 30fps, 첫 글자 `start`가 0fr다. **대사 전**에서 -30을 적용하면 앞 앵커에 30fr의 `gap`을 설정한다. 대사 중 명령 추가·이동은 드롭다운의 단어에 맞는 기존 표지를 쓰거나 새 표지를 만든다. |
+| 도프시트 | 빨간 눈금은 명령 시작이다. 종류·명령별 필터와 단독 표시를 지원한다. 몸통으로 시작, 끝으로 길이를 조절한다. 대사 전에는 시작 순서와 `pause` 간격을 재계산해 다른 명령의 시점을 지킨다. Shift를 누르면 뒤 명령도 함께 이동한다. |
+
+`gap`은 앵커 사이의 시간 간격을 정한다. `pause`는 같은 앵커에서 뒤따르는 명령을 지연한다. 단어 위치를 맞추려고 임의의 `pause`를 계속 쌓지 않는다. 저장할 때 `at`과 `gap`이 모두 참조하지 않는 `[beat=…/]`만 정리한다. 명령에서 참조하는 표지가 사라진 경우에는 해당 행을 확인해야 한다.
+
+## 직전 작업에서 해결한 문제
+
+상단 관리 패널이 재생 대본만 읽어 템플릿 전용 소재를 미사용으로 분류할 수 있었다. 현재는 다음 두 범위를 구분한다.
+
+- **상단 리소스와 교체 확인창**은 저장된 프로젝트를 검사한다. `ScriptAssets.Read` 결과를 `ProjectUsage.Inspect`에 전달해 작품 경로·ID·지문·대본 수와 키를 대조하고 템플릿 선언, 이모지 이미지·모션 참조를 합친다. 일부 검사 실패 시 확인된 위치는 보여 주고 미사용 판정을 보류한다.
+- **무대 아래 사용처**는 미저장 완본을 포함해 현재 편집 화면과 같은 우선순위로 대본을 읽는다. 대사 ID가 있는 위치만 완본으로 이동한다. 템플릿 전용 소재가 이 목록에서 검색되지 않을 수 있다.
+
+직전 검증 사본에서 Classic은 **34 → 40건**, Cycle은 **158 → 160건**이었다. 고유 파일 수가 아닌 참조 건수다. Classic의 `cover`와 `reply`가 대표 사례다. Classic `sf01_002`의 `pose s1` 참조 미확인 경고 한 건은 남아 있다. 실제 재생 오류인지는 확정하지 않았으며 재현 자료를 임의로 수정하지 않았다.
+
+독립 연출창 `St.App`, 전용 테스트·통신과 CLI를 정리했다. 로컬에 예전 `bin`·`obj`가 남아 있어도 현재 빌드 대상은 솔루션과 Git 추적 파일로 판단한다. `Shelf`의 보관 연출 복구, `StagingChecks`의 작품 검사, 구 설정의 폐기된 역할 차단, 실제 Player의 `SceneFrame`과 Director 자동 따라가기는 유지했다.
+
+## 저장소별 기준점과 코드 찾기
+
+표의 커밋은 이번 인수인계 문서 작성 직전의 로컬 작업 순서다. 마지막 정리 작업에서 7개 저장소에 14개 커밋을 만들었다.
+
+| 저장소 | 커밋 순서 | 변경하거나 확인할 곳 |
+|---|---|---|
+| `ked-launcher` | `b590835` → `9746329` | [Workbench 실행](../src/Kl.Core/LauncherSession.Workbench.cs), [연출 초안](../src/Kl.Core/CastingDraft.cs), [참조 검사](../src/Kl.Core/ScriptReferences.cs), [고정 버전](../workbench.lock.json) |
+| `ked-workbench` | `96cec82` → `b1e1fe2` → `e64a84b` → `0313a69` | `src/Kwb.App/CompanionWindow.*` 화면, `src/Kwb.Core/` 편집·저장, `tests/Kwb.Tests/` |
+| `ked-story-assets` | `cd92dd0` → `b30e70c` | `src/Sa.Core/ProjectUsage.cs`, `UsageSnapshot.cs`, `src/Sa.App/AssetsView.*` |
+| `ked-story-tools` | `bf7f53d` → `6abd9d0` | `src/St.Authoring/Composing/`, `Editing/`, `Reading/ScriptAssets.cs`, `src/St.Spec/` |
+| `ked-story-director` | `47c1e12c` → `876e1666` | `src/Vn.App/WorkspaceEndpoint.cs`, `src/Vn.Authoring/Serialization/DirectorSave.cs`, `Composing/StandaloneComposition.cs` |
+| `ked-template-classic` | `44cd756` | `scripts/classic_assets.py`, `Test-ClassicAssets.ps1`, `test-r03-player.py` |
+| `ked-template-cycle` | `2cde45a` | `scripts/CycleAssets.ps1`, `Test-R03Cycle.ps1`, `build-windows.py` |
+
+Workbench에서 수정 대상을 찾을 때는 아래 파일부터 본다.
+
+| 증상 | 화면 및 로직 |
+|---|---|
+| 완본 표시·저장·잠금 | `CompanionWindow.Studio.cs`, `WorkingText.cs`, `WorkspaceSave.cs`, `StorySync.cs`, `StudioEditing.cs`, `StudioScript.cs`, `StagingSync.cs` |
+| 무대·소재·미니 편집창 | `CompanionWindow.Stage.cs`, `CompanionWindow.Shelf.cs`, `CompanionWindow.Inspector.cs`, `StageRigs.cs`, `StageCommandEdit.cs` |
+| 타임라인·도프시트 | `CompanionWindow.Timeline.cs`, `CompanionWindow.Sheet.cs`, `StageTiming.cs`, `StageSheet.Move.cs`, `StageSheet.Gap.cs`, `StudioBeats.cs` |
+| 사용처 차이 | 상단은 `CompanionWindow.Studio.cs`의 `ProjectQuery.Ask`, 하단은 `CompanionWindow.Usage.cs`와 `ShelfReferences.cs` |
+
+## 개발과 검증
+
+**형제 저장소의 소스만 바꿔서는 실행 중인 Studio에 반영되지 않는다.** Workbench는 `lib/R03`과 `Directory.Build.props`의 SHA-256을 사용한다. 필요할 때 `Update-StudioLibraries.ps1`의 갱신 대상을 확인한다. 합성 라이브러리는 Launcher의 `lib/R03`과 `src/Kl.Core/Kl.Core.csproj`, Director의 `lib/Composition`에도 반영한다. 두 템플릿의 빌드 전 검사는 기본적으로 Launcher의 라이브러리를 사용한다. 다른 경로는 `KED_AUTHORING`으로 지정한다.
+
+Workbench를 배포할 때는 테스트 후 커밋한 다음 Launcher의 `workbench.lock.json`에 커밋과 버전을 함께 고정한다. `Prepare-Workbench.ps1 -Pinned`로 실행 파일과 `workbench.json`을 같은 빌드에서 준비한다. 소스 빌드와 기존 RefinePreview는 별개다.
+
+### 사용처 회귀 테스트만 빠르게 실행하기
+
+이 PC에서 `ked-launcher`를 현재 폴더로 두고 실행한다. 샘플 기반 테스트는 `KWB_STUDIO_SAMPLES`가 없으면 일부가 건너뛰어진다. 테스트가 임시 폴더로 복사해 검사한다.
+
+```powershell
+$env:KWB_STUDIO_SAMPLES = (Resolve-Path ../ked-workbench/artifacts/RefineSamples).Path
+dotnet test ../ked-workbench/tests/Kwb.Tests -c Release --no-restore --filter "FullyQualifiedName~ReferenceShelfTests"
+```
+
+### 직전 검증 기록
+
+| 범위 | 결과 |
+|---|---|
+| Story Assets / Story Tools | 114개 / 884개 통과 |
+| Director | 원고 959개, 화면 888개 통과. 연결 명령 정리 후 관련 테스트 15개와 두 템플릿의 저장·연출 삭제 승인·보관 검사를 추가 실행했다. |
+| Workbench | 147개와 첫 저장·취소 1개 통과. 별도의 실사용 사본에서 관련 테스트 51개를 다시 확인했다. |
+| Launcher | Core 460개 통과. Template Editor에서 여백 변경·저장·종료가 필요한 수동 테스트 1개는 미실행. 화면 및 연결 111개와 Cycle 2개 통과. |
+| 배포와 템플릿 | 오프라인 ZIP을 풀어 5개와 Cycle 2개 통과. 두 템플릿 빌드 전 검사, 기본 작품·샘플 총 4종, Classic Player 압축 전후 재생을 확인했다. |
+
+실행별 숫자에는 중복 검증이 포함된다. 상세 환경과 제한은 [Director 저장과 내장 합성](DIRECTOR-COMPOSITION.ko.md)을 참고한다. 배포용 `St.Authoring.dll`은 세 소비 저장소에서 동일하다. 정리 커밋 직전 빌드여서 제품 버전에 이전 커밋이 표시되지만 커밋 후 빌드와 메서드 실행 코드 및 리소스를 대조했다.
+
+## 새 채팅 첫 메시지 예시
+
+> `ked-launcher/docs/KED-STUDIO-HANDOFF.ko.md`를 먼저 읽어 주세요. Workbench 0.1.19의 로컬 실사용본을 기준으로 개선을 이어갑니다. 이전 단계의 레거시 정리는 완료됐습니다. 아래에 설명하는 증상을 현재 코드에서 확인한 다음, 관련 저장소별 변경 순서를 정리하고 구현·검증·커밋까지 진행해 주세요.
+
+기능별 상세 설명은 [편집 무대와 타임라인](STUDIO-TIMELINE.ko.md), [사용 안내](GUIDE.md), [Workbench 빌드·배포](WORKBENCH.ko.md), 형제 저장소의 `ked-workbench/README.md`를 참고한다. 초기 설계 문서의 두 편집기 동시 연결 설명은 이전 구현 기록이다.
