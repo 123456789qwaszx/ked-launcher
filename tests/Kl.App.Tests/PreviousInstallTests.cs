@@ -91,7 +91,7 @@ public sealed partial class ProjectWindowTests
                 window.Nav.Click("설정");
                 window.SettingsHead.Click("도구 관리…");
                 HeadlessUi.Pump(window.RefreshAsync());
-                Assert.Equal(new[] { Writer, Stager, Player, Assets }, window.CardViews.Select(c => c.Tool));
+                Assert.Equal(new[] { Writer, Stager, Player }, window.CardViews.Select(c => c.Tool));
                 Assert.False(window.ToolsDotVisible);
                 Assert.Null(window.PinNotice);
                 Assert.Null(window.SelfNoticeText);

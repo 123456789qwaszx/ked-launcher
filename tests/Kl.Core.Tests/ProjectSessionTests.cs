@@ -283,7 +283,7 @@ public sealed partial class ProjectSessionTests
         var full = KedProject.Read(folder).Project!;
         Assert.Equal(Path.Combine(folder, "story", "project.vnproject.json"), WorkbenchView.Target(ToolsFile.WriterRole, full, full.Story).Path);
         Assert.Equal(Path.Combine(folder, "story", "staging"), WorkbenchView.Target(ToolsFile.StagerRole, full, full.Story).Path);
-        Assert.Equal(folder, WorkbenchView.Target(ToolsFile.AssetsRole, full, full.Story).Path);
+        Assert.Null(WorkbenchView.Target(ToolsFile.AssetsRole, full, full.Story).Path);
     }
 
     [Fact]

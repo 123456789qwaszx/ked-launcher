@@ -106,6 +106,9 @@ public sealed class RemoteWorkbenchTests
                 }
                 Assert.Equal("Closed",session.Remote!.Game);
                 Assert.False(PlayerLink.IsRunning(root));
+                Assert.DoesNotContain(session.Workbench()!.Tools,t => t.Role == ToolsFile.AssetsRole);
+                Assert.Equal("ok", Send("Editor","assets")?.Result);
+                Assert.Equal("ok", Send("Editor","assets")?.Result);
                 var play = Send("Game");
                 Assert.NotNull(play);
                 Assert.True(play.Game is "Starting" or "Running", play.Result);

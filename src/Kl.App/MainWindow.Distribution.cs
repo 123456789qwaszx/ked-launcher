@@ -169,7 +169,7 @@ internal sealed partial class DistributionDialog : Window
                         Look.Detail, Look.Soft));
                     foreach (string item in missing)
                         _details.Children.Add(Look.PaintBox(new TextBox { Text = item, IsReadOnly = true }));
-                    var fix = Look.Paint(new Button { Content = "Story Assets 열기" }, ButtonKind.Outline);
+                    var fix = Look.Paint(new Button { Content = "리소스 열기" }, ButtonKind.Outline);
                     fix.Click += (_, _) => LeaveFor("리소스 열기");
                     _details.Children.Add(fix);
                 }

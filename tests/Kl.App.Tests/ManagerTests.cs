@@ -191,8 +191,9 @@ public sealed partial class ProjectWindowTests
         using Bench bench = new();
         var session = bench.Open();
         var root = FakeProject.Make(bench.Work, "work");
+        FakeProject.AddStory(root, "first", staging: true, game: true);
         session.OpenProject(root);
-        Fake.Release(bench.Source, Assets, "1.0.0", name: "Story Assets");
+        Fake.Release(bench.Source, Writer, "1.0.0", name: "Story Director");
         HeadlessUi.Run(() =>
         {
             var window = new MainWindow(session, null, false);
@@ -200,7 +201,7 @@ public sealed partial class ProjectWindowTests
             try
             {
                 Assert.False(session.AutoInstallEditors);
-                window.HandleInspectionAction(session.Workbench()!, "리소스 열기");
+                window.HandleInspectionAction(session.Workbench()!, "시나리오 편집");
                 WaitFor(() => window.OwnedWindows.Any(w => w.Title == "편집기 설치"));
                 var dialog = Assert.Single(window.OwnedWindows);
                 Assert.NotNull(FindButton(dialog, "설치 후 열기"));
@@ -216,16 +217,16 @@ public sealed partial class ProjectWindowTests
                 option.IsChecked = true;
                 Assert.True(bench.Open().AutoInstallEditors);
                 window.Navigate(Screen.Projects);
-                window.HandleInspectionAction(session.Workbench()!, "리소스 열기");
+                window.HandleInspectionAction(session.Workbench()!, "시나리오 편집");
                 WaitFor(() => session.HasInstalledTools);
                 Assert.Equal(Screen.Projects, window.Screen);
                 Assert.Empty(bench.Starter.Started);
-                Fake.Release(bench.Source, Assets, "2.0.0", name: "Story Assets");
+                Fake.Release(bench.Source, Writer, "2.0.0", name: "Story Director");
                 HeadlessUi.Pump(session.RefreshAsync(default));
-                window.HandleInspectionAction(session.Workbench()!, "리소스 열기");
+                window.HandleInspectionAction(session.Workbench()!, "시나리오 편집");
                 Assert.Empty(bench.Starter.Started);
-                Assert.Equal("1.0.0", session.Cards().Single(c => c.Tool == Assets).Picked.ToString());
-                Assert.Single(session.Cards().Single(c => c.Tool == Assets).InstalledVersions);
+                Assert.Equal("1.0.0", session.Cards().Single(c => c.Tool == Writer).Picked.ToString());
+                Assert.Single(session.Cards().Single(c => c.Tool == Writer).InstalledVersions);
             }
             finally { window.Close(); }
         });

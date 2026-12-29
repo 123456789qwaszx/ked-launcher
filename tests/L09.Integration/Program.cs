@@ -18,7 +18,7 @@ foreach (var kind in new[] { "classic", "cycle" })
         var paths = new LauncherPaths(Path.Combine(tmp, "launcher"));
         var feed = Directory.CreateDirectory(Path.Combine(paths.Root, "template-feed", id, "v0.7.2")).FullName;
         foreach (var source in Directory.GetFiles(dir)) File.Copy(source, Path.Combine(feed, Path.GetFileName(source)));
-        var session = new LauncherSession(paths, new ToolsFile("test", ["writer", "stager", "assets"], Roles: new Dictionary<string, string> { { "writer", "writer" }, { "stager", "stager" }, { "assets", "assets" } }), new FolderReleaseSource(tmp),
+        var session = new LauncherSession(paths, new ToolsFile("test", ["writer", "stager"], Roles: new Dictionary<string, string> { { "writer", "writer" }, { "stager", "stager" } }), new FolderReleaseSource(tmp),
             new SystemProcessStarter(), LauncherSession.DevelopmentVersion);
         var result = await session.AddTemplateAsync(id, default);
         var game = result.Package ?? throw new Exception(result.Problem);

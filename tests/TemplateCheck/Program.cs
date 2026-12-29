@@ -23,8 +23,8 @@ try
     if (game == null) throw new InvalidDataException(problem);
     Console.WriteLine($"Launcher {session.LauncherVersion} · {game.Label} · {game.Manifest.TemplateId} · {game.Fingerprint}");
     bool summer = game.Manifest is { TemplateId: "ked-template-classic", Version: "0.7.2" };
-    if (summer && game.Manifest is not { Name: "여름 주파수", Story: "summer_frequency", MinimumLauncher: "0.9.1" })
-        throw new InvalidDataException("Classic 0.7.2의 견본 이름, 이야기와 최소 런처 버전을 확인하세요.");
+    if (summer && game.Manifest is not { Name: "여름 주파수", MinimumLauncher: "0.9.1" })
+        throw new InvalidDataException("Classic 0.7.2의 견본 이름과 최소 런처 버전을 확인하세요.");
     foreach (bool sample in new[] { true, false })
     {
         string name = sample ? "견본" : "시작 작품";
@@ -67,14 +67,15 @@ static int VerifyContent(string file, TemplateManifest manifest, bool sample, bo
         .ToDictionary(f => f.Path[source.Length..], f => f.Sha256);
     string[] required = summer ? [
         "game/archive.json", "game/ending.json", "game/emojis.json", "game/motions.json",
-        "game/story/summer_frequency/summer_frequency_01.progression.json",
-        "game/story/summer_frequency/summer_frequency_01_booth.yarn",
+        "game/script/index.json", "game/script/summer_frequency_01.progression.json",
+        "game/script/summer_frequency_01_booth.yarn",
         "assets/title/logo.png", "assets/backgrounds/cover.png", "assets/backgrounds/booth.png",
         "assets/backgrounds/booth_listen.png", "assets/backgrounds/evening.png",
         "assets/audio/shore.wav", "assets/audio/tune.wav", "assets/audio/mic.wav", "assets/audio/reply.wav"
     ] : hashes.Keys.Where(path =>
+        path == "game/script/index.json" ||
         (manifest.TemplateId == "ked-template-cycle" && path == "game/cycle/schedule.json") ||
-        (path.StartsWith($"game/story/{manifest.Story}/", StringComparison.Ordinal) &&
+        (path.StartsWith("game/script/", StringComparison.Ordinal) &&
             (path.EndsWith(".yarn", StringComparison.OrdinalIgnoreCase) ||
              path.EndsWith(".progression.json", StringComparison.OrdinalIgnoreCase)))).ToArray();
 

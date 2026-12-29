@@ -94,9 +94,12 @@ KedLauncher\
 {
   "format": "ked-launcher-tools/1",
   "owner": "123456789qwaszx",
-  "tools": ["ked-story-director", "ked-story-tools", "ked-presentation-runtime", "ked-story-assets"],
-  "roles": { "writer": "ked-story-director", "stager": "ked-story-tools", "player": "ked-presentation-runtime",
-             "assets": "ked-story-assets" },
+  "tools": ["ked-story-director", "ked-story-tools", "ked-presentation-runtime"],
+  "roles": {
+    "writer": "ked-story-director",
+    "stager": "ked-story-tools",
+    "player": "ked-presentation-runtime"
+  },
   "programs": {
     "player": { "tool": "ked-presentation-runtime", "file": "KedPlayer.exe" },
     "st": { "tool": "ked-story-tools", "file": "st.exe" }
@@ -104,13 +107,12 @@ KedLauncher\
   "guide": "https://github.com/123456789qwaszx/ked-launcher/blob/main/docs/GUIDE.md",
   "guides": {
     "ked-story-director": "https://github.com/123456789qwaszx/ked-story-director/blob/main/docs/writer-guide.md",
-    "ked-story-tools": "https://github.com/123456789qwaszx/ked-story-tools/blob/main/docs/USER-GUIDE.md",
-    "ked-story-assets": "https://github.com/123456789qwaszx/ked-story-assets/blob/main/README.md"
+    "ked-story-tools": "https://github.com/123456789qwaszx/ked-story-tools/blob/main/docs/USER-GUIDE.md"
   }
 }
 ```
 
-도구 관리의 순서는 Story Director, Story Tools, Player, Story Assets다.
+도구 관리에는 Story Director, Story Tools, Player 순서로 표시한다. 리소스 관리는 Workbench에 포함된다. 이전 설정의 `ked-story-assets`와 `assets` 전용 도구는 설치·갱신 대상에서 제외한다. 기존 설치 파일과 선택 기록은 보존한다. Workbench의 외부 편집기 역할은 `writer`와 `stager`다. `Editor` 요청의 `assets` 값은 내장 패널을 연다.
 
 `programs`(런처가 PC에 자리를 적어 주는 실행 파일 — §6.1)와 `roles`(프로젝트의 단추가 여는 툴 — §8.4)는 없어도 된다. 있으면 툴의 이름은 `tools`에 있어야
 하고, `programs`의 이름은 자리 파일의 이름이 되므로 글자 · 숫자 · `-` · `_`만, `file`은 깐 폴더 안의 상대 경로여야 한다 — 아니면 `tools.json`을 거절한다.

@@ -8,7 +8,6 @@ internal static class Offline
     private static readonly (string Tool, string Tag, string Sha)[] Editors =
     [
         ("ked-story-director", "v0.14.0", "e1250aa6d2d36b14ad36ef1690cbaafd4dc1cc375f34d2d7dbcffd8d9beedd2d"),
-        ("ked-story-assets", "v0.7.0", "089e5ee54066d025caec2fef10d8ef659e4e6757fd9d331e5ec0f1c5517832fe"),
         ("ked-story-tools", "v0.4.0", "83f6c9631622cda5f4d4826581fc1972599ec47dfcf9e1f5fe5c7387cc20fe90")
     ];
 

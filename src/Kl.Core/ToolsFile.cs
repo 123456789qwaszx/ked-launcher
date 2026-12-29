@@ -39,10 +39,12 @@ public sealed record ToolsFile(
     public string? GuideOf(string tool) => Guides is not null && Guides.TryGetValue(tool, out string? url) ? url : null;
 
     private static bool LegacyTool(string? name) =>
+        string.Equals(name, "ked-story-assets", StringComparison.OrdinalIgnoreCase) ||
         string.Equals(name, "ked-motion-tool-characterRig", StringComparison.OrdinalIgnoreCase) ||
         string.Equals(name, RiggerRole, StringComparison.OrdinalIgnoreCase);
 
-    private static bool LegacyRole(string name) => name.Equals(RiggerRole, StringComparison.OrdinalIgnoreCase);
+    private static bool LegacyRole(string name) =>
+        name.Equals(AssetsRole, StringComparison.OrdinalIgnoreCase) || name.Equals(RiggerRole, StringComparison.OrdinalIgnoreCase);
 
     // 구 버전의 목록과 직접 구성한 세션에 같은 규칙을 적용한다. 디스크의 설치·선택·자리 파일은 건드리지 않는다.
     internal ToolsFile Active()

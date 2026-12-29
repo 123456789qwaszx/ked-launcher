@@ -150,7 +150,6 @@ public sealed record ToolCard(
                 "ked-story-director" => "Story Director",
                 "ked-story-tools" => "Story Tools",
                 "ked-presentation-runtime" => "공용 Player",
-                "ked-story-assets" => "Story Assets",
                 _ => tool,
             },
             role switch
@@ -158,7 +157,6 @@ public sealed record ToolCard(
                 ToolsFile.WriterRole => "시나리오 및 분기 편집",
                 ToolsFile.StagerRole => "장면 및 대사 연출 편집",
                 ToolsFile.PlayerRole => "비주얼 노벨 실행 및 테스트",
-                ToolsFile.AssetsRole => "캐릭터, 이미지 및 오디오 관리",
                 _ => shown?.Summary,
             },
             status,

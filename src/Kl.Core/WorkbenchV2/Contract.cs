@@ -25,7 +25,7 @@ public sealed record Tool(string Role, string Id, string Label, string Version, 
 {
     public void Validate()
     {
-        if (Role is not ("writer" or "stager" or "assets") || !Start.Key(Id) || !Start.SemVer(Version) ||
+        if (Role is not ("writer" or "stager") || !Start.Key(Id) || !Start.SemVer(Version) ||
             string.IsNullOrWhiteSpace(Label) || Composer != null && Role != "stager" ||
             (Program == null ? string.IsNullOrWhiteSpace(Problem) : Problem != null))
             throw new InvalidDataException("도구 정보를 확인하세요.");
@@ -75,7 +75,7 @@ public sealed record Start(int Version, string Id, long Expires, string Root, st
 
     public void Validate()
     {
-        if (Version != 2 || !ValidId(Id) || Expires <= Now || Tools.Length is < 1 or > 3 ||
+        if (Version != 2 || !ValidId(Id) || Expires <= Now || Tools.Length is < 1 or > 2 ||
             Tools.Any(t => t == null) || Tools.Select(t => t.Role).Distinct().Count() != Tools.Length ||
             Features.Distinct().Count() != Features.Length ||
             Features.Any(f => f is not ("studioHome" or "distributionHome" or "display" or "previewStart" or "previewLine" or "seek" or "stand" or "replaceText" or "schedule")) ||

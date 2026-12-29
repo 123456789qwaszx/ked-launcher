@@ -13,9 +13,7 @@ public sealed partial class MainWindow
         switch (action)
         {
             case "리소스 열기":
-                if (current.Tools.FirstOrDefault(t => t.Role == ToolsFile.AssetsRole) is { } assets)
-                    OpenTool(current, assets);
-                else SetStatus("리소스 도구 설치를 확인하세요.");
+                RequestWorkspace(current.Project, ToolsFile.AssetsRole);
                 break;
             case "캐릭터·배경 설정": OpenCasting(current); break;
             case "미리보기": RequestWorkspace(current.Project); break;

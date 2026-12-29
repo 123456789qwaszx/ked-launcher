@@ -778,7 +778,6 @@ public sealed partial class ProjectWindowTests
         await bench.InstallAsync(session, Writer, "Story Director");
         await bench.InstallAsync(session, Stager, "Story Tools");
         await bench.InstallAsync(session, Player, "Player");
-        await bench.InstallAsync(session, Assets, "Story Assets");
 
         HeadlessUi.Run(() =>
         {

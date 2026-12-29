@@ -12,7 +12,7 @@ public sealed partial class ProjectWindowTests
         var session = bench.Open(new(0, 9, 1));
         await bench.InstallAsync(session, Writer, "Story Director");
         foreach (var (tool, name) in new[] { (Writer, "Story Director"), (Stager, "Story Tools"),
-            (Player, "공용 Player"), (Assets, "Story Assets") })
+            (Player, "공용 Player") })
             Fake.Release(bench.Source, tool, "0.2.0", Fake.Manifest(tool, "0.2.0", name, commit: null));
         HeadlessUi.Run(() =>
         {
@@ -30,7 +30,7 @@ public sealed partial class ProjectWindowTests
                 var rows = w.CardViews.ToDictionary(row => row.Tool);
                 Assert.StartsWith("스토리 · ", rows[Writer].Lines[1]);
                 Assert.StartsWith("연출 · ", rows[Stager].Lines[1]);
-                Assert.StartsWith("리소스 · ", rows[Assets].Lines[1]);
+                Assert.DoesNotContain(Assets, rows.Keys);
                 Assert.Equal("비주얼 노벨 실행 및 테스트", rows[Player].Lines[1]);
                 HeadlessUi.Pump(Task.Delay(80));
                 RenderShots.Save(w, "l06-updates");
