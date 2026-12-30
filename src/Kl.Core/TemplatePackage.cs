@@ -184,8 +184,8 @@ internal static class TemplateContent
     internal static string? Extra(string root, InstalledTemplate package, DistributionStory data)
     {
         var manifest = package.Manifest;
-        // Classic은 선택 자료가 없거나 손상되면 기본 화면으로 실행한다. 배포할 때만 참조를 강제한다.
-        if (data.ForDistribution && manifest.TemplateId == "ked-template-classic")
+        // Classic과 Yuzu는 감상실·후일담·엔딩 형식을 공유한다. 배포할 때만 참조를 강제한다.
+        if (data.ForDistribution && manifest.TemplateId is "ked-template-classic" or "ked-template-yuzu")
             ClassicDistribution.Collect(root, data);
         if (manifest.Features.Contains("schedule"))
         {
