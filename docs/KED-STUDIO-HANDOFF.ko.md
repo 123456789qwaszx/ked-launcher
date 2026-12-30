@@ -1,8 +1,8 @@
-# KED Studio 새 채팅 인수인계 · Workbench 0.1.27
+# KED Studio 새 채팅 인수인계 · Workbench 0.1.28
 
 ## 여기서 이어가기
 
-**완본에 객체 중심 KED Script를 적용했다.** [문법과 작성 예](KED-SCRIPT.ko.md), [87개 명령 대응표](KED-COMMANDS.ko.md)를 먼저 본다. 무대 객체의 이력 조회·이동, 상태 분석, 명령 편집을 지원한다. 무대 객체 직접 조작과 좌표계 개편은 사용자가 보류했다. 하단 소재 관리, 객체별 타임라인과 완본의 명령 선택 동기화를 유지한다. 사용자는 기본 조작과 레이아웃 정리를 우선한다. 다음 개선은 실사용 피드백에 맞춰 진행한다. 완본의 대사·비트 접기와 여러 종류 동시 표시를 유지한다. 연출을 일반 텍스트로 골라 다른 대사와 작품에서 재사용할 수 있어야 한다.
+**0.1.28에서 작품 변환 직후 동기화와 Director의 장면·에피소드 저장을 고치고 미저장 초안 복구를 추가했다.** [저장과 복구](DIRECTOR-COMPOSITION.ko.md)를 확인한다. 완본에 객체 중심 KED Script를 적용했다. [문법과 작성 예](KED-SCRIPT.ko.md), [87개 명령 대응표](KED-COMMANDS.ko.md)를 먼저 본다. 무대 객체의 이력 조회·이동, 상태 분석, 명령 편집을 지원한다. 무대 객체 직접 조작과 좌표계 개편은 사용자가 보류했다. 하단 소재 관리, 객체별 타임라인과 완본의 명령 선택 동기화를 유지한다. 사용자는 기본 조작과 레이아웃 정리를 우선한다. 다음 개선은 실사용 피드백에 맞춰 진행한다. 완본의 대사·비트 접기와 여러 종류 동시 표시를 유지한다. 연출을 일반 텍스트로 골라 다른 대사와 작품에서 재사용할 수 있어야 한다.
 
 - 개발 환경은 Windows x64, .NET 10 SDK, PowerShell 7.6이다. 기준 폴더는 `C:\Users\river\Documents\GitHub\ked-launcher`이고 관련 저장소들은 같은 상위 폴더에 있다.
 - 아래 표의 7개 저장소와 `ked-presentation-runtime`의 작업 브랜치는 모두 `dev`다. **로컬 커밋만 존재하는 변경이 많다.** 새 채팅에서 원격 기준으로 초기화하면 작업이 사라질 수 있다. 각 저장소에서 `git status --short --branch`와 `git log -1 --oneline`으로 현황부터 확인한다.
@@ -15,7 +15,8 @@
 
 | 목적 | 경로 |
 |---|---|
-| **객체 중심 완본 0.1.27** | `../ked-workbench/artifacts/KedScriptPreview/KedLauncher.exe` |
+| **저장·복구 개선 0.1.28** | `../ked-workbench/artifacts/SaveRecoveryPreview/KedLauncher.exe` |
+| 객체 중심 완본 0.1.27 | `../ked-workbench/artifacts/KedScriptPreview/KedLauncher.exe` |
 | 여름 주파수 · 변환 사본 | `../ked-workbench/artifacts/KedScriptSamples/classic` |
 | 사흘의 책갈피 · 변환 사본 | `../ked-workbench/artifacts/KedScriptSamples/cycle` |
 | 무대 객체 이력 0.1.26 | `../ked-workbench/artifacts/ObjectPreview/KedLauncher.exe` |
@@ -33,7 +34,7 @@
 
 런처에서 작품을 선택하고 **작업 공간 열기**를 누른다. 실제 게임은 런처의 **게임 실행**으로 연다. 로컬 검증본에는 Director 0.14.2가 들어 있다. 공식 릴리스와 기존 설치는 교체하지 않았다.
 
-**0.1.27은 KedScriptSamples의 변환 사본 두 개를 가리킨다.** 이전 실행본은 RefineSamples를 공유한다. 사용자가 편집 중일 수 있으므로 저장·복구·교체 실험은 별도 사본에서 한다. 이전 프리뷰를 새로 복사해 덮어쓰거나, 잠금 파일의 존재만 보고 파일을 지우지 않는다. 처음 검증한 참조 건수도 현재 사본의 편집 상태에 따라 달라질 수 있다.
+**0.1.28과 0.1.27은 KedScriptSamples의 같은 두 작품을 사용한다.** 수정된 Director와 Workbench가 들어 있는 SaveRecoveryPreview를 연다. 같은 작품을 두 버전에서 동시에 열지 않는다. 이전 실행본은 RefineSamples를 공유한다. 사용자가 편집 중일 수 있으므로 저장·복구·교체 실험은 별도 사본에서 한다. 이전 프리뷰를 새로 복사해 덮어쓰거나, 잠금 파일의 존재만 보고 파일을 지우지 않는다. 처음 검증한 참조 건수도 현재 사본의 편집 상태에 따라 달라질 수 있다.
 
 ## 프로그램과 데이터의 책임
 
@@ -50,7 +51,7 @@
 
 작품 루트는 `ked-project.json`으로 식별한다. Director 원고는 `story/project.vnproject.json`과 `story/chapters/`, 순수 대사 내보내기는 `story/exported/yarn/`, 연출 원본은 `story/staging/`, 합성된 재생본은 `game/script/`에 있다. `#line:` ID로 대사와 연출을 연결한다. 완본 화면은 최신 작업 내용을 우선 보여 주므로 디스크 재생본과 잠시 다를 수 있다.
 
-1. **Director에서 입력**하면 Workbench가 약 0.65초 간격으로 작업본을 확인해 기존 연출과 합쳐 표시한다. 취소한 내용은 사라진다. 저장 전에는 재생본이 갱신되지 않는다.
+1. **Director에서 입력**하면 Workbench가 약 0.65초 간격으로 작업본을 확인해 기존 연출과 합쳐 표시한다. 저장 전에는 재생본이 갱신되지 않는다. 연결한 Director는 변경한 원고를 2초 후 `.ked/director-draft.json`에 별도 보관한다. **초안 보관 후 닫기**로 종료한 경우 다음 실행 때 **초안 복구**를 선택한다.
 2. **연결된 Director에서 Ctrl+S**를 누르면 Workbench가 임시 사본을 만든다. Director의 `DirectorSave.ExportCopy`가 원고와 대사를 내보낸다. Workbench는 새 장면의 기본 슬롯을 준비하고 필요할 때 `ComposeFolder.Run`으로 합성한다. 출력 소유권, 외부 변경, 충돌과 앵커 이동을 검사한 뒤 반영한다.
 3. **Workbench에서 직접 편집**하면 작품 편집권을 획득하고 연결된 Director를 읽기 전용으로 전환한다. 대사와 `@in`·`@start`·`@이름`·`@end`의 객체 명령을 함께 고칠 수 있다. Ctrl+S는 원고·연출·재생본을 저장하고 편집권을 유지한다. **편집 완료** 시 Director가 저장본을 다시 읽었다는 응답을 받은 뒤 잠금을 해제한다. 실패하면 잠금을 유지하고 **반영 재시도**를 제공한다.
 4. **Director를 독립 실행**한 경우에는 Director가 내장 라이브러리로 임시 사본을 합성한다. 별도의 `st.exe`나 `st.dll`을 찾지 않는다.
@@ -128,6 +129,14 @@ Workbench를 배포할 때는 테스트 후 커밋한 다음 Launcher의 `workbe
 $env:KWB_STUDIO_SAMPLES = (Resolve-Path ../ked-workbench/artifacts/RefineSamples).Path
 dotnet test ../ked-workbench/tests/Kwb.Tests -c Release --no-restore --filter "FullyQualifiedName~ReferenceShelfTests"
 ```
+
+### 변환 직후 자동 반영과 Director 저장·복구 · 0.1.28
+
+- Workbench `9c3fdcb`의 `ScriptConversion.cs`를 런처의 `Convert-KedScript.ps1`에서 호출한다. 사본의 연출·재생본·합성 기록과 `.ked-sync.json`, `.ked-stage-basis.json`을 같은 트랜잭션으로 반영한다. 최초 실행 전 `CheckCurrent`와 `NeedsStagePublish`까지 검사한다. [복구 도구 사용법](KED-SCRIPT.ko.md#기존-작품을-사본으로-변환하기)을 참고한다.
+- 실사용 Classic은 이후 저장으로 동기화 기록이 정상이라 수정하지 않았다. Cycle은 원본에서 만든 결과와 일치하는지 확인하고 이전 지문을 별도 백업한 뒤 두 기록만 갱신했다. 두 작품 모두 정상이다.
+- Director `0309bb33`의 `WorkspaceSave.cs`는 대사 선택이 없을 때 원고 안의 유효한 대사 ID를 사용한다. Workbench는 연출 재검토용 이전 문구를 남기면서 새 에피소드도 만드는 경우 합성기에서 계산한 연출과 게임 파일 지문 두 개를 검사한다. 저장 보류 이유는 같은 요청의 `saveReason`으로 확인한다.
+- Director의 `WorkspaceDraft.cs`에서 원고·구조·번역이 포함된 초안을 저장한다. 저장 실패 후 **저장하고 닫기**는 창을 유지한다. 초안 복구는 저장본이 그대로인 경우에만 제안한다. 이전 버전에는 이 초안이 없었다.
+- 회귀 검사는 `ObjectScriptTests.cs`의 최초 열기 및 기존 대사 수정과 에피소드 추가, `DirectorIntegration.cs`의 `FirstSaveAndCancel`과 `NewSceneAndEpisodeSaveWithoutSelectedLine`에 있다. Director 연결 두 검사는 별도 테스트 프로세스에서 실행한다. `KWB_DIRECTOR_TESTS`, `KWB_WRITER`와 `KWB_STUDIO_SAMPLES`를 지정한다.
 
 ### 객체 중심 완본 · 0.1.27
 
@@ -209,6 +218,6 @@ dotnet test ../ked-workbench/tests/Kwb.Tests -c Release -m:1 --no-restore --filt
 
 ## 새 채팅 첫 메시지 예시
 
-> `ked-launcher/docs/KED-STUDIO-HANDOFF.ko.md`를 먼저 읽어 주세요. Workbench 0.1.27의 로컬 실사용본을 기준으로 개선을 이어갑니다. 아래에 설명하는 증상을 현재 코드에서 확인한 다음, 관련 저장소별 변경 순서를 정리하고 구현·검증·커밋까지 진행해 주세요.
+> `ked-launcher/docs/KED-STUDIO-HANDOFF.ko.md`를 먼저 읽어 주세요. Workbench 0.1.28의 로컬 실사용본을 기준으로 개선을 이어갑니다. 아래에 설명하는 증상을 현재 코드에서 확인한 다음, 관련 저장소별 변경 순서를 정리하고 구현·검증·커밋까지 진행해 주세요.
 
 기능별 상세 설명은 [편집 무대와 타임라인](STUDIO-TIMELINE.ko.md), [사용 안내](GUIDE.md), [Workbench 빌드·배포](WORKBENCH.ko.md), 형제 저장소의 `ked-workbench/README.md`를 참고한다. 초기 설계 문서의 두 편집기 동시 연결 설명은 이전 구현 기록이다.
