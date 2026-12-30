@@ -1,8 +1,8 @@
-# KED Studio 새 채팅 인수인계 · Workbench 0.1.24
+# KED Studio 새 채팅 인수인계 · Workbench 0.1.25
 
 ## 여기서 이어가기
 
-**타임라인에서 객체와 속성별로 명령을 모아 보여 준다. 완본과 타임라인에서 같은 명령을 선택하면 같은 시각으로 이동한다.** 사용자는 기본 조작과 레이아웃 정리를 우선한다. 다음 개선은 실사용 피드백에 맞춰 진행한다. 완본의 대사·비트 접기와 여러 종류 동시 표시를 유지한다. 연출을 일반 텍스트로 골라 다른 대사와 작품에서 재사용할 수 있어야 한다.
+**상단 리소스 버튼을 없애고 자료 관리를 하단 소재 목록으로 통합했다. 무대 객체 직접 조작은 사용자가 보류했다.** 객체별 타임라인과 완본의 명령 선택 동기화를 유지한다. 사용자는 기본 조작과 레이아웃 정리를 우선한다. 다음 개선은 실사용 피드백에 맞춰 진행한다. 완본의 대사·비트 접기와 여러 종류 동시 표시를 유지한다. 연출을 일반 텍스트로 골라 다른 대사와 작품에서 재사용할 수 있어야 한다.
 
 - 개발 환경은 Windows x64, .NET 10 SDK, PowerShell 7.6이다. 기준 폴더는 `C:\Users\river\Documents\GitHub\ked-launcher`이고 관련 저장소들은 같은 상위 폴더에 있다.
 - 아래 7개 저장소의 작업 브랜치는 모두 `dev`다. **로컬 커밋만 존재하는 변경이 많다.** 새 채팅에서 원격 기준으로 초기화하면 작업이 사라질 수 있다. 각 저장소에서 `git status --short --branch`와 `git log -1 --oneline`으로 현황부터 확인한다.
@@ -15,6 +15,7 @@
 
 | 목적 | 경로 |
 |---|---|
+| 하단 소재 목록 통합 0.1.25 | `../ked-workbench/artifacts/MaterialsPreview/KedLauncher.exe` |
 | 객체별 타임라인과 선택 동기화 0.1.24 | `../ked-workbench/artifacts/TracksPreview/KedLauncher.exe` |
 | 타임라인 정리와 개별 명령 편집 0.1.23 | `../ked-workbench/artifacts/TimelinePreview/KedLauncher.exe` |
 | 명령 접기와 복수 선택 0.1.22 | `../ked-workbench/artifacts/FoldPreview/KedLauncher.exe` |
@@ -35,9 +36,9 @@
 | 위치 | 현재 책임 |
 |---|---|
 | Launcher | 작품 생성·목록, 템플릿, 도구 설치, 게임 실행, 배포, Workbench 버전과 실행 파일 검증 |
-| Workbench | 편집 무대, 완본, 소재·객체, 타임라인, 도프시트, 상단 리소스 관리, 연결된 Director의 저장·합성 및 편집권 조정 |
+| Workbench | 편집 무대, 완본, 소재·객체, 타임라인, 도프시트, 하단 소재 관리, 연결된 Director의 저장·합성 및 편집권 조정 |
 | Director | **스토리** 버튼으로 여는 외부 원고 편집기. 화자, 대사, 장면·에피소드, 노드·분기·조건을 관리한다. 외부 편집기 역할은 `writer` 하나다. |
-| Story Assets | `Sa.Core`와 `KedStoryAssets`가 Workbench 내부의 관리 패널, 사용처·교체·출처 확인, WAV 미리듣기를 제공한다. |
+| Story Assets | `Sa.Core`와 `KedStoryAssets`가 Workbench의 파일 추가 확인창, 사용처·교체·출처 확인, WAV 미리듣기를 제공한다. |
 | Story Tools | `St.Authoring`과 `St.Spec`이 합성, 명령 사양, 카탈로그, 앵커·타이밍 편집, 사용처 판독을 제공한다. |
 | Presentation Runtime·Animation Core | 편집 무대의 프레임 평가와 미리보기에 사용한다. 실제 Player의 자동 갱신 정책은 향후 런타임 기능과 함께 검토한다. |
 
@@ -62,6 +63,7 @@
 | 명령 접기 | 대사 옆 − / +는 대사 전체, 명령 옆 화살표는 같은 대사의 해당 비트 전체에 적용한다. 대사를 펼칠 때 개별 비트 상태가 유지된다. 상단 접기와 펼치기는 현재 파일 전체에 적용하며 필터를 유지한다. 다른 파일을 열면 접기 상태를 초기화한다. |
 | 편집 기록 | 완본, 무대에 적용한 연출, 도프시트의 확정된 변경은 Ctrl+Z·Ctrl+Y로 되돌리고 다시 실행한다. Ctrl+S 후에도 유지되며 다른 파일로 전환하거나 편집을 완료하면 초기화된다. 검색창과 숫자 입력칸은 자체 기록을 쓴다. |
 | 텍스트와 연출 재사용 | Ctrl+C는 선택한 표시 텍스트를, 연출 복사는 대사 앞 연출 전체를 가져온다. 앵커와 소재 이름은 유지한다. Alt+Shift로 열 선택과 다중 행 수정을 한다. F2는 명령 카탈로그를 연다. |
+| 소재 관리 | 소재 목록의 **＋ 추가**, **⋯**와 소재 우클릭 메뉴를 사용한다. **프로젝트 소재 점검**은 설정에서도 연다. **Ctrl+Shift+4**는 소재 검색칸으로, 목록에서 **Ctrl+K**는 전체 검색으로 간다. |
 | 리소스와 객체 | 왼쪽 소재를 오른쪽 슬롯에 배정한 뒤 객체를 무대로 드래그하거나 클릭한다. 기존 슬롯에 다른 소재를 놓아 교체한다. **기타 → 카메라**에서 샷을 조정한다. 배경·인물은 즉시 숨김, 페이드 아웃, 불투명도 조절이 가능하다. |
 | 명령 수정 | **설정 → 같은 대사·앵커의 기존 연출 명령 수정**은 기본으로 켜져 있다. 줄 ID, 앵커, 객체, 속성을 기준으로 수정한다. 꺼 두면 새 명령을 추가한다. |
 | 시간과 단어 | 30fps, 첫 글자 `start`가 0fr다. **대사 전**에서 -30을 적용하면 앞 앵커에 30fr의 `gap`을 설정한다. 눈금 아래에는 단어가 이어지고 현재 단어가 밝아진다. |
@@ -71,9 +73,9 @@
 
 ## 리소스 사용처 확인 범위
 
-상단 관리 패널이 재생 대본만 읽어 템플릿 전용 소재를 미사용으로 분류할 수 있었다. 현재는 다음 두 범위를 구분한다.
+저장본과 현재 편집 중인 대본은 참조하는 소재가 다를 수 있다.
 
-- **상단 리소스와 교체 확인창**은 저장된 프로젝트를 검사한다. `ScriptAssets.Read` 결과를 `ProjectUsage.Inspect`에 전달해 작품 경로·ID·지문·대본 수와 키를 대조하고 템플릿 선언, 이모지 이미지·모션 참조를 합친다. 일부 검사 실패 시 확인된 위치는 보여 주고 미사용 판정을 보류한다.
+- **출처와 저장본 사용처**와 교체 확인창은 저장된 프로젝트를 검사한다. `ScriptAssets.Read` 결과를 `ProjectUsage.Inspect`에 전달해 작품 경로·ID·지문·대본 수와 키를 대조하고 템플릿 선언, 이모지 이미지·모션 참조를 합친다. 일부 검사 실패 시 확인된 위치는 보여 주고 미사용 판정을 보류한다.
 - **무대 아래 사용처**는 미저장 완본을 포함해 현재 편집 화면과 같은 우선순위로 대본을 읽는다. 대사 ID가 있는 위치만 완본으로 이동한다. 템플릿 전용 소재가 이 목록에서 검색되지 않을 수 있다.
 
 직전 검증 사본에서 Classic은 **34 → 40건**, Cycle은 **158 → 160건**이었다. 고유 파일 수가 아닌 참조 건수다. Classic의 `cover`와 `reply`가 대표 사례다. Classic `sf01_002`의 `pose s1` 참조 미확인 경고 한 건은 남아 있다. 실제 재생 오류인지는 확정하지 않았으며 재현 자료를 임의로 수정하지 않았다.
@@ -102,7 +104,8 @@ Workbench에서 수정 대상을 찾을 때는 아래 파일부터 본다.
 | 완본 표시·저장·잠금 | `CompanionWindow.Studio.cs`, `WorkingText.cs`, `WorkspaceSave.cs`, `StorySync.cs`, `StudioEditing.cs`, `StudioScript.cs`, `StagingSync.cs` |
 | 무대·소재·미니 편집창 | `CompanionWindow.Stage.cs`, `CompanionWindow.Shelf.cs`, `CompanionWindow.Inspector.cs`, `StageRigs.cs`, `StageCommandEdit.cs` |
 | 타임라인·도프시트 | `CompanionWindow.Timeline.cs`, `CompanionWindow.Sheet.cs`, `StageScene.cs`, `StageTiming.cs`, `StageSheet.Move.cs`, `StageSheet.Gap.cs`, `StudioBeats.cs`, `CueRuler.cs`, `DopeSheet.cs`, `DopeSheet.Tracks.cs` |
-| 사용처 차이 | 상단은 `CompanionWindow.Studio.cs`의 `ProjectQuery.Ask`, 하단은 `CompanionWindow.Usage.cs`와 `ShelfReferences.cs` |
+| 소재 관리 | `CompanionWindow.Materials.cs`, `CompanionWindow.Resources.cs`, `ked-story-assets/src/Sa.App/AssetsView.Shelf.cs`와 양쪽의 `MaterialActionsTests.cs`, `ShelfTests.cs` |
+| 사용처 차이 | 저장본은 `CompanionWindow.Studio.cs`의 `ProjectQuery.Ask`, 현재 완본은 `CompanionWindow.Usage.cs`와 `ShelfReferences.cs` |
 
 ## 개발과 검증
 
@@ -119,11 +122,19 @@ $env:KWB_STUDIO_SAMPLES = (Resolve-Path ../ked-workbench/artifacts/RefineSamples
 dotnet test ../ked-workbench/tests/Kwb.Tests -c Release --no-restore --filter "FullyQualifiedName~ReferenceShelfTests"
 ```
 
+### 소재 목록 통합 · 0.1.25
+
+Workbench `05a791b`에서 소재 목록과 무대 객체를 함께 유지하고 Story Assets `97adf6d`와 `3652c0a`의 `AssetsView.ForShelf`를 사용한다. 확인창과 전체 검색이 필요할 때만 덮어 표시한다. 기존 단축키 설정과 런처의 `Editor assets` 요청은 소재 검색칸으로 이어진다.
+
+배경·그림 PNG와 오디오 WAV 추가를 지원한다. 인물은 기존 표정 파일을 교체할 수 있다. 완본 직접 편집 중에는 추가와 교체가 잠긴다. 교체는 키를 유지하며 같은 키를 쓰는 모든 장면에 영향을 준다. 추가·교체 후 현재 프레임과 유효한 임시 배정을 유지한다. **다시 읽기**는 기존처럼 임시 배정을 해제한다.
+
+Story Assets 115건, Workbench 165건, 런처 111건과 Cycle 추가 연동 2건이 통과했다. 임시 사본에서 우클릭한 파일의 교체 취소, 새 소재 선택과 11프레임 및 임시 배정 유지, 저장본과 편집본의 사용처 구분을 확인했다. Classic과 Cycle에서 연속으로 보낸 `Editor assets` 요청을 처리했다. 테스트 로그와 화면은 `../ked-workbench/artifacts/MaterialsTests`에 있다.
+
 ### 객체별 트랙과 선택 동기화 · 0.1.24
 
 Workbench `7a83f89`에서 객체와 속성별로 트랙을 묶었다. 같은 프레임에서 시작하는 명령과 진행 시간이 겹치는 명령은 별도 행으로 나눈다. 드래그 중에는 행 구성을 유지하고 적용 후에 다시 배치한다. 객체 이름 옆 화살표로 접는다. 초기 슬롯 선언은 기본으로 접힌다. 완본에서 명령을 선택하면 해당 객체를 펼쳐 선택 위치를 보여 준다.
 
-`StageScene.Focus`와 타임라인이 명령의 실제 시작 시각을 공유한다. 같은 행에 명령이 여러 개 있어도 원본 행으로 구분하고 빈 공간 더블클릭은 편집창을 열지 않는다. 리소스 관리 화면 통합과 무대 직접 조작은 아직 적용하지 않았다.
+`StageScene.Focus`와 타임라인이 명령의 실제 시작 시각을 공유한다. 같은 행에 명령이 여러 개 있어도 원본 행으로 구분하고 빈 공간 더블클릭은 편집창을 열지 않는다.
 
 여름 주파수 사본에서 첫 대사의 명령 38개가 기본 17행, 슬롯 선언까지 펼치면 28행으로 표시됐다. 인물 `s1`의 명령 14개는 6행에 나뉜다. 2,730가지 이동과 저장 후 다시 읽기를 확인했다. Workbench 회귀 162개, Director 첫 저장·취소 1개, Launcher 화면 및 Classic 연결 111개, Cycle 연결 2개가 통과했다. 로그는 `../ked-workbench/artifacts/TracksTests/`, 화면은 그 아래 `shots/Timeline.png`, `shots/FoldActor.png`, `shots/TrackOverlap.png`에 있다.
 
@@ -175,6 +186,6 @@ dotnet test ../ked-workbench/tests/Kwb.Tests -c Release -m:1 --no-restore --filt
 
 ## 새 채팅 첫 메시지 예시
 
-> `ked-launcher/docs/KED-STUDIO-HANDOFF.ko.md`를 먼저 읽어 주세요. Workbench 0.1.24의 로컬 실사용본을 기준으로 개선을 이어갑니다. 아래에 설명하는 증상을 현재 코드에서 확인한 다음, 관련 저장소별 변경 순서를 정리하고 구현·검증·커밋까지 진행해 주세요.
+> `ked-launcher/docs/KED-STUDIO-HANDOFF.ko.md`를 먼저 읽어 주세요. Workbench 0.1.25의 로컬 실사용본을 기준으로 개선을 이어갑니다. 아래에 설명하는 증상을 현재 코드에서 확인한 다음, 관련 저장소별 변경 순서를 정리하고 구현·검증·커밋까지 진행해 주세요.
 
 기능별 상세 설명은 [편집 무대와 타임라인](STUDIO-TIMELINE.ko.md), [사용 안내](GUIDE.md), [Workbench 빌드·배포](WORKBENCH.ko.md), 형제 저장소의 `ked-workbench/README.md`를 참고한다. 초기 설계 문서의 두 편집기 동시 연결 설명은 이전 구현 기록이다.
