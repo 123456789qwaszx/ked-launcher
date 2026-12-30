@@ -18,6 +18,17 @@
 
 여러 버전이 있으면 공급 파일이 갖춰진 가장 높은 버전부터 선택합니다. 기존 작품에 고정된 버전은 자동으로 변경하지 않습니다.
 
+### Yuzu 동봉본 재현
+
+Windows 릴리스는 v0.11.0의 Yuzu 1.2.0 ZIP을 사용합니다. 로컬에서는 릴리스에서 제공하는 `ked-template-yuzu-v1.2.0-win-x64.zip`을 받은 다음 PowerShell 7에서 아래 명령을 실행하세요. 새 출력 폴더를 지정합니다.
+
+```powershell
+./Prepare-Yuzu.ps1 -Source ./ked-template-yuzu-v1.2.0-win-x64.zip -Destination ./artifacts/yuzu-feed
+dotnet publish src/Kl.App/Kl.App.csproj -c Release -r win-x64 -p:TemplateFeed="$(Resolve-Path ./artifacts/yuzu-feed)"
+```
+
+스크립트는 고정된 SHA-256을 확인한 뒤 ZIP에서 카탈로그, 미리보기와 명세 지문을 만듭니다. 전체 런처에는 Workbench와 KedStart도 필요하므로 정식 배포에는 `release.yml`을 사용하세요.
+
 ## 설치와 복구
 
 - 폴더와 ZIP은 같은 절차로 검사합니다. `ked-template/2` 명세, `ked-launch/2` 실행 규격, 필수 Unity 파일, `Player/Notices.txt`, 파일별 SHA-256을 확인합니다.
