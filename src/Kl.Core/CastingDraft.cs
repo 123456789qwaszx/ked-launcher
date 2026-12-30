@@ -42,7 +42,7 @@ internal static class CastingDraft
                     if (bindings.TryGetValue("background/" + file, out var background))
                     {
                         Command($"bg_spawn bg_main {ProjectAssets.Key(background).Value}");
-                        Command("bg_fade_in bg_main 0.3s");
+                        Command("fade bg_main 1 0.3s");
                     }
                     if (bindings.TryGetValue("music/" + file, out var music))
                         Command($"bgm {ProjectAssets.Key(music).Value} 0.5s");
@@ -60,7 +60,7 @@ internal static class CastingDraft
                     }
                     Command($"cast s1 {parts[0]} {parts[1]} {parts[2]}");
                     Command("place s1 0u 1.092u 0fr");
-                    Command("fade_in s1 0fr");
+                    Command("fade s1 1 0fr");
                     showing = face;
                 }
             }
@@ -68,7 +68,7 @@ internal static class CastingDraft
         }
         if (!sceneStarted && (bindings.ContainsKey("background/" + file) || bindings.ContainsKey("music/" + file)))
             throw new InvalidDataException($"배경이나 음악을 붙일 대사가 없습니다. {file}");
-        return output.ToString(0, output.Length - 1);
+        return KedScript.Format(output.ToString(0, output.Length - 1));
     }
 
     internal static void Compose(string staging)

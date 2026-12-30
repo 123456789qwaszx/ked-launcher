@@ -108,7 +108,7 @@ public sealed class CastingTests : IDisposable
     private static void Compose(string stage)
     {
         string game = Path.GetFullPath(Path.Combine(stage, "../../game/script"));
-        Put(game, Scene, File.ReadAllText(Path.Combine(stage, Scene)));
+        Put(game, Scene, Ked.Presentation.Core.KedScript.Compile(File.ReadAllText(Path.Combine(stage, Scene))));
         Put(stage, ".composed.json", """{"files":{}}""");
     }
 
@@ -145,7 +145,11 @@ public sealed class CastingTests : IDisposable
         Assert.Contains("cast s1 snow b 03", text);
         Assert.Single(text.Split('\n'), line => line.Contains("cast s1 leaf a 02"));
         Assert.Equal(Dialogue, string.Join("\n", text.Split('\n').Where(line => !line.StartsWith("<<"))));
-        Assert.Equal(text, File.ReadAllText(Path.Combine(_folder, "staging", Scene)));
+        string draft = File.ReadAllText(Path.Combine(_folder, "staging", Scene));
+        Assert.Contains("@start\n    bg_main.spawn night", draft);
+        Assert.Contains("s1.cast snow b 03", draft);
+        Assert.Contains("s1.fade 100% 0fr", draft);
+        Assert.Equal(text, Ked.Presentation.Core.KedScript.Compile(draft));
         Assert.Equal(Dialogue, File.ReadAllText(Path.Combine(_folder, "exported/yarn", Scene)));
         plan = Plan();
         Assert.Null(_session.WriteCasting(plan, new Dictionary<string, CastingOption>(), Compose).Problem);
@@ -255,7 +259,7 @@ public sealed class CastingTests : IDisposable
             if (File.ReadAllText(Path.Combine(stage, "../exported/yarn", Scene)).Contains("잘 지내"))
             {
                 string game = Path.GetFullPath(Path.Combine(stage, "../../game/script"));
-                Put(game, Scene, File.ReadAllText(Path.Combine(stage, Scene)).Replace("안녕", "잘 지내"));
+                Put(game, Scene, File.ReadAllText(Path.Combine(game, Scene)).Replace("안녕", "잘 지내"));
                 Put(stage, ".composed.json", """{"files":{"updated":true}}""");
             }
         }
@@ -264,7 +268,12 @@ public sealed class CastingTests : IDisposable
         Put(_folder, "exported/yarn/" + Scene, Dialogue.Replace("안녕", "잘 지내"));
         Refresh(Path.Combine(_folder, "staging"));
         string file = Path.Combine(_game, Scene);
-        if (handEdited) File.WriteAllText(file, File.ReadAllText(file).Replace("0fr>>", "12fr>>"));
+        if (handEdited)
+        {
+            string original = File.ReadAllText(file);
+            Assert.Contains("0fr>>", original);
+            File.WriteAllText(file, original.Replace("0fr>>", "12fr>>"));
+        }
         string old = File.ReadAllText(file);
         var next = Plan();
         var selections = Pick(next);

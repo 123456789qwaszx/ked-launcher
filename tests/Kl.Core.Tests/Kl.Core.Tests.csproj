@@ -14,6 +14,7 @@
 
   <ItemGroup>
     <Reference Include="Ked.AssetKeys" HintPath="../../lib/R03/Ked.AssetKeys.dll" />
+    <Reference Include="Ked.Presentation.Core" HintPath="../../lib/R03/Ked.Presentation.Core.dll" />
     <Reference Include="St.Authoring" HintPath="../../lib/R03/St.Authoring.dll" />
     <Using Include="Xunit" />
     <Content Include="../../docs/R03/fixtures/*.json" Link="r03/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

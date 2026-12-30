@@ -7,9 +7,9 @@
 
   <ItemGroup>
     <Reference Include="Ked.AssetKeys" HintPath="../../lib/R03/Ked.AssetKeys.dll" R03Hash="DDDF8B7461A3942EADA58F76D7F54BA0BA4B3AD30D648BF899905B12FFE33D38" />
-    <Reference Include="Ked.Presentation.Core" HintPath="../../lib/R03/Ked.Presentation.Core.dll" R03Hash="8535447684FE7F39D96CC3903E25F33FC24DAF0E0305DD5DBB0F4BA911F5DA74" />
-    <Reference Include="St.Authoring" HintPath="../../lib/R03/St.Authoring.dll" R03Hash="38AEAC6415B63145E6272C1E3E5D39B28C78C27237E0E5CFA5135EEBC87CD89E" />
-    <Reference Include="St.Spec" HintPath="../../lib/R03/St.Spec.dll" R03Hash="469852417DCD0F6A12A8B055F7A2CDFF57B225C38B4695996AE2707F5807EEC4" />
+    <Reference Include="Ked.Presentation.Core" HintPath="../../lib/R03/Ked.Presentation.Core.dll" R03Hash="6B01D678BEB5B7EDF7AE3E0170527BC7FBC7796D257043EDDC42B142B6CA3FA7" />
+    <Reference Include="St.Authoring" HintPath="../../lib/R03/St.Authoring.dll" R03Hash="E0F17F4C5BD628898D61B507A2C76AE3475B4FCBFF73712F37FE0AB0D51FFEF3" />
+    <Reference Include="St.Spec" HintPath="../../lib/R03/St.Spec.dll" R03Hash="1721EFB34C441CEC84DA0CC7991D823DFE8DFB48F3AF267DA184C26CEE4763AD" />
     <EmbeddedResource Include="Examples/*/*" WithCulture="false" />
     <InternalsVisibleTo Include="Kl.Core.Tests" />
     <InternalsVisibleTo Include="L09.Integration" />
