@@ -1,8 +1,8 @@
-# KED Studio 새 채팅 인수인계 · Workbench 0.1.31
+# KED Studio 새 채팅 인수인계 · Workbench 0.1.32
 
 ## 여기서 이어가기
 
-**0.1.31에서 완본에 [이징 곡선 선택기](GUIDE.md#완본에서-이징-곡선-고르기)를 추가했다.** 0.1.30에서는 [그림 선택기](GUIDE.md#완본에서-그림-고르기)를 추가했다. 0.1.29에서 객체별 명령 자동완성, 인자 안내와 숫자 슬라이더를 추가했다. [사용법](GUIDE.md#완본에서-명령을-완성하고-숫자-조절하기)을 본다. 0.1.28의 동기화와 Director 저장·복구 개선도 포함한다. [저장과 복구](DIRECTOR-COMPOSITION.ko.md)를 확인한다. 완본에 객체 중심 KED Script를 적용했다. [문법과 작성 예](KED-SCRIPT.ko.md), [87개 명령 대응표](KED-COMMANDS.ko.md)를 먼저 본다. 무대 객체의 이력 조회·이동, 상태 분석, 명령 편집을 지원한다. 무대 객체 직접 조작과 좌표계 개편은 사용자가 보류했다. 하단 소재 관리, 객체별 타임라인과 완본의 명령 선택 동기화를 유지한다. 사용자는 기본 조작과 레이아웃 정리를 우선한다. 다음 개선은 실사용 피드백에 맞춰 진행한다. 완본의 대사·비트 접기와 여러 종류 동시 표시를 유지한다. 연출을 일반 텍스트로 골라 다른 대사와 작품에서 재사용할 수 있어야 한다.
+**0.1.32에서 완본에 [오디오 선택기](GUIDE.md#완본에서-오디오-미리-듣고-고르기)를 추가했다.** 0.1.31에서는 [이징 곡선 선택기](GUIDE.md#완본에서-이징-곡선-고르기)를 추가했다. 0.1.30에서는 [그림 선택기](GUIDE.md#완본에서-그림-고르기)를 추가했다. 0.1.29에서 객체별 명령 자동완성, 인자 안내와 숫자 슬라이더를 추가했다. [사용법](GUIDE.md#완본에서-명령을-완성하고-숫자-조절하기)을 본다. 0.1.28의 동기화와 Director 저장·복구 개선도 포함한다. [저장과 복구](DIRECTOR-COMPOSITION.ko.md)를 확인한다. 완본에 객체 중심 KED Script를 적용했다. [문법과 작성 예](KED-SCRIPT.ko.md), [87개 명령 대응표](KED-COMMANDS.ko.md)를 먼저 본다. 무대 객체의 이력 조회·이동, 상태 분석, 명령 편집을 지원한다. 무대 객체 직접 조작과 좌표계 개편은 사용자가 보류했다. 하단 소재 관리, 객체별 타임라인과 완본의 명령 선택 동기화를 유지한다. 사용자는 기본 조작과 레이아웃 정리를 우선한다. 다음 개선은 실사용 피드백에 맞춰 진행한다. 완본의 대사·비트 접기와 여러 종류 동시 표시를 유지한다. 연출을 일반 텍스트로 골라 다른 대사와 작품에서 재사용할 수 있어야 한다.
 
 - 개발 환경은 Windows x64, .NET 10 SDK, PowerShell 7.6이다. 기준 폴더는 `C:\Users\river\Documents\GitHub\ked-launcher`이고 관련 저장소들은 같은 상위 폴더에 있다.
 - 아래 표의 7개 저장소와 `ked-presentation-runtime`의 작업 브랜치는 모두 `dev`다. **로컬 커밋만 존재하는 변경이 많다.** 새 채팅에서 원격 기준으로 초기화하면 작업이 사라질 수 있다. 각 저장소에서 `git status --short --branch`와 `git log -1 --oneline`으로 현황부터 확인한다.
@@ -15,7 +15,8 @@
 
 | 목적 | 경로 |
 |---|---|
-| **완본 이징 곡선 0.1.31** | `../ked-workbench/artifacts/EasePickerPreview/KedLauncher.exe` |
+| **완본 오디오 선택기 0.1.32** | `../ked-workbench/artifacts/AudioPickerPreview/KedLauncher.exe` |
+| 완본 이징 곡선 0.1.31 | `../ked-workbench/artifacts/EasePickerPreview/KedLauncher.exe` |
 | 완본 그림 선택기 0.1.30 | `../ked-workbench/artifacts/SpritePickerPreview/KedLauncher.exe` |
 | 완본 자동완성과 숫자 조절 0.1.29 | `../ked-workbench/artifacts/ScriptAssistPreview/KedLauncher.exe` |
 | 저장·복구 개선 0.1.28 | `../ked-workbench/artifacts/SaveRecoveryPreview/KedLauncher.exe` |
@@ -37,7 +38,7 @@
 
 런처에서 작품을 선택하고 **작업 공간 열기**를 누른다. 실제 게임은 런처의 **게임 실행**으로 연다. 로컬 검증본에는 Director 0.14.2가 들어 있다. 공식 릴리스와 기존 설치는 교체하지 않았다.
 
-**0.1.27부터 0.1.31까지 KedScriptSamples의 같은 두 작품을 사용한다.** 최신 실행본은 EasePickerPreview다. 같은 작품을 두 버전에서 동시에 열지 않는다. 이전 실행본은 RefineSamples를 공유한다. 사용자가 편집 중일 수 있으므로 저장·복구·교체 실험은 별도 사본에서 한다. 이전 프리뷰를 새로 복사해 덮어쓰거나, 잠금 파일의 존재만 보고 파일을 지우지 않는다. 처음 검증한 참조 건수도 현재 사본의 편집 상태에 따라 달라질 수 있다.
+**0.1.27부터 0.1.32까지 KedScriptSamples의 같은 두 작품을 사용한다.** 최신 실행본은 AudioPickerPreview다. 같은 작품을 두 버전에서 동시에 열지 않는다. 이전 실행본은 RefineSamples를 공유한다. 사용자가 편집 중일 수 있으므로 저장·복구·교체 실험은 별도 사본에서 한다. 이전 프리뷰를 새로 복사해 덮어쓰거나, 잠금 파일의 존재만 보고 파일을 지우지 않는다. 처음 검증한 참조 건수도 현재 사본의 편집 상태에 따라 달라질 수 있다.
 
 ## 프로그램과 데이터의 책임
 
@@ -110,6 +111,7 @@ Workbench에서 수정 대상을 찾을 때는 아래 파일부터 본다.
 | 증상 | 화면 및 로직 |
 |---|---|
 | 객체 문법과 원본 행 연결 | Presentation Core의 `KedScript.cs`, `KedCommands.cs`, Workbench의 `CompanionWindow.KedScript.cs`, `ObjectScriptTests.cs` |
+| 완본 오디오 선택기 | Workbench의 `ScriptAudioPicker.cs`, `ScriptAssist.cs`, `CompanionWindow.Audio.cs`, `AudioPickerTests.cs`와 `ked-story-assets/src/Sa.App/AudioPreview.cs` |
 | 완본 이징 선택기 | Workbench의 `ScriptEasePicker.cs`, `ScriptAssist.cs`, `ScriptAssistance.cs`, `StageScene.cs`, `CompanionWindow.Stage.cs`, `ScriptEaseTests.cs` |
 | 완본 그림 선택기 | Workbench의 `ScriptSprites.cs`, `ScriptSpritePicker.cs`, `ScriptAssist.cs`, `CompanionWindow.Shelf.cs`, `ScriptSpriteTests.cs` |
 | 명령 완성과 인자 편집 | Workbench의 `ScriptAssistance.cs`, `ScriptAssist.cs`, `ScriptPresentation.cs`, `CompanionWindow.Stage.cs`, `ScriptAssistTests.cs` |
@@ -135,6 +137,13 @@ Workbench를 배포할 때는 테스트 후 커밋한 다음 Launcher의 `workbe
 $env:KWB_STUDIO_SAMPLES = (Resolve-Path ../ked-workbench/artifacts/RefineSamples).Path
 dotnet test ../ked-workbench/tests/Kwb.Tests -c Release --no-restore --filter "FullyQualifiedName~ReferenceShelfTests"
 ```
+
+### 완본에서 오디오 미리 듣기 · 0.1.32
+
+- Workbench `02327a5`에서 완본의 `bgm`, `sfx`, `voice` 파일 키를 클릭하거나 Ctrl+Space를 누른다. 세 명령은 같은 오디오 인덱스를 쓴다. `ScriptAudioPicker`는 유효한 WAV 키를 검색하고 화면에 보이는 페이지의 길이만 읽는다. ▶와 Space로 듣고 파일 이름이나 Enter로 적용한다. 선택을 확정하기 전에는 완본을 변경하지 않는다.
+- `ked-story-assets`의 `bef4289`에서 `AudioPreview`에 재생 위치, 음량, 반복을 추가했다. Workbench의 `lib/R03/KedStoryAssets.dll`과 해시를 갱신했다. 하단 소재 목록과 선택기는 한 번에 한 파일만 듣고 해당 창의 미리 듣기 음량을 공유한다. 실행 취소·다시 실행 후 인자 안내가 다음 명령을 가리는 문제도 고쳤다.
+- 런타임의 `LineVoiceController.FindLineVoiceKey`는 `@start`에서 마지막으로 유효한 `voice`를 백로그에 연결한다. 뒤의 `stop_voice`는 연결을 해제한다. 이번 작업은 수동 선택을 지원하며 대사 ID 기반 일괄 연결은 구현하지 않았다.
+- 소재 116건, Workbench 229건, 별도 사본 검사 13건, 런처 111건, Cycle 연동 2건이 통과했다. 가상 출력 장치로 편집을 검증하고 Windows 기본 출력에서 무음 WAV로 일시 정지, 위치 이동, 이어 듣기와 종료를 확인했다. `../ked-workbench/artifacts/KedScriptTests/shots32/`의 `AudioPicker.png`와 `VoicePicker.png`를 참고한다. 테스트용 보이스 하위 폴더는 작품의 임시 사본에만 만들었다.
 
 ### 완본에서 이징 곡선 선택 · 0.1.31
 
@@ -246,6 +255,6 @@ dotnet test ../ked-workbench/tests/Kwb.Tests -c Release -m:1 --no-restore --filt
 
 ## 새 채팅 첫 메시지 예시
 
-> `ked-launcher/docs/KED-STUDIO-HANDOFF.ko.md`를 먼저 읽어 주세요. Workbench 0.1.31의 로컬 실사용본을 기준으로 개선을 이어갑니다. 아래에 설명하는 증상을 현재 코드에서 확인한 다음, 관련 저장소별 변경 순서를 정리하고 구현·검증·커밋까지 진행해 주세요.
+> `ked-launcher/docs/KED-STUDIO-HANDOFF.ko.md`를 먼저 읽어 주세요. Workbench 0.1.32의 로컬 실사용본을 기준으로 개선을 이어갑니다. 아래에 설명하는 증상을 현재 코드에서 확인한 다음, 관련 저장소별 변경 순서를 정리하고 구현·검증·커밋까지 진행해 주세요.
 
 기능별 상세 설명은 [편집 무대와 타임라인](STUDIO-TIMELINE.ko.md), [사용 안내](GUIDE.md), [Workbench 빌드·배포](WORKBENCH.ko.md), 형제 저장소의 `ked-workbench/README.md`를 참고한다. 초기 설계 문서의 두 편집기 동시 연결 설명은 이전 구현 기록이다.
