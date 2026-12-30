@@ -8,7 +8,7 @@
   <ItemGroup>
     <Reference Include="Ked.AssetKeys" HintPath="../../lib/R03/Ked.AssetKeys.dll" R03Hash="DDDF8B7461A3942EADA58F76D7F54BA0BA4B3AD30D648BF899905B12FFE33D38" />
     <Reference Include="Ked.Presentation.Core" HintPath="../../lib/R03/Ked.Presentation.Core.dll" R03Hash="6B01D678BEB5B7EDF7AE3E0170527BC7FBC7796D257043EDDC42B142B6CA3FA7" />
-    <Reference Include="St.Authoring" HintPath="../../lib/R03/St.Authoring.dll" R03Hash="E0F17F4C5BD628898D61B507A2C76AE3475B4FCBFF73712F37FE0AB0D51FFEF3" />
+    <Reference Include="St.Authoring" HintPath="../../lib/R03/St.Authoring.dll" R03Hash="3B793BCFCE919B9F6D51D45DDC21037D4C102092CB09FE93A8B0AB0E7D7BEF2A" />
     <Reference Include="St.Spec" HintPath="../../lib/R03/St.Spec.dll" R03Hash="1721EFB34C441CEC84DA0CC7991D823DFE8DFB48F3AF267DA184C26CEE4763AD" />
     <EmbeddedResource Include="Examples/*/*" WithCulture="false" />
     <InternalsVisibleTo Include="Kl.Core.Tests" />

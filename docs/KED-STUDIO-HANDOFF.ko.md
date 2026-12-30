@@ -1,8 +1,8 @@
-# KED Studio 새 채팅 인수인계 · Workbench 0.1.29
+# KED Studio 새 채팅 인수인계 · Workbench 0.1.30
 
 ## 여기서 이어가기
 
-**0.1.29에서 완본에 객체별 명령 자동완성, 인자 안내와 숫자 슬라이더를 추가했다.** [사용법](GUIDE.md#완본에서-명령을-완성하고-숫자-조절하기)을 본다. 0.1.28의 동기화와 Director 저장·복구 개선도 포함한다. [저장과 복구](DIRECTOR-COMPOSITION.ko.md)를 확인한다. 완본에 객체 중심 KED Script를 적용했다. [문법과 작성 예](KED-SCRIPT.ko.md), [87개 명령 대응표](KED-COMMANDS.ko.md)를 먼저 본다. 무대 객체의 이력 조회·이동, 상태 분석, 명령 편집을 지원한다. 무대 객체 직접 조작과 좌표계 개편은 사용자가 보류했다. 하단 소재 관리, 객체별 타임라인과 완본의 명령 선택 동기화를 유지한다. 사용자는 기본 조작과 레이아웃 정리를 우선한다. 다음 개선은 실사용 피드백에 맞춰 진행한다. 완본의 대사·비트 접기와 여러 종류 동시 표시를 유지한다. 연출을 일반 텍스트로 골라 다른 대사와 작품에서 재사용할 수 있어야 한다.
+**0.1.30에서 완본에 [그림 선택기](GUIDE.md#완본에서-그림-고르기)를 추가했다.** 0.1.29에서 객체별 명령 자동완성, 인자 안내와 숫자 슬라이더를 추가했다. [사용법](GUIDE.md#완본에서-명령을-완성하고-숫자-조절하기)을 본다. 0.1.28의 동기화와 Director 저장·복구 개선도 포함한다. [저장과 복구](DIRECTOR-COMPOSITION.ko.md)를 확인한다. 완본에 객체 중심 KED Script를 적용했다. [문법과 작성 예](KED-SCRIPT.ko.md), [87개 명령 대응표](KED-COMMANDS.ko.md)를 먼저 본다. 무대 객체의 이력 조회·이동, 상태 분석, 명령 편집을 지원한다. 무대 객체 직접 조작과 좌표계 개편은 사용자가 보류했다. 하단 소재 관리, 객체별 타임라인과 완본의 명령 선택 동기화를 유지한다. 사용자는 기본 조작과 레이아웃 정리를 우선한다. 다음 개선은 실사용 피드백에 맞춰 진행한다. 완본의 대사·비트 접기와 여러 종류 동시 표시를 유지한다. 연출을 일반 텍스트로 골라 다른 대사와 작품에서 재사용할 수 있어야 한다.
 
 - 개발 환경은 Windows x64, .NET 10 SDK, PowerShell 7.6이다. 기준 폴더는 `C:\Users\river\Documents\GitHub\ked-launcher`이고 관련 저장소들은 같은 상위 폴더에 있다.
 - 아래 표의 7개 저장소와 `ked-presentation-runtime`의 작업 브랜치는 모두 `dev`다. **로컬 커밋만 존재하는 변경이 많다.** 새 채팅에서 원격 기준으로 초기화하면 작업이 사라질 수 있다. 각 저장소에서 `git status --short --branch`와 `git log -1 --oneline`으로 현황부터 확인한다.
@@ -15,7 +15,8 @@
 
 | 목적 | 경로 |
 |---|---|
-| **완본 자동완성과 숫자 조절 0.1.29** | `../ked-workbench/artifacts/ScriptAssistPreview/KedLauncher.exe` |
+| **완본 그림 선택기 0.1.30** | `../ked-workbench/artifacts/SpritePickerPreview/KedLauncher.exe` |
+| 완본 자동완성과 숫자 조절 0.1.29 | `../ked-workbench/artifacts/ScriptAssistPreview/KedLauncher.exe` |
 | 저장·복구 개선 0.1.28 | `../ked-workbench/artifacts/SaveRecoveryPreview/KedLauncher.exe` |
 | 객체 중심 완본 0.1.27 | `../ked-workbench/artifacts/KedScriptPreview/KedLauncher.exe` |
 | 여름 주파수 · 변환 사본 | `../ked-workbench/artifacts/KedScriptSamples/classic` |
@@ -35,7 +36,7 @@
 
 런처에서 작품을 선택하고 **작업 공간 열기**를 누른다. 실제 게임은 런처의 **게임 실행**으로 연다. 로컬 검증본에는 Director 0.14.2가 들어 있다. 공식 릴리스와 기존 설치는 교체하지 않았다.
 
-**0.1.27부터 0.1.29까지 KedScriptSamples의 같은 두 작품을 사용한다.** 최신 실행본은 ScriptAssistPreview다. 같은 작품을 두 버전에서 동시에 열지 않는다. 이전 실행본은 RefineSamples를 공유한다. 사용자가 편집 중일 수 있으므로 저장·복구·교체 실험은 별도 사본에서 한다. 이전 프리뷰를 새로 복사해 덮어쓰거나, 잠금 파일의 존재만 보고 파일을 지우지 않는다. 처음 검증한 참조 건수도 현재 사본의 편집 상태에 따라 달라질 수 있다.
+**0.1.27부터 0.1.30까지 KedScriptSamples의 같은 두 작품을 사용한다.** 최신 실행본은 SpritePickerPreview다. 같은 작품을 두 버전에서 동시에 열지 않는다. 이전 실행본은 RefineSamples를 공유한다. 사용자가 편집 중일 수 있으므로 저장·복구·교체 실험은 별도 사본에서 한다. 이전 프리뷰를 새로 복사해 덮어쓰거나, 잠금 파일의 존재만 보고 파일을 지우지 않는다. 처음 검증한 참조 건수도 현재 사본의 편집 상태에 따라 달라질 수 있다.
 
 ## 프로그램과 데이터의 책임
 
@@ -108,6 +109,7 @@ Workbench에서 수정 대상을 찾을 때는 아래 파일부터 본다.
 | 증상 | 화면 및 로직 |
 |---|---|
 | 객체 문법과 원본 행 연결 | Presentation Core의 `KedScript.cs`, `KedCommands.cs`, Workbench의 `CompanionWindow.KedScript.cs`, `ObjectScriptTests.cs` |
+| 완본 그림 선택기 | Workbench의 `ScriptSprites.cs`, `ScriptSpritePicker.cs`, `ScriptAssist.cs`, `CompanionWindow.Shelf.cs`, `ScriptSpriteTests.cs` |
 | 명령 완성과 인자 편집 | Workbench의 `ScriptAssistance.cs`, `ScriptAssist.cs`, `ScriptPresentation.cs`, `CompanionWindow.Stage.cs`, `ScriptAssistTests.cs` |
 | 완본 색상·필터·복사 | `ScriptBox.cs`의 AvaloniaEdit 문서에 원문을 유지한다. `ScriptPresentation.cs`가 YarnLineReader의 줄 위치로 표시 범위와 수정 보호를 계산한다. `ScriptHighlight.cs`, `CompanionWindow.ScriptView.cs`, `CompanionWindow.Script.cs`, `ScriptViewTests.cs`도 함께 확인한다. |
 | 완본 표시·저장·잠금 | `CompanionWindow.Studio.cs`, `WorkingText.cs`, `WorkspaceSave.cs`, `StorySync.cs`, `StudioEditing.cs`, `StudioScript.cs`, `StagingSync.cs` |
@@ -132,10 +134,18 @@ $env:KWB_STUDIO_SAMPLES = (Resolve-Path ../ked-workbench/artifacts/RefineSamples
 dotnet test ../ked-workbench/tests/Kwb.Tests -c Release --no-restore --filter "FullyQualifiedName~ReferenceShelfTests"
 ```
 
+### 완본에서 스프라이트 교체 · 0.1.30
+
+- Workbench `66ab9d7`에서 **직접 편집** 중 그림 인자를 클릭하거나 Ctrl+Space를 눌러 썸네일을 연다. 현재 페이지의 이미지만 읽고 창을 닫을 때 해제한다. 방향키나 마우스로 후보를 살펴보며 Enter·Tab·클릭으로 선택한다. Esc로 취소한다. 그림 모음이 크면 휠과 PageUp·PageDown으로 페이지를 넘긴다.
+- `ScriptSprites.For`는 명령의 `Field.Catalog`를 기준으로 `StageLibrary`에서 후보를 추린다. 배역은 같은 줄의 인자를 보고, 표정 변경은 해당 줄의 `StageScene.Before`와 `TryResolveSlot`으로 직전의 캐릭터·포즈를 찾는다. 이모지는 파일명 대신 연결된 모션 이름을 쓴다. 그림을 고르면 선택한 인자의 원문 범위만 교체한다.
+- 무대 미리보기에서 배경이나 인물이 등장 전이라도 마우스로 가리키는 동안에는 해당 슬롯을 불투명하게 그린다. 실제 페이드나 위치 명령은 건드리지 않는다. 팝업·컷인·이모지 등 무대에 나오지 않는 효과는 썸네일과 게임에서 확인한다.
+- Story Tools `176ee42`에서 `StudioYarn`이 `//` 뒤의 주석 때문에 완본 저장을 거부하는 문제를 고쳤다. 명령 닫힘을 검사할 때만 주석을 제외한다. 원본의 주석은 유지한다. Workbench와 Launcher의 `lib/R03/St.Authoring.dll` 및 해시를 함께 갱신했다. Director 실행본은 0.1.28에서 제공한 저장·복구 수정본과 같다.
+- Story Tools 228건, Workbench 206건과 별도 사본 검사 6건, 런처 111건과 Cycle 연동 2건이 통과했다. `../ked-workbench/artifacts/KedScriptTests/shots30/SpriteHover.png`에서 배경 미리보기를 볼 수 있다. 표정 교체 검사는 임시 폴더에만 같은 그림을 두 번호로 복사해서 수행했다.
+
 ### 완본 자동완성과 숫자 조절 · 0.1.29
 
 - Workbench `57ce9af`에서 직접 편집 중 비트 안의 명령을 완성한다. `s1.`, `bg_main.`, `camera.`처럼 입력하거나 Ctrl+Space를 누른다. `StageCommandSpecTable`과 `KedCommands.Name`을 함께 사용하고 대상이 앞에 오는 명령은 대상 인자를 제외해 안내한다. `motion`처럼 생략 가능한 낱말이 있는 명령은 `Bind`로 위치를 찾는다.
-- `ScriptArgument`는 원문 범위와 `CommandArgSpec`을 보관한다. 슬라이더를 끌 때는 표시와 무대만 갱신하고 마우스를 놓을 때만 원문 숫자를 교체한다. Esc나 포인터 캡처 해제 시 미리보기를 취소한다. 표정·배경 등 이름 인자는 `Field.Catalog`로 구별하며 썸네일 선택기는 아직 없다.
+- `ScriptArgument`는 원문 범위와 `CommandArgSpec`을 보관한다. 슬라이더를 끌 때는 표시와 무대만 갱신하고 마우스를 놓을 때만 원문 숫자를 교체한다. Esc나 포인터 캡처 해제 시 미리보기를 취소한다. 표정·배경 등 이름 인자는 `Field.Catalog`로 구별하며 썸네일 선택기는 0.1.30에서 추가했다.
 - 실행본은 기존 Director 0.14.2의 저장·복구 수정본을 사용한다. 0.1.29의 Workbench 회귀 검사 194건, 변환 작품 사본을 사용한 별도 검사 5건이 통과했다. 후자에는 Director 연동 2건과 편집·저장 재검사가 포함된다.
 - 새 실행본으로 런처 검사 111건과 Cycle 연동 재검사 2건이 통과했다. 편집기 화면은 `../ked-workbench/artifacts/KedScriptTests/shots29/Assist*.png`에서 확인할 수 있다.
 
@@ -227,6 +237,6 @@ dotnet test ../ked-workbench/tests/Kwb.Tests -c Release -m:1 --no-restore --filt
 
 ## 새 채팅 첫 메시지 예시
 
-> `ked-launcher/docs/KED-STUDIO-HANDOFF.ko.md`를 먼저 읽어 주세요. Workbench 0.1.29의 로컬 실사용본을 기준으로 개선을 이어갑니다. 아래에 설명하는 증상을 현재 코드에서 확인한 다음, 관련 저장소별 변경 순서를 정리하고 구현·검증·커밋까지 진행해 주세요.
+> `ked-launcher/docs/KED-STUDIO-HANDOFF.ko.md`를 먼저 읽어 주세요. Workbench 0.1.30의 로컬 실사용본을 기준으로 개선을 이어갑니다. 아래에 설명하는 증상을 현재 코드에서 확인한 다음, 관련 저장소별 변경 순서를 정리하고 구현·검증·커밋까지 진행해 주세요.
 
 기능별 상세 설명은 [편집 무대와 타임라인](STUDIO-TIMELINE.ko.md), [사용 안내](GUIDE.md), [Workbench 빌드·배포](WORKBENCH.ko.md), 형제 저장소의 `ked-workbench/README.md`를 참고한다. 초기 설계 문서의 두 편집기 동시 연결 설명은 이전 구현 기록이다.
